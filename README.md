@@ -1,2 +1,26 @@
-# Alan-Video-Lab
-大A科普视频工作室 · ALAN Video Lab — Open-source AI-powered scientific video editor with Three.js, HyperFrames and interactive electronics visualization.
+# 大A科普视频工作室 · ALAN Video Lab
+
+V1.0 alpha：真实可编辑的科学动画工作台。Apache-2.0。尚非完整 V1.0 验收版本。
+
+## 本地启动
+Node 22；运行 npm install、npm run dev。npm run typecheck / test / build；npx playwright install chromium；npm run e2e。
+Cloudflare Pages：连接本仓库，构建 npm run build，输出 dist，预览分支 feature/video-lab-v1.0，Node 22。
+
+## 功能与限制
+- 四种 Three.js 原创示意（MOSFET、RC、电感、Buck），主时间轴确定性 seek，中文标注，场景参数。
+- 本地视频/图片/音频导入，七轨、同轨拖移、数字裁剪与偏移、分割、复制、删除、静音、锁定、撤销重做（片段/画幅）。
+- IndexedDB 保存素材 Blob 与工程；JSON 不携带媒体，尚无自动重新链接。
+- MP4 路径：Mediabunny / WebCodecs H.264 30fps，最高 1080p，60秒上限；独立音轨 AAC 混合；不含实拍视频内嵌原声；需要兼容浏览器。实际编码及播放尚需验收。
+- 模板模式不是 AI。可选本机 OpenAI-compatible provider，生成受限 JSON 参数而非任意 JS，暂不支持自由场景代码生成。Three.js 源码只读。没有执行不可信脚本。
+- HyperFrames、GSAP 完整导入导出、独立本地逐帧渲染服务、复杂关键帧、波形、转场、真实电路求解尚未实现。轨道占位不等同功能。
+- 科学示意并非器件仿真：MOSFET 阈值及电荷是简化，RC 默认 R=1kΩ、C=2mF；电感和 Buck 是定性示意，不提供定量物理结果。
+- 未包含用户界面设计图附件，使用原创深色三栏工作台。
+
+## 本机 AI
+在 Mac 终端配置环境变量 AI_API_KEY、AI_MODEL（可选）、AI_ENDPOINT（可选兼容 chat completions endpoint），运行 npm run ai:local。服务仅监听 127.0.0.1:8787，默认允许本地开发和正式 Pages 域；分支预览可通过 ALLOWED_ORIGINS 指定准确 origin。浏览器若阻止公开 HTTPS 访问本地 HTTP，则使用本地 Vite 页面。不要把密钥写入仓库、前端或日志。真实 Provider 尚待用户密钥及验证。原生 Claude/Gemini 适配待实现。
+
+## 参考项目
+见 THIRD_PARTY.md。没有直接拷贝参考项目源码或品牌素材。许可证保留原仓库 Apache-2.0。
+
+## Mac 高质量渲染（待集成）
+HyperFrames CLI 需要 Node、Chromium、FFmpeg；后续适配统一工程数据。官方文档 https://hyperframes.heygen.com/ 。现阶段不得将本工程 JSON 当作 HyperFrames 工程直接渲染。
