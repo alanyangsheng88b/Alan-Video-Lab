@@ -12,7 +12,10 @@ export function makeGeneratedRuntime(){
  const light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
  const rim=new T.DirectionalLight(0x77bcff,1.2);rim.position.set(-5,2,-6);scene.add(rim);
  let input=null,ir=null;const meshes=new Map();
- function clear(){for(const m of meshes.values()){m.geometry.dispose();m.material.dispose()}meshes.clear();root.clear()}
+ const passes=new Map();
+ function passMaterial(mode,id,index){const key=mode+':'+(mode==='id'?id:'');if(passes.has(key))return passes.get(key);let m;if(mode==='normal')m=new T.MeshNormalMaterial();else if(mode==='depth')m=new T.MeshDepthMaterial();else if(mode==='wire')m=new T.MeshBasicMaterial({color:0x96e8ff,wireframe:true});else if(mode==='lighting')m=new T.MeshStandardMaterial({color:0xffffff,roughness:.8});else if(mode==='id')m=new T.MeshBasicMaterial({color:new T.Color().setHSL((index*.61803398875)%1,.8,.52)});else throw Error('Unknown render pass');passes.set(key,m);return m;}
+ function clearPasses(){for(const m of passes.values())m.dispose();passes.clear()}
+ function clear(){clearPasses();for(const m of meshes.values()){m.geometry.dispose();m.material.dispose()}meshes.clear();root.clear()}
  function init(raw){const next=validateScene(raw);clear();ir=next;input=raw;scene.background=new T.Color(ir.background);
   for(const o of ir.objects){const m=new T.Mesh(geometry[o.shape](),new T.MeshStandardMaterial({color:o.color,opacity:o.opacity,transparent:o.opacity<1,depthWrite:o.opacity>=1,metalness:o.metalness,roughness:o.roughness}));m.name=o.name;meshes.set(o.id,m);root.add(m)}
  }
@@ -23,14 +26,14 @@ export function makeGeneratedRuntime(){
   if(camera.position.distanceTo(target)<.05)camera.position.z+=.1;camera.lookAt(target);camera.updateProjectionMatrix();
  }
  function resize(w,h){if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
- function renderFrame(t){seek(t);renderer.render(scene,camera);return renderer.domElement}
+ function renderFrame(t,mode='beauty',orbit=null){seek(t);if(orbit){const target=new T.Vector3(...ir.camera.target);const offset=camera.position.clone().sub(target);const spherical=new T.Spherical().setFromVector3(offset);spherical.theta+=orbit.yaw;spherical.phi=T.MathUtils.clamp(spherical.phi+orbit.pitch,.05,Math.PI-.05);spherical.radius*=orbit.zoom;camera.position.copy(target).add(new T.Vector3().setFromSpherical(spherical));camera.lookAt(target)}if(mode==='beauty'){renderer.render(scene,camera);return renderer.domElement}const old=scene.background, originals=[];try{scene.background=new T.Color(0x000000);let i=0;for(const [id,m] of meshes){originals.push([m,m.material,m.visible]);m.visible=m.material.opacity>.015;m.material=passMaterial(mode,id,i++)}renderer.render(scene,camera);return renderer.domElement}finally{scene.background=old;for(const [m,material,visible] of originals){m.material=material;m.visible=visible}}}
  function projectLabels(){if(!ir)return [];const result=[];for(const l of ir.labels){const mesh=meshes.get(l.object);if(mesh.material.opacity<.1)continue;const p=mesh.getWorldPosition(new T.Vector3()).project(camera);if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)result.push({text:l.text,x:(p.x+1)/2,y:(1-p.y)/2})}return result}
- return {init,seek,resize,renderFrame,projectLabels,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h){if(input!==raw)init(raw);resize(w,h);return renderFrame(t)},dispose(){clear();renderer.dispose();ir=null;input=null}};
+ return {init,seek,resize,renderFrame,projectLabels,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit)},dispose(){clear();renderer.dispose();ir=null;input=null}};
 }
 export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
  g.save();g.fillStyle='#071426d9';g.fillRect(w*.02,h*.02,w*.96,h*.12);g.fillStyle='#e8f5ff';g.font='bold '+Math.round(w*.028)+'px sans-serif';g.fillText(ir.title,w*.04,h*.075,w*.92);
- g.font=f+'px sans-serif';g.fillStyle='#a6d4f1';g.fillText('AI 科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
+ g.font=f+'px sans-serif';g.fillStyle='#a6d4f1';g.fillText('科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
  const labelWidth=w*.23;labels.forEach((l,i)=>{const x=l.x*w,y=l.y*h,right=i%2===0,tx=right?w*.73:w*.04,ty=h*(.22+Math.floor(i/2)*.10);g.strokeStyle='#93ddff';g.lineWidth=Math.max(1,w/1000);g.beginPath();g.moveTo(x,y);g.lineTo(right?tx:tx+labelWidth,ty);g.stroke();g.fillStyle='#93ddff';g.beginPath();g.arc(x,y,Math.max(2,w*.002),0,Math.PI*2);g.fill();g.fillStyle='#081626e8';g.fillRect(tx,ty-f,labelWidth,f*1.5);g.fillStyle='#d7f4ff';g.fillText(l.text,tx+4,ty,labelWidth-8)});
  const caption=ir.captions.filter(c=>c.start<=t&&t<c.end).map(c=>c.text).join(' / ');
  if(caption){g.fillStyle='#071426dc';g.fillRect(w*.02,h*.87,w*.96,h*.09);g.fillStyle='#fff';g.fillText(caption,w*.04,h*.925,w*.92)}
