@@ -1,0 +1,29 @@
+name: Import authorized ALAN model
+on:
+  push:
+    branches: ['feature/video-lab-v1.3-physics-cinema']
+    paths: ['.github/workflows/import-alan-model.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/video-lab-v1.3-physics-cinema'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch exact authorized model from existing deployment
+        run: |
+          mkdir -p public/models
+          curl --fail --show-error --silent --location --max-time 90 'https://e176e1e7.alan-3d-lab.pages.dev/assets/Alan_textured.glb' -o public/models/Alan_textured.glb
+          test "$(wc -c < public/models/Alan_textured.glb)" = 6792740
+          test "$(git hash-object public/models/Alan_textured.glb)" = 92e39ec7df35bb588fc6a4087f9e97078ad4aeef
+      - name: Commit verified original asset on development branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/models/Alan_textured.glb
+          if git diff --cached --quiet; then echo 'Already imported'; exit 0; fi
+          git commit -m 'Import owner-authorized verified ALAN original GLB'
+          git push origin HEAD:refs/heads/feature/video-lab-v1.3-physics-cinema
