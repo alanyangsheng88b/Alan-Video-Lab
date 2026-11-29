@@ -1,14 +1,14 @@
-import {Output,Mp4OutputFormat,BufferTarget,CanvasSource,AudioBufferSource} from 'mediabunny';
+import {Output,Mp4OutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
 export async function exportMp4({canvas,draw,duration,clips,assets,signal,progress}){
  if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
  if(duration>60)throw Error('首版本地导出限制 60 秒');
- const config=await VideoEncoder.isConfigSupported({codec:'avc1.420034',width:canvas.width,height:canvas.height,bitrate:6000000,framerate:30});
- if(!config.supported)throw Error('浏览器不支持所需 H.264 编码，请换浏览器');
+ const supported=await canEncodeVideo('avc',{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:30});
+ if(!supported)throw Error('浏览器不支持所需 H.264 编码，请换浏览器');
  const output=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()});
  const video=new CanvasSource(canvas,{codec:'avc',bitrate:6000000});output.addVideoTrack(video,{frameRate:30});
  const audioClips=clips.filter(c=>c.kind==='audio');
  let mix=null,source=null;
- if(audioClips.length){const offline=new OfflineAudioContext(2,Math.ceil(duration*48000),48000);
+ if(audioClips.length){if(!await canEncodeAudio('aac',{numberOfChannels:2,sampleRate:48000,bitrate:128000}))throw Error('浏览器不支持 AAC 音频编码；请在支持 AAC 的浏览器中导出');const offline=new OfflineAudioContext(2,Math.ceil(duration*48000),48000);
   for(const c of audioClips){const f=assets.get(c.asset)?.file;if(!f)throw Error('音频素材缺失');const b=await offline.decodeAudioData(await f.arrayBuffer());const n=offline.createBufferSource();n.buffer=b;const g=offline.createGain();g.gain.value=c.gain??1;n.connect(g).connect(offline.destination);const length=Math.min(c.duration,b.duration-c.offset);if(length>0)n.start(c.start,c.offset,length)}
   mix=await offline.startRendering();source=new AudioBufferSource({codec:'aac',bitrate:128000});output.addAudioTrack(source);
  }

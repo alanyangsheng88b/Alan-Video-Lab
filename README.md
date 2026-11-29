@@ -24,3 +24,8 @@ Cloudflare Pages：连接本仓库，构建 npm run build，输出 dist，预览
 
 ## Mac 高质量渲染（待集成）
 HyperFrames CLI 需要 Node、Chromium、FFmpeg；后续适配统一工程数据。官方文档 https://hyperframes.heygen.com/ 。现阶段不得将本工程 JSON 当作 HyperFrames 工程直接渲染。
+
+## Alpha 2
+- RC 充放电可调 R/C，MOSFET 阈值/VDS 与理想平方律电流示意，电感电流与储能计算，Buck PWM 独立占空比和理想 CCM 输出。非器件级仿真；Buck 仍不求解纹波、电感电流，磁场为示意。
+- 字幕独立轨、拖动边缘裁剪、帧级吸附、视觉淡入淡出、三种场景风格、镜头缩放、空闲预览减少 GPU 渲染；导出 720P/1080P 可选。
+- CI 新增 MP4 容器测试；如果无 H.264 编码器则明确跳过，不能计为导出成功。需在真实浏览器播放验证。音频及视频原声限制仍存在。
