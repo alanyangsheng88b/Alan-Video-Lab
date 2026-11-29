@@ -54,7 +54,7 @@ export function sample(keys,time){
  const i=keys.findIndex(k=>k.time>time),a=keys[i-1],b=keys[i],u=(time-a.time)/(b.time-a.time);
  return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
 }
-export function sourceModule(ir){return 'import { makeGeneratedRuntime } from "./generated-runtime.js";\nexport const scene = '+JSON.stringify(validateScene(ir),null,2)+';\nexport const runtime = makeGeneratedRuntime();\nexport const renderFrame = (t,w,h) => runtime.render(scene,t,w,h);\n'}
+export function sourceModule(ir){return 'import { makeGeneratedRuntime } from "./generated-runtime.js";\nexport const scene = '+JSON.stringify(validateScene(ir),null,2)+';\nexport const runtime = makeGeneratedRuntime();\nexport const renderFrame = async (t,w,h) => { await runtime.prepare(scene); return runtime.render(scene,t,w,h); };\n'}
 
 // Shared deterministic evaluator for renderer and inspector. All transforms are local.
 export function evaluateFrame(ir,t){

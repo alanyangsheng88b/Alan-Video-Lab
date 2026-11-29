@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {twoBone} from './dynamics.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise;
 export function loadAlan(){if(!assetPromise)assetPromise=new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/Alan_textured.glb').catch(e=>{assetPromise=undefined;throw Error('大A模型加载失败：'+e.message)});return assetPromise}
 export function createPresenter(gltf){
- const root=new T.Group(),model=gltf.scene;root.add(model);const bones=new Map(),rest=new Map(),skins=[];
+ const root=new T.Group(),model=clone(gltf.scene);root.add(model);const bones=new Map(),rest=new Map(),skins=[];
  model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);o.frustumCulled=false}});
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
