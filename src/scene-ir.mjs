@@ -1,4 +1,5 @@
 // Closed, declarative scene language. Model output is data, never executable JS.
+import {objectCode} from './object-code.mjs';
 const fail=(m)=>{throw Error('Scene IR: '+m)};
 const obj=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v))fail('expected object');for(const k of Object.keys(v))if(!keys.includes(k))fail('unknown field '+k);return v};
 const str=(v,max=160)=>{if(typeof v!=='string'||!v.trim()||v.length>max)fail('invalid text');return v};
@@ -15,11 +16,11 @@ export function validateScene(raw){
  const duration=num(s.duration,1,60),title=str(s.title,100),background=color(s.background);
  const c=obj(s.camera,['position','target','fov']),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};
  if(Math.hypot(...camera.position.map((x,i)=>x-camera.target[i]))<.1)fail('camera coincides with target');
- const ids=new Set();
+ const ids=new Set(),codes=new Set();
  const objects=arr(s.objects,100).map(o=>{
   obj(o,['id','name','shape','position','rotation','scale','color','opacity','metalness','roughness']);
   if(typeof o.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(o.id)||ids.has(o.id))fail('duplicate or invalid id');
-  ids.add(o.id);if(!shapes.includes(o.shape))fail('shape');
+  ids.add(o.id);const code=objectCode(o.id);if(codes.has(code))fail('object ID encoding collision; rename an object');codes.add(code);if(!shapes.includes(o.shape))fail('shape');
   return {id:o.id,name:str(o.name,100),shape:o.shape,position:vec(o.position),rotation:vec(o.rotation,-100,100),scale:vec(o.scale,.02,20),color:color(o.color),opacity:num(o.opacity,0,1),metalness:num(o.metalness,0,1),roughness:num(o.roughness,0,1)};
  });if(!objects.length)fail('empty scene');
  const channels=new Set();

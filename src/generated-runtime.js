@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {validateScene,sample} from './scene-ir.mjs';
+import {makeInkPipeline,idMaterial,linearDepthMaterial} from './ink-render.js';
 const geometry={
  box:()=>new T.BoxGeometry(1,1,1),sphere:()=>new T.SphereGeometry(.5,24,16),
  cylinder:()=>new T.CylinderGeometry(.5,.5,1,24),cone:()=>new T.ConeGeometry(.5,1,24),
@@ -12,8 +13,8 @@ export function makeGeneratedRuntime(){
  const light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
  const rim=new T.DirectionalLight(0x77bcff,1.2);rim.position.set(-5,2,-6);scene.add(rim);
  let input=null,ir=null;const meshes=new Map();let cameraTarget=new T.Vector3();
- const passes=new Map();
- function passMaterial(mode,id,index){const key=mode+':'+(mode==='id'?id:'');if(passes.has(key))return passes.get(key);let m;if(mode==='normal')m=new T.MeshNormalMaterial();else if(mode==='depth')m=new T.MeshDepthMaterial();else if(mode==='wire')m=new T.MeshBasicMaterial({color:0x96e8ff,wireframe:true});else if(mode==='lighting')m=new T.MeshStandardMaterial({color:0xffffff,roughness:.8});else if(mode==='id')m=new T.MeshBasicMaterial({color:new T.Color().setHSL((index*.61803398875)%1,.8,.52)});else throw Error('Unknown render pass');passes.set(key,m);return m;}
+ const passes=new Map();const ink=makeInkPipeline(renderer);
+ function passMaterial(mode,id,index){const key=mode+':'+(mode==='id'?id:'');if(passes.has(key))return passes.get(key);let m;if(mode==='normal')m=new T.MeshNormalMaterial();else if(mode==='depth')m=linearDepthMaterial(camera.far);else if(mode==='wire')m=new T.MeshBasicMaterial({color:0x96e8ff,wireframe:true});else if(mode==='lighting')m=new T.MeshStandardMaterial({color:0xffffff,roughness:.8});else if(mode==='id')m=idMaterial(id);else throw Error('Unknown render pass');passes.set(key,m);return m;}
  function clearPasses(){for(const m of passes.values())m.dispose();passes.clear()}
  function clear(){clearPasses();for(const m of meshes.values()){m.geometry.dispose();m.material.dispose()}meshes.clear();root.clear()}
  function init(raw){const next=validateScene(raw);clear();ir=next;input=raw;scene.background=new T.Color(ir.background);
@@ -26,9 +27,10 @@ export function makeGeneratedRuntime(){
   if(camera.position.distanceTo(target)<.05)camera.position.z+=.1;cameraTarget.copy(target);camera.lookAt(target);camera.updateProjectionMatrix();
  }
  function resize(w,h){if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
- function renderFrame(t,mode='beauty',orbit=null){seek(t);if(orbit){const target=cameraTarget.clone();const offset=camera.position.clone().sub(target);const spherical=new T.Spherical().setFromVector3(offset);spherical.theta+=orbit.yaw;spherical.phi=T.MathUtils.clamp(spherical.phi+orbit.pitch,.05,Math.PI-.05);spherical.radius*=orbit.zoom;camera.position.copy(target).add(new T.Vector3().setFromSpherical(spherical));camera.lookAt(target)}if(mode==='beauty'){renderer.render(scene,camera);return renderer.domElement}const old=scene.background, originals=[];try{scene.background=new T.Color(0x000000);let i=0;for(const [id,m] of meshes){originals.push([m,m.material,m.visible]);m.visible=m.material.opacity>.015;m.material=passMaterial(mode,id,i++)}renderer.render(scene,camera);return renderer.domElement}finally{scene.background=old;for(const [m,material,visible] of originals){m.material=material;m.visible=visible}}}
+ function diagnostic(mode,target=null){const old=scene.background,originals=[];try{renderer.setRenderTarget(target);scene.background=new T.Color(0x000000);let i=0;for(const [id,m] of meshes){originals.push([m,m.material,m.visible]);m.visible=m.material.opacity>.015;m.material=passMaterial(mode,id,i++)}renderer.render(scene,camera)}finally{renderer.setRenderTarget(null);scene.background=old;for(const [m,material,visible] of originals){m.material=material;m.visible=visible}}}
+ function renderFrame(t,mode='beauty',orbit=null){seek(t);if(orbit){const target=cameraTarget.clone();const offset=camera.position.clone().sub(target);const spherical=new T.Spherical().setFromVector3(offset);spherical.theta+=orbit.yaw;spherical.phi=T.MathUtils.clamp(spherical.phi+orbit.pitch,.05,Math.PI-.05);spherical.radius*=orbit.zoom;camera.position.copy(target).add(new T.Vector3().setFromSpherical(spherical));camera.lookAt(target)}if(mode==='beauty'){renderer.render(scene,camera);return renderer.domElement}if(mode==='ink'){ink.render(renderer.domElement.width,renderer.domElement.height,diagnostic);return renderer.domElement}diagnostic(mode);return renderer.domElement}
  function projectLabels(){if(!ir)return [];const result=[];for(const l of ir.labels){const mesh=meshes.get(l.object);if(mesh.material.opacity<.1)continue;const p=mesh.getWorldPosition(new T.Vector3()).project(camera);if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)result.push({text:l.text,x:(p.x+1)/2,y:(1-p.y)/2})}return result}
- return {init,seek,resize,renderFrame,projectLabels,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit)},dispose(){clear();renderer.dispose();ir=null;input=null}};
+ return {init,seek,resize,renderFrame,projectLabels,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit)},dispose(){clear();ink.dispose();renderer.dispose();ir=null;input=null}};
 }
 export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));

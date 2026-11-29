@@ -13,7 +13,7 @@ try{
  const meta=await stat(projectPath);if(meta.size>8*1024*1024)throw Error('Project JSON too large');
  const project=JSON.parse(await readFile(projectPath,'utf8'));
  server=await preview({configFile:false,preview:{host:'127.0.0.1',port:4175,strictPort:true,open:false}});
- browser=await chromium.launch({headless:true});const page=await browser.newPage();
+ browser=await chromium.launch({headless:true,args:process.platform==='linux'?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});const page=await browser.newPage();
  await page.route('**/*',route=>{const u=new URL(route.request().url());return u.origin==='http://127.0.0.1:4175'?route.continue():route.abort()});
  await page.goto('http://127.0.0.1:4175/?alan-render=1');await page.waitForFunction(()=>Boolean(window.__alanRender));
  const info=await page.evaluate(p=>window.__alanRender.prepare(p),project);

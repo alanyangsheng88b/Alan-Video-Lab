@@ -8,3 +8,6 @@ test('V1.2 procedural GaN deterministic, validates and scrubs in any order',()=>
  const scene=ganScene(42);assert.deepEqual(scene,ganScene(42));assert.notDeepEqual(scene,ganScene(43));assert.deepEqual(validateScene(scene),scene);assert.equal(scene.duration,30);assert.equal(scene.objects.length,42);assert.equal(scene.tracks.length,74);
  const f=inspectFrame(scene,12);assert.equal(f.signals[0].value,1);assert.equal(inspectFrame(scene,0).signals[0].value,0);assert.deepEqual(inspectFrame(scene,12),f);assert.ok(f.events.includes(9));assert.match(taskText('修改镜头',scene),/修改镜头/);
 });
+
+import {objectCode} from '../src/object-code.mjs';
+test('stable nonzero object codes independent of ordering',()=>{const ids=ganScene().objects.map(o=>o.id),codes=ids.map(objectCode);assert.equal(new Set(codes).size,ids.length);assert.ok(codes.every(n=>n>0&&n<=0xffffff));assert.deepEqual(ids.slice().reverse().map(objectCode),codes.slice().reverse())});
