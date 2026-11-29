@@ -8,9 +8,9 @@ const arr=(v,max)=>{if(!Array.isArray(v)||v.length>max)fail('array limit');retur
 const color=v=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))fail('invalid color');return v};
 const shapes=['box','sphere','cylinder','cone','torus','arrow'];
 const props=['position','rotation','scale','opacity'];
-export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks.';
+export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"],labels:[{object:"existing object id",text:"short Chinese object label"}]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks.';
 export function validateScene(raw){
- const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review']);
+ const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels']);
  if(s.version!==1)fail('version');
  const duration=num(s.duration,1,60),title=str(s.title,100),background=color(s.background);
  const c=obj(s.camera,['position','target','fov']),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};
@@ -33,9 +33,10 @@ export function validateScene(raw){
  });
  const captions=arr(s.captions,20).map(c=>{obj(c,['start','end','text']);const start=num(c.start,0,duration),end=num(c.end,0,duration);if(end<=start)fail('caption interval');return {start,end,text:str(c.text,180)}});
  const signals=arr(s.signals,3).map(s=>{obj(s,['name','color','samples']);let last=-1;const samples=arr(s.samples,120).map(k=>{obj(k,['time','value']);const time=num(k.time,0,duration);if(time<=last)fail('sample order');last=time;return {time,value:num(k.value,-1e12,1e12)}});if(samples.length<2)fail('signal samples');return {name:str(s.name,80),color:color(s.color),samples}});
+ const labels=arr(s.labels??[],8).map(l=>{obj(l,['object','text']);if(!ids.has(l.object))fail('invalid label target');return {object:l.object,text:str(l.text,80)}});
  const review=arr(s.review,10).map(x=>str(x,240));
  if(!review.length)fail('scientific review required');
- return {version:1,title,duration,background,camera,objects,tracks,captions,signals,review};
+ return {version:1,title,duration,background,camera,objects,tracks,captions,signals,review,labels};
 }
 export function sample(keys,time){
  if(time<=keys[0].time)return keys[0].value;

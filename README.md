@@ -39,3 +39,18 @@ HyperFrames CLI 需要 Node、Chromium、FFmpeg；后续适配统一工程数据
 
 ## V1.1 Alpha 2
 对象位置/旋转/缩放/透明度、相机位置/目标可通过关键帧面板写入和删除。Provider 对无效 JSON/IR 最多重试一次，不重试 HTTP、权限或网络错误。MP4 浏览器回归增加视频实际解码和播放验证。未配置真实模型时仍需本机密钥与真实场景验收。自动修复仅限结构错误，不保证科学正确性。
+
+## V1.1 Alpha 3
+新增内置原创 4 位 SAR ADC 示例，非实时 AI 生成。支持对象动态引导线（可编辑 labels），理想输入 0.700 Vref 转换为 1011。每条波形独立归一化；非晶体管级仿真。
+
+### Mac 本地逐帧渲染 CLI（有限功能）
+安装 Node 22、Chromium 及 FFmpeg：
+```sh
+npm install
+npx playwright install chromium
+brew install ffmpeg
+npm run build
+npm run render:local -- project.json output.mp4 1080 mp4
+npm run render:local -- project.json png-frames 2160 png
+```
+JSON 从工作台导出。仅支持场景与文字，不支持外部视频、图片、音频（显式拒绝），最长 60 秒、30 FPS、720P / 1080P / 4K（根据画幅调整）。临时 PNG 目录自动清理，Ctrl+C 取消；MP4 不覆盖已有输出文件。Vite 预览仅监听 127.0.0.1:4175，Chromium 阻止外部请求。不是完整渲染队列服务或 HyperFrames 适配。Linux CI smoke 与 Mac 实机验收区分。

@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
@@ -21,7 +21,12 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - uses: actions/upload-artifact@v4
+      - name: Local deterministic renderer smoke
+        run: |
+          ffmpeg -version
+          npm run render:local -- tests/fixtures/render-smoke.json /tmp/alan-render-smoke.mp4 720 mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json /tmp/alan-render-smoke.mp4
+      - uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-dist
           path: dist

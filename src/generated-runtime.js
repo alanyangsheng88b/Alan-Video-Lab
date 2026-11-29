@@ -24,12 +24,14 @@ export function makeGeneratedRuntime(){
  }
  function resize(w,h){if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
  function renderFrame(t){seek(t);renderer.render(scene,camera);return renderer.domElement}
- return {init,seek,resize,renderFrame,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h){if(input!==raw)init(raw);resize(w,h);return renderFrame(t)},dispose(){clear();renderer.dispose();ir=null;input=null}};
+ function projectLabels(){if(!ir)return [];const result=[];for(const l of ir.labels){const mesh=meshes.get(l.object);if(mesh.material.opacity<.1)continue;const p=mesh.getWorldPosition(new T.Vector3()).project(camera);if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)result.push({text:l.text,x:(p.x+1)/2,y:(1-p.y)/2})}return result}
+ return {init,seek,resize,renderFrame,projectLabels,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h){if(input!==raw)init(raw);resize(w,h);return renderFrame(t)},dispose(){clear();renderer.dispose();ir=null;input=null}};
 }
-export function generatedOverlay(g,ir,t,w,h){
+export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
  g.save();g.fillStyle='#071426d9';g.fillRect(w*.02,h*.02,w*.96,h*.12);g.fillStyle='#e8f5ff';g.font='bold '+Math.round(w*.028)+'px sans-serif';g.fillText(ir.title,w*.04,h*.075,w*.92);
  g.font=f+'px sans-serif';g.fillStyle='#a6d4f1';g.fillText('AI 科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
+ const labelWidth=w*.23;labels.forEach((l,i)=>{const x=l.x*w,y=l.y*h,right=i%2===0,tx=right?w*.73:w*.04,ty=h*(.22+Math.floor(i/2)*.10);g.strokeStyle='#93ddff';g.lineWidth=Math.max(1,w/1000);g.beginPath();g.moveTo(x,y);g.lineTo(right?tx:tx+labelWidth,ty);g.stroke();g.fillStyle='#93ddff';g.beginPath();g.arc(x,y,Math.max(2,w*.002),0,Math.PI*2);g.fill();g.fillStyle='#081626e8';g.fillRect(tx,ty-f,labelWidth,f*1.5);g.fillStyle='#d7f4ff';g.fillText(l.text,tx+4,ty,labelWidth-8)});
  const caption=ir.captions.filter(c=>c.start<=t&&t<c.end).map(c=>c.text).join(' / ');
  if(caption){g.fillStyle='#071426dc';g.fillRect(w*.02,h*.87,w*.96,h*.09);g.fillStyle='#fff';g.fillText(caption,w*.04,h*.925,w*.92)}
  ir.signals.forEach((s,i)=>{const width=w*.28,height=h*.13,x=w*.035+i*w*.31,y=h*.72;const vals=s.samples.map(k=>k.value),min=Math.min(...vals),span=Math.max(1e-12,Math.max(...vals)-min);g.fillStyle='#071426d9';g.fillRect(x-6,y-f-7,width+12,height+f+12);g.fillStyle=s.color;g.fillText(s.name+' '+sample(s.samples,t).toPrecision(3),x,y-5,width);g.strokeStyle=s.color;g.lineWidth=2;g.beginPath();s.samples.forEach((k,j)=>{const px=x+k.time/ir.duration*width,py=y+height*(1-(k.value-min)/span);j?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();g.fillStyle='#fff';g.fillRect(x+t/ir.duration*width,y,1,height)});
