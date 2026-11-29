@@ -70,3 +70,15 @@ node server/chat-bridge.mjs import workspace path/to/scene.json
 ```
 The watcher validates data and creates unique project/revision JSON; no automatic browser hot-reload or invocation of WorkBuddy. Do not commit personal workspace files or credentials. For Codex, use the official local CLI and ChatGPT sign-in when supported by the account; run tasks manually with restricted workspace access. Plan limits apply; no guarantee of free unlimited calls. Official account auth: https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan
 Existing local renderer can consume exported project JSON; Mac/FFmpeg 30s GaN playback not yet verified. IK/PBD, ink and FX compositing, Blender/HyperFrames runtime, live provider authentication, true scientific device solver, and full mobile/browser deployment verification remain incomplete.
+
+## V1.2 Alpha 2 增量开发
+
+- 黑白工程上墨：真实 ID、法线、线性深度、白模光照四通道 RenderTarget 合成；可在生成场景片段属性设置上墨，保存及视频导出。上墨是屏幕空间诊断，半透明几何采用不透明诊断，非完整生产级 NPR。
+- Scene IR 2.0 子集：父子关系、参数化球体/胶囊/管线、受限正弦算子；旧 v1 格式保留。机械臂示例仅 FK，不是 IK 或物理模拟。
+- 官方 Codex 本地协作（需本机安装且用户授权；未做真实账号调用验收）：
+  1. 按官方说明安装 Codex CLI，运行 `codex login` 选择 ChatGPT 登录。
+  2. `npm run ai:codex -- status` 检查登录方式，不发起模型调用。
+  3. `npm run ai:codex -- generate workspace "生成八秒 PCB 信号传播动画"` 明确启动一次任务。可附加当前 scene JSON 文件路径用于修改。
+  4. 从 workspace/scenes 导入验证后的 JSON；也可使用原有 `node server/chat-bridge.mjs watch workspace` 转为工程 JSON。
+  CLI 在临时工作目录、只读 sandbox、无升级审批、无 API key 环境变量情况下运行；不运行 AI 输出的任意代码、不启动网页自动请求、不保证套餐剩余额度或免除已授权 credits。官方文档：https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan
+- 30 秒 GaN 本机渲染：`node server/gan-project.mjs gan30.project.json`，`npm run build`，`npx playwright install chromium`，安装 FFmpeg 后 `npm run render:local -- gan30.project.json gan30.mp4 720 mp4`。仅场景及文字、无配音。请以实际测试日志为准。

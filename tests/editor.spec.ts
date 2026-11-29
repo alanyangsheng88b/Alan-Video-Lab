@@ -36,3 +36,22 @@ test('GaN ink pass renders actual geometry and saved style',async({page})=>{
  await page.reload();await page.locator('.clip').click();
  await expect(page.locator('#generatedStyle')).toHaveValue('ink');
 });
+
+test('IR2 FK example is editable and deterministic at a sought frame',async({page})=>{
+ await page.goto('/');await page.locator('#rigDemo').click();await expect(page.locator('#status')).toHaveText('实时预览');
+ await page.locator('#animationInspector summary').click();
+ await page.locator('#objectSelect').selectOption('elbow');
+ await page.locator('#seek').fill('3');await page.locator('#seek').dispatchEvent('input');
+ await expect(page.locator('#frameData')).toContainText('sine');
+ await expect(page.locator('#status')).toHaveText('实时预览');
+});
+test('30 second GaN real H264 export and decoded playback',async({page})=>{
+ test.setTimeout(360000);await page.goto('/');await page.locator('#ganDemo').click();await expect(page.locator('#status')).toHaveText('实时预览');
+ await page.locator('#quality').selectOption('720');
+ const download=page.waitForEvent('download',{timeout:330000});await page.locator('#export').click();
+ const file=await download;const stream=await file.createReadStream();const chunks:Buffer[]=[];for await(const chunk of stream)chunks.push(Buffer.from(chunk));
+ const bytes=Buffer.concat(chunks);expect(bytes.subarray(4,8).toString()).toBe('ftyp');expect(bytes.length).toBeGreaterThan(10000);
+ await verifyPlayback(page,bytes);
+ const duration=await page.evaluate(async(b64)=>{const v=document.createElement('video');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(b64),x=>x.charCodeAt(0))],{type:'video/mp4'}));try{return await new Promise<number>((resolve,reject)=>{v.onloadedmetadata=()=>resolve(v.duration);v.onerror=()=>reject(Error('metadata decode failed'));v.src=u;})}finally{URL.revokeObjectURL(u)}},bytes.toString('base64'));
+ expect(duration).toBeCloseTo(30,0);console.log('GaN 30s H264 MP4 verified: '+bytes.length+' bytes, duration '+duration);
+});

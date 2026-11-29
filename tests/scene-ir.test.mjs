@@ -5,9 +5,18 @@ test('reject executable fields, external assets, excessive geometry and invalid 
 
 import {ganScene,inspectFrame,taskText} from '../src/procedural.mjs';
 test('V1.2 procedural GaN deterministic, validates and scrubs in any order',()=>{
- const scene=ganScene(42);assert.deepEqual(scene,ganScene(42));assert.notDeepEqual(scene,ganScene(43));assert.deepEqual(validateScene(scene),scene);assert.equal(scene.duration,30);assert.equal(scene.objects.length,42);assert.equal(scene.tracks.length,74);
+ const scene=ganScene(42);assert.deepEqual(scene,ganScene(42));assert.notDeepEqual(scene,ganScene(43));assert.deepEqual(validateScene(scene),scene);assert.equal(scene.duration,30);assert.equal(scene.objects.length,44);assert.equal(scene.tracks.length,74);
  const f=inspectFrame(scene,12);assert.equal(f.signals[0].value,1);assert.equal(inspectFrame(scene,0).signals[0].value,0);assert.deepEqual(inspectFrame(scene,12),f);assert.ok(f.events.includes(9));assert.match(taskText('修改镜头',scene),/修改镜头/);
 });
 
 import {objectCode} from '../src/object-code.mjs';
 test('stable nonzero object codes independent of ordering',()=>{const ids=ganScene().objects.map(o=>o.id),codes=ids.map(objectCode);assert.equal(new Set(codes).size,ids.length);assert.ok(codes.every(n=>n>0&&n<=0xffffff));assert.deepEqual(ids.slice().reverse().map(objectCode),codes.slice().reverse())});
+
+import {evaluateObjects} from '../src/scene-ir.mjs';
+import {rigScene} from '../src/procedural.mjs';
+test('IR v2 hierarchy, bounded geometry and deterministic operators',()=>{
+ const s=rigScene();assert.equal(s.version,2);assert.deepEqual(validateScene(s),s);
+ assert.equal(s.objects.find(o=>o.id==='elbow').parent,'shoulder');
+ const pose=evaluateObjects(s,3);assert.notEqual(pose.get('elbow').rotation[2],0);evaluateObjects(s,7);assert.deepEqual(evaluateObjects(s,3),pose);
+ for(const modify of [n=>n.objects.find(o=>o.id==='shoulder').parent='elbow',n=>n.objects[0].parent='missing',n=>n.operators[0].frequency=999,n=>n.objects.find(o=>o.id==='guide').geometry.segments=10000,n=>n.operators[0].script='eval(1)']){const n=structuredClone(s);modify(n);assert.throws(()=>validateScene(n),/Scene IR/)}
+});

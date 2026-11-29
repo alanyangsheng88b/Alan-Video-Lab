@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {validateScene,sample} from './scene-ir.mjs';
+import {validateScene,sample,evaluateObjects} from './scene-ir.mjs';
 import {makeInkPipeline,idMaterial,linearDepthMaterial} from './ink-render.js';
 const geometry={
- box:()=>new T.BoxGeometry(1,1,1),sphere:()=>new T.SphereGeometry(.5,24,16),
+ box:()=>new T.BoxGeometry(1,1,1),sphere:g=>new T.SphereGeometry(g?.radius??.5,24,16),
  cylinder:()=>new T.CylinderGeometry(.5,.5,1,24),cone:()=>new T.ConeGeometry(.5,1,24),
- torus:()=>new T.TorusGeometry(.4,.1,12,32),arrow:()=>new T.ConeGeometry(.22,1,16)
+ torus:()=>new T.TorusGeometry(.4,.1,12,32),arrow:()=>new T.ConeGeometry(.22,1,16),capsule:g=>new T.CapsuleGeometry(g.radius,g.length,8,16),tube:g=>new T.TubeGeometry(new T.CatmullRomCurve3(g.points.map(p=>new T.Vector3(...p))),g.segments,g.radius,8,false)
 };
 export function makeGeneratedRuntime(){
  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);
@@ -18,12 +18,13 @@ export function makeGeneratedRuntime(){
  function clearPasses(){for(const m of passes.values())m.dispose();passes.clear()}
  function clear(){clearPasses();for(const m of meshes.values()){m.geometry.dispose();m.material.dispose()}meshes.clear();root.clear()}
  function init(raw){const next=validateScene(raw);clear();ir=next;input=raw;scene.background=new T.Color(ir.background);
-  for(const o of ir.objects){const m=new T.Mesh(geometry[o.shape](),new T.MeshStandardMaterial({color:o.color,opacity:o.opacity,transparent:o.opacity<1,depthWrite:o.opacity>=1,metalness:o.metalness,roughness:o.roughness}));m.name=o.name;meshes.set(o.id,m);root.add(m)}
+  for(const o of ir.objects){const m=new T.Mesh(geometry[o.shape](o.geometry),new T.MeshStandardMaterial({color:o.color,opacity:o.opacity,transparent:o.opacity<1,depthWrite:o.opacity>=1,metalness:o.metalness,roughness:o.roughness}));m.name=o.name;meshes.set(o.id,m);root.add(m)}
+  for(const o of ir.objects)if(o.parent)meshes.get(o.parent).add(meshes.get(o.id));
  }
  function seek(t){if(!ir)throw Error('Scene not initialized');t=Math.max(0,Math.min(ir.duration,t));const target=new T.Vector3(...ir.camera.target);
-  for(const o of ir.objects){const m=meshes.get(o.id);m.position.set(...o.position);m.rotation.set(...o.rotation);m.scale.set(...o.scale);m.material.opacity=o.opacity;m.material.transparent=o.opacity<1;m.material.depthWrite=o.opacity>=1}
+  for(const [id,pose] of evaluateObjects(ir,t)){const m=meshes.get(id);m.position.set(...pose.position);m.rotation.set(...pose.rotation);m.scale.set(...pose.scale);m.material.opacity=pose.opacity;m.material.transparent=pose.opacity<1;m.material.depthWrite=pose.opacity>=1}
   camera.position.set(...ir.camera.position);camera.fov=ir.camera.fov;
-  for(const tr of ir.tracks){const v=sample(tr.keys,t);if(tr.object==='@camera'){(tr.property==='target'?target:camera.position).set(...v)}else{const m=meshes.get(tr.object);if(tr.property==='opacity'){m.material.opacity=v;m.material.transparent=v<1;m.material.depthWrite=v>=1}else m[tr.property].set(...v)}}
+  for(const tr of ir.tracks){if(tr.object!=='@camera')continue;const v=sample(tr.keys,t);(tr.property==='target'?target:camera.position).set(...v)}
   if(camera.position.distanceTo(target)<.05)camera.position.z+=.1;cameraTarget.copy(target);camera.lookAt(target);camera.updateProjectionMatrix();
  }
  function resize(w,h){if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}

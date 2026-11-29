@@ -8,21 +8,28 @@ const vec=(v,min=-30,max=30)=>{if(!Array.isArray(v)||v.length!==3)fail('expected
 const arr=(v,max)=>{if(!Array.isArray(v)||v.length>max)fail('array limit');return v};
 const color=v=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))fail('invalid color');return v};
 const shapes=['box','sphere','cylinder','cone','torus','arrow'];
+const v2Shapes=[...shapes,'capsule','tube'];
 const props=['position','rotation','scale','opacity'];
-export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"],labels:[{object:"existing object id",text:"short Chinese object label"}]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks.';
+export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"],labels:[{object:"existing object id",text:"short Chinese object label"}]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks. For version:2 only, objects may also include parent:"existing id" and geometry parameters: sphere {radius:.02..5}, capsule {radius:.02..2,length:.02..5}, tube {points:[[x,y,z],... 2..32],radius:.01..1,segments:4..96}. Capsule and tube require geometry. Positions are local when parent is set; no cycles. Optional operators:[{object:"id",kind:"sine",property:"position|rotation",axis:0|1|2,amplitude:-5..5,frequency:0..12,phase:-6.2832..6.2832,start:seconds,end:seconds}]. Max 40 operators, at most one per object/property/axis. Sine adds an envelope-smoothed offset to the keyframed value; no eval or arbitrary expressions. Use version 1 for existing projects unless v2 features are needed.';
 export function validateScene(raw){
- const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels']);
- if(s.version!==1)fail('version');
+ const v2=raw?.version===2;
+ const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels',...(v2?['operators']:[])]);
+ if(s.version!==1&&!v2)fail('version');
  const duration=num(s.duration,1,60),title=str(s.title,100),background=color(s.background);
  const c=obj(s.camera,['position','target','fov']),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};
  if(Math.hypot(...camera.position.map((x,i)=>x-camera.target[i]))<.1)fail('camera coincides with target');
  const ids=new Set(),codes=new Set();
  const objects=arr(s.objects,100).map(o=>{
-  obj(o,['id','name','shape','position','rotation','scale','color','opacity','metalness','roughness']);
+  obj(o,['id','name','shape','position','rotation','scale','color','opacity','metalness','roughness',...(v2?['parent','geometry']:[])]);
   if(typeof o.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(o.id)||ids.has(o.id))fail('duplicate or invalid id');
-  ids.add(o.id);const code=objectCode(o.id);if(codes.has(code))fail('object ID encoding collision; rename an object');codes.add(code);if(!shapes.includes(o.shape))fail('shape');
-  return {id:o.id,name:str(o.name,100),shape:o.shape,position:vec(o.position),rotation:vec(o.rotation,-100,100),scale:vec(o.scale,.02,20),color:color(o.color),opacity:num(o.opacity,0,1),metalness:num(o.metalness,0,1),roughness:num(o.roughness,0,1)};
+  ids.add(o.id);const code=objectCode(o.id);if(codes.has(code))fail('object ID encoding collision; rename an object');codes.add(code);if(!(v2?v2Shapes:shapes).includes(o.shape))fail('shape');
+  const value={id:o.id,name:str(o.name,100),shape:o.shape,position:vec(o.position),rotation:vec(o.rotation,-100,100),scale:vec(o.scale,.02,20),color:color(o.color),opacity:num(o.opacity,0,1),metalness:num(o.metalness,0,1),roughness:num(o.roughness,0,1)};
+  if(v2&&o.parent!==undefined)value.parent=str(o.parent,40);
+  if(v2&&o.geometry!==undefined){const g=o.geometry;if(o.shape==='sphere'){obj(g,['radius']);value.geometry={radius:num(g.radius,.02,5)}}else if(o.shape==='capsule'){obj(g,['radius','length']);value.geometry={radius:num(g.radius,.02,2),length:num(g.length,.02,5)}}else if(o.shape==='tube'){obj(g,['points','radius','segments']);const points=arr(g.points,32).map(x=>vec(x));if(points.length<2||points.some((x,i)=>i>0&&Math.hypot(...x.map((n,j)=>n-points[i-1][j]))<.01))fail('tube points');const segments=num(g.segments,4,96);if(!Number.isInteger(segments))fail('tube segments');value.geometry={points,radius:num(g.radius,.01,1),segments}}else fail('geometry not supported for shape')}
+  if(['capsule','tube'].includes(o.shape)&&!value.geometry)fail('geometry required');return value;
  });if(!objects.length)fail('empty scene');
+ const byId=new Map(objects.map(o=>[o.id,o]));for(const o of objects){const seen=new Set([o.id]);let parent=o.parent;while(parent!==undefined){if(!byId.has(parent)||seen.has(parent))fail('invalid or cyclic parent');seen.add(parent);if(seen.size>16)fail('hierarchy depth limit');parent=byId.get(parent).parent}}
+ const operators=[];if(v2){const seen=new Set();for(const op of arr(s.operators??[],40)){obj(op,['object','kind','property','axis','amplitude','frequency','phase','start','end']);if(!ids.has(op.object)||op.kind!=='sine'||!['position','rotation'].includes(op.property)||![0,1,2].includes(op.axis))fail('operator target');const key=op.object+':'+op.property+':'+op.axis;if(seen.has(key))fail('duplicate operator');seen.add(key);const start=num(op.start,0,duration),end=num(op.end,0,duration);if(end<=start)fail('operator interval');operators.push({object:op.object,kind:'sine',property:op.property,axis:op.axis,amplitude:num(op.amplitude,-5,5),frequency:num(op.frequency,0,12),phase:num(op.phase,-6.2832,6.2832),start,end})}}
  const channels=new Set();
  const tracks=arr(s.tracks,150).map(t=>{
   obj(t,['object','property','keys']);const cam=t.object==='@camera';
@@ -37,7 +44,7 @@ export function validateScene(raw){
  const labels=arr(s.labels??[],8).map(l=>{obj(l,['object','text']);if(!ids.has(l.object))fail('invalid label target');return {object:l.object,text:str(l.text,80)}});
  const review=arr(s.review,10).map(x=>str(x,240));
  if(!review.length)fail('scientific review required');
- return {version:1,title,duration,background,camera,objects,tracks,captions,signals,review,labels};
+ return {version:s.version,title,duration,background,camera,objects,tracks,captions,signals,review,labels,...(v2?{operators}:{})};
 }
 export function sample(keys,time){
  if(time<=keys[0].time)return keys[0].value;
@@ -46,3 +53,11 @@ export function sample(keys,time){
  return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
 }
 export function sourceModule(ir){return 'import { makeGeneratedRuntime } from "./generated-runtime.js";\nexport const scene = '+JSON.stringify(validateScene(ir),null,2)+';\nexport const runtime = makeGeneratedRuntime();\nexport const renderFrame = (t,w,h) => runtime.render(scene,t,w,h);\n'}
+
+// Shared deterministic evaluator for renderer and inspector. All transforms are local.
+export function evaluateObjects(ir,t){
+ t=Math.max(0,Math.min(ir.duration,t));const poses=new Map(ir.objects.map(o=>[o.id,{position:[...o.position],rotation:[...o.rotation],scale:[...o.scale],opacity:o.opacity}]));
+ for(const tr of ir.tracks){if(tr.object==='@camera')continue;const v=sample(tr.keys,t);poses.get(tr.object)[tr.property]=Array.isArray(v)?[...v]:v}
+ for(const op of ir.operators??[]){if(t<op.start||t>op.end)continue;const dt=t-op.start,u=dt/(op.end-op.start),envelope=Math.sin(Math.PI*u)**2;poses.get(op.object)[op.property][op.axis]+=op.amplitude*envelope*Math.sin(2*Math.PI*op.frequency*dt+op.phase)}
+ return poses;
+}
