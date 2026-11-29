@@ -1,3 +1,4 @@
+import {presenterScene} from './presenter-scene.mjs';
 import {ganScene} from './procedural.mjs';
 import {dynamicsScene} from './dynamics.mjs';
 import {validateScene} from './scene-ir.mjs';
@@ -15,14 +16,14 @@ export function ganCinemaProject(){
  base.signals=[{name:'栅控状态（归一化）',color:'#f3c166',samples:[0,20,22,28,29,30,31,32,33,34,35,60].map((time,i)=>({time,value:[0,0,1,1,0,1,0,1,0,1,0,0][i]}))}];
  base.review.push('参考 Infineon GaN HEMT Structure、What is a GaN FET；模型仅示意 p-GaN E-mode 架构，非全部器件。');
  const gan=validateScene(base);
- const raw=dynamicsScene('two-bone');raw.title='临时几何讲解员 · 手臂 IK（非大A资产）';
+ const raw=dynamicsScene('two-bone');raw.title='IK 骨架求解拆解 · 独立调试模型';
  const add=(id,shape,position,scale,color)=>raw.objects.push({id,name:id,shape,position,scale,color,rotation:[0,0,0],opacity:1,metalness:.1,roughness:.7});
  add('proxyHead','sphere',[-2,1.75,0],[.65,.65,.65],'#d8ac86');add('proxyTorso','box',[-2,.55,0],[.65,1,.4],'#325c82');add('proxyLegA','box',[-2.23,-.25,0],[.26,.7,.26],'#39516b');add('proxyLegB','box',[-1.77,-.25,0],[.26,.7,.26],'#39516b');add('proxyChip','box',[.3,.9,0],[.65,.65,.65],'#39a9ce');
- raw.captions=[{start:0,end:10,text:'临时代理模型，不是大A原始角色；红点为实时 IK 目标。'}];
+ raw.captions=[{start:0,end:10,text:'独立求解调试模型；红点为实时 IK 目标。'}];
  raw.review.push('无原创角色资产、蒙皮或口型，本场景仅验证 IK 指向。');
  const proxy=validateScene(raw),cloth=validateScene(dynamicsScene('xpbd'));
  const clips=[],addClip=(id,start,duration,ir,offset=0,style='beauty',inspect=false)=>clips.push({id,track:1,kind:'scene',scene:'generated',name:id,start,duration,offset,style,inspect,fadeIn:0,fadeOut:0,ir});
  addClip('01 芯片开场',0,5,gan,0);addClip('02 进入芯片',5,7,gan,5);addClip('03 异质结',12,8,gan,12);addClip('04 栅下通道',20,8,gan,20);addClip('05 高频示意',28,7,gan,28);
- addClip('06 代理讲解员',35,5,proxy);addClip('07 IK 实时数值',40,4,proxy,5,'beauty',true);addClip('08 XPBD 实时数值',44,3,cloth,0,'beauty',true);addClip('09 法线',47,2,gan,47,'normal');addClip('10 深度',49,2,gan,49,'depth');addClip('11 对象 ID',51,2,gan,51,'id');addClip('12 上墨（非完整 FX）',53,4,gan,53,'ink');addClip('13 总结',57,3,gan,57);
+ addClip('06 大A原创讲解员',35,5,presenterScene());addClip('07 IK 实时数值',40,4,proxy,5,'beauty',true);addClip('08 XPBD 实时数值',44,3,cloth,0,'beauty',true);addClip('09 法线',47,2,gan,47,'normal');addClip('10 深度',49,2,gan,49,'depth');addClip('11 对象 ID',51,2,gan,51,'id');addClip('12 上墨（非完整 FX）',53,4,gan,53,'ink');addClip('13 总结',57,3,gan,57);
  return {ratio:'16:9',clips};
 }

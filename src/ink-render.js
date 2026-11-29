@@ -2,9 +2,11 @@ import * as T from 'three';
 // Actual diagnostic passes, sampled together in a screen-space NPR composite.
 // ID code is stable for the same object string; collisions are rejected per scene.
 import {objectCode} from './object-code.mjs';
-const vert='void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+const skinPrelude='#include <common>\n#include <skinning_pars_vertex>\n';
+const skinBody='#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n';
+const vert=skinPrelude+'void main(){\n'+skinBody+'gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.0);}';
 export function idMaterial(id){const n=objectCode(id);return new T.ShaderMaterial({uniforms:{code:{value:new T.Vector3((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)}},vertexShader:vert,fragmentShader:'uniform vec3 code;void main(){gl_FragColor=vec4(code,1.0);}',toneMapped:false})}
-export function linearDepthMaterial(far){return new T.ShaderMaterial({uniforms:{farPlane:{value:far}},vertexShader:'varying float z;void main(){vec4 p=modelViewMatrix*vec4(position,1.0);z=-p.z;gl_Position=projectionMatrix*p;}',fragmentShader:'varying float z;uniform float farPlane;void main(){gl_FragColor=vec4(vec3(clamp(z/farPlane,0.0,1.0)),1.0);}',toneMapped:false})}
+export function linearDepthMaterial(far){return new T.ShaderMaterial({uniforms:{farPlane:{value:far}},vertexShader:skinPrelude+'varying float z;void main(){\n'+skinBody+'vec4 p=modelViewMatrix*vec4(transformed,1.0);z=-p.z;gl_Position=projectionMatrix*p;}',fragmentShader:'varying float z;uniform float farPlane;void main(){gl_FragColor=vec4(vec3(clamp(z/farPlane,0.0,1.0)),1.0);}',toneMapped:false})}
 export function makeInkPipeline(renderer){
  const targets=Object.fromEntries(['id','normal','depth','lighting'].map(k=>[k,new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true})]));
  const scene=new T.Scene(),camera=new T.Camera();
