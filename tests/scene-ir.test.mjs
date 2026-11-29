@@ -20,3 +20,10 @@ test('IR v2 hierarchy, bounded geometry and deterministic operators',()=>{
  const pose=evaluateObjects(s,3);assert.notEqual(pose.get('elbow').rotation[2],0);evaluateObjects(s,7);assert.deepEqual(evaluateObjects(s,3),pose);
  for(const modify of [n=>n.objects.find(o=>o.id==='shoulder').parent='elbow',n=>n.objects[0].parent='missing',n=>n.operators[0].frequency=999,n=>n.objects.find(o=>o.id==='guide').geometry.segments=10000,n=>n.operators[0].script='eval(1)']){const n=structuredClone(s);modify(n);assert.throws(()=>validateScene(n),/Scene IR/)}
 });
+
+import {twoBone,fabrik,dynamicsScene,physicsAt} from '../src/dynamics.mjs';
+import {evaluateFrame} from '../src/scene-ir.mjs';
+test('two bone analytic reachability, pole and length',()=>{const s=twoBone([0,0,0],[1,1,0],[0,0,1],[1,1]);assert.ok(s.error<1e-9);assert.ok(s.points[1][2]>0);assert.ok(Math.abs(Math.hypot(...s.points[1])-1)<1e-9);assert.equal(twoBone([0,0,0],[4,0,0],[0,1,0],[1,1]).error,2)});
+test('FABRIK converges and maintains segment lengths',()=>{const s=fabrik([[0,0,0],[1,0,0],[1,1,0]],[1.1,.7,.2],[1,1]);assert.ok(s.error<.0001);for(let i=0;i<2;i++)assert.ok(Math.abs(Math.hypot(...s.points[i+1].map((v,j)=>v-s.points[i][j]))-1)<1e-8)});
+test('XPBD deterministic scrub, pinned particles and finite energy',()=>{const ir=validateScene(dynamicsScene('xpbd'));const s=physicsAt(ir,3);physicsAt(ir,9);assert.deepEqual(physicsAt(ir,3),s);assert.deepEqual(s.positions[0],ir.objects[0].position);assert.ok(Number.isFinite(s.diagnostics.kineticEnergy));assert.ok(s.diagnostics.maxConstraintError<1);assert.deepEqual(evaluateFrame(ir,3),evaluateFrame(validateScene(structuredClone(ir)),3));});
+test('dynamics schema round trip and rejects unsafe/invalid inputs',()=>{const ir=validateScene(dynamicsScene('two-bone'));assert.deepEqual(validateScene(ir),ir);assert.ok(evaluateFrame(ir,3).dynamics.ik.error<1e-8);for(const edit of [s=>s.ik.script='eval(1)',s=>s.ik.target='missing',s=>s.ik.lengths[0]=0]){const s=structuredClone(ir);edit(s);assert.throws(()=>validateScene(s),/Scene IR/)}const p=dynamicsScene('xpbd');p.physics.iterations=999;assert.throws(()=>validateScene(p),/Scene IR/)});

@@ -1,4 +1,5 @@
 // Closed, declarative scene language. Model output is data, never executable JS.
+import {validateDynamics,applyDynamics} from './dynamics.mjs';
 import {objectCode} from './object-code.mjs';
 const fail=(m)=>{throw Error('Scene IR: '+m)};
 const obj=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v))fail('expected object');for(const k of Object.keys(v))if(!keys.includes(k))fail('unknown field '+k);return v};
@@ -10,10 +11,10 @@ const color=v=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))fail('invalid
 const shapes=['box','sphere','cylinder','cone','torus','arrow'];
 const v2Shapes=[...shapes,'capsule','tube'];
 const props=['position','rotation','scale','opacity'];
-export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"],labels:[{object:"existing object id",text:"short Chinese object label"}]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks. For version:2 only, objects may also include parent:"existing id" and geometry parameters: sphere {radius:.02..5}, capsule {radius:.02..2,length:.02..5}, tube {points:[[x,y,z],... 2..32],radius:.01..1,segments:4..96}. Capsule and tube require geometry. Positions are local when parent is set; no cycles. Optional operators:[{object:"id",kind:"sine",property:"position|rotation",axis:0|1|2,amplitude:-5..5,frequency:0..12,phase:-6.2832..6.2832,start:seconds,end:seconds}]. Max 40 operators, at most one per object/property/axis. Sine adds an envelope-smoothed offset to the keyframed value; no eval or arbitrary expressions. Use version 1 for existing projects unless v2 features are needed.';
+export const IR_SPEC='Return only one JSON object: {version:1,title:string,duration:1..60,background:"#081326",camera:{position:[x,y,z],target:[x,y,z],fov:20..80},objects:[{id:"unique_ascii",name:"Chinese label",shape:"box|sphere|cylinder|cone|torus|arrow",position:[x,y,z],rotation:[radians,radians,radians],scale:[positive x,y,z],color:"#rrggbb",opacity:0..1,metalness:0..1,roughness:0..1}],tracks:[{object:"id or @camera",property:"position|rotation|scale|opacity (camera position/target only)",keys:[{time:seconds,value:number or vector}]}],captions:[{start:seconds,end:seconds,text:"Chinese caption"}],signals:[{name:"label + units",color:"#rrggbb",samples:[{time:seconds,value:number}]}],review:["Chinese scientific assumptions or uncertainties"],labels:[{object:"existing object id",text:"short Chinese object label"}]}. Max 100 objects, 150 tracks, 50 keys per track, 20 captions, 3 signals with 120 samples each. Strictly increasing key/sample times. Use independently named objects, meaningful geometry, camera framing, keyframes for actual movement, truthful captions and units. No HTML, JS, URLs, external assets, or unknown fields. Only qualitative/idealized models, flag uncertain claims. On revision return full document preserving unchanged IDs and tracks. For version:2 only, objects may also include parent:"existing id" and geometry parameters: sphere {radius:.02..5}, capsule {radius:.02..2,length:.02..5}, tube {points:[[x,y,z],... 2..32],radius:.01..1,segments:4..96}. Capsule and tube require geometry. Positions are local when parent is set; no cycles. Optional operators:[{object:"id",kind:"sine",property:"position|rotation",axis:0|1|2,amplitude:-5..5,frequency:0..12,phase:-6.2832..6.2832,start:seconds,end:seconds}]. Max 40 operators, at most one per object/property/axis. Sine adds an envelope-smoothed offset to the keyframed value; no eval or arbitrary expressions. Use version 1 for existing projects unless v2 features are needed. V2 optionally supports ik:{solver:two-bone|fabrik,joints:[root object IDs],target:root object ID,pole:[x,y,z],lengths:[positive segment lengths],links:[root box IDs]} and physics:{solver:pbd|xpbd,particles:[root IDs],fixed:[particle IDs],constraints:[{a:particle ID,b:particle ID,rest:positive length,kind:distance|bend}],gravity:[x,y,z],damping:0..0.2,compliance:0..0.1,bendCompliance:0..0.1,iterations:1..12,floor:-30..30}. No executable code. Physics fixed positions use initial object positions.';
 export function validateScene(raw){
  const v2=raw?.version===2;
- const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels',...(v2?['operators']:[])]);
+ const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels',...(v2?['operators','ik','physics']:[])]);
  if(s.version!==1&&!v2)fail('version');
  const duration=num(s.duration,1,60),title=str(s.title,100),background=color(s.background);
  const c=obj(s.camera,['position','target','fov']),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};
@@ -44,7 +45,7 @@ export function validateScene(raw){
  const labels=arr(s.labels??[],8).map(l=>{obj(l,['object','text']);if(!ids.has(l.object))fail('invalid label target');return {object:l.object,text:str(l.text,80)}});
  const review=arr(s.review,10).map(x=>str(x,240));
  if(!review.length)fail('scientific review required');
- return {version:s.version,title,duration,background,camera,objects,tracks,captions,signals,review,labels,...(v2?{operators}:{})};
+ return {version:s.version,title,duration,background,camera,objects,tracks,captions,signals,review,labels,...(v2?{operators,...validateDynamics(s,objects)}:{})};
 }
 export function sample(keys,time){
  if(time<=keys[0].time)return keys[0].value;
@@ -55,9 +56,10 @@ export function sample(keys,time){
 export function sourceModule(ir){return 'import { makeGeneratedRuntime } from "./generated-runtime.js";\nexport const scene = '+JSON.stringify(validateScene(ir),null,2)+';\nexport const runtime = makeGeneratedRuntime();\nexport const renderFrame = (t,w,h) => runtime.render(scene,t,w,h);\n'}
 
 // Shared deterministic evaluator for renderer and inspector. All transforms are local.
-export function evaluateObjects(ir,t){
+export function evaluateFrame(ir,t){
  t=Math.max(0,Math.min(ir.duration,t));const poses=new Map(ir.objects.map(o=>[o.id,{position:[...o.position],rotation:[...o.rotation],scale:[...o.scale],opacity:o.opacity}]));
  for(const tr of ir.tracks){if(tr.object==='@camera')continue;const v=sample(tr.keys,t);poses.get(tr.object)[tr.property]=Array.isArray(v)?[...v]:v}
  for(const op of ir.operators??[]){if(t<op.start||t>op.end)continue;const dt=t-op.start,u=dt/(op.end-op.start),envelope=Math.sin(Math.PI*u)**2;poses.get(op.object)[op.property][op.axis]+=op.amplitude*envelope*Math.sin(2*Math.PI*op.frequency*dt+op.phase)}
- return poses;
+ const dynamics=applyDynamics(ir,t,poses);return {poses,dynamics};
 }
+export function evaluateObjects(ir,t){return evaluateFrame(ir,t).poses;}
