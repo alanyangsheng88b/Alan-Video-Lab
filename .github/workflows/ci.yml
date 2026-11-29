@@ -21,6 +21,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Install FFmpeg for renderer
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Local deterministic renderer smoke
         run: |
           ffmpeg -version
