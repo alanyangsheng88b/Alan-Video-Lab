@@ -24,7 +24,7 @@ export function makeGeneratedRuntime(){
  }
  function seek(t){if(!ir)throw Error('Scene not initialized');t=Math.max(0,Math.min(ir.duration,t));const target=new T.Vector3(...ir.camera.target);
   for(const [id,pose] of evaluateObjects(ir,t)){const m=meshes.get(id);m.position.set(...pose.position);m.rotation.set(...pose.rotation);m.scale.set(...pose.scale);m.material.opacity=pose.opacity;m.material.transparent=pose.opacity<1;m.material.depthWrite=pose.opacity>=1}
-  if(ir.presenter){if(!presenter)throw Error('大A模型尚未准备');if(!presenter.root.parent)root.add(presenter.root);presenter.pose(ir.presenter,t,meshes.get(ir.presenter.target).getWorldPosition(new T.Vector3()).toArray());}else if(presenter?.root.parent)presenter.root.removeFromParent();
+  if(ir.presenter){if(!presenter)throw Error('大A模型尚未准备');if(!presenter.root.parent)root.add(presenter.root);root.updateMatrixWorld(true);const targets=Object.fromEntries(Object.entries(ir.presenter.targets??{}).map(([key,id])=>[key,meshes.get(id).getWorldPosition(new T.Vector3()).toArray()]));presenter.pose(ir.presenter,t,meshes.get(ir.presenter.target).getWorldPosition(new T.Vector3()).toArray(),targets);}else if(presenter?.root.parent)presenter.root.removeFromParent();
   camera.position.set(...ir.camera.position);camera.fov=ir.camera.fov;
   for(const tr of ir.tracks){if(tr.object!=='@camera')continue;const v=sample(tr.keys,t);(tr.property==='target'?target:camera.position).set(...v)}
   if(camera.position.distanceTo(target)<.05)camera.position.z+=.1;cameraTarget.copy(target);camera.lookAt(target);camera.updateProjectionMatrix();

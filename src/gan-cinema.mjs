@@ -23,7 +23,7 @@ export function ganCinemaProject(){
  raw.review.push('无原创角色资产、蒙皮或口型，本场景仅验证 IK 指向。');
  const proxy=validateScene(raw),cloth=validateScene(dynamicsScene('xpbd'));
  const clips=[],addClip=(id,start,duration,ir,offset=0,style='beauty',inspect=false)=>clips.push({id,track:1,kind:'scene',scene:'generated',name:id,start,duration,offset,style,inspect,fadeIn:0,fadeOut:0,ir});
- addClip('01 芯片开场',0,5,gan,0);addClip('02 进入芯片',5,7,gan,5);addClip('03 异质结',12,8,gan,12);addClip('04 栅下通道',20,8,gan,20);addClip('05 高频示意',28,7,gan,28);
- addClip('06 大A原创讲解员',35,5,presenterScene());addClip('07 IK 实时数值',40,4,proxy,5,'beauty',true);addClip('08 XPBD 实时数值',44,3,cloth,0,'beauty',true);addClip('09 法线',47,2,gan,47,'normal');addClip('10 深度',49,2,gan,49,'depth');addClip('11 对象 ID',51,2,gan,51,'id');addClip('12 上墨（非完整 FX）',53,4,gan,53,'ink');addClip('13 总结',57,3,gan,57);
+ addClip('01 芯片开场',0,5,gan,0);addClip('02 大A步态实验',5,7,presenterScene('walk'),0);addClip('03 异质结',12,8,gan,12);addClip('04 栅下通道',20,8,gan,20);addClip('05 高频示意',28,7,gan,28);
+ addClip('06 大A挥手',35,5,presenterScene('wave'));addClip('07 真实角色 IK 实时数值',40,4,presenterScene(),0,'beauty',true);addClip('08 XPBD 实时数值',44,3,cloth,0,'beauty',true);addClip('09 角色法线',47,2,presenterScene(),0,'normal');addClip('10 角色深度',49,2,presenterScene(),0,'depth');addClip('11 角色对象 ID',51,2,presenterScene(),0,'id');addClip('12 上墨（非完整 FX）',53,4,gan,53,'ink');addClip('13 总结',57,3,gan,57);
  return {ratio:'16:9',clips};
 }
