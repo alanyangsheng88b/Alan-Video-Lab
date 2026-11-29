@@ -1,0 +1,37 @@
+import * as T from 'three';
+import {validateScene,sample} from './scene-ir.mjs';
+const geometry={
+ box:()=>new T.BoxGeometry(1,1,1),sphere:()=>new T.SphereGeometry(.5,24,16),
+ cylinder:()=>new T.CylinderGeometry(.5,.5,1,24),cone:()=>new T.ConeGeometry(.5,1,24),
+ torus:()=>new T.TorusGeometry(.4,.1,12,32),arrow:()=>new T.ConeGeometry(.22,1,16)
+};
+export function makeGeneratedRuntime(){
+ const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);
+ const scene=new T.Scene(), camera=new T.PerspectiveCamera(40,16/9,.05,150), root=new T.Group();
+ scene.add(root,new T.HemisphereLight(0xe4f5ff,0x304052,2.1));
+ const light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
+ const rim=new T.DirectionalLight(0x77bcff,1.2);rim.position.set(-5,2,-6);scene.add(rim);
+ let input=null,ir=null;const meshes=new Map();
+ function clear(){for(const m of meshes.values()){m.geometry.dispose();m.material.dispose()}meshes.clear();root.clear()}
+ function init(raw){const next=validateScene(raw);clear();ir=next;input=raw;scene.background=new T.Color(ir.background);
+  for(const o of ir.objects){const m=new T.Mesh(geometry[o.shape](),new T.MeshStandardMaterial({color:o.color,opacity:o.opacity,transparent:o.opacity<1,depthWrite:o.opacity>=1,metalness:o.metalness,roughness:o.roughness}));m.name=o.name;meshes.set(o.id,m);root.add(m)}
+ }
+ function seek(t){if(!ir)throw Error('Scene not initialized');t=Math.max(0,Math.min(ir.duration,t));const target=new T.Vector3(...ir.camera.target);
+  for(const o of ir.objects){const m=meshes.get(o.id);m.position.set(...o.position);m.rotation.set(...o.rotation);m.scale.set(...o.scale);m.material.opacity=o.opacity;m.material.transparent=o.opacity<1;m.material.depthWrite=o.opacity>=1}
+  camera.position.set(...ir.camera.position);camera.fov=ir.camera.fov;
+  for(const tr of ir.tracks){const v=sample(tr.keys,t);if(tr.object==='@camera'){(tr.property==='target'?target:camera.position).set(...v)}else{const m=meshes.get(tr.object);if(tr.property==='opacity'){m.material.opacity=v;m.material.transparent=v<1;m.material.depthWrite=v>=1}else m[tr.property].set(...v)}}
+  if(camera.position.distanceTo(target)<.05)camera.position.z+=.1;camera.lookAt(target);camera.updateProjectionMatrix();
+ }
+ function resize(w,h){if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
+ function renderFrame(t){seek(t);renderer.render(scene,camera);return renderer.domElement}
+ return {init,seek,resize,renderFrame,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h){if(input!==raw)init(raw);resize(w,h);return renderFrame(t)},dispose(){clear();renderer.dispose();ir=null;input=null}};
+}
+export function generatedOverlay(g,ir,t,w,h){
+ t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
+ g.save();g.fillStyle='#071426d9';g.fillRect(w*.02,h*.02,w*.96,h*.12);g.fillStyle='#e8f5ff';g.font='bold '+Math.round(w*.028)+'px sans-serif';g.fillText(ir.title,w*.04,h*.075,w*.92);
+ g.font=f+'px sans-serif';g.fillStyle='#a6d4f1';g.fillText('AI 科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
+ const caption=ir.captions.filter(c=>c.start<=t&&t<c.end).map(c=>c.text).join(' / ');
+ if(caption){g.fillStyle='#071426dc';g.fillRect(w*.02,h*.87,w*.96,h*.09);g.fillStyle='#fff';g.fillText(caption,w*.04,h*.925,w*.92)}
+ ir.signals.forEach((s,i)=>{const width=w*.28,height=h*.13,x=w*.035+i*w*.31,y=h*.72;const vals=s.samples.map(k=>k.value),min=Math.min(...vals),span=Math.max(1e-12,Math.max(...vals)-min);g.fillStyle='#071426d9';g.fillRect(x-6,y-f-7,width+12,height+f+12);g.fillStyle=s.color;g.fillText(s.name+' '+sample(s.samples,t).toPrecision(3),x,y-5,width);g.strokeStyle=s.color;g.lineWidth=2;g.beginPath();s.samples.forEach((k,j)=>{const px=x+k.time/ir.duration*width,py=y+height*(1-(k.value-min)/span);j?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();g.fillStyle='#fff';g.fillRect(x+t/ir.duration*width,y,1,height)});
+ g.restore();
+}

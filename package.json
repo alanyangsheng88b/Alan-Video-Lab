@@ -1,6 +1,6 @@
 {
   "name": "alan-video-lab",
-  "version": "1.0.0-alpha.2",
+  "version": "1.1.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/core.test.ts",
+    "test": "tsx --test tests/core.test.ts tests/scene-ir.test.mjs",
     "e2e": "playwright test",
     "ai:local": "node server/ai.mjs"
   },

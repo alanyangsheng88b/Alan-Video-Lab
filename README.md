@@ -1,6 +1,6 @@
 # 大A科普视频工作室 · ALAN Video Lab
 
-V1.0 alpha：真实可编辑的科学动画工作台。Apache-2.0。尚非完整 V1.0 验收版本。
+V1.1 alpha.1（开发预览）：真实可编辑的科学动画工作台。Apache-2.0。尚非完整 V1.0 验收版本。
 
 ## 本地启动
 Node 22；运行 npm install、npm run dev。npm run typecheck / test / build；npx playwright install chromium；npm run e2e。
@@ -29,3 +29,10 @@ HyperFrames CLI 需要 Node、Chromium、FFmpeg；后续适配统一工程数据
 - RC 充放电可调 R/C，MOSFET 阈值/VDS 与理想平方律电流示意，电感电流与储能计算，Buck PWM 独立占空比和理想 CCM 输出。非器件级仿真；Buck 仍不求解纹波、电感电流，磁场为示意。
 - 字幕独立轨、拖动边缘裁剪、帧级吸附、视觉淡入淡出、三种场景风格、镜头缩放、空闲预览减少 GPU 渲染；导出 720P/1080P 可选。
 - CI 新增 MP4 容器测试；如果无 H.264 编码器则明确跳过，不能计为导出成功。需在真实浏览器播放验证。音频及视频原声限制仍存在。
+
+## V1.1 Alpha 1 — 自由科学场景（开发中）
+本机 Provider 生成自由 Scene IR，而不局限于四模板；浏览器使用固定 Three.js 编译运行时，支持独立对象、几何体、材质、相机、关键帧、科学字幕和采样波形。AI 不执行任意 JS、网络或文件访问。对象属性和完整 IR 可编辑，生成模块可复制；不是任意 JavaScript 编辑器。科学审查仅为模型自报假设，须人工核查；曲线插值不是物理仿真。
+
+本机启动：Node 22，npm install，npm run dev。另开终端配置 AI_PROVIDER（openai / compatible / claude / gemini / ollama）、AI_MODEL、AI_API_KEY（Ollama 除外）及可选 AI_ENDPOINT，再运行 npm run ai:local。模型名以账户实际可用模型为准。优先使用本地 Vite 页面；Pages 预览需要 ALLOWED_ORIGINS 精确指定 origin，浏览器可能限制本地访问。配置状态检查不等于模型调用成功。真实模型测试需用户本机密钥；Mock Playwright 测试不计为真实模型验证。
+
+尚未完成：官方 HyperFrames 运行时、GSAP、完整对象层级/操控器、真实 AI 多阶段分镜与自动修复、完整专业时间轴、Mac 逐帧服务和移动实机验收。旧版说明中的四模板限制仅适用于 V1.0。保留原始模板和 MP4 路径。
