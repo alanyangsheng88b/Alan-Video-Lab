@@ -8,8 +8,8 @@ if(endpoint.protocol!=='https:'&&!(endpoint.protocol==='http:'&&['localhost','12
 if(!key&&provider!=='ollama')throw Error('Set AI_API_KEY on the trusted local server');
 const allowed=new Set(['http://localhost:5173','http://127.0.0.1:5173','http://localhost:4173','http://127.0.0.1:4173','https://alan-video-lab.pages.dev',...(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
 async function bounded(stream,max){let bytes=0;const chunks=[];for await(const c of stream){const b=Buffer.from(c);bytes+=b.length;if(bytes>max)throw Error('response or request too large');chunks.push(b)}return Buffer.concat(chunks).toString('utf8')}
-async function generate(prompt,current,signal){
- const user=JSON.stringify({prompt,current});
+async function generate(prompt,current,signal,repair=''){
+ const user=JSON.stringify({prompt,current,validationFeedback:repair||undefined});
  let body,headers={'Content-Type':'application/json'};
  if(provider==='claude'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';body={model,max_tokens:12000,system:IR_SPEC,messages:[{role:'user',content:user}]}}
  else if(provider==='gemini'){headers['x-goog-api-key']=key;body={system_instruction:{parts:[{text:IR_SPEC}]},contents:[{parts:[{text:user}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:16000}}}
@@ -36,7 +36,7 @@ const server=http.createServer(async(req,res)=>{
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
  res.on('close',()=>{if(!res.writableEnded)controller.abort()});
  try{const p=JSON.parse(await bounded(req,350000));if(typeof p.prompt!=='string'||!p.prompt.trim()||p.prompt.length>4000)throw Error('Invalid prompt');
- const current=p.current==null?null:validateScene(p.current);const scene=await generate(p.prompt,current,controller.signal);send(res,200,scene);
+ const current=p.current==null?null:validateScene(p.current);let scene;try{scene=await generate(p.prompt,current,controller.signal)}catch(e){if(!(e instanceof SyntaxError)&&!e.message.startsWith('Scene IR:'))throw e;scene=await generate(p.prompt,current,controller.signal,'Previous response was invalid. Return complete corrected JSON. '+String(e.message).slice(0,200))}send(res,200,scene);
  }catch(e){if(!res.destroyed)send(res,502,{error:e.message.startsWith('Scene IR:')?e.message:'Provider request or scene validation failed'});
  }finally{clearTimeout(timer);busy=false}
 });

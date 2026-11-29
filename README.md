@@ -36,3 +36,6 @@ HyperFrames CLI 需要 Node、Chromium、FFmpeg；后续适配统一工程数据
 本机启动：Node 22，npm install，npm run dev。另开终端配置 AI_PROVIDER（openai / compatible / claude / gemini / ollama）、AI_MODEL、AI_API_KEY（Ollama 除外）及可选 AI_ENDPOINT，再运行 npm run ai:local。模型名以账户实际可用模型为准。优先使用本地 Vite 页面；Pages 预览需要 ALLOWED_ORIGINS 精确指定 origin，浏览器可能限制本地访问。配置状态检查不等于模型调用成功。真实模型测试需用户本机密钥；Mock Playwright 测试不计为真实模型验证。
 
 尚未完成：官方 HyperFrames 运行时、GSAP、完整对象层级/操控器、真实 AI 多阶段分镜与自动修复、完整专业时间轴、Mac 逐帧服务和移动实机验收。旧版说明中的四模板限制仅适用于 V1.0。保留原始模板和 MP4 路径。
+
+## V1.1 Alpha 2
+对象位置/旋转/缩放/透明度、相机位置/目标可通过关键帧面板写入和删除。Provider 对无效 JSON/IR 最多重试一次，不重试 HTTP、权限或网络错误。MP4 浏览器回归增加视频实际解码和播放验证。未配置真实模型时仍需本机密钥与真实场景验收。自动修复仅限结构错误，不保证科学正确性。
