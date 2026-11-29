@@ -82,3 +82,6 @@ Existing local renderer can consume exported project JSON; Mac/FFmpeg 30s GaN pl
   4. 从 workspace/scenes 导入验证后的 JSON；也可使用原有 `node server/chat-bridge.mjs watch workspace` 转为工程 JSON。
   CLI 在临时工作目录、只读 sandbox、无升级审批、无 API key 环境变量情况下运行；不运行 AI 输出的任意代码、不启动网页自动请求、不保证套餐剩余额度或免除已授权 credits。官方文档：https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan
 - 30 秒 GaN 本机渲染：`node server/gan-project.mjs gan30.project.json`，`npm run build`，`npx playwright install chromium`，安装 FFmpeg 后 `npm run render:local -- gan30.project.json gan30.mp4 720 mp4`。仅场景及文字、无配音。请以实际测试日志为准。
+
+## V1.3 Alpha 3 · 角色操作录制（首个增量）
+参考 Alan 3D Lab commit 65816d311332959a1db2e7fbccf88ce5e957c08c 的 src/alan-motion.js：程序化步态相位、移动动作、挥手、跳跃、原始关节映射。该基线无内置动画片段，AnimationMixer 仅预留；没有复制私有源码或资产。Video Lab 使用现有授权 Alan_textured.glb 与原四肢 IK，新增固定步长 10 Hz 控制采样（最多60秒）、WASD / 触控方向、奔跑、挥手、跳跃、时间轴片段持久化、确定性采样及安全 IR 校验。点击开始录制在工程末尾插入片段；停止后可保存 JSON、播放及使用原有片段剪辑。限制：固定镜头、限定平台范围，非全骨骼动捕、非真实动作片段混合，脚底接触是近似规划，未完成直接三维拖拽、完整场景碰撞、面部 V3.1 Lite、官方 HyperFrames、电影新版内容、移动实机验收。

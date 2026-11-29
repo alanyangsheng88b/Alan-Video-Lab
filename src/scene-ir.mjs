@@ -1,6 +1,7 @@
 // Closed, declarative scene language. Model output is data, never executable JS.
 import {validateDynamics,applyDynamics} from './dynamics.mjs';
 import {objectCode} from './object-code.mjs';
+import {validateTake} from './motion-controller.mjs';
 const fail=(m)=>{throw Error('Scene IR: '+m)};
 const obj=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v))fail('expected object');for(const k of Object.keys(v))if(!keys.includes(k))fail('unknown field '+k);return v};
 const str=(v,max=160)=>{if(typeof v!=='string'||!v.trim()||v.length>max)fail('invalid text');return v};
@@ -43,7 +44,7 @@ export function validateScene(raw){
  const captions=arr(s.captions,20).map(c=>{obj(c,['start','end','text']);const start=num(c.start,0,duration),end=num(c.end,0,duration);if(end<=start)fail('caption interval');return {start,end,text:str(c.text,180)}});
  const signals=arr(s.signals,3).map(s=>{obj(s,['name','color','samples']);let last=-1;const samples=arr(s.samples,120).map(k=>{obj(k,['time','value']);const time=num(k.time,0,duration);if(time<=last)fail('sample order');last=time;return {time,value:num(k.value,-1e12,1e12)}});if(samples.length<2)fail('signal samples');return {name:str(s.name,80),color:color(s.color),samples}});
  const labels=arr(s.labels??[],8).map(l=>{obj(l,['object','text']);if(!ids.has(l.object))fail('invalid label target');return {object:l.object,text:str(l.text,80)}});
- let presenter;if(v2&&s.presenter!==undefined){const p=obj(s.presenter,['asset','position','height','yaw','target','targets','motion']);if(p.asset!=='alan-original'||!byId.has(p.target)||byId.get(p.target).parent)fail('invalid presenter asset or target');presenter={asset:p.asset,position:vec(p.position),height:num(p.height,.2,8),yaw:num(p.yaw,-6.2832,6.2832),target:p.target};if(p.motion!==undefined){if(!['point','walk','wave'].includes(p.motion))fail('invalid presenter motion');presenter.motion=p.motion}if(p.targets!==undefined){const ts=obj(p.targets,['LeftHand','RightHand','LeftFoot','RightFoot']);presenter.targets={};for(const [key,id] of Object.entries(ts)){if(!byId.has(id)||byId.get(id).parent)fail('invalid limb target');presenter.targets[key]=id}}}
+ let presenter;if(v2&&s.presenter!==undefined){const p=obj(s.presenter,['asset','position','height','yaw','target','targets','motion','take']);if(p.asset!=='alan-original'||!byId.has(p.target)||byId.get(p.target).parent)fail('invalid presenter asset or target');presenter={asset:p.asset,position:vec(p.position),height:num(p.height,.2,8),yaw:num(p.yaw,-6.2832,6.2832),target:p.target};if(p.motion!==undefined){if(!['point','walk','wave'].includes(p.motion))fail('invalid presenter motion');presenter.motion=p.motion}if(p.take!==undefined)presenter.take=validateTake(p.take,duration);if(p.targets!==undefined){const ts=obj(p.targets,['LeftHand','RightHand','LeftFoot','RightFoot']);presenter.targets={};for(const [key,id] of Object.entries(ts)){if(!byId.has(id)||byId.get(id).parent)fail('invalid limb target');presenter.targets[key]=id}}}
  const review=arr(s.review,10).map(x=>str(x,240));
  if(!review.length)fail('scientific review required');
  return {version:s.version,title,duration,background,camera,objects,tracks,captions,signals,review,labels,...(v2?{operators,...validateDynamics(s,objects),...(presenter?{presenter}:{})}:{})};

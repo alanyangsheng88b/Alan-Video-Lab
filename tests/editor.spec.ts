@@ -61,3 +61,15 @@ test('V1.3 IK and XPBD share editable timeline and Inspector',async({page})=>{aw
 test('authorized presenter loads real skinned model and reports IK target error',async({page})=>{await page.goto('/');const asset=page.waitForResponse(r=>r.url().endsWith('/models/Alan_textured.glb')&&r.ok());await page.locator('#alanPresenter').click();await asset;await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await page.locator('#animationInspector summary').click();await expect(page.locator('#frameData')).toContainText('presenter');await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');await expect.poll(async()=>{const d=JSON.parse(await page.locator('#frameData').innerText());return d.presenter?.points?.length}).toBe(3);await page.locator('#renderPass').selectOption('id');await expect(page.locator('#status')).toHaveText('实时预览');});
 
 test('real four-limb diagnostics report finite errors during procedural walk',async({page})=>{await page.goto('/');await page.locator('#alanWalk').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await page.locator('#animationInspector summary').click();await page.locator('#seek').fill('1');await page.locator('#seek').dispatchEvent('input');await expect.poll(async()=>{try{const d=JSON.parse(await page.locator('#frameData').innerText()).presenter;return d?.motion==='walk'&&Object.values(d.limbs).length===4&&Object.values(d.limbs).every((l:any)=>Number.isFinite(l.error)&&l.points.length===3)}catch{return false}}).toBe(true);});
+
+test('Alan recording controls produce replayable timeline take',async({page})=>{
+ await page.goto('/');
+ await page.locator('#motionRecord').click();
+ await page.keyboard.down('w');
+ await expect(page.locator('#motionStatus')).toContainText('录制');
+ await page.waitForTimeout(450);
+ await page.keyboard.up('w');
+ await page.locator('#motionStop').click();
+ await expect(page.locator('#motionStatus')).toContainText('已保存');
+ await expect(page.locator('#lanes')).toContainText('大A角色录制');
+});

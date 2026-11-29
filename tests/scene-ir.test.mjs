@@ -37,3 +37,15 @@ test('presenter uses only authorized asset and editable target; included in cine
 test('presenter motion and limb targets are validated and survive serialization',()=>{const ir=presenterScene('walk');assert.equal(ir.presenter.motion,'walk');assert.deepEqual(validateScene(ir),ir);const point=presenterScene();assert.equal(point.presenter.targets.RightHand,'rightTarget');for(const edit of [s=>s.presenter.motion='arbitrary',s=>s.presenter.targets.LeftFoot='missing',s=>s.presenter.targets.Head='pointTarget']){const bad=structuredClone(point);edit(bad);assert.throws(()=>validateScene(bad),/Scene IR/)}});
 
 test('cinema retains independent IK diagnostics and skinned role in each geometry pass',()=>{const p=ganCinemaProject();assert.ok(p.clips.some(c=>c.ir.presenter&&c.inspect));assert.ok(p.clips.some(c=>c.ir.ik&&c.inspect));for(const mode of ['normal','depth','id'])assert.ok(p.clips.some(c=>c.style===mode&&c.ir.presenter));});
+
+import {initialMotion,advanceMotion,validateTake,sampleTake} from '../src/motion-controller.mjs';
+test('recorded Alan take has bounded movement, deterministic seeking and strict validation',()=>{
+ const frames=[initialMotion()];for(let i=0;i<25;i++)frames.push(advanceMotion(frames.at(-1),{up:true,run:true}));
+ frames.push(advanceMotion(frames.at(-1),{action:'wave'}));
+ assert.equal(frames.at(-1).mode,'wave');assert.ok(frames.every(f=>f.position[2]>=-1.05));
+ const clean=validateTake(frames,10);assert.deepEqual(clean,frames);
+ const pose=sampleTake(clean,.15);sampleTake(clean,2.6);assert.deepEqual(sampleTake(clean,.15),pose);
+ assert.throws(()=>validateTake([{...frames[0],script:'eval(1)'}],10),/Scene IR/);
+ assert.throws(()=>validateTake([frames[0],frames[0]],10),/Scene IR/);
+ assert.throws(()=>validateTake([{...frames[0],yaw:Infinity}],10),/Scene IR/);
+});

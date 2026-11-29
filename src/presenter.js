@@ -2,6 +2,7 @@ import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {twoBone} from './dynamics.mjs';
+import {sampleTake} from './motion-controller.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise;
 export function loadAlan(){if(!assetPromise)assetPromise=new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/Alan_textured.glb').catch(e=>{assetPromise=undefined;throw Error('大A模型加载失败：'+e.message)});return assetPromise}
@@ -15,9 +16,10 @@ export function createPresenter(gltf){
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const sol=twoBone(a.toArray(),target.toArray(),pole.toArray(),[a.distanceTo(b),b.distanceTo(c)]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
  function pose(config,t,target,targets={}){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
- const h=config.height,yaw=config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
- const walk=config.motion==='walk',wave=config.motion==='wave',elapsed=walk?Math.max(0,Math.min(2,t)):0,speed=.20*h;
- root.position.set(...config.position).addScaledVector(forward,speed*elapsed);root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
+ const take=config.take?sampleTake(config.take,t):null;
+ const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
+ const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,Math.min(2,t)):0,speed=take?.mode==='run'?.65:h*.20;
+ root.position.set(...(take?.position??config.position));if(!take)root.position.addScaledVector(forward,speed*elapsed);if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
  const anchors={},footQ={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion())}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
  const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);hips.position.copy(hips.parent.worldToLocal(hip));
@@ -27,7 +29,7 @@ export function createPresenter(gltf){
  for(const side of ['Left','Right']){
   const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<.55;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);foot.addScaledVector(forward,speed*(stance?-phase:-phase+smooth));foot.y+=stance?0:.055*h*Math.sin(Math.PI*u);}
+  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:.055*h*Math.sin(Math.PI*u);}
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
   limbs[side+'Foot']=limb(side,footTarget,knee,true);
@@ -37,11 +39,11 @@ export function createPresenter(gltf){
   const shoulder=world(bones.get(side+'Arm'));
   const swing=walk?.075*Math.sin(2*Math.PI*elapsed+(side==='Left'?Math.PI:0)):0;
   const relaxed=shoulder.clone().add(localOffset(sign*.035,-.20,.03+swing));
-  const goal=targets[side+'Hand']?V(targets[side+'Hand']):wave&&side==='Left'?shoulder.clone().add(localOffset(.13+.035*Math.sin(t*8),.12,.08)):walk?relaxed:side==='Left'?point:relaxed;
+  const goal=targets[side+'Hand']?V(targets[side+'Hand']):wave&&side==='Left'?shoulder.clone().add(localOffset(.13+.035*Math.sin((take?.actionTime??t)*8),.12,.08)):(walk||take)?relaxed:side==='Left'?point:relaxed;
   const pole=shoulder.clone().add(localOffset(sign*.22,-.18,-.22));
   limbs[side+'Hand']=limb(side,goal,pole);
  }
- diagnostics={...limbs.LeftHand,limbs,contacts,motion:config.motion??'point',pelvis:world(hips).toArray()};return diagnostics;
+ diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray()};return diagnostics;
  }
  return {root,skins,pose,get diagnostics(){return diagnostics}};
 }
