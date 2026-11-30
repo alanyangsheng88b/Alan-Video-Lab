@@ -113,3 +113,25 @@ test('Alpha 5 selected presenter IK target exposes authored timeline markers',as
  await page.locator('.timeline-key').nth(1).click();await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeCloseTo(1.5,1);
  await page.locator('#viewMove').click();await expect(page.locator('#screen')).toHaveAttribute('data-gizmo-axes',/center/);
 });
+
+test('Alpha 5 six real IK handles support non-destructive rehearsal and pose capture',async({page},testInfo)=>{
+ await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#viewIK').click();const screen=page.locator('#screen');await expect(screen).toHaveAttribute('data-ik-controls',/LeftHand/);
+ const controls=JSON.parse((await screen.getAttribute('data-ik-controls'))!);expect(controls.map((p:any)=>p.name).sort()).toEqual(['Head','Hips','LeftFoot','LeftHand','RightFoot','RightHand'].sort());
+ const p=await screen.evaluate((el:HTMLCanvasElement)=>{const a=JSON.parse(el.dataset.ikControls!).find((p:any)=>p.name==='LeftHand'),r=el.getBoundingClientRect(),s=Math.min(r.width/el.width,r.height/el.height),w=el.width*s,h=el.height*s;return {x:r.left+(r.width-w)/2+a.x*w,y:r.top+(r.height-h)/2+a.y*h}});
+ await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move(p.x+24,p.y-18,{steps:4});await page.mouse.up();
+ await expect(page.locator('#notice')).toContainText('演练姿势已更新');await expect(page.locator('.clip')).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('desktop-ik-controls.png'),fullPage:true});
+ await page.locator('#ikCapture').click();await expect(page.locator('.clip')).toHaveCount(1);
+ const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.presenter.targets.LeftHand).toBeTruthy();
+});
+test('Alpha 5 live model motion cards insert and blend editable takes',async({page},testInfo)=>{
+ test.setTimeout(60000);await page.goto('/');await page.locator('#motionLibrary summary').click();
+ await expect(page.locator('#motionLibrary canvas[data-rendered=true]')).toHaveCount(6,{timeout:30000});
+ await page.locator('[data-motion-asset=walk]').click();const canvas=page.locator('[data-motion-asset=walk] canvas');
+ const before=await canvas.evaluate((c:HTMLCanvasElement)=>c.toDataURL());await expect.poll(()=>canvas.evaluate((c:HTMLCanvasElement)=>c.toDataURL()),{timeout:10000}).not.toBe(before);
+ await page.screenshot({path:testInfo.outputPath('desktop-real-motion-library.png'),fullPage:true});
+ await page.locator('#motionInsert').click();await expect(page.locator('.clip')).toHaveCount(1);await page.locator('[data-motion-asset=wave]').click();await page.locator('#motionAppend').click();
+ await expect(page.locator('#notice')).toContainText('混合骨骼');const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.duration).toBeCloseTo(4.1,1);expect(ir.presenter.take.some((f:any)=>f.mode==='wave')).toBeTruthy();
+ await page.locator('#timelineFull').click();await expect(page.locator('.timeline')).toHaveClass(/timeline-full/);await page.keyboard.press('Escape');await expect(page.locator('.timeline')).not.toHaveClass(/timeline-full/);
+});
