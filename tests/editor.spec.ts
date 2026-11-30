@@ -92,3 +92,24 @@ test('analog joystick visibly moves the loaded actor without creating a clip',as
 test('scene tree selection and viewport orbit are interactive and editable',async({page})=>{
  await page.goto('/');await page.locator('#rigDemo').click();await expect(page.locator('#status')).toHaveText('实时预览');await page.locator('.object-tree [data-object-id="elbow"]').click();await expect(page.locator('#objectSelect')).toHaveValue('elbow');await expect(page.locator('#screen')).toHaveAttribute('data-selected-object','elbow');await page.locator('#viewOrbit').click();const b=(await page.locator('#screen').boundingBox())!;await page.mouse.move(b.x+b.width*.4,b.y+b.height*.5);await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:4});await page.mouse.up();await expect.poll(async()=>Number(await page.locator('#orbitYaw').inputValue())).not.toBe(0);await page.locator('#viewReset').click();await expect(page.locator('#orbitYaw')).toHaveValue('0');await page.locator('#viewSelect').click();await expect(page.locator('#viewSelect')).toHaveAttribute('aria-pressed','true');
 });
+
+test('Alpha 5 projected XYZ drag edits Scene IR and supports undo',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#sarDemo').click();await expect(page.locator('#status')).toHaveText('实时预览');
+ await page.locator('#objectSelect').selectOption('dac');await page.locator('#viewMove').click();
+ const screen=page.locator('#screen');await expect(screen).toHaveAttribute('data-gizmo-axes',/center/);
+ const before=JSON.parse(await page.locator('#irEditor').inputValue());
+ const g=await screen.evaluate((el:HTMLCanvasElement)=>{const a=JSON.parse(el.dataset.gizmoAxes!),r=el.getBoundingClientRect(),s=Math.min(r.width/el.width,r.height/el.height),w=el.width*s,h=el.height*s;const center=[r.left+(r.width-w)/2+a.center[0]*w,r.top+(r.height-h)/2+a.center[1]*h];const axes=a.axes.map((p:number[])=>[r.left+(r.width-w)/2+p[0]*w,r.top+(r.height-h)/2+p[1]*h]);return {center,axes}});
+ const end=g.axes.sort((a:number[],b:number[])=>Math.hypot(b[0]-g.center[0],b[1]-g.center[1])-Math.hypot(a[0]-g.center[0],a[1]-g.center[1]))[0];
+ const dx=end[0]-g.center[0],dy=end[1]-g.center[1];expect(Math.hypot(dx,dy)).toBeGreaterThan(12);
+ await page.mouse.move(end[0],end[1]);await page.mouse.down();await page.mouse.move(end[0]+dx*.35,end[1]+dy*.35,{steps:4});await page.mouse.up();
+ await expect(page.locator('#notice')).toContainText('XYZ 变换已保存');
+ const after=JSON.parse(await page.locator('#irEditor').inputValue());expect(after).not.toEqual(before);
+ await page.screenshot({path:testInfo.outputPath('desktop-transform-gizmo.png'),fullPage:true});
+ await page.locator('#undo').click();await page.locator('.clip').click();expect(JSON.parse(await page.locator('#irEditor').inputValue())).toEqual(before);
+});
+test('Alpha 5 selected presenter IK target exposes authored timeline markers',async({page})=>{
+ await page.goto('/');await page.locator('#alanPresenter').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#objectSelect').selectOption('pointTarget');await expect(page.locator('.timeline-key')).toHaveCount(5);
+ await page.locator('.timeline-key').nth(1).click();await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeCloseTo(1.5,1);
+ await page.locator('#viewMove').click();await expect(page.locator('#screen')).toHaveAttribute('data-gizmo-axes',/center/);
+});
