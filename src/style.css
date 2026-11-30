@@ -68,3 +68,7 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
  .immersive-preview .center{min-height:0}
  .immersive-preview .stage{flex:1 1 auto;min-height:0}
 }
+
+/* Selected scene object's authored keys, relative to the trimmed clip. */
+.timeline-key{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffe29a;text-shadow:0 1px 3px #000;font-size:12px;line-height:14px;z-index:2;cursor:pointer}
+.timeline-key:hover{color:white}
