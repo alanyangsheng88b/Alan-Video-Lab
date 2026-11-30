@@ -72,3 +72,18 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 /* Selected scene object's authored keys, relative to the trimmed clip. */
 .timeline-key{position:absolute;bottom:1px;transform:translateX(-50%);color:#ffe29a;text-shadow:0 1px 3px #000;font-size:12px;line-height:14px;z-index:2;cursor:pointer}
 .timeline-key:hover{color:white}
+
+/* Alpha 5 IK and live motion library: real canvases, one shared thumbnail renderer. */
+#screen[data-view-mode=ik]{touch-action:none;cursor:crosshair}
+#motionLibrary{min-width:0;border-top:1px solid var(--line);padding:6px 0;width:100%}
+#motionLibrary summary{cursor:pointer;font-weight:600;padding:5px 8px}
+.motion-library-strip{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 8px;scroll-snap-type:x proximity}
+.motion-card{display:flex;flex:0 0 105px;flex-direction:column;align-items:center;gap:3px;padding:3px;scroll-snap-align:start}
+.motion-card canvas{width:100%;height:auto;aspect-ratio:8/5;background:#081326;border-radius:4px;pointer-events:none}
+.motion-card[aria-pressed=true]{border-color:#60cbd4;background:#193d4b}
+.motion-library-controls{display:flex;flex-wrap:wrap;align-items:end;gap:6px;padding:4px 8px}
+.motion-library-controls label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:2px}
+.motion-library-controls input{width:67px;padding:4px}
+#motionLibraryStatus{display:block;padding:3px 8px}
+@media(max-width:800px) and (orientation:portrait){.motion-card{flex-basis:92px;min-height:78px}.motion-library-controls button{min-height:44px}.motion-library-controls input{min-height:36px}}
+@media(max-height:500px) and (orientation:landscape){main,.simple-workspace main{height:max(260px,66dvh);min-height:260px}.motion-card{flex-basis:88px}}
