@@ -51,9 +51,15 @@ export function makeGeneratedRuntime(){
   });
   return {center:center.slice(0,2),axes};
  }
+ function presenterControls(){
+  if(!ir?.presenter||!presenter?.diagnostics?.controls)return [];
+  camera.updateMatrixWorld(true);
+  return Object.entries(presenter.diagnostics.controls).map(([name,world])=>{const p=new T.Vector3(...world).project(camera);return {name,world,x:(p.x+1)/2,y:(1-p.y)/2,depth:p.z}}).filter(p=>p.depth>=-1&&p.depth<=1&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1);
+ }
+ function unprojectControl(x,y,depth){camera.updateMatrixWorld(true);return new T.Vector3(x*2-1,1-y*2,depth).unproject(camera).toArray()}
  function objectBounds(id){const m=meshes.get(id);if(!m||m.material.opacity<.015)return null;m.updateWorldMatrix(true,false);camera.updateMatrixWorld(true);m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(!b)return null;const points=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(m.matrixWorld).project(camera);if(p.z>=-1&&p.z<=1)points.push(p)}if(!points.length)return null;return {left:(Math.min(...points.map(p=>p.x))+1)/2,right:(Math.max(...points.map(p=>p.x))+1)/2,top:(1-Math.max(...points.map(p=>p.y)))/2,bottom:(1-Math.min(...points.map(p=>p.y)))/2}}
  function projectLabels(){if(!ir)return [];const result=[];for(const l of ir.labels){const mesh=meshes.get(l.object);if(mesh.material.opacity<.1)continue;const p=mesh.getWorldPosition(new T.Vector3()).project(camera);if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)result.push({text:l.text,x:(p.x+1)/2,y:(1-p.y)/2})}return result}
- return {async prepare(raw){if(raw.presenter&&!presenter)presenter=createPresenter(await loadAlan())},get presenterDiagnostics(){return ir?.presenter?presenter?.diagnostics:null},init,seek,resize,renderFrame,projectLabels,pick,objectBounds,transformAxes,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null,livePresenter=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit,livePresenter)},dispose(){clear();ink.dispose();renderer.dispose();ir=null;input=null}};
+ return {async prepare(raw){if(raw.presenter&&!presenter)presenter=createPresenter(await loadAlan())},get presenterDiagnostics(){return ir?.presenter?presenter?.diagnostics:null},init,seek,resize,renderFrame,projectLabels,pick,objectBounds,transformAxes,presenterControls,unprojectControl,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null,livePresenter=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit,livePresenter)},dispose(){clear();ink.dispose();renderer.dispose();ir=null;input=null}};
 }
 export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
