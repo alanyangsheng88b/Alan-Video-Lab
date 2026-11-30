@@ -36,3 +36,15 @@ main aside.drawer-open{display:flex}.library{left:0}.assistant{right:0}
 .preset-strip{padding:3px}.tracklabel{width:110px}.tracklabel button{font-size:9px;padding:3px}#lanes{max-height:25dvh}.timeline{min-height:0}
 }
 @media(max-height:500px) and (orientation:landscape){main{height:48dvh;min-height:150px;grid-template-columns:130px minmax(0,1fr) 170px}.workspace-tools #motionStudio{font-size:11px}.brand{font-size:12px}#lanes{max-height:30dvh}}
+
+/* Alpha 4 Pro: responsive controls and reversible workspace modes */
+#workspaceMode{margin:4px 8px;min-height:34px}
+.timeline-collapsed #lanes,.timeline-collapsed #ruler{display:none}.timeline.timeline-collapsed{min-height:0}
+.simple-workspace main{grid-template-columns:minmax(0,1fr)}.simple-workspace main aside:not(.drawer-open){display:none}.simple-workspace .center{grid-column:1/-1}.simple-workspace .drawer-toggle{display:inline-block}.simple-workspace main{position:relative}.simple-workspace main aside.drawer-open{position:absolute;top:0;bottom:0;z-index:12;width:min(86vw,340px);max-height:none}.simple-workspace .library{left:0}.simple-workspace .assistant{right:0}
+.immersive-preview .center{position:fixed;inset:0;z-index:100;background:var(--panel);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.immersive-preview .stage{max-height:none}
+@media(max-width:800px) and (orientation:portrait){
+#workspaceMode{min-height:36px;margin:2px 6px}main{height:clamp(240px,43dvh,480px)}
+main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-open{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;height:min(65dvh,520px);padding-bottom:max(12px,env(safe-area-inset-bottom));border-radius:14px 14px 0 0;z-index:25;box-shadow:0 -12px 40px #000a}
+.workspace-tools .motion-pad{gap:4px}.workspace-tools #motionStudio [data-motion],.workspace-tools #motionStudio [data-action]{min-width:44px;min-height:44px}.transport{overflow-x:auto}.timeline .bar{padding:4px}.timeline .bar button{min-height:36px}
+}
+@media(max-height:500px) and (orientation:landscape){#app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}main{grid-template-columns:minmax(105px,19%) minmax(0,1fr) minmax(130px,23%);height:48dvh}.center{grid-row:1;grid-column:2}.library{grid-row:1;grid-column:1}.assistant{grid-row:1;grid-column:3}.simple-workspace .center{grid-column:1/-1}.stage{min-height:0;max-height:none}.transport{flex-wrap:nowrap;overflow-x:auto}.workspace-tools .motion-pad{flex:none}}
