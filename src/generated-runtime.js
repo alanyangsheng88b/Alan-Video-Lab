@@ -34,9 +34,26 @@ export function makeGeneratedRuntime(){
  function renderFrame(t,mode='beauty',orbit=null,livePresenter=null){seek(t,livePresenter);if(orbit){const target=cameraTarget.clone();const offset=camera.position.clone().sub(target);const spherical=new T.Spherical().setFromVector3(offset);spherical.theta+=orbit.yaw;spherical.phi=T.MathUtils.clamp(spherical.phi+orbit.pitch,.05,Math.PI-.05);spherical.radius*=orbit.zoom;camera.position.copy(target).add(new T.Vector3().setFromSpherical(spherical));camera.lookAt(target)}if(mode==='beauty'){renderer.render(scene,camera);return renderer.domElement}if(mode==='ink'){ink.render(renderer.domElement.width,renderer.domElement.height,diagnostic);return renderer.domElement}diagnostic(mode);return renderer.domElement}
  const raycaster=new T.Raycaster();
  function pick(x,y){if(!ir)return null;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);raycaster.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);const eligible=[...meshes.values()].filter(m=>m.material.opacity>.015);const hit=raycaster.intersectObjects(eligible,false)[0];if(!hit)return null;for(const [id,m] of meshes)if(m===hit.object)return id;return null}
+ // Project editing axes into the same camera used by the composited canvas.
+ function transformAxes(id,space='world'){
+  const m=meshes.get(id);if(!m||m.material.opacity<.015)return null;
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+  const origin=m.getWorldPosition(new T.Vector3()),q=m.getWorldQuaternion(new T.Quaternion());
+  const project=p=>{const v=p.clone().project(camera);return [(v.x+1)/2,(1-v.y)/2,v.z]};
+  const center=project(origin);if(center[2]<-1||center[2]>1)return null;
+  const length=Math.max(.12,origin.distanceTo(camera.position)*.16);
+  const inverse=m.parent.matrixWorld.clone().invert(),localOrigin=origin.clone().applyMatrix4(inverse);
+  const axes=[0,1,2].map(i=>{
+   const direction=new T.Vector3().setComponent(i,1);if(space==='local')direction.applyQuaternion(q);
+   const end=project(origin.clone().addScaledVector(direction,length));
+   const delta=origin.clone().add(direction).applyMatrix4(inverse).sub(localOrigin).toArray();
+   return {end:end.slice(0,2),delta,length};
+  });
+  return {center:center.slice(0,2),axes};
+ }
  function objectBounds(id){const m=meshes.get(id);if(!m||m.material.opacity<.015)return null;m.updateWorldMatrix(true,false);camera.updateMatrixWorld(true);m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(!b)return null;const points=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(m.matrixWorld).project(camera);if(p.z>=-1&&p.z<=1)points.push(p)}if(!points.length)return null;return {left:(Math.min(...points.map(p=>p.x))+1)/2,right:(Math.max(...points.map(p=>p.x))+1)/2,top:(1-Math.max(...points.map(p=>p.y)))/2,bottom:(1-Math.min(...points.map(p=>p.y)))/2}}
  function projectLabels(){if(!ir)return [];const result=[];for(const l of ir.labels){const mesh=meshes.get(l.object);if(mesh.material.opacity<.1)continue;const p=mesh.getWorldPosition(new T.Vector3()).project(camera);if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1)result.push({text:l.text,x:(p.x+1)/2,y:(1-p.y)/2})}return result}
- return {async prepare(raw){if(raw.presenter&&!presenter)presenter=createPresenter(await loadAlan())},get presenterDiagnostics(){return ir?.presenter?presenter?.diagnostics:null},init,seek,resize,renderFrame,projectLabels,pick,objectBounds,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null,livePresenter=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit,livePresenter)},dispose(){clear();ink.dispose();renderer.dispose();ir=null;input=null}};
+ return {async prepare(raw){if(raw.presenter&&!presenter)presenter=createPresenter(await loadAlan())},get presenterDiagnostics(){return ir?.presenter?presenter?.diagnostics:null},init,seek,resize,renderFrame,projectLabels,pick,objectBounds,transformAxes,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null,livePresenter=null){if(input!==raw)init(raw);resize(w,h);return renderFrame(t,mode,orbit,livePresenter)},dispose(){clear();ink.dispose();renderer.dispose();ir=null;input=null}};
 }
 export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
