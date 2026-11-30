@@ -6,3 +6,33 @@
 .keyframe-panel{grid-column:1/-1;display:grid;gap:5px;padding:7px;border:1px solid var(--line);border-radius:6px}.keyframe-panel input{width:100%;min-width:0}.key-row{display:flex;gap:3px;margin:3px 0}.key-row button:first-child{flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
 
 #motionStudio{border:1px solid var(--line);border-radius:8px;padding:8px}#motionStudio summary{font-weight:700;cursor:pointer}#motionStudio p{line-height:1.5}#motionStudio output{display:block;margin:8px 0;font-variant-numeric:tabular-nums} .motion-actions{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.motion-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}.motion-pad button:first-child{grid-column:2;grid-row:1}.motion-pad button:nth-child(2){grid-column:1;grid-row:2}.motion-pad button:nth-child(3){grid-column:2;grid-row:2}.motion-pad button:nth-child(4){grid-column:3;grid-row:2}#motionStudio [data-motion]{touch-action:none;user-select:none;min-height:36px}#motionStudio [data-motion]:active{background:#1766b8;color:white}
+
+/* Alpha 4 workspace */
+.workspace-nav,.preset-strip{display:flex;gap:6px;padding:6px;overflow-x:auto;flex:none;background:var(--panel)}
+.workspace-nav button{flex:1;white-space:nowrap}.workspace-nav [aria-current]{background:#1769d8;color:white}
+.workspace-tools{display:flex;align-items:center;gap:8px;background:var(--panel);padding:5px 8px;border-top:1px solid var(--line)}
+.preset-strip{flex:1;min-width:0}.preset-strip button{white-space:nowrap;min-height:44px}
+.workspace-tools #motionStudio{flex:1;min-width:0}.workspace-tools #motionStudio p,.workspace-tools #motionStudio small{display:none}
+.workspace-tools #motionStudio[open]{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.workspace-tools .motion-pad{display:flex;margin:0}.workspace-tools .motion-actions{margin:0}
+.workspace-tools #motionStudio output{margin:0;font-size:11px}
+.drawer-toggle{display:none}
+header{flex-wrap:nowrap;overflow-x:auto;padding:6px 10px}header>*{flex-shrink:0}.brand{width:auto;white-space:nowrap}
+main{min-height:260px;height:44vh;grid-template-columns:minmax(150px,20%) minmax(0,1fr) minmax(190px,24%)}
+.stage{min-height:0}.stage canvas{width:100%;height:100%;object-fit:contain}
+.timeline .bar{flex-wrap:nowrap;overflow-x:auto}.timeline .bar div{flex-wrap:nowrap}.timeline button{white-space:nowrap}
+.tracklabel{width:160px}.clip{border-radius:4px}.type-scene{background:#234e9c;border-color:#548de4}.type-audio{background:#23695c;border-color:#4cae94}.type-text{background:#704c91;border-color:#a783ce}
+#motionRecord{background:#9a401c;border-color:#ed8650;color:white}
+@media(max-width:800px) and (orientation:portrait){
+body{overflow-x:hidden}#app{min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+header{padding-top:max(6px,env(safe-area-inset-top));gap:5px}.brand{font-size:13px}.brand small{font-size:8px;letter-spacing:0}
+.workspace-nav button{min-height:44px;flex:0 0 auto}.workspace-nav{padding:4px}
+main{display:flex;height:43dvh;min-height:240px;position:relative}.center{width:100%;min-width:0}
+.stage{min-height:0;max-height:none}.bar{padding:4px;gap:4px;flex-wrap:nowrap}.bar span{font-size:11px}.transport{flex-wrap:nowrap;padding:4px}.transport button{min-height:44px;white-space:nowrap}.transport input{min-width:30px}
+.drawer-toggle{display:inline-block;min-height:44px;white-space:nowrap}
+main aside{display:none;position:absolute;top:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:10;box-shadow:0 0 20px #0008}
+main aside.drawer-open{display:flex}.library{left:0}.assistant{right:0}
+.workspace-tools{display:block;padding:3px}.workspace-tools #motionStudio[open]{display:flex;gap:3px}.workspace-tools #motionStudio button{min-height:44px}.workspace-tools #motionStudio output{width:100%}
+.preset-strip{padding:3px}.tracklabel{width:110px}.tracklabel button{font-size:9px;padding:3px}#lanes{max-height:25dvh}.timeline{min-height:0}
+}
+@media(max-height:500px) and (orientation:landscape){main{height:48dvh;min-height:150px;grid-template-columns:130px minmax(0,1fr) 170px}.workspace-tools #motionStudio{font-size:11px}.brand{font-size:12px}#lanes{max-height:30dvh}}
