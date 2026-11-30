@@ -77,7 +77,14 @@ test('Alan recording controls produce replayable timeline take',async({page})=>{
 
 test('empty project rehearsal remains outside timeline',async({page},testInfo)=>{
  await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await expect(page.locator('.clip')).toHaveCount(0);
- await page.keyboard.down('w');try{await expect(page.locator('#motionStatus')).toContainText('行走')}finally{await page.keyboard.up('w')}
+ const position=async()=>JSON.parse((await page.locator('#screen').getAttribute('data-presenter-position'))??'null');const initial=await position();expect(initial).not.toBeNull();
+ await page.keyboard.down('w');try{await expect(page.locator('#motionStatus')).toContainText('行走');await expect.poll(async()=>{const p=await position();return p?Math.abs(p[2]-initial[2]):0}).toBeGreaterThan(.15)}finally{await page.keyboard.up('w')}
  await expect(page.locator('#motionStatus')).toContainText('未写入工程');await expect(page.locator('.clip')).toHaveCount(0);
  await page.screenshot({path:testInfo.outputPath('desktop-rehearsal.png'),fullPage:true});
+});
+
+test('analog joystick visibly moves the loaded actor without creating a clip',async({page})=>{
+ await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});const stick=page.locator('#motionJoystick');await stick.scrollIntoViewIfNeeded();const b=(await stick.boundingBox())!;const before=JSON.parse((await page.locator('#screen').getAttribute('data-presenter-position'))!);
+ await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();try{await page.mouse.move(b.x+b.width*.83,b.y+b.height*.2);await expect.poll(async()=>{const raw=await page.locator('#screen').getAttribute('data-presenter-position');if(!raw)return 0;const p=JSON.parse(raw);return Math.hypot(p[0]-before[0],p[2]-before[2])}).toBeGreaterThan(.12)}finally{await page.mouse.up()}
+ await expect(page.locator('.clip')).toHaveCount(0);await page.locator('#motionRecord').click();await expect(page.locator('#motionStatus')).toContainText('录制');await page.keyboard.press('Control+z');await expect(page.locator('.clip')).toHaveCount(1);await page.locator('#motionStop').click();await expect(page.locator('#motionStatus')).toContainText('已保存');
 });

@@ -49,3 +49,5 @@ test('recorded Alan take has bounded movement, deterministic seeking and strict 
  assert.throws(()=>validateTake([frames[0],frames[0]],10),/Scene IR/);
  assert.throws(()=>validateTake([{...frames[0],yaw:Infinity}],10),/Scene IR/);
 });
+
+test('analog movement preserves partial speed and normalized diagonal bounds',()=>{const origin=initialMotion(),half=advanceMotion(origin,{x:.5}),full=advanceMotion(origin,{x:1}),diagonal=advanceMotion(origin,{x:1,z:1});assert.ok(Math.abs((half.position[0]-origin.position[0])*2-(full.position[0]-origin.position[0]))<1e-9);assert.ok(Math.abs(Math.hypot(diagonal.position[0]-origin.position[0],diagonal.position[2]-origin.position[2])-.085)<1e-9);assert.equal(advanceMotion(origin,{x:NaN,z:Infinity}).mode,'idle')});
