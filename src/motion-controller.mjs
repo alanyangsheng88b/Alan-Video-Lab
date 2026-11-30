@@ -36,3 +36,39 @@ export function sampleTake(frames,t){
  const a=frames[lo],b=frames[hi],u=(t-a.time)/(b.time-a.time);
  return {time:t,position:a.position.map((x,i)=>mix(x,b.position[i],u)),yaw:a.yaw+angle(a.yaw,b.yaw)*u,phase:mix(a.phase,b.phase,u),mode:a.mode,actionTime:a.mode===b.mode?mix(a.actionTime,b.actionTime,u):a.actionTime};
 }
+
+// Authored motion clips are deterministic sampled controller data, not video assets.
+export const MOTION_LIBRARY=[{id:'idle',label:'待机'},{id:'walk',label:'行走'},{id:'run',label:'奔跑'},{id:'jump',label:'跳跃'},{id:'wave',label:'挥手'},{id:'turn',label:'转身'}];
+export function authorMotion(id,{duration=2,speed=1,start=initialMotion()}={}){
+ if(!MOTION_LIBRARY.some(x=>x.id===id))throw Error('未知动作');
+ duration=Math.round(clamp(duration,1,10)*10)/10;speed=clamp(speed,.25,2);
+ const frames=[],n=Math.round(duration/MOTION_STEP),base=start.position.slice();
+ for(let i=0;i<=n;i++){
+  const time=+(i*MOTION_STEP).toFixed(3),t=time*speed,mode=id==='turn'?'idle':id;
+  const stride=id==='walk'?.22:id==='run'?.45:0,dist=Math.min(.65,stride*t);
+  const position=[base[0]+Math.sin(start.yaw)*dist,base[1],base[2]+Math.cos(start.yaw)*dist];
+  const yaw=id==='turn'?Math.atan2(Math.sin(start.yaw+Math.PI*Math.min(1,t/duration)),Math.cos(start.yaw+Math.PI*Math.min(1,t/duration))):start.yaw;
+  const phase=start.phase+(id==='walk'||id==='run'?t*(id==='run'?2:1):0);
+  frames.push({time,position,yaw,phase,mode,actionTime:id==='wave'?t%1.9:id==='jump'?Math.min(.9,t%.9):0});
+ }
+ return validateTake(frames,duration);
+}
+export function concatenateMotion(a,b,transition=.3){
+ if(!a.length||!b.length)throw Error('动作为空');
+ const end=a.at(-1),first=b[0],blend=Math.round(clamp(transition,.1,1)*10)/10;
+ const out=a.map(f=>({...f,position:f.position.slice()}));
+ // Keep the outgoing root continuous; the incoming clip starts from its endpoint.
+ const offset=end.position.map((x,i)=>x-first.position[i]),phaseOffset=end.phase-first.phase,yawOffset=angle(first.yaw,end.yaw);
+ for(const f of b){const u=Math.min(1,f.time/blend),s=u*u*(3-2*u);
+  const time=+(end.time+MOTION_STEP+f.time).toFixed(3);if(time>MAX_TAKE)throw Error('动作混合最长60秒');
+  out.push({...f,time,position:f.position.map((x,i)=>mix(end.position[i],x+offset[i],s)),yaw:Math.atan2(Math.sin(f.yaw+yawOffset),Math.cos(f.yaw+yawOffset)),phase:f.phase+phaseOffset});
+ }
+ return validateTake(out,out.at(-1).time);
+}
+export function motionBlend(frames,t){
+ if(!frames||frames.length<2)return null;
+ let i=frames.findIndex(f=>f.time>t);if(i<0)i=frames.length;
+ const current=frames[Math.max(0,i-1)];let j=i-1;while(j>0&&frames[j-1].mode===current.mode)j--;
+ if(j<=0)return null;const u=clamp((t-frames[j].time)/.3,0,1);if(u>=1)return null;
+ return {from:frames[j-1],weight:u*u*(3-2*u)};
+}
