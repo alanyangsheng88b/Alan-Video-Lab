@@ -22,7 +22,7 @@ export function createPresenter(gltf){
  root.position.set(...(take?.position??config.position));if(!take)root.position.addScaledVector(forward,speed*elapsed);if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
  const anchors={},footQ={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion())}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);hips.position.copy(hips.parent.worldToLocal(hip));
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}hips.position.copy(hips.parent.worldToLocal(hip));
  bones.get('Spine').quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),.012*Math.sin(t*2.2)));root.updateMatrixWorld(true);
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
@@ -43,7 +43,9 @@ export function createPresenter(gltf){
   const pole=shoulder.clone().add(localOffset(sign*.22,-.18,-.22));
   limbs[side+'Hand']=limb(side,goal,pole);
  }
- diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray()};return diagnostics;
+ if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();root.updateMatrixWorld(true)}}
+ const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
+ diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};return diagnostics;
  }
  return {root,skins,pose,get diagnostics(){return diagnostics}};
 }
