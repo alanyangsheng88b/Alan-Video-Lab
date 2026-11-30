@@ -34,11 +34,11 @@ test('60 second storyboard has continuous editable clips, real IR and diagnostic
 import {presenterScene} from '../src/presenter-scene.mjs';
 test('presenter uses only authorized asset and editable target; included in cinema',()=>{const ir=presenterScene();assert.deepEqual(validateScene(ir),ir);assert.equal(ir.presenter.asset,'alan-original');assert.ok(ir.tracks.some(t=>t.object===ir.presenter.target));assert.ok(ganCinemaProject().clips.some(c=>c.ir.presenter?.asset==='alan-original'));for(const edit of [s=>s.presenter.asset='https://example.com/model.glb',s=>s.presenter.target='missing',s=>s.presenter.height=100]){const bad=structuredClone(ir);edit(bad);assert.throws(()=>validateScene(bad),/Scene IR/)}});
 
-test('presenter motion and limb targets are validated and survive serialization',()=>{const ir=presenterScene('walk');assert.equal(ir.presenter.motion,'walk');assert.deepEqual(validateScene(ir),ir);const point=presenterScene();assert.equal(point.presenter.targets.RightHand,'rightTarget');for(const edit of [s=>s.presenter.motion='arbitrary',s=>s.presenter.targets.LeftFoot='missing',s=>s.presenter.targets.Head='pointTarget']){const bad=structuredClone(point);edit(bad);assert.throws(()=>validateScene(bad),/Scene IR/)}});
+test('presenter motion and limb targets are validated and survive serialization',()=>{const ir=presenterScene('walk');assert.equal(ir.presenter.motion,'walk');assert.deepEqual(validateScene(ir),ir);const point=presenterScene();assert.equal(point.presenter.targets.RightHand,'rightTarget');for(const edit of [s=>s.presenter.motion='arbitrary',s=>s.presenter.targets.LeftFoot='missing',s=>s.presenter.targets.Neck='pointTarget']){const bad=structuredClone(point);edit(bad);assert.throws(()=>validateScene(bad),/Scene IR/)}});
 
 test('cinema retains independent IK diagnostics and skinned role in each geometry pass',()=>{const p=ganCinemaProject();assert.ok(p.clips.some(c=>c.ir.presenter&&c.inspect));assert.ok(p.clips.some(c=>c.ir.ik&&c.inspect));for(const mode of ['normal','depth','id'])assert.ok(p.clips.some(c=>c.style===mode&&c.ir.presenter));});
 
-import {initialMotion,advanceMotion,validateTake,sampleTake} from '../src/motion-controller.mjs';
+import {initialMotion,advanceMotion,validateTake,sampleTake,authorMotion,concatenateMotion,motionBlend,MOTION_LIBRARY} from '../src/motion-controller.mjs';
 test('recorded Alan take has bounded movement, deterministic seeking and strict validation',()=>{
  const frames=[initialMotion()];for(let i=0;i<25;i++)frames.push(advanceMotion(frames.at(-1),{up:true,run:true}));
  frames.push(advanceMotion(frames.at(-1),{action:'wave'}));
@@ -51,3 +51,19 @@ test('recorded Alan take has bounded movement, deterministic seeking and strict 
 });
 
 test('analog movement preserves partial speed and normalized diagonal bounds',()=>{const origin=initialMotion(),half=advanceMotion(origin,{x:.5}),full=advanceMotion(origin,{x:1}),diagonal=advanceMotion(origin,{x:1,z:1});assert.ok(Math.abs((half.position[0]-origin.position[0])*2-(full.position[0]-origin.position[0]))<1e-9);assert.ok(Math.abs(Math.hypot(diagonal.position[0]-origin.position[0],diagonal.position[2]-origin.position[2])-.085)<1e-9);assert.equal(advanceMotion(origin,{x:NaN,z:Infinity}).mode,'idle')});
+
+test('Alpha 5 pelvis and head targets survive validated Scene IR roundtrip',()=>{
+ const ir=presenterScene();ir.presenter.targets.Hips='pointTarget';ir.presenter.targets.Head='rightTarget';
+ const checked=validateScene(ir);assert.equal(checked.presenter.targets.Hips,'pointTarget');assert.equal(checked.presenter.targets.Head,'rightTarget');
+ assert.deepEqual(validateScene(JSON.parse(JSON.stringify(checked))),checked);
+ ir.presenter.targets.Head='nonexistent';assert.throws(()=>validateScene(ir),/Scene IR/);
+});
+test('Alpha 5 authored motion assets and skeletal transition are deterministic',()=>{
+ for(const {id} of MOTION_LIBRARY){const take=authorMotion(id);assert.equal(take[0].time,0);assert.deepEqual(validateTake(take,2),take);assert.deepEqual(authorMotion(id),take)}
+ const a=authorMotion('walk'),b=authorMotion('wave'),combined=concatenateMotion(a,b);
+ assert.deepEqual(combined[a.length].position,a.at(-1).position);
+ assert.equal(combined[a.length].mode,'wave');
+ assert.equal(motionBlend(combined,combined[a.length].time).weight,0);
+ assert.ok(motionBlend(combined,combined[a.length].time+.15).weight>0);
+ assert.deepEqual(validateTake(combined,combined.at(-1).time),combined);
+});
