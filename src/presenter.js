@@ -2,7 +2,7 @@ import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {twoBone} from './dynamics.mjs';
-import {sampleTake} from './motion-controller.mjs';
+import {sampleTake,motionBlend} from './motion-controller.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise;
 export function loadAlan(){if(!assetPromise)assetPromise=new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/Alan_textured.glb').catch(e=>{assetPromise=undefined;throw Error('大A模型加载失败：'+e.message)});return assetPromise}
@@ -14,7 +14,7 @@ export function createPresenter(gltf){
  model.position.y-=bounds.min.y;let diagnostics=null;
  function aim(bone,child,goal){root.updateMatrixWorld(true);const a=world(bone),from=world(child).sub(a).normalize(),to=goal.clone().sub(a).normalize();if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;const q=new T.Quaternion().setFromUnitVectors(from,to),parentQ=bone.parent.getWorldQuaternion(new T.Quaternion());bone.quaternion.premultiply(parentQ.clone().invert().multiply(q).multiply(parentQ)).normalize();root.updateMatrixWorld(true)}
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const sol=twoBone(a.toArray(),target.toArray(),pole.toArray(),[a.distanceTo(b),b.distanceTo(c)]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
- function pose(config,t,target,targets={}){
+ function poseRaw(config,t,target,targets={}){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
@@ -46,6 +46,25 @@ export function createPresenter(gltf){
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();root.updateMatrixWorld(true)}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
  diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};return diagnostics;
+ }
+ function pose(config,t,target,targets={}){
+  const blend=motionBlend(config.take,t);
+  if(!blend)return poseRaw(config,t,target,targets);
+  const current=sampleTake(config.take,t);
+  poseRaw({...config,take:[{...blend.from,position:current.position,yaw:current.yaw,phase:current.phase}]},t,target,targets);
+  const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}])),oldY=root.position.y;
+  poseRaw(config,t,target,targets);
+  for(const [b,p] of old){b.quaternion.copy(p.q.clone().slerp(b.quaternion,blend.weight));b.position.copy(p.p.clone().lerp(b.position,blend.weight))}
+  root.position.y=oldY+(root.position.y-oldY)*blend.weight;root.updateMatrixWorld(true);
+  for(const [name,limbData] of Object.entries(diagnostics.limbs)){
+   const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
+   const chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];
+   limbData.points=chain.map(n=>world(bones.get(n)).toArray());limbData.error=V(limbData.points[2]).distanceTo(V(limbData.target));
+  }
+  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
+  for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
+  for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
+  return diagnostics;
  }
  return {root,skins,pose,get diagnostics(){return diagnostics}};
 }
