@@ -39,8 +39,8 @@ export const buckState=(t:number,vin:number,duty:number)=>{
  const d=clamp(duty,.05,.95),phase=((t%2)+2)%2/2;
  return {on:phase<d,vout:vin*d,phase,duty:d};
 };
-export function snapTime(t:number,edges:number[],tolerance:number){
- let result=Math.max(0,Math.round(t*30)/30),distance=tolerance;
+export function snapTime(t:number,edges:number[],tolerance:number,fps=30){
+ let result=Math.max(0,Math.round(t*fps)/fps),distance=tolerance;
  for(const e of edges){const d=Math.abs(e-t);if(d<distance){result=e;distance=d}}
  return result;
 }
