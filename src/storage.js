@@ -1,3 +1,9 @@
 function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab',1);q.onupgradeneeded=()=>q.result.createObjectStore('projects');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
 export async function saveProject(value){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('projects','readwrite');t.objectStore('projects').put(value,'current');t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)}})}
 export async function loadProject(){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('projects').objectStore('projects').get('current');q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();rej(q.error)}})}
+
+// Separate database so existing project schema and autosave remain untouched.
+function cadDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab-cad',1);q.onupgradeneeded=()=>q.result.createObjectStore('catalog',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+export async function listCAD(){const d=await cadDB();return new Promise((res,rej)=>{const q=d.transaction('catalog').objectStore('catalog').getAll();q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();rej(q.error)}})}
+export async function putCAD(value){const d=await cadDB();return new Promise((res,rej)=>{const t=d.transaction('catalog','readwrite');t.objectStore('catalog').put(value);t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)};t.onabort=()=>{d.close();rej(t.error)}})}
+export async function deleteCAD(id){const d=await cadDB();return new Promise((res,rej)=>{const t=d.transaction('catalog','readwrite');t.objectStore('catalog').delete(id);t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)}})}

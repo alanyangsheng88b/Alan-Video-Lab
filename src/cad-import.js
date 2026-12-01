@@ -39,6 +39,6 @@ export async function importCAD(buffer,name='local.glb'){
   });
   if(!objects.length)throw Error('未发现三角网格');
   const title=('CAD · '+name).slice(0,100),dimensions=size.toArray().map(v=>Number((v*1000).toPrecision(5)));
-  return validateScene({version:2,title,duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cinema:{studio:true,environment:.7,shadow:true},review:['用户本地外形模型；来源及授权未经核实，不包含推测性内部结构。','原文件：'+String(name).slice(0,150),'glTF 米制换算尺寸（mm）：'+dimensions.join(' × ')+'；预览统一缩放，保持比例。','静态网格独立可编辑；原始父子层级、贴图和 CAD B-rep 未保留。']});
+  return validateScene({version:2,title,duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cad:{format:'glb',filename:String(name).slice(0,150),mmPerUnit:max*1000/3,dimensionsMm:size.toArray().map(v=>v*1000),classification:'unverified'},cinema:{studio:true,environment:.7,shadow:true},review:['用户本地外形模型；来源及授权未经核实，不包含推测性内部结构。','原文件：'+String(name).slice(0,150),'glTF 米制换算尺寸（mm）：'+dimensions.join(' × ')+'；预览统一缩放，保持比例。','静态网格独立可编辑；原始父子层级、贴图和 CAD B-rep 未保留。']});
  }finally{gltf.scene.traverse(m=>{if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material])resources.add(mat)}});for(const x of resources)x.dispose?.()}
 }

@@ -158,3 +158,5 @@ vite.config.ts.timestamp-*
 
 /public/models/Alan_preview_1024.glb
 /public/models/Alan_preview_2048.glb
+
+/public/vendor/occt/

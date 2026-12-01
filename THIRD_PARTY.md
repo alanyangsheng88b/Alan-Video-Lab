@@ -8,3 +8,5 @@ https://github.com/OpenCut-app/OpenCut
 https://github.com/motion-canvas/motion-canvas
 https://github.com/3b1b/manim
 https://github.com/pfalstad/circuitjs1
+
+OCCT STEP importer: unmodified occt-import-js 0.0.23, separately loaded as JS/WASM in a classic Worker; LGPL notices and source links copied into /vendor/occt at build time. See https://github.com/kovacsv/occt-import-js and the packaged LICENSE.md. No third-party CAD model files are added to the repository. Review distribution compliance before formal release.
