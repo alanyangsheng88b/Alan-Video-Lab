@@ -239,3 +239,16 @@ test('Narration clips respect trim offsets and explicit caption precedence',()=>
  assert.equal(validateScene(a.ir).presenter.face.speech.find(k=>k.time===4)?.value,.6);
  p.clips.push({track:4,kind:'text',start:6,duration:1,text:'显式旁白'});assert.deepEqual(narrationCues(p.clips),[{start:6,end:7,text:'显式旁白'}]);
 });
+
+import {componentGraspScene} from '../src/component-grasp-scene.mjs';
+import {graspProfile,graspState,graspPlacement} from '../src/component-grasp.mjs';
+test('Alpha 9.2 Pro four component attachment intervals are deterministic and release to authored positions',()=>{
+ const s=componentGraspScene(),events=s.presenter.grasps;assert.equal(events.length,4);assert.deepEqual(validateScene(s),s);
+ for(const g of events){assert.equal(graspState(events,g.start).attach,0);assert.equal(graspState(events,(g.start+g.end)/2).attach,1);assert.equal(graspState(events,g.end),null);assert.deepEqual(graspPlacement(events,g.object,g.end,[0,0,0]),g.place)}
+ assert.equal(graspProfile('chip',[.12,.03,.12],2.8).style,'pinch');assert.equal(graspProfile('pcb',[.34,.03,.23],2.8).style,'lift');
+ const bad=structuredClone(s);bad.presenter.grasps[1].start=bad.presenter.grasps[0].start;assert.throws(()=>validateScene(bad),/grasp/);
+});
+test('Six independent hand Bézier channels preserve and interpolate validated keys',()=>{
+ const s=componentGraspScene();s.presenter.handTracks={Left:[{time:0,value:[0,0,0,0,0,1],ease:'bezier',axisBezier:[[.1,.9,.2,1],null,null,null,null,null],bezier:[.25,.25,.75,.75]},{time:1,value:[1,1,1,1,1,1]}]};
+ const k=validateScene(s).presenter.handTracks.Left,v=sample(k,.5);assert.ok(v[0]>v[1]);assert.ok(Math.abs(v[1]-.5)<.001);
+});

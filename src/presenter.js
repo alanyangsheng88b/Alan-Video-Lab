@@ -74,6 +74,23 @@ export function createPresenter(gltf){
   for(const [bone,{axis,digit,j}] of h.fingerAxes){const base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight),angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
   if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight);
  }
+ function graspFrame(event,profile,origin){
+  const side=event.side,h=hands[side];if(!h)return null;
+  const wrist=h.hand,elbow=bones.get(side+'ForeArm'),actorHeight=root.scale.x*height,yaw=root.rotation.y;
+  const weight=Math.max(.25,event.attach),shape=profile.style;
+  poseHand(side,shape,yaw,null,weight,profile.digits);
+  const contact=()=>{const a=fingertip(side,'Thumb'),b=fingertip(side,'Index');if(shape==='pinch'&&a&&b)return a.point.clone().lerp(b.point,.5);return world(h.middle).lerp(world(wrist),.38).addScaledVector(new T.Vector3(0,1,0),profile.radius*.35)};
+  const desired=V(event.phase==='release'?event.place:origin),before=contact();
+  if(event.phase!=='hold'){
+   const shift=desired.clone().sub(before).clampLength(0,actorHeight*.22).multiplyScalar(1-event.attach*.65),oldQ=wrist.getWorldQuaternion(new T.Quaternion());
+   limb(side,world(wrist).add(shift),world(elbow).add(new T.Vector3(0,0,.06*actorHeight)));
+   wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(oldQ)).normalize();
+  }
+  const point=contact(),tipA=fingertip(side,'Thumb'),tipB=fingertip(side,'Index');
+  diagnostics.grasp={object:event.object,side,phase:event.phase,attachment:event.attach,contact:point.toArray(),targetError:point.distanceTo(desired),pinchGap:tipA&&tipB?tipA.point.distanceTo(tipB.point):null,proxy:true};
+  diagnostics.handPose[side]=measureHand(side);
+  return {point,rotation:wrist.getWorldQuaternion(new T.Quaternion())};
+ }
  function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
   const finger=world(h.middle).sub(w).normalize(),fore=w.clone().sub(e).normalize(),upper=e.clone().sub(s).normalize();const palmQ=h.hand.getWorldQuaternion(new T.Quaternion()).multiply(h.restQ.clone().invert());
   const restDir=new T.Vector3(0,1,0).applyQuaternion(h.basis),restThumb=new T.Vector3(1,0,0).applyQuaternion(h.basis),normal=restDir.cross(restThumb).normalize().multiplyScalar(side==='Left'?1:-1).applyQuaternion(palmQ);
@@ -147,6 +164,7 @@ export function createPresenter(gltf){
    if(targets[side+'Hand'])continue;
    const wrist=positions[side],other=positions[side==='Left'?'Right':'Left'],goal=wrist.clone();
    const otherSide=side==='Left'?'Right':'Left',otherElbow=world(bones.get(otherSide+'ForeArm')),otherShoulder=world(bones.get(otherSide+'Arm'));const colliders=[...proxies,[other,other,h*.065],[otherShoulder,otherElbow,h*.055],[otherElbow,other,h*.05]];for(const [a,b,radius] of colliders)goal.fromArray(capsuleCorrection(goal.toArray(),a.toArray(),b.toArray(),radius,front.toArray()));
+   const elbowPoint=world(bones.get(side+'ForeArm')),mid=elbowPoint.clone().lerp(wrist,.5);for(const [a,b,radius] of proxies){const safe=V(capsuleCorrection(mid.toArray(),a.toArray(),b.toArray(),radius+h*.025,front.toArray()));goal.add(safe.sub(mid).clampLength(0,h*.045))}
    if(goal.distanceToSquared(wrist)>1e-8){
     goal.sub(wrist).clampLength(0,h*.12).multiplyScalar(strength).add(wrist);
     const elbow=world(bones.get(side+'ForeArm')),oldQ=bones.get(side+'Hand').getWorldQuaternion(new T.Quaternion());
@@ -156,7 +174,7 @@ export function createPresenter(gltf){
    }
    for(const [a,b,radius] of colliders){const actual=positions[side].toArray(),safe=capsuleCorrection(actual,a.toArray(),b.toArray(),radius,front.toArray());results.remaining=Math.max(results.remaining,Math.hypot(...safe.map((v,i)=>v-actual[i])))}
   }
-  diagnostics.collision=results;
+  diagnostics.collision={...results,method:'bounded wrist and forearm capsule proxy',fullBody:false};
  }
  let previousFeet=null;
  function pose(config,t,target,targets={}){
@@ -206,5 +224,5 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ return {root,skins,pose,poseLayers,graspFrame,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

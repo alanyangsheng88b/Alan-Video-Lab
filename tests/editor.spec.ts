@@ -272,3 +272,13 @@ test('Alpha 9.1 hand keyframes and single-renderer close-up',async({page})=>{
  await page.locator('#handPoseEditor summary').click();await page.locator('#handCloseup').click();await expect(page.locator('#screen')).toHaveAttribute('data-view-mode','bone');
  await expect.poll(async()=>Number(await page.locator('#screen').getAttribute('data-bone-count')??0)).toBeGreaterThan(0);
 });
+
+test('Alpha 9.2 Pro component grasp is seekable and releases',async({page})=>{
+ test.setTimeout(60000);await page.goto('/');await page.locator('#componentGraspDemo').click();const screen=page.locator('#screen');
+ await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');
+ await expect.poll(async()=>JSON.parse((await screen.getAttribute('data-grasp'))??'{}').object??'',{timeout:30000}).toBe('chip');
+ await expect.poll(async()=>JSON.parse((await screen.getAttribute('data-grasp'))??'{}').attachment??0).toBe(1);
+ await page.locator('#seek').fill('6');await page.locator('#seek').dispatchEvent('input');
+ await expect.poll(async()=>JSON.parse((await screen.getAttribute('data-grasp'))??'{}').object??'').toBe('resistor');
+ await page.locator('#seek').fill('7.8');await page.locator('#seek').dispatchEvent('input');await expect(screen).not.toHaveAttribute('data-grasp',/./);
+});
