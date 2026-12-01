@@ -10,7 +10,7 @@ test('portrait and landscape workspace layout',async({page},testInfo)=>{
 
 test('phone beginner studio keeps preview prominent and real controls reachable',async({page},testInfo)=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
- await expect(page.getByTestId('studio-brand')).toContainText('1.3 α 9.3');
+ await expect(page.getByTestId('studio-brand')).toContainText('1.3 α 9.4');
  const screen=page.locator('#screen'),bounds=await screen.boundingBox();expect(bounds?.width).toBeGreaterThan(350);expect(bounds?.height).toBeGreaterThan(190);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
  await expect(page.locator('#studioMenu')).toBeVisible();await expect(page.locator('#new')).toBeHidden();await page.locator('#studioMenu').click();await expect(page.locator('#new')).toBeVisible();await page.locator('#studioMenu').click();await expect(page.locator('#new')).toBeHidden();

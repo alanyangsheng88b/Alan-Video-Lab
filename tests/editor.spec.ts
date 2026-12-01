@@ -282,3 +282,5 @@ test('Alpha 9.2 Pro component grasp is seekable and releases',async({page})=>{
  await expect.poll(async()=>JSON.parse((await screen.getAttribute('data-grasp'))??'{}').object??'').toBe('resistor');
  await page.locator('#seek').fill('7.8');await page.locator('#seek').dispatchEvent('input');await expect(screen).not.toHaveAttribute('data-grasp',/./);
 });
+
+test('cinematic studio enables real renderer lighting profile',async({page},testInfo)=>{test.setTimeout(60000);await page.goto('/');await page.locator('#studioShowcase').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await expect(page.locator('#screen')).toHaveAttribute('data-render-stats',/"lightingProfile":"studio"/);await page.screenshot({path:testInfo.outputPath('alpha94-studio-lighting.png'),fullPage:true});});

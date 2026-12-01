@@ -252,3 +252,6 @@ test('Six independent hand Bézier channels preserve and interpolate validated k
  const s=componentGraspScene();s.presenter.handTracks={Left:[{time:0,value:[0,0,0,0,0,1],ease:'bezier',axisBezier:[[.1,.9,.2,1],null,null,null,null,null],bezier:[.25,.25,.75,.75]},{time:1,value:[1,1,1,1,1,1]}]};
  const k=validateScene(s).presenter.handTracks.Left,v=sample(k,.5);assert.ok(v[0]>v[1]);assert.ok(Math.abs(v[1]-.5)<.001);
 });
+
+import {studioShowcase} from '../src/studio-showcase.mjs';
+test('cinematic studio is editable and legacy IR remains compatible',()=>{const ir=studioShowcase();assert.deepEqual(validateScene(ir),ir);assert.equal(ir.cinema.studio,true);assert.ok(ir.objects.some(o=>o.id==='studioBack'));const bad=structuredClone(ir);bad.cinema.studio='yes';assert.throws(()=>validateScene(bad),/studio lighting/);delete ir.cinema.studio;assert.equal(validateScene(ir).cinema.studio,undefined)});
