@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {sample} from './scene-ir.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,stanceAnchor} from './motion-controller.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
@@ -47,7 +48,7 @@ export function createPresenter(gltf){
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
  diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};updateSkeleton();return diagnostics;
  }
- function pose(config,t,target,targets={}){
+ function solvePose(config,t,target,targets={}){
   const blend=motionBlend(config.take,t,config.blendDuration??.3);
   if(!blend)return poseRaw(config,t,target,targets);
   const current=sampleTake(config.take,t);
@@ -65,6 +66,21 @@ export function createPresenter(gltf){
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
   for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
   updateSkeleton();return diagnostics;
+ }
+ let previousFeet=null;
+ function pose(config,t,target,targets={}){
+  solvePose(config,t,target,targets);
+  for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const v=sample(tr.keys,t);bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
+  root.updateMatrixWorld(true);
+  for(const [name,data] of Object.entries(diagnostics.limbs)){const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot'),chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];data.points=chain.map(n=>world(bones.get(n)).toArray());data.error=V(data.points[2]).distanceTo(V(data.target))}
+  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{pelvis:world(bones.get('Hips')).toArray()});
+  for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
+  const feet={};for(const side of ['Left','Right']){const contact=diagnostics.contacts[side],actual=world(bones.get(side+'Foot')).toArray(),target=contact.target,prev=previousFeet?.feet[side],dt=t-(previousFeet?.time??t);
+   const same=previousFeet?.config===config&&dt>0&&dt<=.25&&prev?.locked&&contact.locked&&Math.hypot(...target.map((v,i)=>v-prev.target[i]))<.001;
+   feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
+   contact.error=V(actual).distanceTo(V(target));
+  }
+  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,estimated:true};}
  return {root,skins,pose,get diagnostics(){return diagnostics}};
