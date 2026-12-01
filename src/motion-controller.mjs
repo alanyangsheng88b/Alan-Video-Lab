@@ -90,9 +90,9 @@ export function stanceAnchor(frames,t,phaseOffset=0){
  // One continuous, seekable take. All boundaries preserve root and gait phase.
  export function naturalPerformanceTake(){
   const actions=['idle','walk','run','wave','number1','number3','point','pinch','lift','explain'];
-  const frames=[];let start=initialMotion();
+  const frames=[];let start={...initialMotion(),position:[-1.35,0,-1.05]};
   for(const [i,mode] of actions.entries()){
-   const part=authorMotion(mode,{duration:3,start,speed:mode==='run'?.65:mode==='walk'?.65:1});
+   const part=authorMotion(mode,{duration:3,start,speed:mode==='run'?.45:mode==='walk'?.45:1});
    for(const f of part.slice(0,i===actions.length-1?undefined:-1))frames.push({...f,time:+(i*3+f.time).toFixed(3)});
    start=part.at(-1);
   }

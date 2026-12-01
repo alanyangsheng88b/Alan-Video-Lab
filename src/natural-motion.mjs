@@ -36,3 +36,16 @@ export function fingerCurl(hand,digit,joint){
  const amount=(profiles[hand]??profiles.relax)[joint-1],scale=digit==='Pinky'?1.08:digit==='Ring'?1.04:1;
  return amount*scale;
 }
+
+export const HAND_DIGITS=Object.freeze(['Thumb','Index','Middle','Ring','Pinky']);
+export function customFingerCurl(style,digit,joint,weights){
+ const v=weights?.[HAND_DIGITS.indexOf(digit)];
+ return Number.isFinite(v)?fingerCurl('open',digit,joint)+(fingerCurl('fist',digit,joint)-fingerCurl('open',digit,joint))*clamp(v,0,1):fingerCurl(style,digit,joint);
+}
+// Project a point outside a spherical collision proxy, with a deterministic fallback.
+export function sphereCorrection(point,center,radius,fallback=[0,0,1]){
+ const delta=point.map((v,i)=>v-center[i]),d=Math.hypot(...delta);
+ if(d>=radius)return point.slice();
+ const axis=d>1e-8?delta.map(v=>v/d):fallback.map(v=>v/(Math.hypot(...fallback)||1));
+ return center.map((v,i)=>v+axis[i]*radius);
+}

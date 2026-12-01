@@ -252,3 +252,15 @@ test('mobile texture budget, preview recovery and timeline persistence after Web
  await page.screenshot({path:testInfo.outputPath('iphone-context-recovered.png'),fullPage:true});
  }finally{await context.close()}
 });
+
+test('Alpha 9 continuous performance and hand preset edit drive actual bones',async({page})=>{
+ test.setTimeout(60000);await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#naturalPerformanceDemo').click();
+ await expect(page.locator('#seek')).toHaveAttribute('max','30');
+ await page.locator('#seek').fill('13');await page.locator('#seek').dispatchEvent('input');
+ const screen=page.locator('#screen');const curl=async()=>JSON.parse((await screen.getAttribute('data-hand-pose'))??'{}').Left?.fingerCurl;
+ await expect.poll(async()=> (await curl())?.Index??9).toBeLessThan(.15);
+ await expect.poll(async()=> (await curl())?.Ring??0).toBeGreaterThan(.5);
+ await page.locator('#handPoseEditor summary').click();await page.locator('#handPoseEditor select[aria-label="手势预设"]').selectOption('fist');await page.locator('#handPoseApply').click();
+ await expect.poll(async()=> (await curl())?.Index??0).toBeGreaterThan(1);
+});

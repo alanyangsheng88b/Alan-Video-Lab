@@ -191,3 +191,12 @@ test('Alpha 9 hand profiles and 30 second continuous deterministic take',()=>{
  const take=naturalPerformanceTake();assert.equal(take.length,301);assert.equal(take.at(-1).time,30);assert.deepEqual(take,naturalPerformanceTake());assert.deepEqual(validateTake(take,30),take);
  for(let i=1;i<take.length;i++)assert.ok(Math.hypot(...take[i].position.map((v,j)=>v-take[i-1].position[j]))<.2);
 });
+
+import {customFingerCurl,sphereCorrection} from '../src/natural-motion.mjs';
+test('Alpha 9 optional finger controls and bounded collision proxy validate',()=>{
+ assert.equal(customFingerCurl('show','Index',2,[0,1,0,0,0]),fingerCurl('fist','Index',2));
+ assert.deepEqual(sphereCorrection([0,0,0],[0,0,0],1),[0,0,1]);
+ assert.deepEqual(sphereCorrection([2,0,0],[0,0,0],1),[2,0,0]);
+ const ir=presenterScene('walk');ir.presenter.handPose={Left:{style:'pinch',weight:.8,digits:[.2,.5,.1,.1,.1]}};ir.presenter.collisionStrength=.7;
+ assert.deepEqual(validateScene(ir),ir);ir.presenter.handPose.Left.digits[0]=2;assert.throws(()=>validateScene(ir),/Scene IR/);
+});
