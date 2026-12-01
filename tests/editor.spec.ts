@@ -284,3 +284,5 @@ test('Alpha 9.2 Pro component grasp is seekable and releases',async({page})=>{
 });
 
 test('cinematic studio enables real renderer lighting profile',async({page},testInfo)=>{test.setTimeout(60000);await page.goto('/');await page.locator('#studioShowcase').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await expect(page.locator('#screen')).toHaveAttribute('data-render-stats',/"lightingProfile":"studio"/);await page.screenshot({path:testInfo.outputPath('alpha94-studio-lighting.png'),fullPage:true});});
+
+test('Alpha 9.5 editable package material and camera effects',async({page},testInfo)=>{test.setTimeout(60000);await page.goto('/');await page.locator('#packageShowcase').click();await expect(page.locator('#screen')).toHaveAttribute('data-render-stats',/"materialProfiles":\[/,{timeout:30000});await page.locator('#seek').fill('7');await page.locator('#seek').dispatchEvent('input');await expect(page.locator('#status')).toHaveText('实时预览');await page.screenshot({path:testInfo.outputPath('alpha95-package.png'),fullPage:true})});

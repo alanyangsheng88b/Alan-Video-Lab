@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {speechAccent} from './render-profiles.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
@@ -107,8 +108,8 @@ export function createPresenter(gltf){
  root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
  const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);hip.y+=h*style.bob;if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
- modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw).multiply(Q(X,style.lean)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0;hip.y+=h*style.bob;if(!targets.Hips&&accent)hip.add(new T.Vector3(.018*h*accent,0,0).applyAxisAngle(Y,yaw));if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
+ modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent).multiply(Q(X,style.lean-.07*accent)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
@@ -121,7 +122,7 @@ export function createPresenter(gltf){
   // Preserve the rest world-space foot orientation after the two-bone solve.
   const fb=bones.get(side+'Foot'),u=clamp01((phase-duty)/(1-duty)),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();
   contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
-  const arm=style.arms[side],fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
+  const baseArm=style.arms[side],arm=accent?{...baseArm,bend:baseArm.bend+.12*accent,forward:baseArm.forward+.07*accent}:baseArm,fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
   let goal=explicit?V(explicit):null;
   if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*.88)),style.gestureWeight)}

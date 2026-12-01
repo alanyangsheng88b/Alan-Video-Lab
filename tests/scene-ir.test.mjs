@@ -255,3 +255,8 @@ test('Six independent hand Bézier channels preserve and interpolate validated k
 
 import {studioShowcase} from '../src/studio-showcase.mjs';
 test('cinematic studio is editable and legacy IR remains compatible',()=>{const ir=studioShowcase();assert.deepEqual(validateScene(ir),ir);assert.equal(ir.cinema.studio,true);assert.ok(ir.objects.some(o=>o.id==='studioBack'));const bad=structuredClone(ir);bad.cinema.studio='yes';assert.throws(()=>validateScene(bad),/studio lighting/);delete ir.cinema.studio;assert.equal(validateScene(ir).cinema.studio,undefined)});
+
+import {packageShowcase} from '../src/package-showcase.mjs';
+import {qualityStep,speechAccent} from '../src/render-profiles.mjs';
+test('package showcase material profiles and deterministic camera tracks',()=>{const ir=packageShowcase();assert.deepEqual(validateScene(ir),ir);assert.ok(ir.objects.some(o=>o.material==='glass'));assert.equal(ir.objects.filter(o=>o.shape==='tube').length,12);const bad=structuredClone(ir);bad.objects[0].material='invalid';assert.throws(()=>validateScene(bad),/material profile/);assert.equal(ir.cinema.fxaa,true)});
+test('adaptive quality requires sustained samples and speech accent is bounded',()=>{let s={scale:1/3,bad:0,good:0};s=qualityStep(s,{fps:18,ms:40});assert.equal(s.scale,1/3);s=qualityStep(s,{fps:18,ms:40});assert.ok(s.scale<1/3);const low=s.scale;for(let i=0;i<5;i++)s=qualityStep(s,{fps:30,ms:8});assert.ok(s.scale>low);assert.ok(speechAccent([{time:1,value:1}],1)>.6);assert.equal(speechAccent([{time:1,value:1}],2),0)});
