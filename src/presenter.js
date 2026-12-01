@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
 import {speechAccent} from './render-profiles.mjs';
 import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -28,6 +29,13 @@ export function createPresenter(gltf){
   for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const bone=bones.get(side+'Hand'+digit+j),child=bones.get(side+'Hand'+digit+(j+1));if(!bone)continue;const previous=bones.get(side+'Hand'+digit+(j-1));const direction=child?world(child).sub(world(bone)):previous?world(bone).sub(world(previous)):null;if(!direction||direction.lengthSq()<1e-10)continue;const axis=direction.normalize().cross(palm);if(axis.lengthSq()<1e-10)continue;axis.normalize().applyQuaternion(restWorld.get(bone).clone().invert());fingerAxes.set(bone,{axis,digit,j})}
   hands[side]={hand,basis,restQ:restWorld.get(hand),fingerAxes,middle};
  }
+ // Compute once per asset from the actual weighted rest skin, before root scaling.
+ const fittedRadii=new Map(),weighted=new Map();
+ for(const skin of skins){const pos=skin.geometry.getAttribute('position'),idx=skin.geometry.getAttribute('skinIndex'),weights=skin.geometry.getAttribute('skinWeight');if(!pos||!idx||!weights||pos.count>200000)continue;
+  for(let i=0;i<pos.count;i++){let best=-1,w=.55;for(let j=0;j<4;j++){const v=weights.getComponent(i,j);if(v>=w){w=v;best=idx.getComponent(i,j)}}if(best<0)continue;const bone=skin.skeleton.bones[best],name=bone?.name.replace(/^mixamorig[:_]?/,'');if(!name||! /^(Left|Right)Hand(Thumb[123]|Index[123]|Middle[123]|Ring[123]|Pinky[123])?$/.test(name))continue;const p=skin.getVertexPosition(i,new T.Vector3()).applyMatrix4(skin.matrixWorld).toArray();if(!weighted.has(name))weighted.set(name,[]);weighted.get(name).push(p)}
+ }
+ for(const side of sideNames){const h=hands[side];if(!h)continue;for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const name=side+'Hand'+digit+j,b=bones.get(name),child=bones.get(side+'Hand'+digit+(j+1));if(!b)continue;const a=world(b),end=child?world(child):fingertip(side,digit)?.point;if(!end)continue;const fit=fitCapsuleRadius(a.toArray(),end.toArray(),weighted.get(name)??[],height);if(fit)fittedRadii.set(name,fit)}const name=side+'Hand',fit=fitCapsuleRadius(world(h.hand).toArray(),world(h.middle).toArray(),weighted.get(name)??[],height);if(fit)fittedRadii.set(name,fit)}
+ const radiusFor=(name,fallback)=>{const fit=fittedRadii.get(name);return fit?{radius:fit.radius*root.scale.x,radiusSource:'weighted-rest-skin',radiusSamples:fit.samples}:{radius:fallback,radiusSource:'height-fallback',radiusSamples:0}};
  const Q=(axis,a)=>new T.Quaternion().setFromAxisAngle(axis,a),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
  function modelPose(name,q){const b=bones.get(name);if(!b)return;const p=parentRest.get(b);b.quaternion.copy(p.clone().invert().multiply(q).multiply(p).multiply(rest.get(b).q)).normalize()}
  function armFK(side,p,yaw){
@@ -104,9 +112,9 @@ export function createPresenter(gltf){
    push(digit+'Tip',fingertip(side,digit)?.point);
   }
   const h=hands[side];if(h){push('wrist',world(h.hand));push('palm',world(h.hand).lerp(world(h.middle),.5))}
-  const capsules=[];if(query.capsule&&h){const H=root.scale.x*height;for(const digit of ['Thumb','Index','Middle','Ring','Pinky']){const joints=[1,2,3].map(j=>bones.get(side+'Hand'+digit+j)).map(b=>b?world(b):null);joints.push(fingertip(side,digit)?.point??null);for(let i=0;i<3;i++){const a=joints[i],b=joints[i+1];if(a&&b){const radius=H*(digit==='Thumb'?.006:.0045)*(1-i*.15);const hit=query.capsule(a,b,radius);capsules.push({name:digit+(i+1),radius,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null});push(digit+'Mid'+(i+1),a.clone().lerp(b,.5))}}}const a=world(h.hand),b=world(h.middle),radius=H*.012,hit=query.capsule(a,b,radius);capsules.push({name:'Palm',radius,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null})}
+  const capsules=[];if(query.capsule&&h){const H=root.scale.x*height;for(const digit of ['Thumb','Index','Middle','Ring','Pinky']){const joints=[1,2,3].map(j=>bones.get(side+'Hand'+digit+j)).map(b=>b?world(b):null);joints.push(fingertip(side,digit)?.point??null);for(let i=0;i<3;i++){const a=joints[i],b=joints[i+1];if(a&&b){const proxy=radiusFor(side+'Hand'+digit+(i+1),H*(digit==='Thumb'?.006:.0045)*(1-i*.15));const hit=query.capsule(a,b,proxy.radius);capsules.push({name:digit+(i+1),...proxy,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null});push(digit+'Mid'+(i+1),a.clone().lerp(b,.5))}}}const a=world(h.hand),b=world(h.middle),proxy=radiusFor(side+'Hand',H*.012),hit=query.capsule(a,b,proxy.radius);capsules.push({name:'Palm',...proxy,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null})}
   const depths=probes.map(p=>p.hit?.depth??null),known=depths.filter(Number.isFinite),overlaps=capsules.map(c=>c.surfaceOverlap).filter(Number.isFinite);
-  return {capsuleCount:capsules.length,capsuleUnknown:capsules.length-overlaps.length,maxSurfaceOverlap:overlaps.length?Math.max(...overlaps):null,capsules,sampleCount:probes.length,unknown:depths.length-known.length,maxDepth:known.length?Math.max(...known):null,probes:probes.map((p,i)=>({name:p.name,depth:depths[i]}))};
+  return {fittedCapsuleCount:capsules.filter(c=>c.radiusSource==='weighted-rest-skin').length,capsuleCount:capsules.length,capsuleUnknown:capsules.length-overlaps.length,maxSurfaceOverlap:overlaps.length?Math.max(...overlaps):null,capsules,sampleCount:probes.length,unknown:depths.length-known.length,maxDepth:known.length?Math.max(...known):null,probes:probes.map((p,i)=>({name:p.name,depth:depths[i]}))};
  }
  function refineGraspContacts(side,targets,weight=1,query=null){
   const h=hands[side],digits=['Thumb','Index'];if(!h||!Array.isArray(targets)||targets.length!==2||!diagnostics.grasp)return null;
