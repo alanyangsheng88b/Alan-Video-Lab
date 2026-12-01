@@ -41,3 +41,12 @@ export function pinchContactTarget(tip,other,gap,fallback=[1,0,0]){
  if(!Number.isFinite(gap)||gap<0||!Number.isFinite(n)||n<1e-8)return null;
  return other.map((v,i)=>v+axis[i]*gap/n);
 }
+
+// Signed offsets along the contact chord are a diagnostic, not a mesh penetration test.
+export function contactResiduals(tips,targets){
+ if(!Array.isArray(tips)||!Array.isArray(targets)||tips.length!==2||targets.length!==2||![...tips,...targets].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))return null;
+ const diff=(a,b)=>a.map((v,i)=>v-b[i]),axis=diff(targets[1],targets[0]),span=Math.hypot(...axis);
+ const vectors=tips.map((p,i)=>diff(p,targets[i])),errors=vectors.map(v=>Math.hypot(...v));
+ const inward=span>1e-8?vectors.map((v,i)=>Math.max(0,(i===0?1:-1)*v.reduce((s,x,j)=>s+x*axis[j],0)/span)):null;
+ return {errors,total:errors[0]+errors[1],inwardAxisOffset:inward};
+}

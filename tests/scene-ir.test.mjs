@@ -342,3 +342,13 @@ alpha97Test('Alpha 10 Pro pinch target opens and closes to the CAD contact span'
  alpha97Assert.equal(pinchContactTarget([0,0,0],[0,0,0],Infinity),null);
  alpha97Assert.equal(pinchContactTarget([0,0,0],[0,0,0],.5,[0,0,0]),null);
 });
+
+import {contactResiduals} from '../src/component-grasp.mjs';
+alpha97Test('Alpha 10 Pro fixed contact residuals distinguish inward offset from lateral error',()=>{
+ alpha97Assert.deepEqual(contactResiduals([[0,0,0],[2,0,0]],[[0,0,0],[2,0,0]]),{errors:[0,0],total:0,inwardAxisOffset:[0,0]});
+ alpha97Assert.deepEqual(contactResiduals([[.25,0,0],[1.5,0,0]],[[0,0,0],[2,0,0]]),{errors:[.25,.5],total:.75,inwardAxisOffset:[.25,.5]});
+ alpha97Assert.deepEqual(contactResiduals([[-1,0,0],[3,0,0]],[[0,0,0],[2,0,0]]),{errors:[1,1],total:2,inwardAxisOffset:[0,0]});
+ alpha97Assert.deepEqual(contactResiduals([[0,3,0],[2,4,0]],[[0,0,0],[2,0,0]]),{errors:[3,4],total:7,inwardAxisOffset:[0,0]});
+ alpha97Assert.equal(contactResiduals([[0,0,0],[1,0,0]],[[0,0,0],[0,0,0]]).inwardAxisOffset,null);
+ alpha97Assert.equal(contactResiduals([[0,0,0],[NaN,0,0]],[[0,0,0],[2,0,0]]),null);
+});
