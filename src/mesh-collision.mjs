@@ -1,7 +1,7 @@
 // BVH nearest triangle and conservative multi-ray inside classification.
 // Distances are for point proxies, not skinned mesh or contact forces.
 export function makeMeshCollider(positions,indices){
- const fail=reason=>({status:'unavailable',reason,query:()=>null});
+ const fail=reason=>({status:'unavailable',reason,query:()=>null,capsule:()=>null});
  if(!positions?.length||positions.length%3||!indices?.length||indices.length%3||indices.length>90000)return fail('invalid mesh or triangle budget exceeded');
  const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>Math.hypot(...a),unit=a=>a.map(v=>v/norm(a)),sq=a=>dot(a,a);
  const vertices=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -22,5 +22,30 @@ export function makeMeshCollider(positions,indices){
    for(const t of n.items){const h=cross(dir,t.ac),det=dot(t.ab,h);if(Math.abs(det)<=eps*eps)continue;const s=sub(p,t.a),u=dot(s,h)/det,q=cross(s,t.ab),v=dot(dir,q)/det,d=dot(t.ac,q)/det;if(d<=eps||u< -1e-9||v< -1e-9||u+v>1+1e-9)continue;if(Math.min(u,v,1-u-v)<1e-9){ambiguous=true;continue}count++}
   }visit(root);return ambiguous?null:count%2===1;
  }
- return {status:closed?'closed-topology':'open-or-invalid-topology',triangles:tris.length,query(p){if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))return null;const hit=nearest(p),{distance,point}=hit;if(distance<=eps)return {...hit,inside:closed?false:null,depth:closed?0:null};if(!closed)return {...hit,inside:null,depth:null};const votes=dirs.map(d=>parity(p,d)).filter(v=>v!==null),inside=votes.length>=2&&votes.every(v=>v===votes[0])?votes[0]:null;return {...hit,normal:inside===null?hit.normal:unit(inside?sub(point,p):sub(p,point)),inside,depth:inside===null?null:inside?distance:0}}};
+ // Exact centerline-to-triangle distance; capsule surface overlap is not a minimum translation depth.
+ function segmentPair(p,q,a,b){
+  const d=sub(q,p),e=sub(b,a),w=sub(p,a),aa=sq(d),bb=dot(d,e),cc=sq(e),dd=dot(d,w),ee=dot(e,w),den=aa*cc-bb*bb;
+  let s=0,t=0;const clamp=x=>Math.max(0,Math.min(1,x));
+  if(aa<=eps*eps)t=cc>eps*eps?clamp(ee/cc):0;
+  else if(cc<=eps*eps)s=clamp(-dd/aa);
+  else{if(den>aa*cc*1e-14)s=clamp((bb*ee-cc*dd)/den);t=(bb*s+ee)/cc;if(t<0){t=0;s=clamp(-dd/aa)}else if(t>1){t=1;s=clamp((bb-dd)/aa)}}
+  return [add(p,d,s),add(a,e,t)];
+ }
+ function segmentNearest(p,q){
+  let best=Infinity,center=null,point=null,normal=null;const d=sub(q,p),low=p.map((v,i)=>Math.min(v,q[i])),high=p.map((v,i)=>Math.max(v,q[i]));
+  const bound=n=>low.reduce((s,v,k)=>s+Math.max(n.lo[k]-high[k],0,v-n.hi[k])**2,0);
+  function offer(a,b,n){const dist=sq(sub(a,b));if(dist<best){best=dist;center=a;point=b;normal=n}}
+  function visit(n){if(bound(n)>best)return;if(!n.items){const a=bound(n.left),b=bound(n.right);visit(a<=b?n.left:n.right);visit(a<=b?n.right:n.left);return}
+   for(const t of n.items){const den=dot(d,t.n);if(Math.abs(den)>eps){const u=dot(sub(t.a,p),t.n)/den;if(u>=0&&u<=1){const c=add(p,d,u),surface=nearestTriangle(c,t);if(sq(sub(c,surface))<=eps*eps){offer(c,c,t.n);continue}}}
+    offer(p,nearestTriangle(p,t),t.n);offer(q,nearestTriangle(q,t),t.n);
+    for(const [a,b] of [[t.a,t.b],[t.b,t.c],[t.c,t.a]]){const [x,y]=segmentPair(p,q,a,b);offer(x,y,t.n)}
+   }
+  }visit(root);return {distance:Math.sqrt(best),center,point,normal};
+ }
+ function capsule(p,q,radius){
+  if(![p,q].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||!Number.isFinite(radius)||radius<0)return null;
+  const hit=segmentNearest(p,q),overlap=Math.max(0,radius-hit.distance);
+  return {...hit,radius,surfaceOverlap:overlap,intersectsSurface:hit.distance<=radius+eps};
+ }
+ return {capsule,status:closed?'closed-topology':'open-or-invalid-topology',triangles:tris.length,query(p){if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))return null;const hit=nearest(p),{distance,point}=hit;if(distance<=eps)return {...hit,inside:closed?false:null,depth:closed?0:null};if(!closed)return {...hit,inside:null,depth:null};const votes=dirs.map(d=>parity(p,d)).filter(v=>v!==null),inside=votes.length>=2&&votes.every(v=>v===votes[0])?votes[0]:null;return {...hit,normal:inside===null?hit.normal:unit(inside?sub(point,p):sub(p,point)),inside,depth:inside===null?null:inside?distance:0}}};
 }

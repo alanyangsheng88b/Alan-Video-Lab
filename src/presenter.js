@@ -104,8 +104,9 @@ export function createPresenter(gltf){
    push(digit+'Tip',fingertip(side,digit)?.point);
   }
   const h=hands[side];if(h){push('wrist',world(h.hand));push('palm',world(h.hand).lerp(world(h.middle),.5))}
-  const depths=probes.map(p=>p.hit?.depth??null),known=depths.filter(Number.isFinite);
-  return {sampleCount:probes.length,unknown:depths.length-known.length,maxDepth:known.length?Math.max(...known):null,probes:probes.map((p,i)=>({name:p.name,depth:depths[i]}))};
+  const capsules=[];if(query.capsule&&h){const H=root.scale.x*height;for(const digit of ['Thumb','Index','Middle','Ring','Pinky']){const joints=[1,2,3].map(j=>bones.get(side+'Hand'+digit+j)).map(b=>b?world(b):null);joints.push(fingertip(side,digit)?.point??null);for(let i=0;i<3;i++){const a=joints[i],b=joints[i+1];if(a&&b){const radius=H*(digit==='Thumb'?.006:.0045)*(1-i*.15);const hit=query.capsule(a,b,radius);capsules.push({name:digit+(i+1),radius,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null});push(digit+'Mid'+(i+1),a.clone().lerp(b,.5))}}}const a=world(h.hand),b=world(h.middle),radius=H*.012,hit=query.capsule(a,b,radius);capsules.push({name:'Palm',radius,distance:hit?.distance??null,surfaceOverlap:hit?.surfaceOverlap??null})}
+  const depths=probes.map(p=>p.hit?.depth??null),known=depths.filter(Number.isFinite),overlaps=capsules.map(c=>c.surfaceOverlap).filter(Number.isFinite);
+  return {capsuleCount:capsules.length,capsuleUnknown:capsules.length-overlaps.length,maxSurfaceOverlap:overlaps.length?Math.max(...overlaps):null,capsules,sampleCount:probes.length,unknown:depths.length-known.length,maxDepth:known.length?Math.max(...known):null,probes:probes.map((p,i)=>({name:p.name,depth:depths[i]}))};
  }
  function refineGraspContacts(side,targets,weight=1,query=null){
   const h=hands[side],digits=['Thumb','Index'];if(!h||!Array.isArray(targets)||targets.length!==2||!diagnostics.grasp)return null;
@@ -122,7 +123,7 @@ export function createPresenter(gltf){
    const next=fingertip(side,digit)?.point,nextHit=next&&query?.(next);if(!next||(hit?.depth!=null&&(nextHit?.depth==null||nextHit.depth>hit.depth+1e-9))||next.distanceTo(goal)>error+1e-9||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>totalLimit)b.quaternion.copy(old);else corrections++;
   }
   const tips=read();if(tips.some(p=>!p))return null;
-  const after=contactResiduals(tips.map(p=>p.toArray()),targetArrays),collisionAfter=handCollisionSamples(side,query);if(!after||after.total>before.total+1e-8||(collisionBefore?.maxDepth!=null&&(collisionAfter?.maxDepth==null||collisionAfter.unknown>collisionBefore.unknown||collisionAfter.maxDepth>collisionBefore.maxDepth+1e-9))){for(const [b,q] of base)b.quaternion.copy(q);return {tips:initial,before,after:before,corrections:0,collisionBefore,collisionAfter:collisionBefore,collisionFallback:true}}
+  const after=contactResiduals(tips.map(p=>p.toArray()),targetArrays),collisionAfter=handCollisionSamples(side,query);if(!after||after.total>before.total+1e-8||(collisionBefore?.maxDepth!=null&&(collisionAfter?.maxDepth==null||collisionAfter.unknown>collisionBefore.unknown||collisionAfter.maxDepth>collisionBefore.maxDepth+1e-9))||(collisionBefore?.maxSurfaceOverlap!=null&&(collisionAfter?.maxSurfaceOverlap==null||collisionAfter.capsuleUnknown>collisionBefore.capsuleUnknown||collisionAfter.maxSurfaceOverlap>collisionBefore.maxSurfaceOverlap+1e-9))){for(const [b,q] of base)b.quaternion.copy(q);return {tips:initial,before,after:before,corrections:0,collisionBefore,collisionAfter:collisionBefore,collisionFallback:true}}
   const gap=tips[0].distanceTo(tips[1]),g=diagnostics.grasp;g.contact=tips[0].clone().lerp(tips[1],.5).toArray();g.pinchGap=gap;g.pinchGapError=g.targetPinchGap==null?null:Math.abs(gap-g.targetPinchGap);diagnostics.handPose[side]=measureHand(side);
   return {tips,before,after,corrections,collisionBefore,collisionAfter,collisionFallback:false};
  }
