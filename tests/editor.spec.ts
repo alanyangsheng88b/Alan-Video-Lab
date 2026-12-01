@@ -193,3 +193,19 @@ test('recorded orbit is preserved as editable camera samples alongside controlle
  await page.locator('#motionStop').click();await expect(page.locator('#motionStatus')).toContainText('已保存');
  const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.presenter.take.length).toBeGreaterThan(2);expect(ir.presenter.cameraOrbit.some((k:any)=>Math.abs(k.value[0])>.1)).toBeTruthy();
 });
+
+test('director writes editable synchronized scene, actor and subtitle clips',async({page},testInfo)=>{
+ await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await page.locator('#animationDirector summary').click();
+ await page.locator('#directorScript').fill('大家好！我们看看栅极。为什么需要电压？');await page.locator('#directorPreview').click();
+ await expect(page.locator('#directorPlan')).toContainText('3 个分镜');await expect(page.locator('#directorPlan')).toContainText('栅极');
+ await page.locator('#directorApply').click();await expect(page.locator('.lane[data-track="1"] .clip')).toHaveCount(1);await expect(page.locator('.lane[data-track="7"] .clip')).toHaveCount(3);await expect(page.locator('.lane[data-track="4"] .clip')).toHaveCount(3);
+ await expect(page.locator('#screen')).toHaveAttribute('data-actor-clip',/./);await expect(page.locator('#status')).toHaveText('实时预览');
+ await page.locator('#recordingWorkbench summary').click();await page.locator('#extractMotion').click();await expect(page.locator('#notice')).toContainText('动作素材已提取');
+ await page.screenshot({path:testInfo.outputPath('director-and-extracted-motion.png'),fullPage:true});
+});
+test('NLA 2 keyframes and bone influence persist in saved project',async({page})=>{
+ await page.goto('/');await page.locator('#motionLibrary summary').click();await page.locator('[data-motion-asset=walk]').click();await page.locator('#motionInsert').click();await page.locator('[data-motion-asset=wave]').click();await page.locator('#motionInsert').click();
+ await page.locator('#nlalayer').fill('2');await page.locator('#nlalayer').press('Tab');await page.locator('#nlaBone').selectOption('Head');await page.locator('#nlaBoneWeight').fill('.3');await page.locator('#nlaBoneWeight').press('Tab');
+ await page.locator('#nlaKeyValue').fill('.5');await page.locator('#nlaWeightKey').click();await expect(page.locator('.lane[data-track="7"] .clip[data-nla-layer="2"]')).toHaveCount(1);
+ await page.locator('#save').click();await page.reload();await page.locator('.lane[data-track="7"] .clip[data-nla-layer="2"]').click();await expect(page.locator('#nlaKeyValue')).toHaveValue('0.5');
+});
