@@ -5,6 +5,7 @@ import {sample} from './scene-ir.mjs';
 import {alanMouthDeltas,VISEMES} from './facial-rig.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
+import {naturalMotion,fingerCurl} from './natural-motion.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;
 export const presenterAssetRevision=()=>assetRevision;
@@ -16,37 +17,76 @@ export function createPresenter(gltf){
  const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});const faceNames=new Set(faceMeshes.flatMap(o=>Object.keys(o.morphTargetDictionary)));const faceCapabilities={blink:[...faceNames].some(n=>/blink/i.test(n)),mouth:[...faceNames].some(n=>/jawOpen|mouthOpen|viseme_aa/i.test(n)),gaze:gazeMeshes.length>0,expression:[...faceNames].some(n=>/smile|brow|frown/i.test(n))};
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
- model.position.y-=bounds.min.y;let diagnostics=null;
+ model.position.y-=bounds.min.y;root.updateMatrixWorld(true);let diagnostics=null;
+ const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
+ const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
+ const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
+ const hands={};for(const side of sideNames){const hand=bones.get(side+'Hand'),middle=bones.get(side+'HandMiddle1'),index=bones.get(side+'HandIndex1'),pinky=bones.get(side+'HandPinky1');if(!middle||!index||!pinky)continue;
+  const dir=world(middle).sub(world(hand)).normalize(),thumb=world(index).sub(world(pinky)).normalize(),basis=frame(dir,thumb),palm=dir.clone().cross(thumb).normalize().multiplyScalar(side==='Left'?1:-1),fingerAxes=new Map();
+  for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const bone=bones.get(side+'Hand'+digit+j),child=bones.get(side+'Hand'+digit+(j+1));if(!bone||!child)continue;const axis=world(child).sub(world(bone)).normalize().cross(palm).normalize().applyQuaternion(restWorld.get(bone).clone().invert());fingerAxes.set(bone,{axis,digit,j})}
+  hands[side]={hand,basis,restQ:restWorld.get(hand),fingerAxes,middle};
+ }
+ const Q=(axis,a)=>new T.Quaternion().setFromAxisAngle(axis,a),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
+ function modelPose(name,q){const b=bones.get(name);if(!b)return;const p=parentRest.get(b);b.quaternion.copy(p.clone().invert().multiply(q).multiply(p).multiply(rest.get(b).q)).normalize()}
+ function armFK(side,p,yaw){
+  const upper=bones.get(side+'Arm'),lower=bones.get(side+'ForeArm'),wrist=bones.get(side+'Hand');
+  // Unlike local XYZ rotation on Mixamo, lower first, then swing about the actor's lateral axis.
+  modelPose(side+'Arm',Q(Y,p.spread).multiply(Q(X,-p.forward)).multiply(Q(Z,-p.sign*p.lower)));
+  root.updateMatrixWorld(true);const direction=world(lower).sub(world(upper)).normalize(),forward=Z.clone().applyAxisAngle(Y,yaw);
+  const toward=unit(forward.clone().addScaledVector(direction,-forward.dot(direction)),new T.Vector3(p.sign,0,0));
+  const lowerDir=direction.clone().multiplyScalar(Math.cos(p.bend)).addScaledVector(toward,Math.sin(p.bend)).normalize();
+  aim(lower,wrist,world(lower).add(lowerDir));return {elbow:world(lower),wrist:world(wrist)}
+ }
+ function poseHand(side,style,yaw,target=null){
+  const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
+  const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
+  let direction=fore.clone(),thumb=forward.clone();
+  if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
+  else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
+  else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
+  const wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
+  h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
+  for(const [bone,{axis,digit,j}] of h.fingerAxes){bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,fingerCurl(style,digit,j))).normalize()}
+  root.updateMatrixWorld(true);
+ }
+ function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
+  const finger=world(h.middle).sub(w).normalize(),fore=w.clone().sub(e).normalize(),upper=e.clone().sub(s).normalize();const palmQ=h.hand.getWorldQuaternion(new T.Quaternion()).multiply(h.restQ.clone().invert());
+  const restDir=new T.Vector3(0,1,0).applyQuaternion(h.basis),restThumb=new T.Vector3(1,0,0).applyQuaternion(h.basis),normal=restDir.cross(restThumb).normalize().multiplyScalar(side==='Left'?1:-1).applyQuaternion(palmQ);
+  const curl={};for(const [bone,{digit,j}] of h.fingerAxes){if(j===2)curl[digit]=bone.quaternion.angleTo(rest.get(bone).q)}
+  return {wristAngle:fore.angleTo(finger),elbowBend:upper.angleTo(fore),palmNormal:normal.toArray(),fingerCurl:curl}
+ }
  function aim(bone,child,goal){root.updateMatrixWorld(true);const a=world(bone),from=world(child).sub(a).normalize(),to=goal.clone().sub(a).normalize();if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;const q=new T.Quaternion().setFromUnitVectors(from,to),parentQ=bone.parent.getWorldQuaternion(new T.Quaternion());bone.quaternion.premultiply(parentQ.clone().invert().multiply(q).multiply(parentQ)).normalize();root.updateMatrixWorld(true)}
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const l1=a.distanceTo(b),l2=b.distanceTo(c),minBend=.035,maxBend=leg?2.45:2.65,reach=bend=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(bend)),delta=target.clone().sub(a),requested=delta.length();if(requested<1e-8)delta.copy(world(lower).sub(a));const limited=a.clone().add(delta.setLength(T.MathUtils.clamp(requested,reach(maxBend),reach(minBend))));const sol=twoBone(a.toArray(),limited.toArray(),pole.toArray(),[l1,l2]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable&&Math.abs(requested-limited.distanceTo(a))<.001,limited:Math.abs(requested-limited.distanceTo(a))>.001,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
  function poseRaw(config,t,target,targets={}){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
- const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,Math.min(2,t)):0,speed=take?.mode==='run'?.65:h*.20;
+ const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,Math.min(2,t)):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t));
  root.position.set(...(take?.position??config.position));if(!take)root.position.addScaledVector(forward,speed*elapsed);if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
  const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
- bones.get('Spine').quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),.012*Math.sin(t*2.2)));root.updateMatrixWorld(true);
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);hip.y+=h*style.bob;if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
+ modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw).multiply(Q(X,style.lean)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));root.updateMatrixWorld(true);
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
   const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<.55;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:.055*h*Math.sin(Math.PI*u);}
+  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
   limbs[side+'Foot']=limb(side,footTarget,knee,true);
   // Preserve the rest world-space foot orientation after the two-bone solve.
-  const fb=bones.get(side+'Foot');fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(footQ[side])).normalize();root.updateMatrixWorld(true);
+  const fb=bones.get(side+'Foot'),u=clamp01((phase-.55)/.45),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();root.updateMatrixWorld(true);
   contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
-  const shoulder=world(bones.get(side+'Arm'));
-  const swing=walk?.075*Math.sin(2*Math.PI*elapsed+(side==='Left'?Math.PI:0)):0;
-  const relaxed=shoulder.clone().add(localOffset(sign*.035,-.20,.03+swing));
-  const gesture=mode==='point'&&side==='Left'?point:mode==='explain'?shoulder.clone().add(localOffset(sign*(.10+.04*Math.sin(t*4+sign)), -.06+.06*Math.sin(t*3+sign),.20)):mode==='think'&&side==='Right'?world(bones.get('Head')).add(localOffset(-.035,-.065,.10)):mode==='show'?shoulder.clone().add(localOffset(sign*.18,-.035,.19)):null;const goal=targets[side+'Hand']?V(targets[side+'Hand']):gesture??(wave&&side==='Left'?shoulder.clone().add(localOffset(.13+.035*Math.sin((take?.actionTime??t)*8),.12,.08)):(walk||take)?relaxed:side==='Left'?point:relaxed);
-  const pole=shoulder.clone().add(localOffset(sign*.22,-.18,-.22));
-  limbs[side+'Hand']=limb(side,goal,pole);
+  const arm=style.arms[side],fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
+  // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
+  let goal=explicit?V(explicit):null;
+  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=shoulder.clone().add(delta.clampLength(reach*.52,reach*.88))}
+  if(!goal&&mode==='think'&&side==='Right'){goal=world(bones.get('Head')).add(localOffset(-.045,-.035,.13))}
+  if(goal){const pole=fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
+  else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
+  poseHand(side,explicit?'relax':arm.hand,yaw,mode==='point'?point:null);
  }
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();root.updateMatrixWorld(true)}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
@@ -91,7 +131,7 @@ export function createPresenter(gltf){
    feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
    contact.error=V(actual).distanceTo(V(target));
   }
-  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;applyFace(config,t);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
+  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
  }
  function capturePose(){return {root:root.position.clone(),rotation:root.quaternion.clone(),scale:root.scale.clone(),bones:new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]))}}
  function restorePose(p){root.position.copy(p.root);root.quaternion.copy(p.rotation);root.scale.copy(p.scale);for(const [b,v] of p.bones){b.quaternion.copy(v.q);b.position.copy(v.p)}root.updateMatrixWorld(true)}

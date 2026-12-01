@@ -1,5 +1,5 @@
 // Authored fixed-step controller; inspired by Alan 3D Lab's procedural gait
-// (65816d3). No imported clips or private source copied.
+// (src/alan-motion.js). Deterministic phase rather than frame-rate-dependent integration.
 export const MOTION_STEP=.1, MAX_TAKE=60;
 const modes=['idle','walk','run','wave','jump','point','explain','think','show'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -45,8 +45,8 @@ export function authorMotion(id,{duration=2,speed=1,start=initialMotion()}={}){
  const frames=[],n=Math.round(duration/MOTION_STEP),base=start.position.slice();
  for(let i=0;i<=n;i++){
   const time=+(i*MOTION_STEP).toFixed(3),t=time*speed,mode=id==='turn'?'idle':id;
-  const stride=id==='walk'?.22:id==='run'?.45:0,dist=Math.min(.65,stride*t);
-  const position=[base[0]+Math.sin(start.yaw)*dist,base[1],base[2]+Math.cos(start.yaw)*dist];
+  const stride=id==='walk'?.22:id==='run'?.45:0,dist=Math.min(5,stride*t);
+  const position=[clamp(base[0]+Math.sin(start.yaw)*dist,-30,30),base[1],clamp(base[2]+Math.cos(start.yaw)*dist,-30,30)];
   const yaw=id==='turn'?Math.atan2(Math.sin(start.yaw+Math.PI*Math.min(1,t/duration)),Math.cos(start.yaw+Math.PI*Math.min(1,t/duration))):start.yaw;
   const phase=start.phase+(id==='walk'||id==='run'?t*(id==='run'?2:1):0);
   frames.push({time,position,yaw,phase,mode,actionTime:id==='wave'?t%1.9:id==='jump'?Math.min(.9,t%.9):0});

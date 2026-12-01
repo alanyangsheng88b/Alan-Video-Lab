@@ -162,3 +162,15 @@ test('MiniMax voice adapter sends custom voice id and accepts only successful he
  let sent;const mock=async(url,req)=>{sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global'},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
  await assert.rejects(synthesizeVoice('测试',{key:'',voiceId:''},undefined,mock),/Configure/);
 });
+
+import {naturalMotion,fingerCurl} from '../src/natural-motion.mjs';
+test('Alan 3D reference gait is deterministic and reciprocal with mode-specific hand shapes',()=>{
+ const a=naturalMotion('run',.25,1),b=naturalMotion('run',.75,2);
+ assert.equal(a.arms.Left.hand,'run');assert.ok(a.arms.Left.forward<a.arms.Right.forward);assert.ok(b.arms.Left.forward>b.arms.Right.forward);
+ assert.ok(a.arms.Left.bend>naturalMotion('walk',.25,1).arms.Left.bend);
+ assert.ok(fingerCurl('run','Middle',2)>fingerCurl('relax','Middle',2));
+ assert.ok(fingerCurl('point','Ring',2)>fingerCurl('point','Index',2)*10);
+ assert.ok(naturalMotion('wave',0,.9,.9).arms.Left.lower<naturalMotion('idle',0,.9).arms.Left.lower);
+ assert.equal(naturalMotion('wave',0,0,0).arms.Left.lower,naturalMotion('idle',0,0).arms.Left.lower);
+ assert.deepEqual(naturalMotion('run',.25,1),a);
+});

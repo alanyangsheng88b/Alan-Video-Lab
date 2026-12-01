@@ -225,3 +225,16 @@ test('production preset saves 4:3 and 60fps and compiles linked science scene',a
  await page.locator('#save').click();await expect(page.locator('#notice')).toContainText('已保存');await page.reload();await expect(page.locator('#frameRate')).toHaveValue('60');await expect(page.locator('#ratio')).toHaveValue('4:3');
  await page.screenshot({path:testInfo.outputPath('production-4x3-60fps.png'),fullPage:true});
 });
+
+test('natural Alan running and pointing use aligned wrists, articulated fingers and finite joints',async({page},testInfo)=>{
+ test.setTimeout(60000);await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#motionLibrary summary').click();await page.locator('[data-motion-asset=run]').click();await page.locator('#motionInsert').click();
+ const screen=page.locator('#screen');await page.locator('#seek').fill('0.5');await page.locator('#seek').dispatchEvent('input');
+ const read=async()=>JSON.parse((await screen.getAttribute('data-hand-pose'))??'{}');
+ await expect.poll(async()=>{const d=await read();return d.Left?.fingerCurl?.Middle??0}).toBeGreaterThan(.65);
+ for(const h of Object.values(await read()) as any[]){expect(h.wristAngle).toBeLessThan(.5);expect(h.elbowBend).toBeGreaterThan(.8);expect(h.elbowBend).toBeLessThan(1.6);expect(h.palmNormal.every(Number.isFinite)).toBe(true)}
+ await page.screenshot({path:testInfo.outputPath('alan-natural-run.png'),fullPage:true});
+ await page.once('dialog',d=>d.accept());await page.locator('#new').click();await page.locator('#alanPresenter').click();await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');
+ await expect.poll(async()=>{const d=await read();return d.Left?.fingerCurl?.Index??9}).toBeLessThan(.1);
+ const d=await read();expect(d.Left.fingerCurl.Ring).toBeGreaterThan(.5);expect(d.Left.wristAngle).toBeLessThan(.5);await page.screenshot({path:testInfo.outputPath('alan-natural-point.png'),fullPage:true});
+});
