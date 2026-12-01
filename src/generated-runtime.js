@@ -22,6 +22,7 @@ export function makeGeneratedRuntime(){
   for(const o of ir.objects){const m=new T.Mesh(geometry[o.shape](o.geometry),new T.MeshStandardMaterial({color:o.color,opacity:o.opacity,transparent:o.opacity<1,depthWrite:o.opacity>=1,metalness:o.metalness,roughness:o.roughness}));m.name=o.name;meshes.set(o.id,m);root.add(m)}
   for(const o of ir.objects)if(o.parent)meshes.get(o.parent).add(meshes.get(o.id));
  }
+ const referenceFrames=new WeakMap();function referenceObjects(raw){let frame=referenceFrames.get(raw);if(!frame){frame=evaluateObjects(raw,0);referenceFrames.set(raw,frame)}return frame}
  function seek(t,livePresenter=null,actorLayer=null){if(!ir)throw Error('Scene not initialized');t=Math.max(0,Math.min(ir.duration,t));const target=new T.Vector3(...ir.camera.target);
   for(const [id,pose] of evaluateObjects(ir,t)){const m=meshes.get(id);m.position.set(...pose.position);m.rotation.set(...pose.rotation);m.scale.set(...pose.scale);m.material.opacity=pose.opacity;m.material.transparent=pose.opacity<1;m.material.depthWrite=pose.opacity>=1}
   activePresenter=actorLayer?.ir.presenter??ir.presenter??null;
@@ -31,7 +32,7 @@ export function makeGeneratedRuntime(){
    const position=id=>actorObjects?actorObjects.get(id).position:meshes.get(id).getWorldPosition(new T.Vector3()).toArray();
    const targets=Object.fromEntries(Object.entries(p.targets??{}).map(([key,id])=>[key,position(id)]));
    const layers=actorLayer?.layers;
-   if(layers?.length>1&&!livePresenter){presenter.poseLayers(layers.map(l=>{const config=l.ir.presenter,tt=Math.max(0,Math.min(l.ir.duration,l.time)),objects=evaluateObjects(l.ir,tt),pos=id=>objects.get(id).position;return {config,time:tt,target:pos(config.target),targets:Object.fromEntries(Object.entries(config.targets??{}).map(([key,id])=>[key,pos(id)])),weight:l.weight,mode:l.mode,mask:l.mask}}))}else presenter.pose(livePresenter?{...p,take:[livePresenter]}:p,at,position(p.target),targets);
+   if(layers?.length>1&&!livePresenter){presenter.poseLayers(layers.map(l=>{const config=l.ir.presenter,tt=Math.max(0,Math.min(l.ir.duration,l.time)),objects=evaluateObjects(l.ir,tt),pos=id=>objects.get(id).position,reference=l.mode==='add'?referenceObjects(l.ir):null;return {config,time:tt,target:pos(config.target),targets:Object.fromEntries(Object.entries(config.targets??{}).map(([key,id])=>[key,pos(id)])),referenceTarget:reference?.get(config.target)?.position,referenceTargets:reference?Object.fromEntries(Object.entries(config.targets??{}).map(([key,id])=>[key,reference.get(id).position])):null,weight:l.weight,mode:l.mode,mask:l.mask,boneWeights:l.boneWeights}}))}else presenter.pose(livePresenter?{...p,take:[livePresenter]}:p,at,position(p.target),targets);
   }else if(presenter?.root.parent)presenter.root.removeFromParent();
   camera.position.set(...ir.camera.position);camera.fov=ir.camera.fov;
   for(const tr of ir.tracks){if(tr.object!=='@camera')continue;const v=sample(tr.keys,t);(tr.property==='target'?target:camera.position).set(...v)}
