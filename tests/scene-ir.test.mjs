@@ -38,7 +38,7 @@ test('presenter motion and limb targets are validated and survive serialization'
 
 test('cinema retains independent IK diagnostics and skinned role in each geometry pass',()=>{const p=ganCinemaProject();assert.ok(p.clips.some(c=>c.ir.presenter&&c.inspect));assert.ok(p.clips.some(c=>c.ir.ik&&c.inspect));for(const mode of ['normal','depth','id'])assert.ok(p.clips.some(c=>c.style===mode&&c.ir.presenter));});
 
-import {initialMotion,advanceMotion,validateTake,sampleTake,authorMotion,concatenateMotion,motionBlend,MOTION_LIBRARY} from '../src/motion-controller.mjs';
+import {initialMotion,advanceMotion,validateTake,sampleTake,authorMotion,concatenateMotion,motionBlend,MOTION_LIBRARY,stanceAnchor} from '../src/motion-controller.mjs';
 test('recorded Alan take has bounded movement, deterministic seeking and strict validation',()=>{
  const frames=[initialMotion()];for(let i=0;i<25;i++)frames.push(advanceMotion(frames.at(-1),{up:true,run:true}));
  frames.push(advanceMotion(frames.at(-1),{action:'wave'}));
@@ -66,4 +66,18 @@ test('Alpha 5 authored motion assets and skeletal transition are deterministic',
  assert.equal(motionBlend(combined,combined[a.length].time).weight,0);
  assert.ok(motionBlend(combined,combined[a.length].time+.15).weight>0);
  assert.deepEqual(validateTake(combined,combined.at(-1).time),combined);
+});
+
+test('Pro camera, interpolation and blend duration survive project validation',()=>{
+ const ir=presenterScene();ir.camera.follow='compose';ir.presenter.blendDuration=.7;ir.tracks[0].keys[0].ease='smooth';
+ const checked=validateScene(ir);assert.equal(checked.camera.follow,'compose');assert.equal(checked.presenter.blendDuration,.7);assert.equal(checked.tracks[0].keys[0].ease,'smooth');
+ assert.equal(sample([{time:0,value:0,ease:'smooth'},{time:1,value:1}],.25),.15625);
+ assert.equal(sample([{time:0,value:0,ease:'hold'},{time:1,value:1}],.9),0);
+ assert.throws(()=>validateScene({...ir,camera:{...ir.camera,follow:'invalid'}}),/Scene IR/);
+});
+test('Pro support foot anchors use the same authored stance start on seek',()=>{
+ const f=authorMotion('walk');const a=stanceAnchor(f,.2),b=stanceAnchor(f,.4);
+ assert.deepEqual(a,b);assert.equal(stanceAnchor(f,.8),null);
+ const mixed=concatenateMotion(f,authorMotion('explain'));const start=mixed[f.length].time;
+ assert.ok(motionBlend(mixed,start+.4,.7));assert.equal(motionBlend(mixed,start+.8,.7),null);
 });
