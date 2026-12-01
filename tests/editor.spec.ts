@@ -185,3 +185,11 @@ test('bone pose controls mirror authored rotations and analyze locked-foot sampl
  await page.locator('#footAnalyze').click();await expect.poll(async()=>Number(await page.locator('#footAnalysis').getAttribute('data-samples'))).toBeGreaterThan(10);
  await expect(page.locator('#footAnalysis')).toContainText('峰值滑速');await page.screenshot({path:testInfo.outputPath('desktop-foot-analysis.png'),fullPage:true});
 });
+
+test('recorded orbit is preserved as editable camera samples alongside controller motion',async({page})=>{
+ await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await page.locator('#motionRecord').click();
+ await page.locator('#viewOrbit').click();const screen=page.locator('#screen');await screen.scrollIntoViewIfNeeded();const b=(await screen.boundingBox())!;
+ await page.mouse.move(b.x+b.width*.5,b.y+b.height*.5);await page.mouse.down();await page.mouse.move(b.x+b.width*.5+35,b.y+b.height*.5+12,{steps:4});await page.mouse.up();await page.waitForTimeout(350);
+ await page.locator('#motionStop').click();await expect(page.locator('#motionStatus')).toContainText('已保存');
+ const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.presenter.take.length).toBeGreaterThan(2);expect(ir.presenter.cameraOrbit.some((k:any)=>Math.abs(k.value[0])>.1)).toBeTruthy();
+});
