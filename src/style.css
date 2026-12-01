@@ -100,3 +100,13 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 .workspace-tools #motionStudio{flex:none;width:100%;min-width:0;position:relative}
 .workspace-tools #motionLibrary{flex:none;width:100%;position:relative}
 .workspace-tools #motionStudio .motion-actions{flex-shrink:0}
+
+/* Pro motion strip and actual sampled curves. */
+#keyCurve{width:100%;height:auto;min-height:76px;border:1px solid var(--line);border-radius:5px}
+.key-row select{min-width:0;max-width:90px;padding:3px}
+.motion-subtrack{position:absolute;left:1px;right:1px;bottom:1px;height:15px;overflow:hidden;border-radius:3px;background:#112a35}
+.motion-segment{position:absolute;top:0;bottom:0;font-size:9px;text-align:center;background:#286c73;border-right:1px solid #85d1d1;overflow:hidden;color:white;white-space:nowrap;pointer-events:none}
+.motion-transition{position:absolute;top:0;bottom:0;min-width:8px;background:repeating-linear-gradient(135deg,#a67addbf 0 3px,#634a9dbc 3px 6px);cursor:ew-resize;touch-action:none;z-index:3}
+.clip:has(.motion-subtrack){padding-bottom:16px}
+.sheet-resize{display:none}
+@media(max-width:800px) and (orientation:portrait){main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-open{height:var(--sheet-height,min(65dvh,520px));max-height:88dvh}.sheet-resize{display:block;position:sticky;top:0;flex:none;height:18px;z-index:4;background:var(--panel);touch-action:none;cursor:ns-resize}.sheet-resize:after{content:'';display:block;background:#758497;width:42px;height:4px;border-radius:9px;margin:5px auto}}
