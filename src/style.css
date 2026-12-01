@@ -110,3 +110,8 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 .clip:has(.motion-subtrack){padding-bottom:16px}
 .sheet-resize{display:none}
 @media(max-width:800px) and (orientation:portrait){main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-open{height:var(--sheet-height,min(65dvh,520px));max-height:88dvh}.sheet-resize{display:block;position:sticky;top:0;flex:none;height:18px;z-index:4;background:var(--panel);touch-action:none;cursor:ns-resize}.sheet-resize:after{content:'';display:block;background:#758497;width:42px;height:4px;border-radius:9px;margin:5px auto}}
+
+/* Independent character track and Blender-style pose/curve controls. */
+.lane[data-track="7"] .clip{background:#266264;border-color:#74d8d2}.lane[data-track="7"] .track-name{color:#76e3d8}.lane[data-track="7"] .trackbody{background-color:#102831}
+#screen[data-view-mode=bone]{touch-action:none;cursor:crosshair}#bezierHandles{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;border:1px solid var(--line);border-radius:5px}#footSlipStatus{font-size:10px;white-space:nowrap;color:#a3e9dc}#boneSelect{font-family:monospace}#bezierSegment{width:100%}
+@media(max-width:800px) and (orientation:portrait){#bezierHandles{min-height:130px}.viewport-tools #footSlipStatus{display:none}#boneKey{min-height:44px}}
