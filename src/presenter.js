@@ -90,7 +90,7 @@ export function createPresenter(gltf){
   const point=contact(),tipA=fingertip(side,'Thumb'),tipB=fingertip(side,'Index');
   diagnostics.grasp={object:event.object,side,phase:event.phase,attachment:event.attach,contact:point.toArray(),targetError:point.distanceTo(desired),pinchGap:tipA&&tipB?tipA.point.distanceTo(tipB.point):null,proxy:true};
   diagnostics.handPose[side]=measureHand(side);
-  return {point,rotation:wrist.getWorldQuaternion(new T.Quaternion())};
+  return {point,rotation:wrist.getWorldQuaternion(new T.Quaternion()),tips:tipA&&tipB?[tipA.point.clone(),tipB.point.clone()]:null};
  }
  function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
   const finger=world(h.middle).sub(w).normalize(),fore=w.clone().sub(e).normalize(),upper=e.clone().sub(s).normalize();const palmQ=h.hand.getWorldQuaternion(new T.Quaternion()).multiply(h.restQ.clone().invert());

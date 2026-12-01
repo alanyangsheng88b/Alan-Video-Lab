@@ -17,3 +17,19 @@ export function graspPlacement(events,id,t,original){
  const previous=events?.filter(e=>e.object===id&&e.end<=t).at(-1);
  return previous?previous.place.slice():original.slice();
 }
+
+// Surface vertex candidates, not force closure or verified physical grasp.
+export function meshGraspCandidates(geometry,scale=[1,1,1]){
+ const points=[];for(let i=0;i<geometry.positions.length;i+=3)points.push(geometry.positions.slice(i,i+3).map((v,k)=>v*scale[k]));
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const p of points)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}
+ const size=hi.map((v,k)=>v-lo[k]),center=hi.map((v,k)=>(v+lo[k])/2),span=Math.max(...size),out=[];
+ if(!(span>1e-8))return out;
+ for(const axis of [0,1,2].sort((a,b)=>size[a]-size[b])){if(size[axis]<span*1e-4)continue;const tol=Math.max(1e-8,size[axis]*.025),other=[0,1,2].filter(k=>k!==axis);
+  const score=p=>other.reduce((n,k)=>n+(p[k]-center[k])**2,0);
+  const lows=points.map((p,i)=>({p,i})).filter(v=>v.p[axis]-lo[axis]<=tol).sort((a,b)=>score(a.p)-score(b.p)).slice(0,32);
+  const highs=points.map((p,i)=>({p,i})).filter(v=>hi[axis]-v.p[axis]<=tol).sort((a,b)=>score(a.p)-score(b.p)).slice(0,32);
+  let best=null;for(const a of lows)for(const b of highs){const cost=other.reduce((n,k)=>n+(a.p[k]-b.p[k])**2,0)+.25*(score(a.p)+score(b.p));if(!best||cost<best.cost)best={a,b,cost}}
+  if(best)out.push({axis,vertices:[best.a.i,best.b.i],gap:Math.hypot(...best.a.p.map((v,k)=>v-best.b.p[k]))});
+ }
+ return out;
+}
