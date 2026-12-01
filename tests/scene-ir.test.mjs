@@ -314,3 +314,20 @@ alpha97Test('Alpha 10 all built-in material swatches satisfy strict scene valida
 
 import {projectedDiameter,chooseLOD,lodEligible} from '../src/geometry-lod.mjs';
 alpha97Test('Alpha 10 projected LOD hysteresis and scientific geometry protection',()=>{alpha97Assert.equal(chooseLOD(130,0),0);alpha97Assert.equal(chooseLOD(100,0),1);alpha97Assert.equal(chooseLOD(50,2),2);alpha97Assert.equal(chooseLOD(70,2),1);alpha97Assert.equal(chooseLOD(180,2),0);alpha97Assert.equal(projectedDiameter(1,1,40,720),Infinity);alpha97Assert.ok(projectedDiameter(.2,4,30,720)>projectedDiameter(.2,8,30,720));const s=alpha98Fixture(),o={id:'sphere',shape:'sphere'};alpha97Assert.equal(lodEligible(s,o),true);alpha97Assert.equal(lodEligible(s,s.objects[0]),false);alpha97Assert.equal(lodEligible({...s,cinema:{section:{object:'sphere'}}},o),false);alpha97Assert.equal(lodEligible({...s,presenter:{grasps:[{object:'sphere'}]}},o),false);alpha97Assert.equal(lodEligible({...s,physics:{}},o),false)});
+
+// Alpha 10 Pro: query ownership and context loss regression.
+function mockGL(){
+ const gl={QUERY_RESULT_AVAILABLE:1,QUERY_RESULT:2,CURRENT_QUERY:3,ext:{TIME_ELAPSED_EXT:4,GPU_DISJOINT_EXT:5},lost:false,disjoint:false,ready:true,current:null,created:0,deleted:0,extensions:0,failBegin:false,failResult:false,isContextLost(){return this.lost},getExtension(){this.extensions++;return this.ext},getQuery(){return this.current},getParameter(){return this.disjoint},createQuery(){return {id:++this.created}},beginQuery(target,q){if(this.failBegin)throw Error('begin');this.current=q},endQuery(){this.current=null},deleteQuery(){this.deleted++},getQueryParameter(q,k){if(k===1)return this.ready;if(this.failResult)throw Error('result');return 2400000}};
+ return gl;
+}
+function testTimer(make,eq){
+ const gl=mockGL(),t=make(gl);
+ gl.failBegin=true;t.begin();eq(gl.created,1);eq(gl.deleted,1);eq(t.stats.gpuTimerStatus,'unavailable');gl.failBegin=false;
+ t.begin();t.end();eq(t.stats.gpuFrameMs,2.4);eq(t.stats.gpuSamples,1);
+ t.begin();gl.disjoint=true;eq(t.stats.gpuFrameMs,null);eq(t.stats.gpuDisjoints,1);eq(t.stats.gpuDisjoints,1);gl.disjoint=false;t.end();eq(t.stats.gpuPending,0);eq(gl.deleted,3);
+ t.begin();t.end();gl.failResult=true;eq(t.stats.gpuTimerStatus,'unavailable');eq(gl.deleted,4);gl.failResult=false;
+ gl.ready=false;for(let i=0;i<6;i++){t.begin();t.end()}eq(t.stats.gpuPending,4);eq(gl.created,8);
+ gl.lost=true;eq(t.stats.gpuTimerStatus,'context-lost');eq(t.stats.gpuPending,0);eq(gl.deleted,4);gl.current=null;gl.lost=false;t.reset();gl.ready=true;t.begin();t.end();eq(t.stats.gpuFrameMs,2.4);
+ const ex=gl.extensions;t.dispose();t.dispose();t.reset();t.begin();eq(t.stats.gpuTimerStatus,'disposed');eq(gl.extensions,ex);
+}
+alpha97Test('GPU timer cleans failed queries, bounds pending work and recovers without double-counting disjoint events',()=>testTimer(makeGPUTimer,alpha97Assert.equal));
