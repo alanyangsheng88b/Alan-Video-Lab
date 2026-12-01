@@ -180,7 +180,7 @@ export function createPresenter(gltf){
    restorePose(accumulated);
    const blend=weight;
    if(l.mode!=='add'&&(!l.mask||l.mask==='all')){const rootWeight=blend*(l.boneWeights?.Hips??1);root.position.lerp(next.root,rootWeight);root.quaternion.slerp(next.rotation,rootWeight);root.scale.lerp(next.scale,rootWeight)}
-   for(const [name,b] of bones){if(l.mask==='upper'&&!/Spine|Neck|Head|Shoulder|Arm|Hand/.test(name))continue;if(l.mask==='lower'&&!/Hips|Leg|Foot|Toe/.test(name))continue;const n=next.bones.get(b),bw=blend*(l.boneWeights?.[name]??1);if(l.mode==='add'){const r=reference.bones.get(b);const q=r.q.clone().invert().multiply(n.q);b.quaternion.multiply(new T.Quaternion().slerp(q,bw)).normalize();b.position.addScaledVector(n.p.clone().sub(r.p),bw)}else{b.quaternion.slerp(n.q,bw);b.position.lerp(n.p,bw)}}
+   for(const [name,b] of bones){if(l.mask==='hands'&&!/Hand(?:Thumb|Index|Middle|Ring|Pinky)/.test(name))continue;if(l.mask==='upper'&&!/Spine|Neck|Head|Shoulder|Arm|Hand/.test(name))continue;if(l.mask==='lower'&&!/Hips|Leg|Foot|Toe/.test(name))continue;const n=next.bones.get(b),bw=blend*(l.boneWeights?.[name]??1);if(l.mode==='add'){const r=reference.bones.get(b);const q=r.q.clone().invert().multiply(n.q);b.quaternion.multiply(new T.Quaternion().slerp(q,bw)).normalize();b.position.addScaledVector(n.p.clone().sub(r.p),bw)}else{b.quaternion.slerp(n.q,bw);b.position.lerp(n.p,bw)}}
    accumulated=capturePose();
   }
   restorePose(accumulated);diagnostics=baseDiagnostics;diagnostics.rootPosition=root.position.toArray();diagnostics.nla={referenceCacheHits:referenceHits,layers:layers.map(l=>({weight:l.weight??1,mode:l.mode??'replace',mask:l.mask??'all'}))};

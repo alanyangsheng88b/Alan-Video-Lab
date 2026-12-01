@@ -239,17 +239,17 @@ test('natural Alan running and pointing use aligned wrists, articulated fingers 
  const d=await read();expect(d.Left.fingerCurl.Ring).toBeGreaterThan(.5);expect(d.Left.wristAngle).toBeLessThan(.5);await page.screenshot({path:testInfo.outputPath('alan-natural-point.png'),fullPage:true});
 });
 
-test('mobile texture budget, preview recovery and timeline persistence after WebGL loss',async({browser},testInfo)=>{
- test.setTimeout(60000);const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'});
+test('mobile texture budget, preview recovery and timeline persistence after WebGL loss',async({browser,baseURL},testInfo)=>{
+ test.setTimeout(90000);const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'});
  try{const page=await context.newPage();await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;const contexts:any[]=[];(window as any).__testGL=contexts;HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,...args:any[]){const c=(get as any).apply(this,args);if(c&&args[0]==='webgl2'&&!contexts.includes(c))contexts.push(c);return c} as any});
- const loaded=page.waitForResponse(r=>r.url().endsWith('/models/Alan_preview_1024.glb')&&r.ok());await page.goto('/');await loaded;const screen=page.locator('#screen');await expect(screen).toHaveAttribute('data-render-stats',/"assetQuality":"1024"/,{timeout:30000});expect(await screen.evaluate((c:HTMLCanvasElement)=>c.height)).toBeLessThanOrEqual(360);
- await page.locator('#alanPresenter').click();await expect(page.locator('#status')).toHaveText('实时预览');await expect(screen).toHaveAttribute('data-presenter-position',/\[/);
- await page.screenshot({path:testInfo.outputPath('iphone-preview-lit-alan.png'),fullPage:true});
+ const loaded=page.waitForResponse(r=>r.url().endsWith('/models/Alan_preview_1024.glb')&&r.ok(),{timeout:20000});await page.goto('/');await loaded;const screen=page.locator('#screen');await expect(screen).toHaveAttribute('data-render-stats',/"assetQuality":"1024"/,{timeout:30000});expect(await screen.evaluate((c:HTMLCanvasElement)=>c.height)).toBeLessThanOrEqual(360);
+ await test.step('Open the visible mobile science drawer and insert Alan',async()=>{await page.getByRole('button',{name:'科学动画',exact:true}).click({timeout:10000});await page.locator('#alanPresenter').click({timeout:10000});await page.locator('.assistant').getByRole('button',{name:'关闭面板'}).click();await expect(page.locator('#status')).toHaveText('实时预览');await expect(screen).toHaveAttribute('data-presenter-position',/\[/)});
+ await page.screenshot({path:testInfo.outputPath('iphone-preview-lit-alan.png'),fullPage:true,timeout:10000});
  const before=await page.locator('.clip').count();await page.evaluate(()=>{const gl=(window as any).__testGL.find((c:any)=>!c.isContextLost());const ext=gl?.getExtension('WEBGL_lose_context');if(!ext)throw Error('WEBGL_lose_context unavailable');ext.loseContext()});
  await expect.poll(async()=>Number(await screen.getAttribute('data-webgl-recoveries')??0),{timeout:20000}).toBeGreaterThan(0);await expect(page.locator('#status')).toHaveText('实时预览');await expect(page.locator('.clip')).toHaveCount(before);
- await page.locator('#motionLibrary summary').click();await expect(page.locator('#motionLibrary canvas[data-rendered=true]')).toHaveCount(10,{timeout:30000});await expect(page.locator('#motionLibraryStatus')).toContainText('静态');await page.locator('#motionLibrary summary').click();
+ await test.step('Render all mobile thumbnails using the recovered context',async()=>{await page.locator('#motionLibrary summary').click();await expect(page.locator('#motionLibrary canvas[data-rendered=true]')).toHaveCount(10,{timeout:30000});await expect(page.locator('#motionLibraryStatus')).toContainText('静态');expect(await page.evaluate(()=> (window as any).__testGL.filter((gl:any)=>!gl.isContextLost()).length)).toBe(1);await page.locator('#motionLibrary summary').click()});
  await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');await expect(screen).toHaveAttribute('data-hand-pose',/wristAngle/);await expect(page.locator('#status')).toHaveText('实时预览');
- await page.screenshot({path:testInfo.outputPath('iphone-context-recovered.png'),fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('iphone-context-recovered.png'),fullPage:true,timeout:10000});
  }finally{await context.close()}
 });
 

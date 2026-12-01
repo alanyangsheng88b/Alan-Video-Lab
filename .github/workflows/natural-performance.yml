@@ -1,0 +1,38 @@
+name: ALAN 30s natural performance render
+on:
+  push:
+    branches: ['feature/video-lab-v1.3-physics-cinema']
+    paths: ['src/natural-performance.mjs','src/presenter.js','server/natural-performance-project.mjs','.github/workflows/natural-performance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: natural-performance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: node server/natural-performance-project.mjs alan30.json
+      - run: npm run render:local -- alan30.json alan30.mp4 1080 mp4
+      - name: Verify 1800 frames and decode
+        run: |
+          ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_read_frames,duration -of json alan30.mp4 > alan30-probe.json
+          node -e "const s=require('./alan30-probe.json').streams[0];if(s.codec_name!=='h264'||s.width!==1440||s.height!==1080||s.r_frame_rate!=='60/1'||Number(s.nb_read_frames)!==1800||Math.abs(Number(s.duration)-30)>0.01)throw Error(JSON.stringify(s));console.log(s)"
+          ffmpeg -v error -xerror -i alan30.mp4 -f null -
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alan-natural-performance-30s
+          path: |
+            alan30.json
+            alan30.mp4
+            alan30-probe.json

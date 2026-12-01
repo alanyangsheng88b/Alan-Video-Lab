@@ -208,3 +208,8 @@ test('Alpha 9.1 independent hand channels sample smoothly and validate',()=>{
  assert.deepEqual(capsuleCorrection([0,1,0],[0,0,0],[0,2,0],.5),[0,1,.5]);assert.deepEqual(capsuleCorrection([1,1,0],[0,0,0],[0,2,0],.5),[1,1,0]);assert.ok(gazeWeight('point',1)>gazeWeight('idle',1));
  const bad=structuredClone(ir);bad.presenter.handTracks.Left[1].value[5]=2;assert.throws(()=>validateScene(bad),/Scene IR/);
 });
+
+import {naturalPerformanceProject} from '../src/natural-performance.mjs';
+test('production natural performance project is valid and exactly 30s / 4:3 / 60fps',()=>{
+ const p=naturalPerformanceProject();assert.equal(p.ratio,'4:3');assert.equal(p.fps,60);assert.equal(p.clips[0].duration,30);assert.deepEqual(validateScene(p.clips[0].ir),p.clips[0].ir);assert.deepEqual(naturalPerformanceProject(),p);
+});
