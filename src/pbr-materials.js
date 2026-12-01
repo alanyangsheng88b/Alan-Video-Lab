@@ -14,7 +14,7 @@ export function updateOpacity(material,o,opacity,mobile){
  const glass=o.material==='glass'&&mobile;material.opacity=glass?opacity*.38:opacity;
  material.transparent=glass||opacity<1;material.depthWrite=!glass&&opacity>=1;
 }
-export function makeStudioEnvironment(renderer){
+export function makeStudioEnvironment(renderer,hdr=null){
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
- try{return pmrem.fromScene(room,.04)}finally{room.dispose();pmrem.dispose()}
+ try{return hdr?pmrem.fromEquirectangular(hdr):pmrem.fromScene(room,.04)}finally{room.dispose();pmrem.dispose()}
 }
