@@ -88,3 +88,13 @@ test('Bezier handle validation and per-bone rotation keys survive round trip',()
  assert.ok(Math.abs(bezierEase(.5,[.2,0,.8,1])-.5)<1e-6);assert.ok(Math.abs(bezierEase(.25,[.3,.3,.7,.7])-.25)<1e-6);assert.notEqual(sample(saved.presenter.boneTracks[0].keys,.25)[1],.125);
  const bad=structuredClone(ir);bad.tracks[0].keys[0].bezier=[.9,0,.1,1];assert.throws(()=>validateScene(bad),/Scene IR/);
 });
+
+test('NLA pose weights, free tangents and camera recording round trip',()=>{
+ const ir=presenterScene();ir.presenter.ikWeight=.35;ir.presenter.footLock=.8;ir.presenter.cameraOrbit=[{time:0,value:[0,0,1]},{time:2,value:[.6,-.2,.8]}];
+ ir.presenter.boneTracks=[{bone:'LeftArm',keys:[{time:0,value:[0,0,0],ease:'bezier',bezier:[.2,1.8,.8,1.8]},{time:2,value:[0,.4,0]}]}];
+ const checked=validateScene(ir);assert.deepEqual(validateScene(JSON.parse(JSON.stringify(checked))),checked);
+ assert.ok(sample(checked.presenter.boneTracks[0].keys,1)[1]>.4);
+ assert.deepEqual(sample(checked.presenter.cameraOrbit,1),[.3,-.1,.9]);
+ assert.throws(()=>validateScene({...ir,presenter:{...ir.presenter,ikWeight:1.1}}),/Scene IR/);
+ assert.throws(()=>validateScene({...ir,presenter:{...ir.presenter,cameraOrbit:[{time:0,value:[0,0,0]}]}}),/Scene IR/);
+});
