@@ -127,11 +127,21 @@ test('Alpha 5 six real IK handles support non-destructive rehearsal and pose cap
 });
 test('Alpha 5 live model motion cards insert and blend editable takes',async({page},testInfo)=>{
  test.setTimeout(60000);await page.goto('/');await page.locator('#motionLibrary summary').click();
- await expect(page.locator('#motionLibrary canvas[data-rendered=true]')).toHaveCount(6,{timeout:30000});
+ await expect(page.locator('#motionLibrary canvas[data-rendered=true]')).toHaveCount(10,{timeout:30000});
  await page.locator('[data-motion-asset=walk]').click();const canvas=page.locator('[data-motion-asset=walk] canvas');
  const before=await canvas.evaluate((c:HTMLCanvasElement)=>c.toDataURL());await expect.poll(()=>canvas.evaluate((c:HTMLCanvasElement)=>c.toDataURL()),{timeout:10000}).not.toBe(before);
  await page.screenshot({path:testInfo.outputPath('desktop-real-motion-library.png'),fullPage:true});
  await page.locator('#motionInsert').click();await expect(page.locator('.clip')).toHaveCount(1);await page.locator('[data-motion-asset=wave]').click();await page.locator('#motionAppend').click();
  await expect(page.locator('#notice')).toContainText('混合骨骼');const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.duration).toBeCloseTo(4.1,1);expect(ir.presenter.take.some((f:any)=>f.mode==='wave')).toBeTruthy();
  await page.locator('#timelineFull').click();await expect(page.locator('.timeline')).toHaveClass(/timeline-full/);await page.keyboard.press('Escape');await expect(page.locator('.timeline')).not.toHaveClass(/timeline-full/);
+});
+
+test('Alpha 5 Pro cinematic camera and curve easing persist in Scene IR',async({page})=>{
+ await page.goto('/');await page.locator('#alanPresenter').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#objectSelect').selectOption('@camera');await page.locator('#cameraFollow').selectOption('compose');
+ expect(JSON.parse(await page.locator('#irEditor').inputValue()).camera.follow).toBe('compose');
+ await page.locator('#objectSelect').selectOption('pointTarget');await expect(page.locator('#keyCurve')).toBeVisible();
+ await page.getByLabel('关键帧插值').first().selectOption('smooth');
+ const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.tracks.find((t:any)=>t.object==='pointTarget').keys[0].ease).toBe('smooth');
+ await page.locator('#viewIK').click();await expect(page.locator('#screen')).toHaveAttribute('data-ik-controls',/LeftHand/);
 });
