@@ -166,3 +166,22 @@ test('dragged Bezier handles persist and drive actual Scene IR interpolation',as
  const key=JSON.parse(await page.locator('#irEditor').inputValue()).tracks.find((tr:any)=>tr.object==='pointTarget').keys[0];expect(key.ease).toBe('bezier');expect(key.bezier[1]).toBeGreaterThan(.2);
  await page.screenshot({path:testInfo.outputPath('desktop-bezier-editor.png'),fullPage:true});
 });
+
+test('NLA overlapping strips evaluate additive weight and mask in real pose renderer',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#motionLibrary summary').click();
+ await page.locator('[data-motion-asset=walk]').click();await page.locator('#motionInsert').click();
+ await page.locator('[data-motion-asset=wave]').click();await page.locator('#motionInsert').click();
+ await expect(page.locator('.lane[data-track="7"] .clip')).toHaveCount(2);
+ await expect(page.locator('.lane[data-track="7"] .clip[data-nla-row="1"]')).toHaveCount(1);
+ await page.locator('#nlamode').selectOption('add');await page.locator('#nlamask').selectOption('upper');await page.locator('#nlaweight').fill('0.4');await page.locator('#nlaweight').press('Tab');
+ await page.locator('#seek').fill('1');await page.locator('#seek').dispatchEvent('input');
+ await expect.poll(async()=>{const value=await page.locator('#screen').getAttribute('data-nla-weights');return value?JSON.parse(value).at(-1):null}).toEqual({weight:.4,mode:'add',mask:'upper'});
+ await page.screenshot({path:testInfo.outputPath('desktop-nla-stacked.png'),fullPage:true});
+});
+test('bone pose controls mirror authored rotations and analyze locked-foot samples',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#motionLibrary summary').click();await page.locator('[data-motion-asset=walk]').click();await page.locator('#motionInsert').click();await expect(page.locator('#screen')).toHaveAttribute('data-presenter-position',/\[/);
+ await page.locator('#viewBone').click();await page.locator('#boneSelect').selectOption('LeftArm');await page.locator('[data-bone-axis="1"]').fill('25');await page.locator('#boneKey').click();
+ await page.locator('#poseMirror').click();const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.presenter.boneTracks.find((t:any)=>t.bone==='RightArm').keys[0].value[1]).toBeCloseTo(-25*Math.PI/180,5);
+ await page.locator('#footAnalyze').click();await expect.poll(async()=>Number(await page.locator('#footAnalysis').getAttribute('data-samples'))).toBeGreaterThan(10);
+ await expect(page.locator('#footAnalysis')).toContainText('峰值滑速');await page.screenshot({path:testInfo.outputPath('desktop-foot-analysis.png'),fullPage:true});
+});
