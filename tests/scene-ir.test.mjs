@@ -98,3 +98,26 @@ test('NLA pose weights, free tangents and camera recording round trip',()=>{
  assert.throws(()=>validateScene({...ir,presenter:{...ir.presenter,ikWeight:1.1}}),/Scene IR/);
  assert.throws(()=>validateScene({...ir,presenter:{...ir.presenter,cameraOrbit:[{time:0,value:[0,0,0]}]}}),/Scene IR/);
 });
+
+import {planNarration,directorTake,weightAt,extractTake} from '../src/animation-director.mjs';
+import {phaseAnchor} from '../src/motion-controller.mjs';
+test('director matches scene objects, limits duration and creates validated editable shots',()=>{
+ const scene=presenterScene('walk');const plan=planNarration('大家好！我们看看栅极。为什么需要电压？最后总结。',scene.objects,20);
+ assert.deepEqual(plan.shots.map(s=>s.motion),['wave','point','think','show']);
+ assert.equal(plan.shots[1].target.id,'gate');
+ const shot=directorTake(scene,plan.shots[1]);assert.equal(shot.presenter.take[0].mode,'point');
+ assert.deepEqual(shot.objects.find(o=>o.id===shot.presenter.target).position,plan.shots[1].target.position);
+ assert.equal(shot.presenter.cameraOrbit.length,2);assert.deepEqual(validateScene(shot),shot);
+ assert.ok(planNarration('大家好！我们看看栅极。为什么需要电压？',scene.objects,2).truncated);
+});
+test('per-axis curve, keyframed NLA weight and transition use actual sampled values',()=>{
+ const ir=presenterScene();ir.presenter.boneTracks=[{bone:'Head',keys:[{time:0,value:[0,0,0],axisBezier:[[.2,1.8,.8,1.8],null,[.2,0,.8,0]]},{time:2,value:[.4,.4,.4]}]}];
+ const checked=validateScene(ir),v=sample(checked.presenter.boneTracks[0].keys,1);assert.ok(v[0]>.4);assert.equal(v[1],.2);assert.ok(v[2]<.2);assert.deepEqual(validateScene(checked),checked);
+ assert.equal(weightAt({weight:.8,blendIn:0,blendOut:0,weightKeys:[{time:0,value:0},{time:2,value:1}]},1,2),.4);
+ assert.ok(weightAt({weight:1,blendIn:1,blendOut:0,transition:[.2,0,.8,0]},.5,2)<.5);
+});
+test('extract editable time range and preserve distinct locomotion anchors',()=>{
+ const ir=presenterScene('walk');ir.presenter.take=authorMotion('walk',{duration:4});ir.presenter.cameraOrbit=[{time:0,value:[0,0,1]},{time:4,value:[.4,0,.8]}];const out=extractTake(ir,1,3);
+ assert.equal(out.duration,2);assert.equal(out.presenter.take[0].time,0);assert.equal(out.presenter.take.at(-1).time,2);assert.equal(out.presenter.cameraOrbit[0].value[0],.1);
+ const a=phaseAnchor(ir.presenter.take,.8),b=phaseAnchor(ir.presenter.take,.8,0,true);assert.ok(b.time>a.time);
+});
