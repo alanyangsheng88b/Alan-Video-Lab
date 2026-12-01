@@ -142,7 +142,7 @@ test('one-line GaN production has exact editable 60s timeline, 8 shots and face 
 import {compileFilm} from '../src/film-director.mjs';
 import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
 import {electricalAt} from '../src/electrical-state.mjs';
-import {evaluateObjects} from '../src/scene-ir.mjs';
+
 import {synthesizeVoice} from '../server/minimax-voice.mjs';
 test('open-topic LLM film schema compiles novel geometry and exact independent tracks',()=>{
  const p=compileFilm({title:'任意主题',shots:[{duration:2,narration:'比较器试探位',motion:'point',target:'dac',scene:fixture()}]},2,'4:3',60);assert.equal(p.ratio,'4:3');assert.equal(p.fps,60);assert.equal(p.source,'llm');assert.deepEqual(p.clips.map(c=>c.track),[1,7,4]);assert.equal(p.clips[0].ir.objects[0].id,'dac');assert.ok(p.clips[1].ir.presenter.face.visemes.length>2);

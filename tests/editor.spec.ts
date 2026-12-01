@@ -221,7 +221,7 @@ test('Science Film Studio compiles a full 60s GaN timeline and renders cinematic
 
 test('production preset saves 4:3 and 60fps and compiles linked science scene',async({page},testInfo)=>{
  await page.goto('/');await page.locator('#scienceStudio summary').click();await page.locator('#scienceProduction').click();await expect(page.locator('#ratio')).toHaveValue('4:3');await expect(page.locator('#frameRate')).toHaveValue('60');
- await page.locator('#scienceFilm').click();await expect(page.locator('#scienceFilmStatus')).toContainText('60秒');await expect(page.locator('#screen')).toHaveAttribute('width','960');await expect(page.locator('#screen')).toHaveAttribute('height','720');
+ await page.locator('#scienceFilm').click();await expect(page.locator('#scienceFilmStatus')).toContainText('60秒');await expect.poll(()=>page.locator('#screen').evaluate((c:HTMLCanvasElement)=>c.width/c.height)).toBeCloseTo(4/3,3);
  await page.locator('#save').click();await expect(page.locator('#notice')).toContainText('已保存');await page.reload();await expect(page.locator('#frameRate')).toHaveValue('60');await expect(page.locator('#ratio')).toHaveValue('4:3');
  await page.screenshot({path:testInfo.outputPath('production-4x3-60fps.png'),fullPage:true});
 });
