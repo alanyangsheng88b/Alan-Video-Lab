@@ -64,7 +64,7 @@ export function createPresenter(gltf){
   }
   Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
-  for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
+  for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].locked=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
   updateSkeleton();return diagnostics;
  }
  let previousFeet=null;
@@ -93,16 +93,16 @@ export function createPresenter(gltf){
  function poseLayers(layers){
   if(!layers.length)return null;
   const evaluate=l=>pose(l.config,l.time,l.target,l.targets);
-  const base=layers[0];evaluate(base);let accumulated=capturePose(),baseDiagnostics=diagnostics,weightSum=1;
+  const base=layers[0];evaluate(base);let accumulated=capturePose(),baseDiagnostics=diagnostics;
   for(const l of layers.slice(1)){
    const weight=T.MathUtils.clamp(l.weight??1,0,1);if(weight<=0)continue;
    let reference=null;if(l.mode==='add'){evaluate({...l,time:0});reference=capturePose()}
    evaluate(l);const next=capturePose();
    restorePose(accumulated);
-   const blend=l.mode==='add'?weight:weight;
+   const blend=weight;
    if(l.mode!=='add'){root.position.lerp(next.root,blend);root.quaternion.slerp(next.rotation,blend);root.scale.lerp(next.scale,blend)}
    for(const [name,b] of bones){if(l.mask==='upper'&&!/Spine|Neck|Head|Shoulder|Arm|Hand/.test(name))continue;if(l.mask==='lower'&&!/Hips|Leg|Foot|Toe/.test(name))continue;const n=next.bones.get(b);if(l.mode==='add'){const r=reference.bones.get(b);const q=r.q.clone().invert().multiply(n.q);b.quaternion.multiply(new T.Quaternion().slerp(q,blend)).normalize();b.position.addScaledVector(n.p.clone().sub(r.p),blend)}else{b.quaternion.slerp(n.q,blend);b.position.lerp(n.p,blend)}}
-   accumulated=capturePose();weightSum+=weight;
+   accumulated=capturePose();
   }
   restorePose(accumulated);diagnostics=baseDiagnostics;diagnostics.rootPosition=root.position.toArray();diagnostics.nla={layers:layers.map(l=>({weight:l.weight??1,mode:l.mode??'replace',mask:l.mask??'all'}))};
   // Mixed poses have no single stance guarantee; report anchor error but do not infer velocity across mixed samples.
