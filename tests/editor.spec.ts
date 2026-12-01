@@ -145,3 +145,24 @@ test('Alpha 5 Pro cinematic camera and curve easing persist in Scene IR',async({
  const ir=JSON.parse(await page.locator('#irEditor').inputValue());expect(ir.tracks.find((t:any)=>t.object==='pointTarget').keys[0].ease).toBe('smooth');
  await page.locator('#viewIK').click();await expect(page.locator('#screen')).toHaveAttribute('data-ik-controls',/LeftHand/);
 });
+
+test('independent actor lane composes real presenter with underlying generated scene and persists',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#sarDemo').click();await expect(page.locator('#status')).toHaveText('实时预览');
+ await page.locator('#motionLibrary summary').click();await page.locator('[data-motion-asset=walk]').click();await page.locator('#motionInsert').click();
+ await expect(page.locator('.lane[data-track="1"] .clip')).toHaveCount(1);await expect(page.locator('.lane[data-track="7"] .clip')).toHaveCount(1);
+ const screen=page.locator('#screen');await expect(screen).toHaveAttribute('data-scene-clip',/./);await expect(screen).toHaveAttribute('data-actor-clip',/./);await expect(screen).toHaveAttribute('data-presenter-position',/\[/);
+ await page.locator('#viewBone').click();await expect.poll(async()=>Number(await screen.getAttribute('data-bone-count'))).toBeGreaterThan(15);
+ await page.locator('#boneSelect').selectOption('Head');await page.locator('[data-bone-axis="1"]').fill('25');await page.locator('#boneKey').click();await expect(page.locator('#notice')).toContainText('骨骼关键帧已写入');
+ expect(JSON.parse(await page.locator('#irEditor').inputValue()).presenter.boneTracks[0].bone).toBe('Head');
+ await page.screenshot({path:testInfo.outputPath('desktop-independent-pose-track.png'),fullPage:true});
+ await page.locator('#save').click();await expect(page.locator('#notice')).toContainText('已保存');await page.reload();await expect(page.locator('.lane[data-track="7"] .clip')).toHaveCount(1);
+});
+test('dragged Bezier handles persist and drive actual Scene IR interpolation',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#alanPresenter').click();await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#objectSelect').selectOption('pointTarget');const cv=page.locator('#bezierHandles');await cv.scrollIntoViewIfNeeded();const b=(await cv.boundingBox())!;
+ const x=b.x+b.width*(14+.25*212)/240,y=b.y+b.height*(14+.9*112)/140;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+b.width*.08,y-b.height*.22,{steps:5});await page.mouse.up();
+ await expect(page.locator('#notice')).toContainText('Bézier 曲线已保存');
+ const key=JSON.parse(await page.locator('#irEditor').inputValue()).tracks.find((tr:any)=>tr.object==='pointTarget').keys[0];expect(key.ease).toBe('bezier');expect(key.bezier[1]).toBeGreaterThan(.2);
+ await page.screenshot({path:testInfo.outputPath('desktop-bezier-editor.png'),fullPage:true});
+});
