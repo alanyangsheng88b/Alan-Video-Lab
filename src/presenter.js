@@ -42,17 +42,17 @@ export function createPresenter(gltf){
   const a=bones.get(side+'Hand'+digit+'2'),b=bones.get(side+'Hand'+digit+'3');if(!a||!b)return null;
   const tip=world(b);return {point:tip.clone().add(tip.clone().sub(world(a)).multiplyScalar(.65)),proxy:true};
  }
- // A bounded thumb-opposition CCD pass. Accept only error-decreasing rotations.
+ // Bounded two-digit CCD: preserve the authored curl and accept only decreasing tip gaps.
  function opposeThumb(side,weight){
-  if(weight<=.05)return;const index=fingertip(side,'Index');if(!index)return;
-  const limit=.20*weight,identity=new T.Quaternion();
-  for(let i=0;i<2;i++)for(const j of [3,2,1]){
-   const b=bones.get(side+'HandThumb'+j),tip=fingertip(side,'Thumb');if(!b||!tip)continue;
-   const origin=world(b),from=tip.point.clone().sub(origin),to=index.point.clone().sub(origin);if(from.lengthSq()<1e-9||to.lengthSq()<1e-9)continue;
-   const old=b.quaternion.clone(),error=tip.point.distanceTo(index.point),q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),angle=q.angleTo(identity);
-   const delta=identity.clone().slerp(q,Math.min(1,limit/Math.max(.001,angle))),parent=b.parent.getWorldQuaternion(new T.Quaternion());
+  if(weight<=.05)return;const identity=new T.Quaternion(),limit=.16*weight,base=new Map();
+  for(const digit of ['Thumb','Index'])for(let j=1;j<=3;j++){const b=bones.get(side+'Hand'+digit+j);if(b)base.set(b,b.quaternion.clone())}
+  for(let i=0;i<2;i++)for(const digit of ['Thumb','Index'])for(const j of [3,2,1]){
+   const other=digit==='Thumb'?'Index':'Thumb',b=bones.get(side+'Hand'+digit+j),tip=fingertip(side,digit),goal=fingertip(side,other);if(!b||!tip||!goal)continue;
+   const origin=world(b),from=tip.point.clone().sub(origin),to=goal.point.clone().sub(origin);if(from.lengthSq()<1e-9||to.lengthSq()<1e-9)continue;
+   const old=b.quaternion.clone(),error=tip.point.distanceTo(goal.point);if(error<.001*root.scale.x)continue;
+   const q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),angle=q.angleTo(identity),delta=identity.clone().slerp(q,Math.min(1,limit/Math.max(.001,angle))),parent=b.parent.getWorldQuaternion(new T.Quaternion());
    b.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent)).normalize();
-   const actual=fingertip(side,'Thumb');if(!actual||actual.point.distanceTo(index.point)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55)b.quaternion.copy(old);
+   const actual=fingertip(side,digit);if(!actual||actual.point.distanceTo(goal.point)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>.33*weight)b.quaternion.copy(old);
   }
  }
  function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null){

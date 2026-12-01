@@ -221,3 +221,21 @@ test('separate narration cues merge at actor-local offsets without deleting earl
  assert.equal(sample(second,2.5),.8);assert.equal(sample(second,5.5),.6);assert.equal(second.at(-1).time,10);
  assert.equal(planNarration('捏取器件。双手托举。',[],10).shots[0].motion,'pinch');
 });
+
+import {narrationCues,applyNarrationCue} from '../src/narration-cues.mjs';
+test('Alpha 9.2 ten narration cues share one continuous actor without overwriting earlier cues',()=>{
+ const p=naturalPerformanceProject(),cues=narrationCues(p.clips),actor=p.clips[0];
+ assert.equal(cues.length,10);assert.equal(cues[0].start,0);assert.equal(cues.at(-1).end,30);
+ const speech=[{time:0,value:0},{time:1,value:.7},{time:3,value:0}],vis=[{time:0,value:[0,0,0,0,0,0]},{time:1,value:[.8,0,0,0,0,0]},{time:3,value:[0,0,0,0,0,0]}];
+ for(const cue of cues)applyNarrationCue(p.clips,cue,speech,vis);
+ const face=validateScene(actor.ir).presenter.face;
+ for(const t of [1,4,7,10,13,16,19,22,25,28]){assert.equal(face.speech.find(k=>k.time===t)?.value,.7);assert.equal(face.visemes.find(k=>k.time===t)?.value[0],.8)}
+ assert.equal(face.speech.at(-1).time,30);
+});
+test('Narration clips respect trim offsets and explicit caption precedence',()=>{
+ const p=naturalPerformanceProject(),a=p.clips[0];a.start=5;a.duration=4;a.offset=3;
+ const cues=narrationCues(p.clips);assert.equal(cues[0].start,5);assert.equal(cues.at(-1).end,9);
+ applyNarrationCue(p.clips,cues[0],[{time:0,value:0},{time:1,value:.6},{time:3,value:0}],[{time:0,value:[0,0,0,0,0,0]},{time:3,value:[0,0,0,0,0,0]}]);
+ assert.equal(validateScene(a.ir).presenter.face.speech.find(k=>k.time===4)?.value,.6);
+ p.clips.push({track:4,kind:'text',start:6,duration:1,text:'显式旁白'});assert.deepEqual(narrationCues(p.clips),[{start:6,end:7,text:'显式旁白'}]);
+});
