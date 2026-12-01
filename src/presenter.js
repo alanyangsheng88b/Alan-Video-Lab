@@ -23,7 +23,7 @@ export function createPresenter(gltf){
  root.position.set(...(take?.position??config.position));if(!take)root.position.addScaledVector(forward,speed*elapsed);if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
  const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.22).clampLength(0,h*.065))}}hips.position.copy(hips.parent.worldToLocal(hip));
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
  bones.get('Spine').quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),.012*Math.sin(t*2.2)));root.updateMatrixWorld(true);
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
@@ -71,7 +71,7 @@ export function createPresenter(gltf){
  function pose(config,t,target,targets={}){
   solvePose(config,t,target,targets);
   const ikWeight=config.ikWeight??1;if(ikWeight<1){for(const [bone,base] of rest){bone.quaternion.copy(base.q.clone().slerp(bone.quaternion,ikWeight));bone.position.copy(base.p.clone().lerp(bone.position,ikWeight))}}
-  for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const v=sample(tr.keys,t).map(x=>T.MathUtils.clamp(x,-Math.PI,Math.PI));bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
+  for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const max=/Head|Neck/.test(tr.bone)?1.35:/Spine/.test(tr.bone)?1.1:Math.PI;const v=sample(tr.keys,t).map(x=>T.MathUtils.clamp(x,-max,max));bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
   root.updateMatrixWorld(true);
   if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);root.updateMatrixWorld(true)}}
   return measurePose(config,t);
@@ -90,24 +90,25 @@ export function createPresenter(gltf){
  }
  function capturePose(){return {root:root.position.clone(),rotation:root.quaternion.clone(),scale:root.scale.clone(),bones:new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]))}}
  function restorePose(p){root.position.copy(p.root);root.quaternion.copy(p.rotation);root.scale.copy(p.scale);for(const [b,v] of p.bones){b.quaternion.copy(v.q);b.position.copy(v.p)}root.updateMatrixWorld(true)}
+ const referenceCache=new WeakMap();let referenceHits=0;
  function poseLayers(layers){
   if(!layers.length)return null;
   const evaluate=l=>pose(l.config,l.time,l.target,l.targets);
   const base=layers[0];evaluate(base);let accumulated=capturePose(),baseDiagnostics=diagnostics;
   for(const l of layers.slice(1)){
    const weight=T.MathUtils.clamp(l.weight??1,0,1);if(weight<=0)continue;
-   let reference=null;if(l.mode==='add'){evaluate({...l,time:0});reference=capturePose()}
+   let reference=null;if(l.mode==='add'){const key=JSON.stringify([l.referenceTarget??l.target,l.referenceTargets??l.targets]);const saved=referenceCache.get(l.config);if(saved?.key===key){reference=saved.pose;referenceHits++}else{evaluate({...l,time:0,target:l.referenceTarget??l.target,targets:l.referenceTargets??l.targets});reference=capturePose();referenceCache.set(l.config,{key,pose:reference})}}
    evaluate(l);const next=capturePose();
    restorePose(accumulated);
    const blend=weight;
-   if(l.mode!=='add'){root.position.lerp(next.root,blend);root.quaternion.slerp(next.rotation,blend);root.scale.lerp(next.scale,blend)}
-   for(const [name,b] of bones){if(l.mask==='upper'&&!/Spine|Neck|Head|Shoulder|Arm|Hand/.test(name))continue;if(l.mask==='lower'&&!/Hips|Leg|Foot|Toe/.test(name))continue;const n=next.bones.get(b);if(l.mode==='add'){const r=reference.bones.get(b);const q=r.q.clone().invert().multiply(n.q);b.quaternion.multiply(new T.Quaternion().slerp(q,blend)).normalize();b.position.addScaledVector(n.p.clone().sub(r.p),blend)}else{b.quaternion.slerp(n.q,blend);b.position.lerp(n.p,blend)}}
+   if(l.mode!=='add'&&(!l.mask||l.mask==='all')){const rootWeight=blend*(l.boneWeights?.Hips??1);root.position.lerp(next.root,rootWeight);root.quaternion.slerp(next.rotation,rootWeight);root.scale.lerp(next.scale,rootWeight)}
+   for(const [name,b] of bones){if(l.mask==='upper'&&!/Spine|Neck|Head|Shoulder|Arm|Hand/.test(name))continue;if(l.mask==='lower'&&!/Hips|Leg|Foot|Toe/.test(name))continue;const n=next.bones.get(b),bw=blend*(l.boneWeights?.[name]??1);if(l.mode==='add'){const r=reference.bones.get(b);const q=r.q.clone().invert().multiply(n.q);b.quaternion.multiply(new T.Quaternion().slerp(q,bw)).normalize();b.position.addScaledVector(n.p.clone().sub(r.p),bw)}else{b.quaternion.slerp(n.q,bw);b.position.lerp(n.p,bw)}}
    accumulated=capturePose();
   }
-  restorePose(accumulated);diagnostics=baseDiagnostics;diagnostics.rootPosition=root.position.toArray();diagnostics.nla={layers:layers.map(l=>({weight:l.weight??1,mode:l.mode??'replace',mask:l.mask??'all'}))};
+  restorePose(accumulated);diagnostics=baseDiagnostics;diagnostics.rootPosition=root.position.toArray();diagnostics.nla={referenceCacheHits:referenceHits,layers:layers.map(l=>({weight:l.weight??1,mode:l.mode??'replace',mask:l.mask??'all'}))};
   // Mixed poses have no single stance guarantee; report anchor error but do not infer velocity across mixed samples.
   previousFeet=null;return measurePose(base.config,base.time);
  }
- function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,estimated:true};}
+ function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
  return {root,skins,pose,poseLayers,get diagnostics(){return diagnostics}};
 }
