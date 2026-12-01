@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {validateScene,sample,sourceModule} from '../src/scene-ir.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {validateScene,sample,sourceModule,bezierEase} from '../src/scene-ir.mjs';
 export const fixture=()=>({version:1,title:'SAR ADC 逐次逼近',duration:2,background:'#081326',camera:{position:[4,3,7],target:[0,0,0],fov:40},objects:[{id:'dac',name:'DAC 试探位',shape:'box',position:[0,0,0],rotation:[0,0,0],scale:[1,1,1],color:'#34d399',opacity:1,metalness:.2,roughness:.5}],tracks:[{object:'dac',property:'position',keys:[{time:0,value:[0,0,0]},{time:2,value:[2,0,0]}]}],captions:[{start:0,end:2,text:'试探位比较'}],signals:[{name:'归一化 DAC',color:'#38bdf8',samples:[{time:0,value:.5},{time:2,value:.75}]}],review:['理想化逐次逼近过程，非真实器件时序']});
 test('arbitrary scene validates and deterministic sampling',()=>{const s=validateScene(fixture());assert.deepEqual(sample(s.tracks[0].keys,1),[1,0,0]);assert.deepEqual(sample(s.tracks[0].keys,0),[0,0,0]);assert.match(sourceModule(s),/makeGeneratedRuntime/)});
 test('reject executable fields, external assets, excessive geometry and invalid tracks',()=>{for(const alter of [s=>s.script='fetch("https://example.com")',s=>s.objects[0].url='https://example.com',s=>s.objects[0].shape='custom',s=>s.objects[0].scale=[1e8,1,1],s=>s.tracks[0].object='missing',s=>s.tracks[0].keys.reverse(),s=>s.objects=Array(101).fill(s.objects[0]),s=>s.objects[0].position[0]=Infinity]){const s=fixture();alter(s);assert.throws(()=>validateScene(s),/Scene IR/)}}); 
@@ -80,4 +80,11 @@ test('Pro support foot anchors use the same authored stance start on seek',()=>{
  assert.deepEqual(a,b);assert.equal(stanceAnchor(f,.8),null);
  const mixed=concatenateMotion(f,authorMotion('explain'));const start=mixed[f.length].time;
  assert.ok(motionBlend(mixed,start+.4,.7));assert.equal(motionBlend(mixed,start+.8,.7),null);
+});
+
+test('Bezier handle validation and per-bone rotation keys survive round trip',()=>{
+ const ir=presenterScene();ir.tracks[0].keys[0].ease='bezier';ir.tracks[0].keys[0].bezier=[.2,0,.8,1];ir.presenter.boneTracks=[{bone:'Head',keys:[{time:0,value:[0,0,0],ease:'bezier',bezier:[.1,.2,.6,1]},{time:1,value:[0,.5,0]}]}];
+ const saved=validateScene(ir);assert.deepEqual(validateScene(JSON.parse(JSON.stringify(saved))),saved);
+ assert.ok(Math.abs(bezierEase(.5,[.2,0,.8,1])-.5)<1e-6);assert.ok(Math.abs(bezierEase(.25,[.3,.3,.7,.7])-.25)<1e-6);assert.notEqual(sample(saved.presenter.boneTracks[0].keys,.25)[1],.125);
+ const bad=structuredClone(ir);bad.tracks[0].keys[0].bezier=[.9,0,.1,1];assert.throws(()=>validateScene(bad),/Scene IR/);
 });
