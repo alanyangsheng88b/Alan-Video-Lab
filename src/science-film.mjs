@@ -2,6 +2,7 @@ import {electronicsScene,classifyTopic} from './electronics-library.mjs';
 import {presenterScene} from './presenter-scene.mjs';
 import {directorTake,planNarration} from './animation-director.mjs';
 import {validateScene} from './scene-ir.mjs';
+import {visemeTimeline} from './facial-rig.mjs';
 const GAN_SHOTS=[
  [0,6,'wave',null,'大家好，我是大A。为什么氮化镓功率器件能让电源开关得更快？'],
  [6,13,'point','barrier','先看结构。铝镓氮与氮化镓构成异质结，上方是源极、漏极和栅极。'],
@@ -42,9 +43,9 @@ export function createScienceFilm(prompt,options={}){
  }
  base.review.push('讲解员、结构与归一化波形为教学示意；旁白使用离线合成时不代表真实大A音色。');
  const validated=validateScene(base),clips=[{id:'science-base',track:1,kind:'scene',scene:'generated',name:validated.title,start:0,duration,offset:0,ir:validated}];
- const actor=presenterScene('walk');for(const shot of shots){const d=shot.duration;if(d<1)continue;const raw=directorTake(actor,shot,[-4.4,-1.38,1.1]);raw.presenter.height=2.8;raw.presenter.face={blink:true,gaze:1,expression:shot.motion==='think'?'curious':shot.motion==='wave'?'happy':'neutral',speech:speechEnvelope(shot.caption,d)};
+ const actor=presenterScene('walk');for(const shot of shots){const d=shot.duration;if(d<1)continue;const raw=directorTake(actor,shot,[-4.4,-1.38,1.1]);raw.presenter.height=2.8;raw.presenter.face={blink:true,gaze:1,expression:shot.motion==='think'?'curious':shot.motion==='wave'?'happy':'neutral',speech:speechEnvelope(shot.caption,d),visemes:visemeTimeline(shot.caption,d)};
  if(shot.target){const target=raw.objects.find(o=>o.id===raw.presenter.target);target.position=shot.target.position.slice();raw.presenter.targets={...raw.presenter.targets,Head:raw.presenter.target}}
- raw.review.push('语音包络为文字节奏估计；当前 GLB 无嘴部 Morph 时仅记录驱动曲线。');
+ raw.review.push('中文拼音 Viseme 与语音包络为估算；原始融合唇面仅做表面变形，不是音素强制对齐。');
  const i=clips.length;clips.push({id:'actor-'+i,track:7,kind:'scene',scene:'generated',name:'大A · '+shot.motion,start:shot.start,duration:d,offset:0,ir:validateScene(raw),nla:{layer:0}});
  clips.push({id:'caption-'+i,track:4,kind:'text',name:'科普字幕',text:shot.caption,start:shot.start,duration:d,offset:0})
  }
