@@ -18,7 +18,7 @@ export function validateScene(raw){
  const s=obj(raw,['version','title','duration','background','camera','objects','tracks','captions','signals','review','labels',...(v2?['operators','ik','physics','presenter']:[])]);
  if(s.version!==1&&!v2)fail('version');
  const duration=num(s.duration,1,60),title=str(s.title,100),background=color(s.background);
- const c=obj(s.camera,['position','target','fov']),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};
+ const c=obj(s.camera,['position','target','fov',...(v2?['follow']:[])]),camera={position:vec(c.position),target:vec(c.target),fov:num(c.fov,20,80)};if(c.follow!==undefined){if(!['off','presenter','compose'].includes(c.follow))fail('camera follow');camera.follow=c.follow}
  if(Math.hypot(...camera.position.map((x,i)=>x-camera.target[i]))<.1)fail('camera coincides with target');
  const ids=new Set(),codes=new Set();
  const objects=arr(s.objects,100).map(o=>{
@@ -37,14 +37,14 @@ export function validateScene(raw){
   obj(t,['object','property','keys']);const cam=t.object==='@camera';
   if(!(cam||ids.has(t.object))||!(cam?['position','target']:props).includes(t.property))fail('invalid track target');
   const channel=t.object+':'+t.property;if(channels.has(channel))fail('duplicate track');channels.add(channel);
-  let last=-1;const keys=arr(t.keys,50).map(k=>{obj(k,['time','value']);const time=num(k.time,0,duration);if(time<=last)fail('key order');last=time;
+  let last=-1;const keys=arr(t.keys,50).map(k=>{obj(k,['time','value','ease']);const time=num(k.time,0,duration);if(time<=last)fail('key order');if(k.ease!==undefined&&!['linear','smooth','hold'].includes(k.ease))fail('key ease');last=time;
    const value=t.property==='opacity'?num(k.value,0,1):t.property==='scale'?vec(k.value,.02,20):t.property==='rotation'?vec(k.value,-100,100):vec(k.value);
-   return {time,value};});if(!keys.length)fail('empty keys');return {object:t.object,property:t.property,keys};
+   return {time,value,...(k.ease===undefined?{}:{ease:k.ease})};});if(!keys.length)fail('empty keys');return {object:t.object,property:t.property,keys};
  });
  const captions=arr(s.captions,20).map(c=>{obj(c,['start','end','text']);const start=num(c.start,0,duration),end=num(c.end,0,duration);if(end<=start)fail('caption interval');return {start,end,text:str(c.text,180)}});
  const signals=arr(s.signals,3).map(s=>{obj(s,['name','color','samples']);let last=-1;const samples=arr(s.samples,120).map(k=>{obj(k,['time','value']);const time=num(k.time,0,duration);if(time<=last)fail('sample order');last=time;return {time,value:num(k.value,-1e12,1e12)}});if(samples.length<2)fail('signal samples');return {name:str(s.name,80),color:color(s.color),samples}});
  const labels=arr(s.labels??[],8).map(l=>{obj(l,['object','text']);if(!ids.has(l.object))fail('invalid label target');return {object:l.object,text:str(l.text,80)}});
- let presenter;if(v2&&s.presenter!==undefined){const p=obj(s.presenter,['asset','position','height','yaw','target','targets','motion','take']);if(p.asset!=='alan-original'||!byId.has(p.target)||byId.get(p.target).parent)fail('invalid presenter asset or target');presenter={asset:p.asset,position:vec(p.position),height:num(p.height,.2,8),yaw:num(p.yaw,-6.2832,6.2832),target:p.target};if(p.motion!==undefined){if(!['point','walk','wave'].includes(p.motion))fail('invalid presenter motion');presenter.motion=p.motion}if(p.take!==undefined)presenter.take=validateTake(p.take,duration);if(p.targets!==undefined){const ts=obj(p.targets,['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head']);presenter.targets={};for(const [key,id] of Object.entries(ts)){if(!byId.has(id)||byId.get(id).parent)fail('invalid limb target');presenter.targets[key]=id}}}
+ let presenter;if(v2&&s.presenter!==undefined){const p=obj(s.presenter,['asset','position','height','yaw','target','targets','motion','take','blendDuration']);if(p.asset!=='alan-original'||!byId.has(p.target)||byId.get(p.target).parent)fail('invalid presenter asset or target');presenter={asset:p.asset,position:vec(p.position),height:num(p.height,.2,8),yaw:num(p.yaw,-6.2832,6.2832),target:p.target};if(p.motion!==undefined){if(!['point','walk','wave'].includes(p.motion))fail('invalid presenter motion');presenter.motion=p.motion}if(p.take!==undefined)presenter.take=validateTake(p.take,duration);if(p.blendDuration!==undefined)presenter.blendDuration=num(p.blendDuration,.1,1);if(p.targets!==undefined){const ts=obj(p.targets,['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head']);presenter.targets={};for(const [key,id] of Object.entries(ts)){if(!byId.has(id)||byId.get(id).parent)fail('invalid limb target');presenter.targets[key]=id}}}
  const review=arr(s.review,10).map(x=>str(x,240));
  if(!review.length)fail('scientific review required');
  return {version:s.version,title,duration,background,camera,objects,tracks,captions,signals,review,labels,...(v2?{operators,...validateDynamics(s,objects),...(presenter?{presenter}:{})}:{})};
@@ -52,7 +52,7 @@ export function validateScene(raw){
 export function sample(keys,time){
  if(time<=keys[0].time)return keys[0].value;
  const last=keys[keys.length-1];if(time>=last.time)return last.value;
- const i=keys.findIndex(k=>k.time>time),a=keys[i-1],b=keys[i],u=(time-a.time)/(b.time-a.time);
+ const i=keys.findIndex(k=>k.time>time),a=keys[i-1],b=keys[i],linear=(time-a.time)/(b.time-a.time),u=a.ease==='smooth'?linear*linear*(3-2*linear):a.ease==='hold'?0:linear;
  return Array.isArray(a.value)?a.value.map((x,j)=>x+(b.value[j]-x)*u):a.value+(b.value-a.value)*u;
 }
 export function sourceModule(ir){return 'import { makeGeneratedRuntime } from "./generated-runtime.js";\nexport const scene = '+JSON.stringify(validateScene(ir),null,2)+';\nexport const runtime = makeGeneratedRuntime();\nexport const renderFrame = async (t,w,h) => { await runtime.prepare(scene); return runtime.render(scene,t,w,h); };\n'}
