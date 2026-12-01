@@ -213,3 +213,11 @@ import {naturalPerformanceProject} from '../src/natural-performance.mjs';
 test('production natural performance project is valid and exactly 30s / 4:3 / 60fps',()=>{
  const p=naturalPerformanceProject();assert.equal(p.ratio,'4:3');assert.equal(p.fps,60);assert.equal(p.clips[0].duration,30);assert.deepEqual(validateScene(p.clips[0].ir),p.clips[0].ir);assert.deepEqual(naturalPerformanceProject(),p);
 });
+
+import {mergeCueKeys} from '../src/facial-rig.mjs';
+test('separate narration cues merge at actor-local offsets without deleting earlier cues',()=>{
+ const first=mergeCueKeys([], [{time:0,value:0},{time:.5,value:.8},{time:1,value:0}],2,10,0);
+ const second=mergeCueKeys(first,[{time:0,value:0},{time:.5,value:.6},{time:1,value:0}],5,10,0);
+ assert.equal(sample(second,2.5),.8);assert.equal(sample(second,5.5),.6);assert.equal(second.at(-1).time,10);
+ assert.equal(planNarration('捏取器件。双手托举。',[],10).shots[0].motion,'pinch');
+});

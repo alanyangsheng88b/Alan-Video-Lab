@@ -33,3 +33,13 @@ export function alanMouthDeltas(positions){
  }
  return affected>=30?{names:MOUTH_NAMES,deltas:output,affected}:null
 }
+
+ // Merge a local narration cue into an existing actor timeline without erasing other cues.
+ export function mergeCueKeys(previous,local,offset,duration,neutral){
+  const round=t=>Math.round(t*10000)/10000,end=Math.min(duration,offset+(local.at(-1)?.time??0));
+  const keys=(previous??[]).filter(k=>k.time<offset||k.time>end).map(k=>structuredClone(k));
+  for(const k of local){const time=round(offset+k.time);if(time>=0&&time<=duration)keys.push({time,value:structuredClone(k.value)})}
+  if(!keys.some(k=>k.time===0))keys.push({time:0,value:structuredClone(neutral)});if(!keys.some(k=>k.time===duration))keys.push({time:duration,value:structuredClone(neutral)});
+  const sorted=[...new Map(keys.sort((a,b)=>a.time-b.time).map(k=>[k.time,k])).values()];
+  if(sorted.length<=601)return sorted;return Array.from({length:601},(_,i)=>sorted[Math.round(i*(sorted.length-1)/600)]);
+ }

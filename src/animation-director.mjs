@@ -7,7 +7,7 @@ export function planNarration(text,objects=[],limit=60){
  limit=clamp(limit,1,60);let at=0;const shots=[];
  for(const part of parts.slice(0,12)){const caption=part.trim().slice(0,180);if(!caption)continue;const duration=round(Math.min(limit-at,clamp(caption.length/4.5,1.5,10)));if(duration<1)break;
   const target=objects.filter(o=>o&&!o.parent&&o.opacity>0&&!/floor|pointTarget|alanIK/i.test(o.id)).sort((a,b)=>b.name.length-a.name.length).find(o=>caption.includes(o.name)||caption.toLowerCase().includes(o.id.toLowerCase()));
-  const motion=target?'point':/为什么|如何|问题|思考|？/.test(caption)?'think':/总结|最后|结论|展示|看看/.test(caption)?'show':/你好|大家好|我是/.test(caption)?'wave':'explain';
+  const motion=/捏取|捏住|夹取|夹住/.test(caption)?'pinch':/抓握|握住/.test(caption)?'grip':/托举|托住|双手托/.test(caption)?'lift':target?'point':/为什么|如何|问题|思考|？/.test(caption)?'think':/总结|最后|结论|展示|看看/.test(caption)?'show':/你好|大家好|我是/.test(caption)?'wave':'explain';
   shots.push({start:at,duration,caption,motion,target:target?{id:target.id,name:target.name,position:target.position.slice()}:null,orbit:motion==='point'?[.12,0,.82]:motion==='think'?[-.12,.04,.9]:[0,0,1]});at=round(at+duration)
  }
  if(!shots.length)throw Error('场景剩余时间不足');return {shots,duration:at,truncated:shots.length<parts.length};

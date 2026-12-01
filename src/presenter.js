@@ -37,6 +37,24 @@ export function createPresenter(gltf){
   const lowerDir=direction.clone().multiplyScalar(Math.cos(p.bend)).addScaledVector(toward,Math.sin(p.bend)).normalize();
   aim(lower,wrist,world(lower).add(lowerDir));return {elbow:world(lower),wrist:world(wrist)}
  }
+ function fingertip(side,digit){
+  const end=bones.get(side+'Hand'+digit+'4');if(end)return {point:world(end),proxy:false};
+  const a=bones.get(side+'Hand'+digit+'2'),b=bones.get(side+'Hand'+digit+'3');if(!a||!b)return null;
+  const tip=world(b);return {point:tip.clone().add(tip.clone().sub(world(a)).multiplyScalar(.65)),proxy:true};
+ }
+ // A bounded thumb-opposition CCD pass. Accept only error-decreasing rotations.
+ function opposeThumb(side,weight){
+  if(weight<=.05)return;const index=fingertip(side,'Index');if(!index)return;
+  const limit=.20*weight,identity=new T.Quaternion();
+  for(let i=0;i<2;i++)for(const j of [3,2,1]){
+   const b=bones.get(side+'HandThumb'+j),tip=fingertip(side,'Thumb');if(!b||!tip)continue;
+   const origin=world(b),from=tip.point.clone().sub(origin),to=index.point.clone().sub(origin);if(from.lengthSq()<1e-9||to.lengthSq()<1e-9)continue;
+   const old=b.quaternion.clone(),error=tip.point.distanceTo(index.point),q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),angle=q.angleTo(identity);
+   const delta=identity.clone().slerp(q,Math.min(1,limit/Math.max(.001,angle))),parent=b.parent.getWorldQuaternion(new T.Quaternion());
+   b.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent)).normalize();
+   const actual=fingertip(side,'Thumb');if(!actual||actual.point.distanceTo(index.point)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55)b.quaternion.copy(old);
+  }
+ }
  function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
@@ -54,13 +72,13 @@ export function createPresenter(gltf){
   lower.quaternion.premultiply(parent.clone().invert().multiply(Q(fore,shared)).multiply(parent)).normalize();
   h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
   for(const [bone,{axis,digit,j}] of h.fingerAxes){const base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight),angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
-  
+  if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight);
  }
  function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
   const finger=world(h.middle).sub(w).normalize(),fore=w.clone().sub(e).normalize(),upper=e.clone().sub(s).normalize();const palmQ=h.hand.getWorldQuaternion(new T.Quaternion()).multiply(h.restQ.clone().invert());
   const restDir=new T.Vector3(0,1,0).applyQuaternion(h.basis),restThumb=new T.Vector3(1,0,0).applyQuaternion(h.basis),normal=restDir.cross(restThumb).normalize().multiplyScalar(side==='Left'?1:-1).applyQuaternion(palmQ);
   const curl={};for(const [bone,{digit,j}] of h.fingerAxes){if(j===2)curl[digit]=bone.quaternion.angleTo(rest.get(bone).q)}
-  return {wristAngle:fore.angleTo(finger),elbowBend:upper.angleTo(fore),palmNormal:normal.toArray(),fingerCurl:curl}
+  const a=fingertip(side,'Thumb'),b=fingertip(side,'Index');return {wristAngle:fore.angleTo(finger),elbowBend:upper.angleTo(fore),palmNormal:normal.toArray(),fingerCurl:curl,pinchGap:a&&b?a.point.distanceTo(b.point):null,tipProxy:!!(a?.proxy||b?.proxy)}
  }
  function aim(bone,child,goal){const a=world(bone),from=world(child).sub(a).normalize(),to=goal.clone().sub(a).normalize();if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;const q=new T.Quaternion().setFromUnitVectors(from,to),parentQ=bone.parent.getWorldQuaternion(new T.Quaternion());bone.quaternion.premultiply(parentQ.clone().invert().multiply(q).multiply(parentQ)).normalize();}
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const l1=a.distanceTo(b),l2=b.distanceTo(c),minBend=.035,maxBend=leg?2.45:2.65,reach=bend=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(bend)),delta=target.clone().sub(a),requested=delta.length();if(requested<1e-8)delta.copy(world(lower).sub(a));const limited=a.clone().add(delta.setLength(T.MathUtils.clamp(requested,reach(maxBend),reach(minBend))));const sol=twoBone(a.toArray(),limited.toArray(),pole.toArray(),[l1,l2]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable&&Math.abs(requested-limited.distanceTo(a))<.001,limited:Math.abs(requested-limited.distanceTo(a))>.001,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
