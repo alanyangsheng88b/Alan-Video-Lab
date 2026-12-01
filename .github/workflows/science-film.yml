@@ -1,0 +1,50 @@
+name: GaN 60s narrated science film
+on:
+  push:
+    branches: ['feature/video-lab-v1.3-physics-cinema']
+    paths: ['src/science-film.mjs','src/electronics-library.mjs','server/produce-science-film.mjs','.github/workflows/science-film.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: science-film-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
+      - run: node server/produce-science-film.mjs science-film-output
+      - uses: actions/upload-artifact@v6
+        with:
+          name: science60-editable-project
+          path: science-film-output/
+      - run: npm run render:local -- science-film-output/science60.json science-film-output/silent.mp4 1080 mp4
+      - run: ffmpeg -v error -i science-film-output/silent.mp4 -i science-film-output/science60-narration.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 60 -movflags +faststart science-film-output/science60.mp4
+      - name: Verify real 1800 frames and audible 60-second AAC track
+        run: |
+          ffprobe -v error -count_frames -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_frames,duration -of json science-film-output/science60.mp4 > science-film-output/science60-probe.json
+          node -e "const p=require('./science-film-output/science60-probe.json').streams,v=p.find(s=>s.codec_type==='video'),a=p.find(s=>s.codec_type==='audio');if(v?.codec_name!=='h264'||v.width!==1920||v.height!==1080||v.r_frame_rate!=='30/1'||Number(v.nb_read_frames)!==1800||Math.abs(Number(v.duration)-60)>.01||a?.codec_name!=='aac'||Math.abs(Number(a.duration)-60)>.05)throw Error(JSON.stringify(p));console.log(p)"
+          ffmpeg -v error -xerror -i science-film-output/science60.mp4 -f null -
+          ffmpeg -hide_banner -i science-film-output/science60-narration.wav -af volumedetect -f null - 2> science-film-output/science60-volume.txt
+          grep -q 'max_volume:' science-film-output/science60-volume.txt
+          node -e "const s=require('fs').readFileSync('science-film-output/science60-volume.txt','utf8'),m=s.match(/max_volume: (-?[0-9.]+) dB/);if(!m||Number(m[1])<-40)throw Error('Silent narration')"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: science60-narrated-film
+          path: |
+            science-film-output/science60.mp4
+            science-film-output/science60.json
+            science-film-output/science60.srt
+            science-film-output/science60-narration.wav
+            science-film-output/science60-probe.json
+            science-film-output/science60-volume.txt
+            science-film-output/README.txt
