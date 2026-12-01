@@ -22,7 +22,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
-      - run: node server/chip-film-project.mjs alan30.json
+      - name: Generate editable 30-second teaching project
+        run: node server/chip-film-project.mjs alan30.json
       - name: Produce offline Mandarin narration and synchronized editable project
         run: ALAN_PROJECT_PATH=alan30.json ALAN_VOICE_PROVIDER=offline node server/produce-science-film.mjs alan30-output
       - run: npm run render:local -- alan30-output/science60.json alan30-silent.mp4 1080 mp4
@@ -38,6 +39,7 @@ jobs:
         with:
           name: alan-chip-film-30s
           path: |
+            alan30.json
             alan30-output/science60.json
             alan30-output/science60-narration.wav
             alan30-output/science60.srt

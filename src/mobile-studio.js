@@ -43,8 +43,8 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  const quick=el('section','studio-quick');quick.setAttribute('aria-label','快速开始');
  const title=el('div','studio-section-heading');title.append(el('strong','','快速开始'),el('small','','选一个示例 → 播放 → 编辑'));quick.append(title);
  const demos=el('div','studio-demo-grid');
- const demoList=[['naturalPerformanceDemo','play','30秒 · 自动讲解'],['componentGraspDemo','chip','16秒 · 四种器件'],['naturalMotionDemo','walk','12秒 · 基础动作']];
- for(const [id,kind,desc] of demoList){const b=by(id);const label=({'naturalPerformanceDemo':'自然表演','componentGraspDemo':'器件抓握','naturalMotionDemo':'动作检视'})[id];b.textContent=label;decorate(b,kind,desc);b.classList.add('studio-demo');b.addEventListener('click',()=>{if(portrait.matches){main.scrollIntoView({block:'start',behavior:'smooth'});by('play').focus({preventScroll:true})}});demos.append(b)}
+ const demoList=[['chipFilmDemo','chip','30秒 · 封装教学影片'],['naturalPerformanceDemo','play','30秒 · 自动讲解'],['componentGraspDemo','chip','16秒 · 四种器件'],['naturalMotionDemo','walk','12秒 · 基础动作']];
+ for(const [id,kind,desc] of demoList){const b=by(id);const label=({'chipFilmDemo':'芯片封装影片','naturalPerformanceDemo':'自然表演','componentGraspDemo':'器件抓握','naturalMotionDemo':'动作检视'})[id];b.textContent=label;decorate(b,kind,desc);b.classList.add('studio-demo');b.addEventListener('click',()=>{if(portrait.matches){main.scrollIntoView({block:'start',behavior:'smooth'});by('play').focus({preventScroll:true})}});demos.append(b)}
  quick.append(demos);
  const row=el('div','studio-section-heading');row.append(el('strong','','常用动作'),el('small','','点击即可插入当前时间轴'));presets.before(row);
  for(const [i,b] of [...presets.children].entries())decorate(b,['person','walk','hand','chip'][i]);
