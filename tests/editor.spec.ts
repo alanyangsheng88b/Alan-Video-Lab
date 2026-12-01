@@ -234,7 +234,7 @@ test('natural Alan running and pointing use aligned wrists, articulated fingers 
  await expect.poll(async()=>{const d=await read();return d.Left?.fingerCurl?.Middle??0}).toBeGreaterThan(.65);
  for(const h of Object.values(await read()) as any[]){expect(h.wristAngle).toBeLessThan(.5);expect(h.elbowBend).toBeGreaterThan(.8);expect(h.elbowBend).toBeLessThan(1.6);expect(h.palmNormal.every(Number.isFinite)).toBe(true)}
  await page.screenshot({path:testInfo.outputPath('alan-natural-run.png'),fullPage:true});
- await page.once('dialog',d=>d.accept());await page.locator('#new').click();await page.locator('#alanPresenter').click();await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');
+ page.once('dialog',d=>d.accept());await page.locator('#new').click();await page.locator('#alanPresenter').click();await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');
  await expect.poll(async()=>{const d=await read();return d.Left?.fingerCurl?.Index??9}).toBeLessThan(.1);
  const d=await read();expect(d.Left.fingerCurl.Ring).toBeGreaterThan(.5);expect(d.Left.wristAngle).toBeLessThan(.5);await page.screenshot({path:testInfo.outputPath('alan-natural-point.png'),fullPage:true});
 });

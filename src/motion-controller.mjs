@@ -15,7 +15,7 @@ export function advanceMotion(prev,input={}){
  let yaw=prev.yaw;
  if(n){position[0]=clamp(position[0]+x/Math.max(1,n)*speed*dt,-2.55,-.6);position[2]=clamp(position[2]+z/Math.max(1,n)*speed*dt,-1.05,1.05);yaw+=clamp(angle(yaw,Math.atan2(x,z)),-dt*9,dt*9);yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));}
  const distance=Math.hypot(position[0]-prev.position[0],position[2]-prev.position[2]);
- return {time:+(prev.time+dt).toFixed(3),position,yaw,phase:prev.phase+distance/.65,mode:action??(distance>1e-5?(input.run?'run':'walk'):'idle'),actionTime:continuing?+(prev.actionTime+dt).toFixed(3):0};
+ return {time:+(prev.time+dt).toFixed(3),position,yaw,phase:prev.phase+distance/(input.run?1.25:.85),mode:action??(distance>1e-5?(input.run?'run':'walk'):'idle'),actionTime:continuing?+(prev.actionTime+dt).toFixed(3):0};
 }
 export function validateTake(raw,duration){
  const fail=()=>{throw Error('Scene IR: invalid presenter motion take')};
@@ -45,10 +45,10 @@ export function authorMotion(id,{duration=2,speed=1,start=initialMotion()}={}){
  const frames=[],n=Math.round(duration/MOTION_STEP),base=start.position.slice();
  for(let i=0;i<=n;i++){
   const time=+(i*MOTION_STEP).toFixed(3),t=time*speed,mode=id==='turn'?'idle':id;
-  const stride=id==='walk'?.22:id==='run'?.45:0,dist=Math.min(5,stride*t);
+  const stride=id==='walk'?.55:id==='run'?1.15:0,dist=Math.min(8,stride*t);
   const position=[clamp(base[0]+Math.sin(start.yaw)*dist,-30,30),base[1],clamp(base[2]+Math.cos(start.yaw)*dist,-30,30)];
   const yaw=id==='turn'?Math.atan2(Math.sin(start.yaw+Math.PI*Math.min(1,t/duration)),Math.cos(start.yaw+Math.PI*Math.min(1,t/duration))):start.yaw;
-  const phase=start.phase+(id==='walk'||id==='run'?t*(id==='run'?2:1):0);
+  const phase=start.phase+(id==='walk'||id==='run'?t*(id==='run'?8.6/(2*Math.PI):1):0);
   frames.push({time,position,yaw,phase,mode,actionTime:id==='wave'?t%1.9:id==='jump'?Math.min(.9,t%.9):0});
  }
  return validateTake(frames,duration);
@@ -83,5 +83,5 @@ export function phaseAnchor(frames,t,phaseOffset=0,next=false){
  let lo=start,hi=end;while(hi-lo>1){const m=(lo+hi)>>1;if(frames[m].phase<target)lo=m;else hi=m}const a=frames[lo],b=frames[hi],u=clamp((target-a.phase)/Math.max(1e-9,b.phase-a.phase),0,1);return sampleTake(frames,mix(a.time,b.time,u));
 }
 export function stanceAnchor(frames,t,phaseOffset=0){
- if(!frames?.length)return null;const p=sampleTake(frames,t).phase+phaseOffset;if(p-Math.floor(p)>=.55)return null;return phaseAnchor(frames,t,phaseOffset);
+ if(!frames?.length)return null;const p=sampleTake(frames,t).phase+phaseOffset;if(p-Math.floor(p)>=(sampleTake(frames,t).mode==='run'?.42:.55))return null;return phaseAnchor(frames,t,phaseOffset);
 }

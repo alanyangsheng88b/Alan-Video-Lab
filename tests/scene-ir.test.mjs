@@ -174,3 +174,9 @@ test('Alan 3D reference gait is deterministic and reciprocal with mode-specific 
  assert.equal(naturalMotion('wave',0,0,0).arms.Left.lower,naturalMotion('idle',0,0).arms.Left.lower);
  assert.deepEqual(naturalMotion('run',.25,1),a);
 });
+
+test('running support is shorter than walking and gestures ease from relaxed posture',()=>{
+ const run=authorMotion('run',{duration:3});const walk=authorMotion('walk',{duration:3});
+ assert.ok(run.at(-1).position[2]>walk.at(-1).position[2]);assert.ok(run.at(-1).phase/walk.at(-1).phase<1.5);
+ assert.equal(naturalMotion('point',0,0,0,2).gestureWeight,0);assert.equal(naturalMotion('point',0,1,1,2).gestureWeight,1);assert.equal(naturalMotion('point',0,2,2,2).gestureWeight,0);
+});

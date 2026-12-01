@@ -2,9 +2,9 @@
 // Motion is sampled from clip time/phase rather than a frame-rate-dependent slerp.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
-export function naturalMotion(mode,phase,t,actionTime=t){
+export function naturalMotion(mode,phase,t,actionTime=t,duration=Infinity){
  const moving=mode==='walk'||mode==='run',run=mode==='run',amp=run?1:.5,p=2*Math.PI*phase;
- const sides={};const wave=smooth(actionTime/.27)*smooth((1.9-actionTime)/.3);
+ const sides={};const wave=smooth(actionTime/.27)*smooth((1.9-actionTime)/.3),gestureWeight=mode==='wave'?wave:['point','explain','think','show'].includes(mode)?smooth(t/.28)*smooth((duration-t)/.30):1;
  for(const side of ['Left','Right']){
   const sign=side==='Left'?1:-1,s=Math.sin(p+(side==='Left'?0:Math.PI)),opposite=-s;
   let lower=1.34,forward=moving?opposite*.65*amp:.035*Math.sin(t*2.2+sign),bend=run?1.25:mode==='walk'?.30:.16,spread=0,hand='relax';
@@ -15,9 +15,10 @@ export function naturalMotion(mode,phase,t,actionTime=t){
   if(mode==='think'&&side==='Right'){lower=1.34;forward=.46;bend=1.75;hand='think'}
   if(mode==='jump'){lower=1.06;forward=.38;bend=.45;hand='relax'}
   if(mode==='point'&&side==='Left'){hand='point';lower=1.22;forward=.33;bend=.45}
+  if(['point','explain','think','show'].includes(mode)){lower=1.34+(lower-1.34)*gestureWeight;forward*=gestureWeight;bend=.16+(bend-.16)*gestureWeight}
   sides[side]={lower,forward,bend:clamp(bend,.08,2.2),spread,hand,sign,legPhase:s};
  }
- return {moving,run,arms:sides,lean:moving?.085*amp:mode==='jump'?.06:0,torsoYaw:moving?Math.sin(p)*.055*amp:0,hipYaw:moving?Math.sin(p)*-.025*amp:0,headYaw:Math.sin(t*1.7)*.024,bob:moving?Math.abs(Math.sin(p))*.025*amp:.004*Math.sin(t*2.2),swingLift:run?.11:.055};
+ return {moving,run,gestureWeight,arms:sides,lean:moving?.085*amp:mode==='jump'?.06:0,torsoYaw:moving?Math.sin(p)*.055*amp:0,hipYaw:moving?Math.sin(p)*-.025*amp:0,headYaw:Math.sin(t*1.7)*.024,bob:moving?Math.abs(Math.sin(p))*.025*amp:.004*Math.sin(t*2.2),swingLift:run?.11:.055};
 }
 export function fingerCurl(hand,digit,joint){
  const profiles={relax:[.16,.25,.16],run:[.48,.76,.55],wave:[.065,.09,.06],explain:[.13,.20,.12],show:[.12,.19,.10],think:[.38,.58,.40],point:[.43,.68,.46]};

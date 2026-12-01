@@ -37,16 +37,22 @@ export function createPresenter(gltf){
   const lowerDir=direction.clone().multiplyScalar(Math.cos(p.bend)).addScaledVector(toward,Math.sin(p.bend)).normalize();
   aim(lower,wrist,world(lower).add(lowerDir));return {elbow:world(lower),wrist:world(wrist)}
  }
- function poseHand(side,style,yaw,target=null){
+ function poseHand(side,style,yaw,target=null,weight=1){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
   let direction=fore.clone(),thumb=forward.clone();
   if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
   else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
-  const wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
+  const relaxed=frame(fore,forward).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
+  wanted.copy(relaxed.slerp(wanted,weight));
+  // Share axial rotation with the forearm instead of concentrating all pronation at the wrist.
+  const lower=bones.get(side+'ForeArm'),now=h.hand.getWorldQuaternion(new T.Quaternion()),delta=wanted.clone().multiply(now.clone().invert()).normalize();
+  if(delta.w<0){delta.x*=-1;delta.y*=-1;delta.z*=-1;delta.w*=-1}
+  const along=delta.x*fore.x+delta.y*fore.y+delta.z*fore.z,twist=2*Math.atan2(along,delta.w),shared=T.MathUtils.clamp(twist*.80,-1.55,1.55),parent=lower.parent.getWorldQuaternion(new T.Quaternion());
+  lower.quaternion.premultiply(parent.clone().invert().multiply(Q(fore,shared)).multiply(parent)).normalize();root.updateMatrixWorld(true);
   h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
-  for(const [bone,{axis,digit,j}] of h.fingerAxes){bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,fingerCurl(style,digit,j))).normalize()}
+  for(const [bone,{axis,digit,j}] of h.fingerAxes){const angle=T.MathUtils.lerp(fingerCurl('relax',digit,j),fingerCurl(style,digit,j),weight);bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
   root.updateMatrixWorld(true);
  }
  function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
@@ -61,8 +67,8 @@ export function createPresenter(gltf){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
- const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,Math.min(2,t)):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t));
- root.position.set(...(take?.position??config.position));if(!take)root.position.addScaledVector(forward,speed*elapsed);if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
+ const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t),config.take?.at(-1)?.time??10);
+ root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);root.updateMatrixWorld(true);
  const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
  const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);hip.y+=h*style.bob;if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
@@ -70,23 +76,24 @@ export function createPresenter(gltf){
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
-  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<.55;
+  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,duty=style.run?.42:.55,stance=phase<duty;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
+  if(walk){const u=Math.max(0,(phase-duty)/(1-duty)),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
   limbs[side+'Foot']=limb(side,footTarget,knee,true);
   // Preserve the rest world-space foot orientation after the two-bone solve.
-  const fb=bones.get(side+'Foot'),u=clamp01((phase-.55)/.45),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();root.updateMatrixWorld(true);
+  const fb=bones.get(side+'Foot'),u=clamp01((phase-duty)/(1-duty)),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();root.updateMatrixWorld(true);
   contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
   const arm=style.arms[side],fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
   let goal=explicit?V(explicit):null;
-  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=shoulder.clone().add(delta.clampLength(reach*.52,reach*.88))}
-  if(!goal&&mode==='think'&&side==='Right'){goal=world(bones.get('Head')).add(localOffset(-.045,-.035,.13))}
-  if(goal){const pole=fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
+  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*.88)),style.gestureWeight)}
+  if(!goal&&mode==='think'&&side==='Right'){goal=fk.wrist.clone().lerp(world(bones.get('Head')).add(localOffset(-.045,-.035,.13)),style.gestureWeight)}
+  if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));goal=fk.wrist.clone().lerp(raised,style.gestureWeight)}
+  if(goal){const pole=wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
-  poseHand(side,explicit?'relax':arm.hand,yaw,mode==='point'?point:null);
+  poseHand(side,explicit?'relax':arm.hand,yaw,mode==='point'?point:null,explicit?1:style.gestureWeight);
  }
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();root.updateMatrixWorld(true)}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
@@ -117,7 +124,7 @@ export function createPresenter(gltf){
   const ikWeight=config.ikWeight??1;if(ikWeight<1){for(const [bone,base] of rest){bone.quaternion.copy(base.q.clone().slerp(bone.quaternion,ikWeight));bone.position.copy(base.p.clone().lerp(bone.position,ikWeight))}}
   for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const max=/Head|Neck/.test(tr.bone)?1.35:/Spine/.test(tr.bone)?1.1:Math.PI;const v=sample(tr.keys,t).map(x=>T.MathUtils.clamp(x,-max,max));bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
   root.updateMatrixWorld(true);
-  if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);root.updateMatrixWorld(true)}}
+  if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));const footRotation=foot.getWorldQuaternion(new T.Quaternion());limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(footRotation)).normalize();root.updateMatrixWorld(true)}}
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
  }
  function applyFace(config,t){const f=config.face??{blink:false,gaze:0,expression:'neutral'};const period=3.7,phase=(t+.8)%period,blink=f.blink===false?0:Math.max(0,1-Math.abs(phase-2.8)/.12),speech=f.speech?.length?sample(f.speech,t):0,vis=f.visemes?.length?sample(f.visemes,t):null;for(const o of faceMeshes){for(const [name,i] of Object.entries(o.morphTargetDictionary)){if(/blink/i.test(name))o.morphTargetInfluences[i]=blink;else if(name.startsWith('viseme_')){const index=VISEMES.indexOf(name.slice(7))-1;o.morphTargetInfluences[i]=index>=0?(vis?vis[index]*(f.speech?.length?Math.max(.15,speech):1):index===0?speech:0):0}else if(/jawOpen|mouthOpen/i.test(name))o.morphTargetInfluences[i]=speech;else if(/smile/i.test(name))o.morphTargetInfluences[i]=f.expression==='happy'?.45:0;else if(/brow.*up/i.test(name))o.morphTargetInfluences[i]=f.expression==='curious'?.3:0}}for(const {o,base} of gazeMeshes){o.position.copy(base);if(f.gaze&&diagnostics.faceTarget&&o.parent){o.geometry.computeBoundingBox();const center=o.geometry.boundingBox.getCenter(new T.Vector3());const local=o.parent.worldToLocal(V(diagnostics.faceTarget)).sub(center).normalize();o.position.x+=T.MathUtils.clamp(local.x,-1,1)*.004*f.gaze;o.position.y+=T.MathUtils.clamp(local.y,-1,1)*.002*f.gaze}}diagnostics.face={...faceCapabilities,blink,speechCue:speech,expression:f.expression??'neutral',gaze:f.gaze??0,mouthSynchronized:false,visemeDriven:!!vis&&faceCapabilities.mouth,headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(f.gaze&&gazeMeshes.length&&diagnostics.faceTarget)}}
