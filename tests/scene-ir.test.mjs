@@ -121,3 +121,20 @@ test('extract editable time range and preserve distinct locomotion anchors',()=>
  assert.equal(out.duration,2);assert.equal(out.presenter.take[0].time,0);assert.equal(out.presenter.take.at(-1).time,2);assert.equal(out.presenter.cameraOrbit[0].value[0],.1);
  const a=phaseAnchor(ir.presenter.take,.8),b=phaseAnchor(ir.presenter.take,.8,0,true);assert.ok(b.time>a.time);
 });
+
+import {ELECTRONICS,electronicsScene,classifyTopic} from '../src/electronics-library.mjs';
+import {createScienceFilm,speechEnvelope} from '../src/science-film.mjs';
+test('all six electronics families generate independently editable geometry',()=>{
+ for(const [kind] of ELECTRONICS){const s=electronicsScene(kind,{duration:12,section:.65,explode:.8});assert.equal(s.duration,12);assert.ok(s.objects.length>=5);assert.deepEqual(validateScene(s),s)}
+ assert.equal(classifyTopic('碳化硅 MOSFET'),'sic');assert.equal(classifyTopic('SAR ADC 逐次逼近'),'adc');
+});
+test('one-line GaN production has exact editable 60s timeline, 8 shots and face cues',()=>{
+ const p=createScienceFilm('制作60秒的氮化镓 GaN 科普视频');assert.equal(p.duration,60);assert.equal(p.narration.length,8);
+ assert.equal(p.clips.filter(c=>c.track===7).length,8);assert.equal(p.clips.filter(c=>c.track===4).length,8);
+ assert.equal(p.clips.filter(c=>c.track===1).length,1);assert.equal(p.narration.at(-1).end,60);
+ for(let i=0;i<p.narration.length;i++)assert.equal(p.narration[i].start,i?p.narration[i-1].end:0);
+ for(const c of p.clips.filter(c=>c.ir))assert.deepEqual(validateScene(c.ir),c.ir);
+ assert.equal(p.clips[0].ir.cinema.shadow,true);assert.ok(p.clips[0].ir.objects.some(o=>o.id==='pgan'));
+ const actor=p.clips.find(c=>c.track===7);assert.ok(actor.ir.presenter.face.speech.length>5);assert.equal(speechEnvelope('你好！',2).at(-1).time,2);
+ const sub=extractTake(actor.ir,1,3);assert.equal(sub.duration,2);assert.ok(sub.presenter.face.speech.every(k=>k.time<=2));
+});
