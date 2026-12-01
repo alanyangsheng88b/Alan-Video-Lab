@@ -94,3 +94,9 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 .tracklabel .track-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;background:transparent;border-color:transparent;color:var(--fg)}
 .timeline.timeline-full{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--panel)}
 .timeline.timeline-full #lanes{flex:1;max-height:none;overflow:auto}
+
+/* Recording controls must never share a shrinking flex row with the motion library. */
+.workspace-tools{display:flex;flex-direction:column;align-items:stretch}
+.workspace-tools #motionStudio{flex:none;width:100%;min-width:0;position:relative}
+.workspace-tools #motionLibrary{flex:none;width:100%;position:relative}
+.workspace-tools #motionStudio .motion-actions{flex-shrink:0}
