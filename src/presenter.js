@@ -23,7 +23,7 @@ export function createPresenter(gltf){
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
  const hands={};for(const side of sideNames){const hand=bones.get(side+'Hand'),middle=bones.get(side+'HandMiddle1'),index=bones.get(side+'HandIndex1'),pinky=bones.get(side+'HandPinky1');if(!middle||!index||!pinky)continue;
   const dir=world(middle).sub(world(hand)).normalize(),thumb=world(index).sub(world(pinky)).normalize(),basis=frame(dir,thumb),palm=dir.clone().cross(thumb).normalize().multiplyScalar(side==='Left'?1:-1),fingerAxes=new Map();
-  for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const bone=bones.get(side+'Hand'+digit+j),child=bones.get(side+'Hand'+digit+(j+1));if(!bone||!child)continue;const axis=world(child).sub(world(bone)).normalize().cross(palm).normalize().applyQuaternion(restWorld.get(bone).clone().invert());fingerAxes.set(bone,{axis,digit,j})}
+  for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const bone=bones.get(side+'Hand'+digit+j),child=bones.get(side+'Hand'+digit+(j+1));if(!bone)continue;const previous=bones.get(side+'Hand'+digit+(j-1));const direction=child?world(child).sub(world(bone)):previous?world(bone).sub(world(previous)):null;if(!direction||direction.lengthSq()<1e-10)continue;const axis=direction.normalize().cross(palm);if(axis.lengthSq()<1e-10)continue;axis.normalize().applyQuaternion(restWorld.get(bone).clone().invert());fingerAxes.set(bone,{axis,digit,j})}
   hands[side]={hand,basis,restQ:restWorld.get(hand),fingerAxes,middle};
  }
  const Q=(axis,a)=>new T.Quaternion().setFromAxisAngle(axis,a),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
@@ -42,6 +42,7 @@ export function createPresenter(gltf){
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
   let direction=fore.clone(),thumb=forward.clone();
   if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
+  else if(style==='lift'||style==='flip'){thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?1:-1);if(style==='flip')thumb.negate();if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
   const relaxed=frame(fore,forward).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
@@ -93,7 +94,7 @@ export function createPresenter(gltf){
   if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));goal=fk.wrist.clone().lerp(raised,style.gestureWeight)}
   if(goal){const pole=wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
-  poseHand(side,explicit?'relax':arm.hand,yaw,mode==='point'?point:null,explicit?1:style.gestureWeight);
+  const override=config.handPose?.[side];poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,override?.weight??(explicit?1:style.gestureWeight));
  }
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;

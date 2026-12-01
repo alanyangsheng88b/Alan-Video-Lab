@@ -180,3 +180,14 @@ test('running support is shorter than walking and gestures ease from relaxed pos
  assert.ok(run.at(-1).position[2]>walk.at(-1).position[2]);assert.ok(run.at(-1).phase/walk.at(-1).phase<1.5);
  assert.equal(naturalMotion('point',0,0,0,2).gestureWeight,0);assert.equal(naturalMotion('point',0,1,1,2).gestureWeight,1);assert.equal(naturalMotion('point',0,2,2,2).gestureWeight,0);
 });
+
+import {HAND_POSES,HAND_ACTIONS} from '../src/natural-motion.mjs';
+import {naturalPerformanceTake} from '../src/motion-controller.mjs';
+test('Alpha 9 hand profiles and 30 second continuous deterministic take',()=>{
+ for(const style of HAND_POSES)for(const digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++){const v=fingerCurl(style,digit,j);assert.ok(Number.isFinite(v)&&v>=0&&v<=1.5)}
+ assert.ok(fingerCurl('fist','Index',2)>fingerCurl('open','Index',2));
+ assert.ok(fingerCurl('number3','Ring',2)<fingerCurl('number3','Pinky',2));
+ for(const mode of HAND_ACTIONS)assert.equal(authorMotion(mode)[0].mode,mode);
+ const take=naturalPerformanceTake();assert.equal(take.length,301);assert.equal(take.at(-1).time,30);assert.deepEqual(take,naturalPerformanceTake());assert.deepEqual(validateTake(take,30),take);
+ for(let i=1;i<take.length;i++)assert.ok(Math.hypot(...take[i].position.map((v,j)=>v-take[i-1].position[j]))<.2);
+});

@@ -1,7 +1,8 @@
 // Authored fixed-step controller; inspired by Alan 3D Lab's procedural gait
 // (src/alan-motion.js). Deterministic phase rather than frame-rate-dependent integration.
+import {HAND_ACTIONS} from './natural-motion.mjs';
 export const MOTION_STEP=.1, MAX_TAKE=60;
-const modes=['idle','walk','run','wave','jump','point','explain','think','show'];
+const modes=['idle','walk','run','wave','jump','point','explain','think','show',...HAND_ACTIONS];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,u)=>a+(b-a)*u;
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -40,7 +41,7 @@ export function sampleTake(frames,t){
 // Authored motion clips are deterministic sampled controller data, not video assets.
 export const MOTION_LIBRARY=[{id:'idle',label:'待机'},{id:'walk',label:'行走'},{id:'run',label:'奔跑'},{id:'jump',label:'跳跃'},{id:'wave',label:'挥手'},{id:'turn',label:'转身'},{id:'point',label:'指向'},{id:'explain',label:'讲解'},{id:'think',label:'思考'},{id:'show',label:'展示'}];
 export function authorMotion(id,{duration=2,speed=1,start=initialMotion()}={}){
- if(!MOTION_LIBRARY.some(x=>x.id===id))throw Error('未知动作');
+ if(!MOTION_LIBRARY.some(x=>x.id===id)&&!HAND_ACTIONS.includes(id))throw Error('未知动作');
  duration=Math.round(clamp(duration,1,10)*10)/10;speed=clamp(speed,.25,2);
  const frames=[],n=Math.round(duration/MOTION_STEP),base=start.position.slice();
  for(let i=0;i<=n;i++){
@@ -85,3 +86,15 @@ export function phaseAnchor(frames,t,phaseOffset=0,next=false){
 export function stanceAnchor(frames,t,phaseOffset=0){
  if(!frames?.length)return null;const p=sampleTake(frames,t).phase+phaseOffset;if(p-Math.floor(p)>=(sampleTake(frames,t).mode==='run'?.42:.55))return null;return phaseAnchor(frames,t,phaseOffset);
 }
+
+ // One continuous, seekable take. All boundaries preserve root and gait phase.
+ export function naturalPerformanceTake(){
+  const actions=['idle','walk','run','wave','number1','number3','point','pinch','lift','explain'];
+  const frames=[];let start=initialMotion();
+  for(const [i,mode] of actions.entries()){
+   const part=authorMotion(mode,{duration:3,start,speed:mode==='run'?.65:mode==='walk'?.65:1});
+   for(const f of part.slice(0,i===actions.length-1?undefined:-1))frames.push({...f,time:+(i*3+f.time).toFixed(3)});
+   start=part.at(-1);
+  }
+  return validateTake(frames,30);
+ }
