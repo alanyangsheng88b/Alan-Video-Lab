@@ -3,7 +3,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
 import {twoBone} from './dynamics.mjs';
-import {sampleTake,motionBlend,stanceAnchor} from './motion-controller.mjs';
+import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise;
 export function loadAlan(){if(!assetPromise)assetPromise=new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/Alan_textured.glb').catch(e=>{assetPromise=undefined;throw Error('大A模型加载失败：'+e.message)});return assetPromise}
@@ -30,7 +30,7 @@ export function createPresenter(gltf){
  for(const side of ['Left','Right']){
   const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<.55;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:.055*h*Math.sin(Math.PI*u);}
+  if(walk){const u=Math.max(0,(phase-.55)/.45),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:.055*h*Math.sin(Math.PI*u);}
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
   limbs[side+'Foot']=limb(side,footTarget,knee,true);
