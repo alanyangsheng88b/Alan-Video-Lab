@@ -207,5 +207,14 @@ test('NLA 2 keyframes and bone influence persist in saved project',async({page})
  await page.goto('/');await page.locator('#motionLibrary summary').click();await page.locator('[data-motion-asset=walk]').click();await page.locator('#motionInsert').click();await page.locator('[data-motion-asset=wave]').click();await page.locator('#motionInsert').click();
  await page.locator('#nlalayer').fill('2');await page.locator('#nlalayer').press('Tab');await page.locator('#nlaBone').selectOption('Head');await page.locator('#nlaBoneWeight').fill('.3');await page.locator('#nlaBoneWeight').press('Tab');
  await page.locator('#nlaKeyValue').fill('.5');await page.locator('#nlaWeightKey').click();await expect(page.locator('.lane[data-track="7"] .clip[data-nla-layer="2"]')).toHaveCount(1);
- await page.locator('#save').click();await page.reload();await page.locator('.lane[data-track="7"] .clip[data-nla-layer="2"]').click();await expect(page.locator('#nlaKeyValue')).toHaveValue('0.5');
+ await page.locator('#save').click();await expect(page.locator('#notice')).toContainText('已保存');await page.reload();await page.locator('.lane[data-track="7"] .clip[data-nla-layer="2"]').click();await expect(page.locator('#nlaKeyValue')).toHaveValue('0.5');
+});
+
+test('Science Film Studio compiles a full 60s GaN timeline and renders cinematic frame',async({page},testInfo)=>{
+ await page.goto('/');await page.locator('#scienceStudio summary').click();await page.locator('#scienceFilm').click();
+ await expect(page.locator('#scienceFilmStatus')).toContainText('60秒');await expect(page.locator('.lane[data-track="1"] .clip')).toHaveCount(1);
+ await expect(page.locator('.lane[data-track="7"] .clip')).toHaveCount(8);await expect(page.locator('.lane[data-track="4"] .clip')).toHaveCount(8);
+ await page.locator('#seek').fill('32');await page.locator('#seek').dispatchEvent('input');
+ await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});await expect(page.locator('#screen')).toHaveAttribute('data-actor-clip',/./);
+ await page.screenshot({path:testInfo.outputPath('science-film-gan-cinematic.png'),fullPage:true});
 });
