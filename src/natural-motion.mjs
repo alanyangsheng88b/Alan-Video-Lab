@@ -49,3 +49,18 @@ export function sphereCorrection(point,center,radius,fallback=[0,0,1]){
  const axis=d>1e-8?delta.map(v=>v/d):fallback.map(v=>v/(Math.hypot(...fallback)||1));
  return center.map((v,i)=>v+axis[i]*radius);
 }
+
+ // A hand channel consists of five anatomical curl weights and a layer weight.
+ export function handChannel(style,weight=1,digits=null){
+  return [...HAND_DIGITS.map((digit,i)=>digits?.[i]??clamp((fingerCurl(style,digit,2)-fingerCurl('open',digit,2))/Math.max(.001,fingerCurl('fist',digit,2)-fingerCurl('open',digit,2)),0,1)),clamp(weight,0,1)];
+ }
+ // Closest point on a capsule axis; used for bounded, allocation-light proxy contacts.
+ export function capsuleCorrection(point,a,b,radius,fallback=[0,0,1]){
+  const ab=b.map((v,i)=>v-a[i]),len=ab.reduce((sum,v)=>sum+v*v,0);
+  const u=len>1e-12?clamp(ab.reduce((sum,v,i)=>sum+v*(point[i]-a[i]),0)/len,0,1):0;
+  return sphereCorrection(point,a.map((v,i)=>v+u*ab[i]),radius,fallback);
+ }
+ export function gazeWeight(mode,t,speech=0){
+  const base=mode==='point'||mode==='pinch'?.82:mode==='lift'||mode==='show'?.58:mode==='think'?.28:.13;
+  return clamp(base+.10*Math.sin(t*1.2)-.08*speech,0,1);
+ }

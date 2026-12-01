@@ -25,8 +25,8 @@ export function extractTake(raw,from,to,channels='all'){
  const p=ir.presenter;ir.duration=len;ir.title='提取 · '+raw.title;ir.captions=[];ir.labels=[];ir.signals=[];ir.operators=[];ir.tracks=ir.tracks.map(tr=>({...tr,keys:trim(tr.keys)}));
  if(p.take){const f=sampleTake(p.take,from),last=sampleTake(p.take,to);p.take=[{...f,time:0},...p.take.filter(k=>k.time>from&&k.time<to).map(k=>({...k,time:round(k.time-from)})),{...last,time:len}].map(k=>({...k,yaw:Math.atan2(Math.sin(k.yaw),Math.cos(k.yaw))}));p.take=validateTake(p.take,len)}
  if(p.boneTracks)p.boneTracks=p.boneTracks.map(tr=>({...tr,keys:trim(tr.keys).map(k=>({...k,value:k.value.map(v=>clamp(v,-Math.PI,Math.PI))}))}));
- if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
- if(channels==='camera'){delete p.boneTracks;delete p.targets;p.take=[{...initialMotion(),position:p.position.slice()}];ir.tracks=ir.tracks.filter(t=>t.object==='@camera')}
+ if(p.handTracks)for(const side of Object.keys(p.handTracks))p.handTracks[side]=trim(p.handTracks[side]).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
+ if(channels==='camera'){delete p.handTracks;delete p.handPose;delete p.boneTracks;delete p.targets;p.take=[{...initialMotion(),position:p.position.slice()}];ir.tracks=ir.tracks.filter(t=>t.object==='@camera')}
  if(channels==='pose'){delete p.cameraOrbit;p.take=[{...initialMotion(),position:p.position.slice()}]}
  return validateScene(ir)
 }

@@ -264,3 +264,11 @@ test('Alpha 9 continuous performance and hand preset edit drive actual bones',as
  await page.locator('#handPoseEditor summary').click();await page.locator('#handPoseEditor select[aria-label="手势预设"]').selectOption('fist');await page.locator('#handPoseApply').click();
  await expect.poll(async()=> (await curl())?.Index??0).toBeGreaterThan(1);
 });
+
+test('Alpha 9.1 hand keyframes and single-renderer close-up',async({page})=>{
+ test.setTimeout(60000);await page.goto('/');await page.locator('#naturalPerformanceDemo').click();await expect(page.locator('#screen')).toHaveAttribute('data-hand-pose',/wristAngle/,{timeout:30000});
+ await page.locator('#handPoseEditor summary').click();await page.locator('#handPoseEditor select[aria-label="手势预设"]').selectOption('fist');await page.locator('#handPoseKey').click();
+ await expect.poll(async()=>JSON.parse((await page.locator('#screen').getAttribute('data-hand-pose'))??'{}').Left?.fingerCurl?.Index??0).toBeGreaterThan(1);
+ await page.locator('#handPoseEditor summary').click();await page.locator('#handCloseup').click();await expect(page.locator('#screen')).toHaveAttribute('data-view-mode','bone');
+ await expect.poll(async()=>Number(await page.locator('#screen').getAttribute('data-bone-count')??0)).toBeGreaterThan(0);
+});

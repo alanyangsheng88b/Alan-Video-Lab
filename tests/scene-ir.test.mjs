@@ -200,3 +200,11 @@ test('Alpha 9 optional finger controls and bounded collision proxy validate',()=
  const ir=presenterScene('walk');ir.presenter.handPose={Left:{style:'pinch',weight:.8,digits:[.2,.5,.1,.1,.1]}};ir.presenter.collisionStrength=.7;
  assert.deepEqual(validateScene(ir),ir);ir.presenter.handPose.Left.digits[0]=2;assert.throws(()=>validateScene(ir),/Scene IR/);
 });
+
+import {handChannel,capsuleCorrection,gazeWeight} from '../src/natural-motion.mjs';
+test('Alpha 9.1 independent hand channels sample smoothly and validate',()=>{
+ const ir=presenterScene('walk');ir.presenter.handTracks={Left:[{time:0,value:handChannel('open'),ease:'smooth'},{time:2,value:handChannel('fist')}]};
+ assert.deepEqual(validateScene(ir),ir);const mid=sample(ir.presenter.handTracks.Left,1);assert.ok(mid[1]>.4&&mid[1]<.6);assert.equal(mid[5],1);
+ assert.deepEqual(capsuleCorrection([0,1,0],[0,0,0],[0,2,0],.5),[0,1,.5]);assert.deepEqual(capsuleCorrection([1,1,0],[0,0,0],[0,2,0],.5),[1,1,0]);assert.ok(gazeWeight('point',1)>gazeWeight('idle',1));
+ const bad=structuredClone(ir);bad.presenter.handTracks.Left[1].value[5]=2;assert.throws(()=>validateScene(bad),/Scene IR/);
+});
