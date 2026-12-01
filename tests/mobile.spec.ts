@@ -7,3 +7,15 @@ test('portrait and landscape workspace layout',async({page},testInfo)=>{
  await page.setViewportSize({width:844,height:390});await expect(page.locator('#screen')).toBeVisible();const bounds=await page.locator('#screen').boundingBox();expect(bounds?.width).toBeGreaterThan(150);expect(bounds?.height).toBeGreaterThan(40);
  await page.screenshot({path:testInfo.outputPath('phone-landscape.png'),fullPage:true});
 });
+
+test('phone beginner studio keeps preview prominent and real controls reachable',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.getByTestId('studio-brand')).toContainText('1.3 α 9.3');
+ const screen=page.locator('#screen'),bounds=await screen.boundingBox();expect(bounds?.width).toBeGreaterThan(350);expect(bounds?.height).toBeGreaterThan(190);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+ await expect(page.locator('#studioMenu')).toBeVisible();await expect(page.locator('#new')).toBeHidden();await page.locator('#studioMenu').click();await expect(page.locator('#new')).toBeVisible();await page.locator('#studioMenu').click();await expect(page.locator('#new')).toBeHidden();
+ await expect(page.locator('#viewIK')).toBeHidden();await page.locator('#studioAdvanced').click();await expect(page.locator('#viewIK')).toBeVisible();await page.locator('#studioAdvanced').click();
+ await page.locator('#componentGraspDemo').click();await expect(page.locator('#seek')).toHaveAttribute('max','16');
+ await page.locator('#studioRecordJump').click();await expect(page.locator('#motionRecord')).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('phone-alpha93-beginner.png'),fullPage:true});
+});

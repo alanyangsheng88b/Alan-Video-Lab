@@ -1,0 +1,65 @@
+// Responsive presentation layer; original editor elements, IDs and handlers are reused.
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
+const by=id=>document.getElementById(id);
+const icons={
+ person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+ cube:'M12 3 21 8v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8',
+ atom:'M12 12h.01M12 3c5 0 5 18 0 18s-5-18 0-18M4.2 7.5c2.5-4.3 18.1 4.7 15.6 9s-18.1-4.7-15.6-9M4.2 16.5c-2.5-4.3 13.1-13.3 15.6-9s-13.1 13.3-15.6 9',
+ timeline:'M3 5h18M3 10h7v4H3zM13 10h8v4h-8zM3 17h12v4H3zM18 17h3v4h-3z',
+ film:'M3 8h18v13H3zM3 8l3-5h15l-3 5M10 3 7 8M17 3l-3 5M10 12l5 3-5 3z',
+ walk:'M13 4a2 2 0 1 0 .01 0M12 8l-2 6 4 3 1 4M10 14l-3 4-3 2M11 10l-4 3M13 9l4 4h3',
+ hand:'M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-4-6a1.5 1.5 0 0 1 2-2z',
+ chip:'M6 6h12v12H6zM9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',
+ menu:'M4 6h16M4 12h16M4 18h16',
+ more:'M5 12h.01M12 12h.01M19 12h.01',
+ play:'M8 5l12 7-12 7z',
+ record:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+ sliders:'M5 3v6m0 4v8M12 3v11m0 4v3M19 3v3m0 4v11M2 9h6v4H2zM9 14h6v4H9zM16 6h6v4h-6z'
+};
+function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('studio-icon');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',icons[name]);svg.append(p);return svg}
+function decorate(button,name,description){const title=button.textContent;button.setAttribute('aria-label',title);button.replaceChildren(icon(name),el('span','studio-button-title',title));if(description)button.append(el('small','studio-button-description',description))}
+export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf}){
+ const portrait=matchMedia('(max-width:800px) and (orientation:portrait)');
+ const phone=matchMedia('(max-width:800px) and (orientation:portrait), (max-height:500px) and (orientation:landscape)');
+ const header=app.querySelector('header'),brand=header.querySelector('.brand'),exportButton=by('export');
+ const project=el('div','studio-project-menu');project.id='studioProjectMenu';
+ for(const n of [...header.children])if(n!==brand&&n!==exportButton)project.append(n);
+ project.append(modes);header.append(project);
+ const menu=el('button','studio-mobile-only studio-menu-button');menu.id='studioMenu';menu.type='button';menu.setAttribute('aria-label','工程菜单');menu.setAttribute('aria-controls',project.id);menu.setAttribute('aria-expanded','false');menu.append(icon('menu'));header.append(menu);
+ const setMenu=open=>{project.classList.toggle('is-open',open);menu.setAttribute('aria-expanded',String(open))};
+ menu.onclick=()=>setMenu(menu.getAttribute('aria-expanded')!=='true');
+ document.addEventListener('pointerdown',e=>{if(!project.contains(e.target)&&!menu.contains(e.target))setMenu(false)});
+ project.addEventListener('click',e=>{if(e.target.closest('button')&&phone.matches)setMenu(false)});
+ for(const [i,b] of [...nav.children].entries())decorate(b,['person','cube','atom','timeline','film'][i]);
+ // The primary navigation always scrolls to its own real editor, not a mock screen.
+ const roleTab=nav.firstElementChild;roleTab.addEventListener('click',()=>{if(portrait.matches)main.scrollIntoView({block:'start',behavior:'smooth'})});
+ const drawerButtons=bar.querySelectorAll('.drawer-toggle');for(const [i,b] of [...drawerButtons].entries()){const name=b.textContent;b.replaceChildren(icon(i?'sliders':'cube'),el('span','',name));b.setAttribute('aria-label',name)}
+ bar.firstElementChild.textContent='实时预览';by('status').setAttribute('aria-live','off');
+ const viewport=main.querySelector('.viewport-tools');
+ const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');viewport.append(advanced);
+ const setAdvanced=open=>{app.classList.toggle('studio-advanced',open);advanced.setAttribute('aria-expanded',String(open));advanced.textContent=open?'收起':'高级';if(!open)by('animationInspector').open=false};
+ advanced.onclick=()=>setAdvanced(advanced.getAttribute('aria-expanded')!=='true');
+ const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');info.append(fps,notice);main.querySelector('.center').append(info);
+ const quick=el('section','studio-quick');quick.setAttribute('aria-label','快速开始');
+ const title=el('div','studio-section-heading');title.append(el('strong','','快速开始'),el('small','','选一个示例 → 播放 → 编辑'));quick.append(title);
+ const demos=el('div','studio-demo-grid');
+ const demoList=[['naturalPerformanceDemo','play','30秒 · 自动讲解'],['componentGraspDemo','chip','16秒 · 四种器件'],['naturalMotionDemo','walk','12秒 · 基础动作']];
+ for(const [id,kind,desc] of demoList){const b=by(id);const label=({'naturalPerformanceDemo':'自然表演','componentGraspDemo':'器件抓握','naturalMotionDemo':'动作检视'})[id];b.textContent=label;decorate(b,kind,desc);b.classList.add('studio-demo');b.addEventListener('click',()=>{if(portrait.matches){main.scrollIntoView({block:'start',behavior:'smooth'});by('play').focus({preventScroll:true})}});demos.append(b)}
+ quick.append(demos);
+ const row=el('div','studio-section-heading');row.append(el('strong','','常用动作'),el('small','','点击即可插入当前时间轴'));presets.before(row);
+ for(const [i,b] of [...presets.children].entries())decorate(b,['person','walk','hand','chip'][i]);
+ tools.prepend(quick);
+ // Keep the existing motion library immediately available. Move dense authoring panels below the timeline on phones.
+ const editing=el('section','studio-editing');const eh=el('div','studio-section-heading');eh.append(el('strong','','角色与专业编辑'),el('small','','录制 · AI · 精细控制'));editing.append(eh);
+ for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}
+ const diagnostic=el('details','studio-diagnostics');diagnostic.append(el('summary','','预览画质与性能诊断'),perf);editing.append(diagnostic);
+ tools.after(editing);
+ const timelineTitle=timelineBar.querySelector('b');if(timelineTitle)timelineTitle.textContent='多轨时间轴';
+ const extra=el('div','studio-timeline-extra');const original=timelineBar.querySelector('div');if(original){for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));original.append(extra)}
+ const more=el('button','studio-mobile-only studio-timeline-more');more.id='studioTimelineMore';more.setAttribute('aria-label','更多时间轴工具');more.setAttribute('aria-expanded','false');more.append(icon('more'));if(original)original.append(more);
+ more.onclick=()=>{const open=extra.classList.toggle('is-open');more.setAttribute('aria-expanded',String(open))};
+ const recordJump=el('button','studio-mobile-only studio-record-jump');recordJump.id='studioRecordJump';decorate(recordJump,'record');recordJump.querySelector('.studio-button-title').textContent='录制动作';recordJump.setAttribute('aria-label','前往角色录制');recordJump.onclick=()=>{motion.open=true;motion.scrollIntoView({block:'start',behavior:'smooth'});by('motionRecord').focus({preventScroll:true})};tools.append(recordJump);
+ // Use a real, focusable close control and close a sheet on Escape, without touching editor state.
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){setMenu(false);for(const p of [left,right])p.classList.remove('drawer-open')}});
+ phone.addEventListener('change',()=>{setMenu(false);setAdvanced(false);extra.classList.remove('is-open');more.setAttribute('aria-expanded','false')});
+}
