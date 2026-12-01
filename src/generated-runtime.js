@@ -10,19 +10,20 @@ const geometry={
 // Bounded depth-aware screen-space defocus: eight taps with foreground depth rejection.
 function makeCinemaPass(renderer){
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true});target.depthTexture=new T.DepthTexture(1,1);const scene=new T.Scene(),camera=new T.Camera();
- const material=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{colorTex:{value:target.texture},depthTex:{value:target.depthTexture},pixel:{value:new T.Vector2()},nearFar:{value:new T.Vector2()},focus:{value:8},aperture:{value:0},vignette:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
+ const material=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:true,uniforms:{colorTex:{value:target.texture},depthTex:{value:target.depthTexture},pixel:{value:new T.Vector2()},nearFar:{value:new T.Vector2()},focus:{value:8},aperture:{value:0},vignette:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
  varying vec2 vUv;uniform sampler2D colorTex,depthTex;uniform vec2 pixel,nearFar;uniform float focus,aperture,vignette;
  float z(vec2 p){float d=texture2D(depthTex,p).r;return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
  void main(){float depth=z(vUv),radius=clamp(abs(depth-focus)/max(depth,.1)*aperture*14.,0.,9.);vec3 c=texture2D(colorTex,vUv).rgb;float total=1.;
  for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 p=clamp(vUv+vec2(cos(a),sin(a))*pixel*radius,vec2(0.),vec2(1.));float w=step(depth*.90,z(p));c+=texture2D(colorTex,p).rgb*w;total+=w;}
  c/=total;float falloff=smoothstep(.25,.72,length(vUv-.5));gl_FragColor=vec4(c*(1.-vignette*.7*falloff),1.);
+ #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);quad.frustumCulled=false;scene.add(quad);
  return {render(world,view,f){const w=renderer.domElement.width,h=renderer.domElement.height;if(target.width!==w||target.height!==h)target.setSize(w,h);renderer.setRenderTarget(target);renderer.render(world,view);renderer.setRenderTarget(null);material.uniforms.pixel.value.set(1/w,1/h);material.uniforms.nearFar.value.set(view.near,view.far);for(const k of ['focus','aperture','vignette'])material.uniforms[k].value=f[k];renderer.render(scene,camera)},dispose(){target.dispose();quad.geometry.dispose();material.dispose()}}
 }
 export function makeGeneratedRuntime(){
- const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);
+ const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene(), camera=new T.PerspectiveCamera(40,16/9,.05,150), root=new T.Group();
  scene.add(root,new T.HemisphereLight(0xe4f5ff,0x304052,2.1));
  const light=new T.DirectionalLight(0xffffff,3);light.position.set(5,8,6);light.shadow.mapSize.set(1024,1024);Object.assign(light.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.1,far:40});light.shadow.bias=-.0005;light.shadow.normalBias=.025;scene.add(light);
