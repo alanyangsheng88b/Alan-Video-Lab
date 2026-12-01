@@ -3,6 +3,7 @@ import {presenterScene} from './presenter-scene.mjs';
 import {directorTake,planNarration} from './animation-director.mjs';
 import {validateScene} from './scene-ir.mjs';
 import {visemeTimeline} from './facial-rig.mjs';
+import {attachGanElectrical} from './electrical-state.mjs';
 const GAN_SHOTS=[
  [0,6,'wave',null,'大家好，我是大A。为什么氮化镓功率器件能让电源开关得更快？'],
  [6,13,'point','barrier','先看结构。铝镓氮与氮化镓构成异质结，上方是源极、漏极和栅极。'],
@@ -31,7 +32,7 @@ export function createScienceFilm(prompt,options={}){
   base.labels=base.labels.filter(l=>l.object!=='buffer').slice(0,6);base.labels.push({object:'pgan',text:'p-GaN 栅层（示意）'});
   base.tracks=base.tracks.filter(t=>!(t.object==='channel'&&t.property==='opacity'));
   base.tracks.push(track('channel','opacity',[[0,.15],[29*scale,.15],[30*scale,.85],[37*scale,.85],[38*scale,.15],[39*scale,.85],[40*scale,.15],[41*scale,.85],[42*scale,.15],[43*scale,.85],[44*scale,.15],[45*scale,.85],[53*scale,.55],[duration,.55]]));
-  base.signals=[{name:'栅控状态（归一化）',color:'#f3c166',samples:[0,29,30,37,38,39,40,41,42,43,44,45,60].map((t,i)=>({time:t*scale,value:[0,0,1,1,0,1,0,1,0,1,0,1,1][i]}))}];
+  attachGanElectrical(base,[0,29,30,37,38,39,40,41,42,43,44,45,60].map((t,i)=>({time:t*scale,value:[0,0,1,1,0,1,0,1,0,1,0,1,1][i]})));
   camera(base,'@camera',[[0,[10,6,13]],[6*scale,[9,5,12]],[13*scale,[8,4,11]],[29*scale,[7,4,10]],[45*scale,[9,5,12]],[duration,[10,6,13]]]);base.camera.target=[-1.3,.1,0];
   shots=GAN_SHOTS.map(([a,b,m,target,caption])=>({start:a*scale,duration:(b-a)*scale,caption,motion:m,target:target?base.objects.find(o=>o.id===target):null,orbit:m==='point'?[.08,0,.92]:[0,0,1]}));
   // Sub-second sequences are merged into a single introductory shot for short output.
@@ -49,5 +50,5 @@ export function createScienceFilm(prompt,options={}){
  const i=clips.length;clips.push({id:'actor-'+i,track:7,kind:'scene',scene:'generated',name:'大A · '+shot.motion,start:shot.start,duration:d,offset:0,ir:validateScene(raw),nla:{layer:0}});
  clips.push({id:'caption-'+i,track:4,kind:'text',name:'科普字幕',text:shot.caption,start:shot.start,duration:d,offset:0})
  }
- return {ratio:'16:9',clips,narration:shots.map(s=>({start:s.start,end:s.start+s.duration,text:s.caption})),title:validated.title,kind,duration};
+ return {ratio:options.ratio??'16:9',fps:options.fps??30,clips,narration:shots.map(s=>({start:s.start,end:s.start+s.duration,text:s.caption})),title:validated.title,kind,duration};
 }

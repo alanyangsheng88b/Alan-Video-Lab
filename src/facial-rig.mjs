@@ -31,5 +31,5 @@ export function alanMouthDeltas(positions){
   const shapes=[[dx*.07,-.025*lower+.005*upper,.002],[dx*.32,.003*lower,.001],[-dx*.24,-.018*lower+.003*upper,.009],[-dx*.38,-.009*lower+.004*upper,.012],[dx*.06,.004*lower-.004*upper,.001],[-dx*.08,.008*lower-.003*upper,.004],[dx*.18,.014*corner,.001]];
   shapes.forEach((p,j)=>{for(let k=0;k<3;k++)output[j][i+k]=p[k]*w});
  }
- return affected>=50?{names:MOUTH_NAMES,deltas:output,affected}:null
+ return affected>=30?{names:MOUTH_NAMES,deltas:output,affected}:null
 }
