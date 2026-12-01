@@ -5,11 +5,14 @@ import {sample} from './scene-ir.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
-let assetPromise;
+let assetPromise,assetRevision=0;
+export const presenterAssetRevision=()=>assetRevision;
+export async function usePresenterAsset(file){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=await new GLTFLoader().parseAsync(data,'');const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
 export function loadAlan(){if(!assetPromise)assetPromise=new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/Alan_textured.glb').catch(e=>{assetPromise=undefined;throw Error('大A模型加载失败：'+e.message)});return assetPromise}
 export function createPresenter(gltf){
  const root=new T.Group(),model=clone(gltf.scene);root.add(model);const bones=new Map(),rest=new Map(),skins=[];
  model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);o.frustumCulled=false}});
+ const faceMeshes=[];model.traverse(o=>{if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});const faceNames=new Set(faceMeshes.flatMap(o=>Object.keys(o.morphTargetDictionary)));const faceCapabilities={blink:[...faceNames].some(n=>/blink/i.test(n)),mouth:[...faceNames].some(n=>/jawOpen|mouthOpen|viseme_aa/i.test(n)),gaze:gazeMeshes.length>0,expression:[...faceNames].some(n=>/smile|brow|frown/i.test(n))};
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
  model.position.y-=bounds.min.y;let diagnostics=null;
@@ -76,6 +79,7 @@ export function createPresenter(gltf){
   if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);root.updateMatrixWorld(true)}}
   return measurePose(config,t);
  }
+ function applyFace(config,t){const f=config.face;if(!f)return;const period=3.7,phase=(t+.8)%period,blink=f.blink===false?0:Math.max(0,1-Math.abs(phase-2.8)/.12),speech=f.speech?.length?sample(f.speech,t):0;for(const o of faceMeshes){for(const [name,i] of Object.entries(o.morphTargetDictionary)){if(/blink/i.test(name))o.morphTargetInfluences[i]=blink;else if(/jawOpen|mouthOpen|viseme_aa/i.test(name))o.morphTargetInfluences[i]=speech;else if(/smile/i.test(name))o.morphTargetInfluences[i]=f.expression==='happy'?.45:0;else if(/brow.*up/i.test(name))o.morphTargetInfluences[i]=f.expression==='curious'?.3:0}}for(const {o,base} of gazeMeshes){o.position.copy(base);/* Asset-local eye translation disabled until anatomical calibration; head look-at remains active. */}diagnostics.face={...faceCapabilities,blink,speechCue:speech,expression:f.expression??'neutral',gaze:f.gaze??0,mouthSynchronized:false,headLookAt:!!config.targets?.Head}}
  function measurePose(config,t){
   root.updateMatrixWorld(true);
   for(const [name,data] of Object.entries(diagnostics.limbs)){const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot'),chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];data.points=chain.map(n=>world(bones.get(n)).toArray());data.error=V(data.points[2]).distanceTo(V(data.target))}
@@ -86,7 +90,7 @@ export function createPresenter(gltf){
    feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
    contact.error=V(actual).distanceTo(V(target));
   }
-  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
+  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;applyFace(config,t);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
  }
  function capturePose(){return {root:root.position.clone(),rotation:root.quaternion.clone(),scale:root.scale.clone(),bones:new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]))}}
  function restorePose(p){root.position.copy(p.root);root.quaternion.copy(p.rotation);root.scale.copy(p.scale);for(const [b,v] of p.bones){b.quaternion.copy(v.q);b.position.copy(v.p)}root.updateMatrixWorld(true)}
@@ -110,5 +114,5 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,get diagnostics(){return diagnostics}};
+ return {root,skins,pose,poseLayers,faceCapabilities,get diagnostics(){return diagnostics}};
 }
