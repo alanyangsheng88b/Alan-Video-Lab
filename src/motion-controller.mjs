@@ -1,7 +1,7 @@
 // Authored fixed-step controller; inspired by Alan 3D Lab's procedural gait
 // (65816d3). No imported clips or private source copied.
 export const MOTION_STEP=.1, MAX_TAKE=60;
-const modes=['idle','walk','run','wave','jump'];
+const modes=['idle','walk','run','wave','jump','point','explain','think','show'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,u)=>a+(b-a)*u;
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -38,7 +38,7 @@ export function sampleTake(frames,t){
 }
 
 // Authored motion clips are deterministic sampled controller data, not video assets.
-export const MOTION_LIBRARY=[{id:'idle',label:'待机'},{id:'walk',label:'行走'},{id:'run',label:'奔跑'},{id:'jump',label:'跳跃'},{id:'wave',label:'挥手'},{id:'turn',label:'转身'}];
+export const MOTION_LIBRARY=[{id:'idle',label:'待机'},{id:'walk',label:'行走'},{id:'run',label:'奔跑'},{id:'jump',label:'跳跃'},{id:'wave',label:'挥手'},{id:'turn',label:'转身'},{id:'point',label:'指向'},{id:'explain',label:'讲解'},{id:'think',label:'思考'},{id:'show',label:'展示'}];
 export function authorMotion(id,{duration=2,speed=1,start=initialMotion()}={}){
  if(!MOTION_LIBRARY.some(x=>x.id===id))throw Error('未知动作');
  duration=Math.round(clamp(duration,1,10)*10)/10;speed=clamp(speed,.25,2);
@@ -65,10 +65,18 @@ export function concatenateMotion(a,b,transition=.3){
  }
  return validateTake(out,out.at(-1).time);
 }
-export function motionBlend(frames,t){
+export function motionBlend(frames,t,transition=.3){
  if(!frames||frames.length<2)return null;
  let i=frames.findIndex(f=>f.time>t);if(i<0)i=frames.length;
  const current=frames[Math.max(0,i-1)];let j=i-1;while(j>0&&frames[j-1].mode===current.mode)j--;
- if(j<=0)return null;const u=clamp((t-frames[j].time)/.3,0,1);if(u>=1)return null;
+ if(j<=0)return null;const u=clamp((t-frames[j].time)/clamp(transition,.1,1),0,1);if(u>=1)return null;
  return {from:frames[j-1],weight:u*u*(3-2*u)};
+}
+
+// Sample the beginning of the current stance in authored/recorded motion time.
+export function stanceAnchor(frames,t,phaseOffset=0){
+ if(!frames?.length)return null;const current=sampleTake(frames,t),p=current.phase+phaseOffset;
+ if(p-Math.floor(p)>=.55||!['walk','run'].includes(current.mode))return null;
+ const target=Math.floor(p)-phaseOffset;let i=frames.findIndex(f=>f.phase>=target);if(i<0)return current;
+ if(i===0)return frames[0];const a=frames[i-1],b=frames[i],u=clamp((target-a.phase)/Math.max(1e-9,b.phase-a.phase),0,1);return sampleTake(frames,mix(a.time,b.time,u));
 }
