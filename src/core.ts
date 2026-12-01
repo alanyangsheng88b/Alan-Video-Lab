@@ -1,4 +1,4 @@
-export const tracks = ['实拍视频','Three.js 三维动画','HyperFrames 动画','科普标注','字幕与文字','解说音轨','背景音乐'] as const;
+export const tracks = ['实拍视频','Three.js 三维动画','HyperFrames 动画','科普标注','字幕与文字','解说音轨','背景音乐','ALAN 角色动画'] as const;
 export type SceneKind = 'mosfet'|'capacitor'|'inductor'|'buck';
 export type Clip = {id:string;track:number;name:string;kind:'scene'|'video'|'image'|'text'|'audio';start:number;duration:number;offset:number;asset?:string;scene?:SceneKind;text?:string;voltage?:number;speed?:number;opacity?:number;gain?:number;resistance?:number;capacitance?:number;inductance?:number;current?:number;duty?:number;threshold?:number;drainVoltage?:number;cameraZoom?:number;fadeIn?:number;fadeOut?:number;style?:'blue'|'white'|'metal'};
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
