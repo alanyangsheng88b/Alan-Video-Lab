@@ -21,7 +21,7 @@ export async function importCAD(buffer,name='local.glb'){
   gltf.scene.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(gltf.scene),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),max=Math.max(size.x,size.y,size.z);
   if(!Number.isFinite(max)||max<=1e-12||max>10000)throw Error('无有效模型尺寸');
-  const factor=3/max,objects=[];let vertices=0,indices=0;
+  const factor=3/max,objects=[],meshIds=new Map();let vertices=0,indices=0;
   const q=n=>Math.round(n*1e6)/1e6,limit=n=>T.MathUtils.clamp(n,0,1);
   gltf.scene.traverse(m=>{
    if(!m.isMesh)return;
@@ -35,10 +35,11 @@ export async function importCAD(buffer,name='local.glb'){
    for(let i=0;i<n;i++){p.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld).sub(pivot).multiplyScalar(factor);positions.push(...p.toArray().map(q));if(normal){p.fromBufferAttribute(normal,i).applyMatrix3(normalMatrix).normalize();normals.push(...p.toArray().map(q))}if(uv)uvs.push(q(uv.getX(i)),q(uv.getY(i)))}
    const ix=Array.from({length:ni},(_,i)=>index?index.getX(i):i);if(m.matrixWorld.determinant()<0)for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];
    const mat=m.material;
-   objects.push({id:'cadPart'+objects.length,name:(m.name||'导入部件 '+(objects.length+1)).slice(0,100),shape:'mesh',position:position.toArray().map(q),rotation:[0,0,0],scale:[1,1,1],color:'#'+(mat.color?.getHexString()??'b0b8c0'),opacity:limit(mat.opacity??1),metalness:limit(mat.metalness??0),roughness:limit(mat.roughness??.6),geometry:{positions,indices:ix,...(normal?{normals}:{}),...(uv?{uvs}:{})}});
+   meshIds.set(m,'cadPart'+objects.length);objects.push({id:'cadPart'+objects.length,name:(m.name||'导入部件 '+(objects.length+1)).slice(0,100),shape:'mesh',position:position.toArray().map(q),rotation:[0,0,0],scale:[1,1,1],color:'#'+(mat.color?.getHexString()??'b0b8c0'),opacity:limit(mat.opacity??1),metalness:limit(mat.metalness??0),roughness:limit(mat.roughness??.6),geometry:{positions,indices:ix,...(normal?{normals}:{}),...(uv?{uvs}:{})}});
   });
   if(!objects.length)throw Error('未发现三角网格');
+  const assembly=[];let validAssembly=true;function visit(n,parent,depth){if(depth>15||assembly.length>=150){validAssembly=false;return}const index=assembly.length;const association=gltf.parser.associations.get(n),original=doc.nodes?.[association?.nodes]?.name;assembly.push({name:String(original??n.name??'').trim().slice(0,100)||'未命名源节点',parent,parts:meshIds.has(n)?[meshIds.get(n)]:[]});for(const child of n.children)visit(child,index,depth+1)}visit(gltf.scene,-1,0);
   const title=('CAD · '+name).slice(0,100),dimensions=size.toArray().map(v=>Number((v*1000).toPrecision(5)));
-  return validateScene({version:2,title,duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cad:{format:'glb',filename:String(name).slice(0,150),mmPerUnit:max*1000/3,dimensionsMm:size.toArray().map(v=>v*1000),classification:'unverified'},cinema:{studio:true,environment:.7,shadow:true},review:['用户本地外形模型；来源及授权未经核实，不包含推测性内部结构。','原文件：'+String(name).slice(0,150),'glTF 米制换算尺寸（mm）：'+dimensions.join(' × ')+'；预览统一缩放，保持比例。','静态网格独立可编辑；原始父子层级、贴图和 CAD B-rep 未保留。']});
+  return validateScene({version:2,title,duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cad:{format:'glb',filename:String(name).slice(0,150),mmPerUnit:max*1000/3,dimensionsMm:size.toArray().map(v=>v*1000),classification:'unverified',...(validAssembly?{assembly}:{})},cinema:{studio:true,environment:.7,shadow:true},review:['用户本地外形模型；来源及授权未经核实，不包含推测性内部结构。','原文件：'+String(name).slice(0,150),'glTF 米制换算尺寸（mm）：'+dimensions.join(' × ')+'；预览统一缩放，保持比例。',validAssembly?'保留 GLB 源节点树及网格引用；原始变换已烘焙至独立编辑网格，贴图与 CAD B-rep 未保留。':'静态网格独立可编辑；源节点树超出限额，贴图与 CAD B-rep 未保留。']});
  }finally{gltf.scene.traverse(m=>{if(m.isMesh){resources.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material])resources.add(mat)}});for(const x of resources)x.dispose?.()}
 }

@@ -1,4 +1,5 @@
 import {validateScene} from './scene-ir.mjs';
+import {stepAssembly} from './cad-assembly.mjs';
 const round=n=>Math.round(n*1e6)/1e6;
 export function stepScene(result,name='local.step'){
  if(!result?.success||!Array.isArray(result.meshes)||!result.meshes.length||result.meshes.length>50)throw Error('STEP 解析失败或部件超过 50 个');
@@ -18,7 +19,8 @@ export function stepScene(result,name='local.step'){
   const normals=n&&n.length===p.length&&Array.from(n).every(v=>Number.isFinite(v)&&Math.abs(v)<=1.00001)?Array.from(n,v=>Math.max(-1,Math.min(1,round(v)))):null;
   return {id:'cadPart'+i,name:String(m.name||'STEP 部件 '+(i+1)).slice(0,100),shape:'mesh',position:pivot.map((v,k)=>round((v-center[k])*factor)),rotation:[0,0,0],scale:[1,1,1],color,opacity:1,metalness:.25,roughness:.55,geometry:{positions,indices,...(normals?{normals}:{})}};
  });
- return validateScene({version:2,title:('STEP · '+name).slice(0,100),duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cinema:{studio:true,environment:.7,shadow:true},cad:{format:'step',filename:String(name).slice(0,150),mmPerUnit:span/3,dimensionsMm:size,classification:'unverified'},review:['用户本地 STEP 外形，来源与授权未核实；不代表芯片内部。','OCCT 毫米制三角化；尺寸基于网格包围盒，曲面有离散误差。','独立网格可编辑；原始 B-rep、装配树及逐面颜色未保留。']});
+ const assembly=stepAssembly(result.root,objects.length);
+ return validateScene({version:2,title:('STEP · '+name).slice(0,100),duration:10,background:'#101c2b',camera:{position:[4.6,3.4,5.8],target:[0,0,0],fov:38},objects,tracks:[],captions:[],signals:[],labels:[],cinema:{studio:true,environment:.7,shadow:true},cad:{format:'step',filename:String(name).slice(0,150),mmPerUnit:span/3,dimensionsMm:size,classification:'unverified',...(assembly?{assembly}:{})},review:['用户本地 STEP 外形，来源与授权未核实；不代表芯片内部。','OCCT 毫米制三角化；尺寸基于网格包围盒，曲面有离散误差。',assembly?'保留 OCCT 输出的源装配树及网格引用；编辑网格仍为独立对象，B-rep、逐面颜色及原始装配变换未保留。':'独立网格可编辑；未取得有效源装配树，B-rep 与逐面颜色未保留。']});
 }
 export function readStepInWorker(buffer){
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<32||buffer.byteLength>2*1024*1024)return Promise.reject(Error('STEP 文件大小不支持（最大 2 MiB）'));
