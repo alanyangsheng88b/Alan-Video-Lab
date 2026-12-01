@@ -115,3 +115,6 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 .lane[data-track="7"] .clip{background:#266264;border-color:#74d8d2}.lane[data-track="7"] .track-name{color:#76e3d8}.lane[data-track="7"] .trackbody{background-color:#102831}
 #screen[data-view-mode=bone]{touch-action:none;cursor:crosshair}#bezierHandles{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;border:1px solid var(--line);border-radius:5px}#footSlipStatus{font-size:10px;white-space:nowrap;color:#a3e9dc}#boneSelect{font-family:monospace}#bezierSegment{width:100%}
 @media(max-width:800px) and (orientation:portrait){#bezierHandles{min-height:130px}.viewport-tools #footSlipStatus{display:none}#boneKey{min-height:44px}}
+
+/* NLA strips and per-bone graphs */
+.lane[data-track="7"]{align-items:stretch;height:auto}.lane[data-track="7"] .trackbody{min-height:34px}.lane[data-track="7"] .clip{bottom:auto;overflow:hidden}.lane[data-track="7"] .tracklabel{align-self:stretch}.pose-buttons{display:flex;flex-wrap:wrap;gap:4px}#boneGraph,#boneBezierHandles,#footAnalysis canvas{width:100%;height:auto;background:#0a1421;border:1px solid var(--line);border-radius:5px}#boneBezierHandles{touch-action:none;cursor:crosshair}#footAnalysis small{display:block;line-height:1.5}.pose-buttons button{flex:1;min-width:72px}
