@@ -138,3 +138,27 @@ test('one-line GaN production has exact editable 60s timeline, 8 shots and face 
  const actor=p.clips.find(c=>c.track===7);assert.ok(actor.ir.presenter.face.speech.length>5);assert.equal(speechEnvelope('你好！',2).at(-1).time,2);
  const sub=extractTake(actor.ir,1,3);assert.equal(sub.duration,2);assert.ok(sub.presenter.face.speech.every(k=>k.time<=2));
 });
+
+import {compileFilm} from '../src/film-director.mjs';
+import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
+import {electricalAt} from '../src/electrical-state.mjs';
+import {evaluateObjects} from '../src/scene-ir.mjs';
+import {synthesizeVoice} from '../server/minimax-voice.mjs';
+test('open-topic LLM film schema compiles novel geometry and exact independent tracks',()=>{
+ const p=compileFilm({title:'任意主题',shots:[{duration:2,narration:'比较器试探位',motion:'point',target:'dac',scene:fixture()}]},2,'4:3',60);assert.equal(p.ratio,'4:3');assert.equal(p.fps,60);assert.equal(p.source,'llm');assert.deepEqual(p.clips.map(c=>c.track),[1,7,4]);assert.equal(p.clips[0].ir.objects[0].id,'dac');assert.ok(p.clips[1].ir.presenter.face.visemes.length>2);
+ assert.throws(()=>compileFilm({title:'invalid',shots:[{duration:2,narration:'test',motion:'point',target:'missing',scene:fixture()}]},2),/Film IR/);
+});
+test('Mandarin visemes map labials and independently timed vowels',()=>{
+ assert.deepEqual(syllableVisemes('ma'),['mbp','aa']);assert.deepEqual(syllableVisemes('fu'),['fv','ou']);assert.deepEqual(syllableVisemes('ni'),['ee']);
+ const v=visemeTimeline('',2,[{text:'妈',start:.4,end:1.4}]);assert.ok(v.some(k=>k.value[4]>0&&k.time>=.4));assert.ok(v.some(k=>k.value[0]>0));assert.equal(v.at(-1).time,2);
+});
+test('GaN electrical state drives current, field and carriers from the same normalized gate',()=>{
+ const p=createScienceFilm('GaN',{duration:60,ratio:'4:3',fps:60}),ir=p.clips[0].ir,e=ir.electrical;
+ assert.equal(p.fps,60);assert.equal(electricalAt(e,20).current,0);assert.equal(electricalAt(e,32).current,e.drain);assert.equal(electricalAt(e,32).blockingField,0);
+ const off=evaluateObjects(ir,20),on=evaluateObjects(ir,32);assert.ok(on.get(e.channel).opacity>off.get(e.channel).opacity);assert.ok(on.get(e.path[0]).opacity>off.get(e.path[0]).opacity);assert.ok(on.get(e.field[0]).opacity<off.get(e.field[0]).opacity);
+ assert.deepEqual(evaluateObjects(ir,21).get(e.carriers[0]).position,off.get(e.carriers[0]).position);assert.equal(ir.signals[1].samples.find(k=>k.time===30).value,e.drain);assert.deepEqual(validateScene(ir),ir);
+});
+test('MiniMax voice adapter sends custom voice id and accepts only successful hex payload',async()=>{
+ let sent;const mock=async(url,req)=>{sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global'},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
+ await assert.rejects(synthesizeVoice('测试',{key:'',voiceId:''},undefined,mock),/Configure/);
+});

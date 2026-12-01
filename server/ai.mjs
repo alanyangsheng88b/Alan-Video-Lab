@@ -7,7 +7,7 @@ const model=process.env.AI_MODEL||({openai:'gpt-4o-mini',compatible:'gpt-4o-mini
 if(!model||!['openai','compatible','ollama','claude','gemini'].includes(provider))throw Error('Unsupported AI_PROVIDER');
 const endpoint=new URL(process.env.AI_ENDPOINT||({openai:'https://api.openai.com/v1/chat/completions',compatible:'https://api.openai.com/v1/chat/completions',ollama:'http://127.0.0.1:11434/v1/chat/completions',claude:'https://api.anthropic.com/v1/messages',gemini:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent'}[provider]));
 if(endpoint.protocol!=='https:'&&!(endpoint.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(endpoint.hostname)))throw Error('AI endpoint requires HTTPS or loopback');
-if(!key&&provider!=='ollama')throw Error('Set AI_API_KEY on the trusted local server');
+const aiConfigured=!!key||provider==='ollama';if(!aiConfigured&&!(voiceConfig().key&&voiceConfig().voiceId))throw Error('Set AI_API_KEY or MiniMax voice credentials on the trusted local server');
 const allowed=new Set(['http://localhost:5173','http://127.0.0.1:5173','http://localhost:4173','http://127.0.0.1:4173','https://alan-video-lab.pages.dev',...(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
 async function bounded(stream,max){let bytes=0;const chunks=[];for await(const c of stream){const b=Buffer.from(c);bytes+=b.length;if(bytes>max)throw Error('response or request too large');chunks.push(b)}return Buffer.concat(chunks).toString('utf8')}
 async function generate(prompt,current,signal,repair='',film=null){
@@ -33,12 +33,12 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='OPTIONS'){res.writeHead(204).end();return}
  if(req.method!=='POST'||!['/generate','/status','/film','/voice'].includes(req.url))return send(res,404,{error:'Not found'});
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,{error:'JSON required'});
- if(req.url==='/status')return send(res,200,{provider,model,configured:true,voiceConfigured:!!(voiceConfig().key&&voiceConfig().voiceId)});
+ if(req.url==='/status')return send(res,200,{provider,model,configured:aiConfigured,voiceConfigured:!!(voiceConfig().key&&voiceConfig().voiceId)});
  if(busy)return send(res,429,{error:'One generation at a time'});
  busy=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
  res.on('close',()=>{if(!res.writableEnded)controller.abort()});
- try{const p=JSON.parse(await bounded(req,350000));if(req.url==='/voice'){const result=await synthesizeVoice(p.text,voiceConfig(),controller.signal);if(!res.destroyed){res.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'no-store'});res.end(result.audio)}return}if(typeof p.prompt!=='string'||!p.prompt.trim()||p.prompt.length>4000)throw Error('Invalid prompt');
+ try{const p=JSON.parse(await bounded(req,350000));if(req.url==='/voice'){const result=await synthesizeVoice(p.text,voiceConfig(),controller.signal);if(!res.destroyed){res.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'no-store'});res.end(result.audio)}return}if(!aiConfigured)throw Error('AI model not configured');if(typeof p.prompt!=='string'||!p.prompt.trim()||p.prompt.length>4000)throw Error('Invalid prompt');
  const film=req.url==='/film'?{duration:p.duration,ratio:p.ratio,fps:p.fps}:null;if(film&&(!Number.isFinite(film.duration)||film.duration<1||film.duration>60||!['4:3','16:9','9:16','1:1'].includes(film.ratio)||![30,60].includes(film.fps)))throw Error('Invalid film settings');const current=p.current==null?null:validateScene(p.current);let scene;try{scene=await generate(p.prompt,current,controller.signal,'',film)}catch(e){if(!(e instanceof SyntaxError)&&!e.message.startsWith('Scene IR:')&&!e.message.startsWith('Film IR:'))throw e;scene=await generate(p.prompt,current,controller.signal,'Previous response was invalid. Return complete corrected JSON. '+String(e.message).slice(0,200),film)}send(res,200,scene);
  }catch(e){if(!res.destroyed)send(res,502,{error:/^(Scene IR|Film IR):/.test(e.message)?e.message:'Provider request or scene validation failed'});
  }finally{clearTimeout(timer);busy=false}

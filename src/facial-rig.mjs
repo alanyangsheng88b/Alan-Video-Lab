@@ -15,7 +15,7 @@ export function visemeTimeline(text,duration,intervals=null){
   const units=pinyin(String(token.text),{toneType:'none',type:'array'}).flatMap(s=>syllableVisemes(s));if(!units.length)continue;const step=(end-start)/units.length;
   units.forEach((v,i)=>{const idx=VISEMES.indexOf(v)-1,pose=[0,0,0,0,0,0];if(idx>=0)pose[idx]=.85;keys.push({time:round(start+step*(i+.5)),value:pose})})
  }
- keys.push({time:duration,value:[0,0,0,0,0,0]});keys.sort((a,b)=>a.time-b.time);return keys.filter((k,i)=>!i||k.time>keys[i-1].time).slice(0,600).concat(keys.at(-1).time===duration&&keys.filter((k,i)=>!i||k.time>keys[i-1].time).length>600?[keys.at(-1)]:[]);
+ keys.push({time:duration,value:[0,0,0,0,0,0]});keys.sort((a,b)=>a.time-b.time);const unique=keys.filter((k,i)=>!i||k.time>keys[i-1].time);return unique.length<=601?unique:[...unique.slice(0,600),unique.at(-1)];
 }
 // Calibrated on the authorized 9796-vertex ALAN body (same coordinates in original and V3.1 Lite).
 // Fused painted lips: these are surface-deformation morphs, not an anatomically open mouth.
