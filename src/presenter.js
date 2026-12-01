@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {speechAccent} from './render-profiles.mjs';
+import {pinchContactTarget} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
@@ -43,20 +44,21 @@ export function createPresenter(gltf){
   const a=bones.get(side+'Hand'+digit+'2'),b=bones.get(side+'Hand'+digit+'3');if(!a||!b)return null;
   const tip=world(b);return {point:tip.clone().add(tip.clone().sub(world(a)).multiplyScalar(.65)),proxy:true};
  }
- // Bounded two-digit CCD: preserve the authored curl and accept only decreasing tip gaps.
- function opposeThumb(side,weight){
+ // Bounded two-digit CCD: preserve authored curl and minimize error to the requested gap.
+ function opposeThumb(side,weight,targetGap=0){
   if(weight<=.05)return;const identity=new T.Quaternion(),limit=.16*weight,base=new Map();
   for(const digit of ['Thumb','Index'])for(let j=1;j<=3;j++){const b=bones.get(side+'Hand'+digit+j);if(b)base.set(b,b.quaternion.clone())}
   for(let i=0;i<2;i++)for(const digit of ['Thumb','Index'])for(const j of [3,2,1]){
    const other=digit==='Thumb'?'Index':'Thumb',b=bones.get(side+'Hand'+digit+j),tip=fingertip(side,digit),goal=fingertip(side,other);if(!b||!tip||!goal)continue;
-   const origin=world(b),from=tip.point.clone().sub(origin),to=goal.point.clone().sub(origin);if(from.lengthSq()<1e-9||to.lengthSq()<1e-9)continue;
-   const old=b.quaternion.clone(),error=tip.point.distanceTo(goal.point);if(error<.001*root.scale.x)continue;
+   const target=pinchContactTarget(tip.point.toArray(),goal.point.toArray(),targetGap,new T.Vector3(digit==='Thumb'?1:-1,0,0).applyQuaternion(hands[side].hand.getWorldQuaternion(new T.Quaternion())).toArray());if(!target)continue;
+   const origin=world(b),from=tip.point.clone().sub(origin),to=V(target).sub(origin);if(from.lengthSq()<1e-9||to.lengthSq()<1e-9)continue;
+   const old=b.quaternion.clone(),error=Math.abs(tip.point.distanceTo(goal.point)-targetGap);if(error<.001*root.scale.x)continue;
    const q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),angle=q.angleTo(identity),delta=identity.clone().slerp(q,Math.min(1,limit/Math.max(.001,angle))),parent=b.parent.getWorldQuaternion(new T.Quaternion());
    b.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent)).normalize();
-   const actual=fingertip(side,digit);if(!actual||actual.point.distanceTo(goal.point)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>.33*weight)b.quaternion.copy(old);
+   const actual=fingertip(side,digit);if(!actual||Math.abs(actual.point.distanceTo(goal.point)-targetGap)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>.33*weight)b.quaternion.copy(old);
   }
  }
- function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null){
+ function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
   let direction=fore.clone(),thumb=forward.clone();
@@ -73,13 +75,14 @@ export function createPresenter(gltf){
   lower.quaternion.premultiply(parent.clone().invert().multiply(Q(fore,shared)).multiply(parent)).normalize();
   h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
   for(const [bone,{axis,digit,j}] of h.fingerAxes){const base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight),angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
-  if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight);
+  if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight,targetGap);
  }
  function graspFrame(event,profile,origin){
   const side=event.side,h=hands[side];if(!h)return null;
   const wrist=h.hand,elbow=bones.get(side+'ForeArm'),actorHeight=root.scale.x*height,yaw=root.rotation.y;
   const weight=Math.max(.25,event.attach),shape=profile.style;
-  poseHand(side,shape,yaw,null,weight,profile.digits);
+  const targetGap=shape==='pinch'&&Number.isFinite(profile.contactGap)?Math.max(0,profile.contactGap):0;
+  poseHand(side,shape,yaw,null,weight,profile.digits,null,targetGap);
   const contact=()=>{const a=fingertip(side,'Thumb'),b=fingertip(side,'Index');if(shape==='pinch'&&a&&b)return a.point.clone().lerp(b.point,.5);return world(h.middle).lerp(world(wrist),.38).addScaledVector(new T.Vector3(0,1,0),profile.radius*.35)};
   const desired=V(event.phase==='release'?event.place:origin),before=contact();
   if(event.phase!=='hold'){
@@ -88,7 +91,8 @@ export function createPresenter(gltf){
    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(oldQ)).normalize();
   }
   const point=contact(),tipA=fingertip(side,'Thumb'),tipB=fingertip(side,'Index');
-  diagnostics.grasp={object:event.object,side,phase:event.phase,attachment:event.attach,contact:point.toArray(),targetError:point.distanceTo(desired),pinchGap:tipA&&tipB?tipA.point.distanceTo(tipB.point):null,proxy:true};
+  const pinchGap=tipA&&tipB?tipA.point.distanceTo(tipB.point):null;
+  diagnostics.grasp={object:event.object,side,phase:event.phase,attachment:event.attach,contact:point.toArray(),targetError:point.distanceTo(desired),pinchGap,targetPinchGap:shape==='pinch'?targetGap:null,pinchGapError:shape==='pinch'&&pinchGap!==null?Math.abs(pinchGap-targetGap):null,tipProxy:!!(tipA?.proxy||tipB?.proxy),proxy:true};
   diagnostics.handPose[side]=measureHand(side);
   return {point,rotation:wrist.getWorldQuaternion(new T.Quaternion()),tips:tipA&&tipB?[tipA.point.clone(),tipB.point.clone()]:null};
  }

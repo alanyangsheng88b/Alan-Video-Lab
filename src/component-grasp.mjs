@@ -33,3 +33,11 @@ export function meshGraspCandidates(geometry,scale=[1,1,1]){
  }
  return out;
 }
+
+// Preserve the component span rather than collapsing two fingertip proxies together.
+export function pinchContactTarget(tip,other,gap,fallback=[1,0,0]){
+ const d=tip.map((v,i)=>v-other[i]),length=Math.hypot(...d);
+ const axis=length>1e-8?d:fallback,n=Math.hypot(...axis);
+ if(!Number.isFinite(gap)||gap<0||!Number.isFinite(n)||n<1e-8)return null;
+ return other.map((v,i)=>v+axis[i]*gap/n);
+}

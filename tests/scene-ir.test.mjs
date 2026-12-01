@@ -331,3 +331,14 @@ function testTimer(make,eq){
  const ex=gl.extensions;t.dispose();t.dispose();t.reset();t.begin();eq(t.stats.gpuTimerStatus,'disposed');eq(gl.extensions,ex);
 }
 alpha97Test('GPU timer cleans failed queries, bounds pending work and recovers without double-counting disjoint events',()=>testTimer(makeGPUTimer,alpha97Assert.equal));
+
+import {pinchContactTarget} from '../src/component-grasp.mjs';
+alpha97Test('Alpha 10 Pro pinch target opens and closes to the CAD contact span',()=>{
+ alpha97Assert.deepEqual(pinchContactTarget([1,0,0],[0,0,0],.25),[.25,0,0]);
+ alpha97Assert.deepEqual(pinchContactTarget([.25,0,0],[0,0,0],1),[1,0,0]);
+ alpha97Assert.deepEqual(pinchContactTarget([0,0,0],[0,0,0],.5,[0,1,0]),[0,.5,0]);
+ alpha97Assert.deepEqual(pinchContactTarget([2,3,4],[2,2,4],0),[2,2,4]);
+ alpha97Assert.equal(pinchContactTarget([0,0,0],[0,0,0],-1),null);
+ alpha97Assert.equal(pinchContactTarget([0,0,0],[0,0,0],Infinity),null);
+ alpha97Assert.equal(pinchContactTarget([0,0,0],[0,0,0],.5,[0,0,0]),null);
+});
