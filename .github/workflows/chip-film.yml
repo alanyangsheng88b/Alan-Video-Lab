@@ -1,0 +1,47 @@
+name: ALAN 30s chip section film
+on:
+  push:
+    branches: ['feature/video-lab-v1.3-physics-cinema']
+    paths: ['src/chip-film.mjs','server/chip-film-project.mjs','.github/workflows/chip-film.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chip-film-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
+      - run: node server/chip-film-project.mjs alan30.json
+      - name: Produce offline Mandarin narration and synchronized editable project
+        run: ALAN_PROJECT_PATH=alan30.json ALAN_VOICE_PROVIDER=offline node server/produce-science-film.mjs alan30-output
+      - run: npm run render:local -- alan30-output/science60.json alan30-silent.mp4 1080 mp4
+      - run: ffmpeg -v error -i alan30-silent.mp4 -i alan30-output/science60-narration.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 30 -movflags +faststart alan30.mp4
+      - name: Verify 1800 frames, audible AAC and full decode
+        run: |
+          ffprobe -v error -count_frames -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,nb_read_frames,duration -of json alan30.mp4 > alan30-probe.json
+          node -e "const p=require('./alan30-probe.json').streams,s=p.find(x=>x.codec_type==='video'),a=p.find(x=>x.codec_type==='audio');if(a?.codec_name!=='aac'||Math.abs(Number(a.duration)-30)>.05||s?.codec_name!=='h264'||s.width!==1440||s.height!==1080||s.r_frame_rate!=='60/1'||Number(s.nb_read_frames)!==1800||Math.abs(Number(s.duration)-30)>0.01)throw Error(JSON.stringify(s));console.log(p)"
+          ffmpeg -v error -xerror -i alan30.mp4 -f null -
+          ffmpeg -hide_banner -i alan30.mp4 -map 0:a:0 -af volumedetect -f null - 2> alan30-volume.txt
+          node -e "const m=require('fs').readFileSync('alan30-volume.txt','utf8').match(/max_volume: (-?[0-9.]+) dB/);if(!m||Number(m[1])<-40)throw Error('Silent narration')"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alan-chip-film-30s
+          path: |
+            alan30-output/science60.json
+            alan30-output/science60-narration.wav
+            alan30-output/science60.srt
+            alan30-output/README.txt
+            alan30.mp4
+            alan30-probe.json
+            alan30-volume.txt
