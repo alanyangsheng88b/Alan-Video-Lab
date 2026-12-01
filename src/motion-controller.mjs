@@ -74,9 +74,14 @@ export function motionBlend(frames,t,transition=.3){
 }
 
 // Sample the beginning of the current stance in authored/recorded motion time.
+export function phaseAnchor(frames,t,phaseOffset=0,next=false){
+ if(!frames?.length)return null;const current=sampleTake(frames,t),p=current.phase+phaseOffset;if(!['walk','run'].includes(current.mode))return null;
+ const target=Math.floor(p)-phaseOffset+(next?1:0);
+ // Do not search before the current contiguous walking/run sequence.
+ let i=frames.findIndex(f=>f.time>t);if(i<0)i=frames.length;let start=Math.max(0,i-1),end=start;while(start>0&&['walk','run'].includes(frames[start-1].mode))start--;while(end+1<frames.length&&['walk','run'].includes(frames[end+1].mode))end++;
+ if(target<=frames[start].phase)return frames[start];if(target>=frames[end].phase)return frames[end];
+ let lo=start,hi=end;while(hi-lo>1){const m=(lo+hi)>>1;if(frames[m].phase<target)lo=m;else hi=m}const a=frames[lo],b=frames[hi],u=clamp((target-a.phase)/Math.max(1e-9,b.phase-a.phase),0,1);return sampleTake(frames,mix(a.time,b.time,u));
+}
 export function stanceAnchor(frames,t,phaseOffset=0){
- if(!frames?.length)return null;const current=sampleTake(frames,t),p=current.phase+phaseOffset;
- if(p-Math.floor(p)>=.55||!['walk','run'].includes(current.mode))return null;
- const target=Math.floor(p)-phaseOffset;let i=frames.findIndex(f=>f.phase>=target);if(i<0)return current;
- if(i===0)return frames[0];const a=frames[i-1],b=frames[i],u=clamp((target-a.phase)/Math.max(1e-9,b.phase-a.phase),0,1);return sampleTake(frames,mix(a.time,b.time,u));
+ if(!frames?.length)return null;const p=sampleTake(frames,t).phase+phaseOffset;if(p-Math.floor(p)>=.55)return null;return phaseAnchor(frames,t,phaseOffset);
 }
