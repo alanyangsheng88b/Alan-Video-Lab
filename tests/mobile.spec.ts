@@ -20,5 +20,6 @@ test('phone beginner studio keeps preview prominent and real controls reachable'
  await expect(page.locator('#viewIK')).toBeHidden();await page.locator('#studioAdvanced').click();await expect(page.locator('#viewIK')).toBeVisible();await page.locator('#studioAdvanced').click();
  await page.locator('#componentGraspDemo').click();await expect(page.locator('#seek')).toHaveAttribute('max','16');
  await page.locator('#studioRecordJump').click();await expect(page.locator('#motionRecord')).toBeVisible();
+ const diagnostics=page.locator('#studioDiagnostics'),lod=page.locator('#geometryLOD');await expect(diagnostics.locator('summary')).toBeVisible();await expect(lod).toBeHidden();await diagnostics.locator('summary').click();await expect(lod).toBeVisible();await lod.selectOption('full');await expect(lod).toHaveValue('full');await lod.selectOption('auto');await expect(lod).toHaveValue('auto');await diagnostics.locator('summary').click();await expect(lod).toBeHidden();
  await page.screenshot({path:testInfo.outputPath('phone-alpha93-beginner.png'),fullPage:true});
 });

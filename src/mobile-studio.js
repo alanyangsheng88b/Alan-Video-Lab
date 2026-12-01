@@ -52,7 +52,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  // Keep the existing motion library immediately available. Move dense authoring panels below the timeline on phones.
  const editing=el('section','studio-editing');const eh=el('div','studio-section-heading');eh.append(el('strong','','角色与专业编辑'),el('small','','录制 · AI · 精细控制'));editing.append(eh);
  for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}
- const diagnostic=el('details','studio-diagnostics');diagnostic.append(el('summary','','预览画质与性能诊断'),perf);editing.append(diagnostic);
+ const diagnostic=el('details','studio-diagnostics');diagnostic.id='studioDiagnostics';diagnostic.append(el('summary','','预览画质、几何 LOD 与性能诊断'),perf);editing.append(diagnostic);
  tools.after(editing);
  const timelineTitle=timelineBar.querySelector('b');if(timelineTitle)timelineTitle.textContent='多轨时间轴';
  const extra=el('div','studio-timeline-extra');const original=timelineBar.querySelector('div');if(original){for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));original.append(extra)}
