@@ -96,24 +96,35 @@ export function createPresenter(gltf){
   diagnostics.handPose[side]=measureHand(side);
   return {point,rotation:wrist.getWorldQuaternion(new T.Quaternion()),tips:tipA&&tipB?[tipA.point.clone(),tipB.point.clone()]:null};
  }
- function refineGraspContacts(side,targets,weight=1){
+ function handCollisionSamples(side,query){
+  if(!query)return null;
+  const probes=[];const push=(name,point)=>{if(point)probes.push({name,hit:query(point)})};
+  for(const digit of ['Thumb','Index','Middle','Ring','Pinky']){
+   for(let j=1;j<=3;j++){const b=bones.get(side+'Hand'+digit+j);if(b)push(digit+j,world(b))}
+   push(digit+'Tip',fingertip(side,digit)?.point);
+  }
+  const h=hands[side];if(h){push('wrist',world(h.hand));push('palm',world(h.hand).lerp(world(h.middle),.5))}
+  const depths=probes.map(p=>p.hit?.depth??null),known=depths.filter(Number.isFinite);
+  return {sampleCount:probes.length,unknown:depths.length-known.length,maxDepth:known.length?Math.max(...known):null,probes:probes.map((p,i)=>({name:p.name,depth:depths[i]}))};
+ }
+ function refineGraspContacts(side,targets,weight=1,query=null){
   const h=hands[side],digits=['Thumb','Index'];if(!h||!Array.isArray(targets)||targets.length!==2||!diagnostics.grasp)return null;
   const read=()=>digits.map(d=>fingertip(side,d)?.point??null),initial=read();if(initial.some(p=>!p))return null;
   const targetArrays=targets.map(p=>p.toArray()),before=contactResiduals(initial.map(p=>p.toArray()),targetArrays);if(!before)return null;
-  const base=new Map(),identity=new T.Quaternion(),stepLimit=.12*T.MathUtils.clamp(weight,0,1),totalLimit=.25*T.MathUtils.clamp(weight,0,1);let corrections=0;
+  const base=new Map(),identity=new T.Quaternion(),stepLimit=.12*T.MathUtils.clamp(weight,0,1),totalLimit=.25*T.MathUtils.clamp(weight,0,1);let corrections=0;const collisionBefore=handCollisionSamples(side,query);
   for(const digit of digits)for(let j=1;j<=3;j++){const b=bones.get(side+'Hand'+digit+j);if(b)base.set(b,b.quaternion.clone())}
   for(let sweep=0;sweep<3;sweep++)for(let i=0;i<2;i++)for(const j of [3,2,1]){
    const digit=digits[i],b=bones.get(side+'Hand'+digit+j),tip=fingertip(side,digit)?.point,goal=targets[i];if(!b||!tip||!goal)continue;
-   const error=tip.distanceTo(goal);if(error<.0005*Math.max(root.scale.x,1e-6))continue;
-   const origin=world(b),from=tip.clone().sub(origin),to=goal.clone().sub(origin);if(from.lengthSq()<1e-12||to.lengthSq()<1e-12)continue;
+   const error=tip.distanceTo(goal),hit=query?.(tip);if(error<.0005*Math.max(root.scale.x,1e-6)&&!(hit?.depth>0))continue;
+   const origin=world(b),from=tip.clone().sub(origin),to=(hit?.depth>0?V(hit.point).addScaledVector(V(hit.normal),.0001):goal.clone()).sub(origin);if(from.lengthSq()<1e-12||to.lengthSq()<1e-12)continue;
    const q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),angle=q.angleTo(identity),delta=identity.clone().slerp(q,Math.min(1,stepLimit/Math.max(angle,1e-8))),parent=b.parent.getWorldQuaternion(new T.Quaternion()),old=b.quaternion.clone();
    b.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent)).normalize();
-   const next=fingertip(side,digit)?.point;if(!next||next.distanceTo(goal)>error+1e-9||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>totalLimit)b.quaternion.copy(old);else corrections++;
+   const next=fingertip(side,digit)?.point,nextHit=next&&query?.(next);if(!next||(hit?.depth!=null&&(nextHit?.depth==null||nextHit.depth>hit.depth+1e-9))||next.distanceTo(goal)>error+1e-9||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>totalLimit)b.quaternion.copy(old);else corrections++;
   }
   const tips=read();if(tips.some(p=>!p))return null;
-  const after=contactResiduals(tips.map(p=>p.toArray()),targetArrays);if(!after||after.total>before.total+1e-8){for(const [b,q] of base)b.quaternion.copy(q);return {tips:initial,before,after:before,corrections:0}}
+  const after=contactResiduals(tips.map(p=>p.toArray()),targetArrays),collisionAfter=handCollisionSamples(side,query);if(!after||after.total>before.total+1e-8||(collisionBefore?.maxDepth!=null&&(collisionAfter?.maxDepth==null||collisionAfter.unknown>collisionBefore.unknown||collisionAfter.maxDepth>collisionBefore.maxDepth+1e-9))){for(const [b,q] of base)b.quaternion.copy(q);return {tips:initial,before,after:before,corrections:0,collisionBefore,collisionAfter:collisionBefore,collisionFallback:true}}
   const gap=tips[0].distanceTo(tips[1]),g=diagnostics.grasp;g.contact=tips[0].clone().lerp(tips[1],.5).toArray();g.pinchGap=gap;g.pinchGapError=g.targetPinchGap==null?null:Math.abs(gap-g.targetPinchGap);diagnostics.handPose[side]=measureHand(side);
-  return {tips,before,after,corrections};
+  return {tips,before,after,corrections,collisionBefore,collisionAfter,collisionFallback:false};
  }
  function measureHand(side){const h=hands[side],w=world(bones.get(side+'Hand')),e=world(bones.get(side+'ForeArm')),s=world(bones.get(side+'Arm'));if(!h)return null;
   const finger=world(h.middle).sub(w).normalize(),fore=w.clone().sub(e).normalize(),upper=e.clone().sub(s).normalize();const palmQ=h.hand.getWorldQuaternion(new T.Quaternion()).multiply(h.restQ.clone().invert());
@@ -248,5 +259,5 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

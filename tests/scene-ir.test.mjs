@@ -352,3 +352,6 @@ alpha97Test('Alpha 10 Pro fixed contact residuals distinguish inward offset from
  alpha97Assert.equal(contactResiduals([[0,0,0],[1,0,0]],[[0,0,0],[0,0,0]]).inwardAxisOffset,null);
  alpha97Assert.equal(contactResiduals([[0,0,0],[NaN,0,0]],[[0,0,0],[2,0,0]]),null);
 });
+
+import {makeMeshCollider} from '../src/mesh-collision.mjs';
+alpha97Test('Alpha 10.1 BVH point depth, open mesh and scaled distance',()=>{const {positions,indices}={"positions":[-0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,-0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,0.5,0.5],"indices":[0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]};const c=makeMeshCollider(positions,indices);alpha97Assert.equal(c.status,'closed-topology');alpha97Assert.equal(c.query([0,0,0]).depth,.5);alpha97Assert.equal(c.query([.75,0,0]).distance,.25);alpha97Assert.equal(c.query([.75,0,0]).depth,0);alpha97Assert.equal(c.query([.5,0,0]).depth,0);alpha97Assert.equal(makeMeshCollider(positions,indices.slice(3)).query([0,0,0]).depth,null);alpha97Assert.equal(makeMeshCollider(positions.map((v,i)=>v*[2,4,6][i%3]),indices).query([.75,0,0]).depth,.25);alpha97Assert.equal(c.query([NaN,0,0]),null)});
