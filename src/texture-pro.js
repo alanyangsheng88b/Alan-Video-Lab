@@ -1,8 +1,10 @@
 import * as T from 'three';
+import {MAX_TEXTURE_EDGE,resizeRGBA} from './texture-budget.mjs';
 export const MAP_TYPES=['baseColor','normal','roughness','metallic','ao','emissive','height','orm'];
 // Decode user-local image and downsample before embedding compact raw RGBA
 // in Scene IR. No network URLs or asynchronous image loading during rendering.
-export async function importTexture(file,max=128){
+export async function importTexture(file,max=MAX_TEXTURE_EDGE){
+ max=Math.min(MAX_TEXTURE_EDGE,Math.max(1,Math.floor(max)));
  if(!file||file.size>8*1024*1024||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('支持 PNG/JPEG/WebP，最大 8 MiB');
  const url=URL.createObjectURL(file);
  try{
@@ -14,11 +16,11 @@ export async function importTexture(file,max=128){
   return {width,height,rgba:btoa(bin)};
  }finally{URL.revokeObjectURL(url)}
 }
-export function makeTextureCache(){
- const cache=new Map();
+export function makeTextureCache(maxEdge=MAX_TEXTURE_EDGE){
+ const cache=new Map();let bytes=0;
  function get(src,srgb,uv,flip){
   const key=JSON.stringify([src,srgb,uv,flip]);if(cache.has(key))return cache.get(key);
-  const data=Uint8Array.from(atob(src.rgba),c=>c.charCodeAt(0)),t=new T.DataTexture(data,src.width,src.height);
+  const raw=Uint8Array.from(atob(src.rgba),c=>c.charCodeAt(0)),{data,width,height}=resizeRGBA(raw,src.width,src.height,maxEdge),t=new T.DataTexture(data,width,height);bytes+=data.byteLength;
   t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.flipY=flip;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
   t.repeat.fromArray(uv.repeat);t.offset.fromArray(uv.offset);t.center.set(.5,.5);t.rotation=uv.rotation;t.needsUpdate=true;cache.set(key,t);return t;
  }
@@ -26,8 +28,8 @@ export function makeTextureCache(){
   if(!o.maps)return;const uv=o.uvTransform??{repeat:[1,1],offset:[0,0],rotation:0},flip=o.shape!=='mesh',tex=(type,srgb=false)=>get(o.maps[type],srgb,uv,flip);
   if(o.maps.orm){const t=tex('orm');mat.aoMap=t;mat.roughnessMap=t;mat.metalnessMap=t}
   for(const [type,prop] of [['baseColor','map'],['normal','normalMap'],['roughness','roughnessMap'],['metallic','metalnessMap'],['ao','aoMap'],['emissive','emissiveMap'],['height','bumpMap']])if(o.maps[type])mat[prop]=tex(type,type==='baseColor'||type==='emissive');
-  if(o.maps.normal)mat.normalScale.set(1,1);if(o.maps.emissive){mat.emissive.set(0xffffff);mat.emissiveIntensity=1}if(o.maps.height)mat.bumpScale=.04;
+  if(o.maps.normal)mat.normalScale.setScalar(o.mapStrength?.normal??1);if(o.maps.emissive){mat.emissive.set(0xffffff);mat.emissiveIntensity=o.mapStrength?.emissive??1}if(o.maps.height)mat.bumpScale=o.mapStrength?.height??.04;if(o.maps.ao||o.maps.orm)mat.aoMapIntensity=o.mapStrength?.ao??1;
   mat.needsUpdate=true;
  }
- return {apply,get count(){return cache.size},clear(){for(const t of cache.values())t.dispose();cache.clear()}};
+ return {apply,get count(){return cache.size},get bytes(){return bytes},clear(){for(const t of cache.values())t.dispose();cache.clear();bytes=0}};
 }

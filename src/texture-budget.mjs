@@ -1,0 +1,5 @@
+// Bounded uncompressed scene texture storage. Preview reduction never changes source IR.
+export const MAX_TEXTURE_EDGE=512, MOBILE_TEXTURE_EDGE=256, SCENE_TEXTURE_BYTES=4*1024*1024;
+export function textureSize(width,height,max){const scale=Math.min(1,max/Math.max(width,height));return [Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale))]}
+export function resizeRGBA(data,width,height,max){const [w,h]=textureSize(width,height,max);if(w===width&&h===height)return {data,width,height};const out=new Uint8Array(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const x0=Math.floor(x*width/w),x1=Math.max(x0+1,Math.floor((x+1)*width/w)),y0=Math.floor(y*height/h),y1=Math.max(y0+1,Math.floor((y+1)*height/h)),sum=[0,0,0,0];let count=0;for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){const at=(j*width+i)*4;for(let k=0;k<4;k++)sum[k]+=data[at+k];count++}for(let k=0;k<4;k++)out[(y*w+x)*4+k]=Math.round(sum[k]/count)}return {data:out,width:w,height:h}}
+export function textureBytes(scene){return scene.objects.reduce((n,o)=>n+Object.values(o.maps??{}).reduce((sum,m)=>sum+m.width*m.height*4,0),0)}

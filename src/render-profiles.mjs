@@ -1,5 +1,5 @@
 export const MATERIALS={
- metal:{metalness:.93,roughness:.26},plastic:{metalness:0,roughness:.48},glass:{metalness:0,roughness:.10},pcb:{metalness:0,roughness:.58},package:{metalness:0,roughness:.74},copper:{metalness:.92,roughness:.32},ceramic:{metalness:0,roughness:.26},emissive:{metalness:0,roughness:.45}
+ metal:{metalness:.93,roughness:.26},plastic:{metalness:0,roughness:.48},glass:{metalness:0,roughness:.10},pcb:{metalness:0,roughness:.58},package:{metalness:0,roughness:.74},copper:{metalness:.92,roughness:.32},ceramic:{metalness:0,roughness:.26},emissive:{metalness:0,roughness:.45},solder:{metalness:.92,roughness:.36},silicon:{metalness:.55,roughness:.24},gold:{metalness:.97,roughness:.22}
 };
 // Bounded, hysteretic quality controller. Only sustained samples affect resolution.
 export function qualityStep(state,{fps,ms,target=30,max=1/3,min=.2}){
