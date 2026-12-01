@@ -35,5 +35,5 @@ export function makeInkPipeline(renderer){
  gl_FragColor=vec4(vec3(mix(base,.045,clamp(ink,0.,1.))),1.);
  }`});
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene.add(quad);
- return {render(w,h,diagnostic){for(const [mode,target] of Object.entries(targets)){target.setSize(w,h);diagnostic(mode,target)}mat.uniforms.pixel.value.set(1/w,1/h);renderer.setRenderTarget(null);renderer.render(scene,camera)},dispose(){for(const t of Object.values(targets))t.dispose();quad.geometry.dispose();mat.dispose()}};
+ return {render(w,h,diagnostic){for(const [mode,target] of Object.entries(targets)){if(target.width!==w||target.height!==h)target.setSize(w,h);diagnostic(mode,target)}mat.uniforms.pixel.value.set(1/w,1/h);renderer.setRenderTarget(null);renderer.render(scene,camera)},dispose(){for(const t of Object.values(targets))t.dispose();quad.geometry.dispose();mat.dispose()}};
 }
