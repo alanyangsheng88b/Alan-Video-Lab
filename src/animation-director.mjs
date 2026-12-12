@@ -33,7 +33,9 @@ export function extractTake(raw,from,to,channels='all'){
   if(out.length>120&&keys.at(-1).time<to)out.pop();
   return out;
  };
- if(p.face?.controls)for(const id of Object.keys(p.face.controls))p.face.controls[id]=trimExpression(p.face.controls[id]);
+ for(const curves of [p.face?.controls,p.face?.oralAccents]){
+  if(curves)for(const id of Object.keys(curves))curves[id]=trimExpression(curves[id]);
+ }
  if(p.face?.arkitTrack)p.face.arkitTrack.keys=trim(p.face.arkitTrack.keys);
  if(p.handTracks)for(const side of Object.keys(p.handTracks))p.handTracks[side]=trim(p.handTracks[side]).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(p.grasps)p.grasps=p.grasps.filter(g=>g.start>=from&&g.end<=to).map(g=>({...g,start:round(g.start-from),end:round(g.end-from)}));if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.expressionKeys?.length)p.face.expressionKeys=trimExpression(p.face.expressionKeys).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(ir.cinema?.section)ir.cinema.section.keys=trim(ir.cinema.section.keys);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
  if(channels==='camera'){delete p.grasps;delete p.handTracks;delete p.handPose;delete p.boneTracks;delete p.targets;p.take=[{...initialMotion(),position:p.position.slice()}];ir.tracks=ir.tracks.filter(t=>t.object==='@camera')}

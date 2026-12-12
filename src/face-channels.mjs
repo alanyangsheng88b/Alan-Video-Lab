@@ -23,11 +23,12 @@ const object=o=>o&&typeof o==='object'&&!Array.isArray(o);
 export const IRIS_CONTROLS=['irisLeft','irisRight','irisUp','irisDown'];
 // Blinks and legacy smile remain in the original four-weight expression keys.
 const independent=new Set([...ARKIT_CHANNELS.filter(id=>!id.startsWith('eyeBlink')),...VISEME_CHANNELS,...IRIS_CONTROLS]);
-export function validateFaceControls(raw,duration){
+const oralAccents=new Set(['viseme_aa','viseme_oh']);
+export function validateFaceControls(raw,duration,accentsOnly=false){
  if(!object(raw)||!Object.keys(raw).length)invalid();
  const controls={};
  for(const [id,keys] of Object.entries(raw)){
-  if(!independent.has(id)||!Array.isArray(keys)||!keys.length||keys.length>120)invalid();
+  if(!(accentsOnly?oralAccents:independent).has(id)||!Array.isArray(keys)||!keys.length||keys.length>120)invalid();
   let last=-1;
   controls[id]=keys.map(k=>{
    if(!object(k)||Object.keys(k).some(p=>p!=='time'&&p!=='value'))invalid();

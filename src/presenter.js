@@ -5,6 +5,7 @@ import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
+import {applyOralAccents} from './face-expressions.mjs';
 import {alanMouthDeltas} from './facial-rig.mjs';
 import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
@@ -299,6 +300,7 @@ export function createPresenter(gltf){
   const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
   const controls={};
   if(f.controls)for(const [id,keys] of Object.entries(f.controls))controls[id]=sample(keys,t);
+  if(f.oralAccents)applyOralAccents(f,t,faceCapabilities,controls);
   const {drivenCount,applied}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
    speech,visemes,explicit,controls,lookX:look.x,lookY:look.y});
   for(const {o,base} of gazeMeshes){

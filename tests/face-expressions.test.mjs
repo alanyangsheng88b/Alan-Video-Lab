@@ -116,3 +116,35 @@ test('a full curve can be trimmed and a rejected preset is atomic',async()=>{
  assert.equal(sliced.controls.jawOpen.length,120);
  for(const t of [0,1,2.5,11,15,18])near(controlValue(sliced,t,'jawOpen'),controlValue(face,t+1,'jawOpen'));
 });
+
+test('silent open-mouth accents need real jaw and viseme bindings, and yield to speech or capture',async()=>{
+ const {keyExpression,keyControl,expressionSupport,controlTimes,removeControlKey,applyOralAccents}=await engine();
+ const {caps,rig,get}=fixture(['jawOpen','mouthSmileLeft','mouthSmileRight','eyeSquintLeft','eyeSquintRight','browInnerUp','browOuterUpLeft','browOuterUpRight',...visemes]);
+ const s=naturalPerformanceScene(),face=s.presenter.face={blink:false};
+ for(const [i,id] of ['neutral','laugh','excited','surprised','smile'].entries())keyExpression(face,i,id,1,caps);
+ assert.equal(expressionSupport(caps,'laugh',face).weights.viseme_aa,.6);
+ const valid=validateScene(JSON.parse(JSON.stringify(s)));
+ const played=valid.presenter.face;
+ const at=(t,f=played,c=caps)=>{
+  const controls=Object.fromEntries(Object.entries(f.controls).map(([name,keys])=>[name,keys.find(k=>k.time===t)?.value??0]));
+  applyOralAccents(f,t,c,controls);
+  driveFaceChannels(rig,{controls});
+  return [get('viseme_aa'),get('viseme_oh')];
+ };
+ assert.deepEqual(at(0),[0,0]);assert.deepEqual(at(1),[.6,0]);
+ assert.deepEqual(at(2),[.31,0]);assert.deepEqual(at(3),[0,.55]);assert.deepEqual(at(4),[0,0]);
+ assert.deepEqual(at(1,{...played,visemes:[{time:1,value:[0,0,0,0,.8,0]}]}),[0,0]);
+ assert.deepEqual(at(1,{...played,speech:[{time:1,value:0}]}),[0,0]);
+ assert.deepEqual(at(1,{...played,arkitTrack:{channels:['jawOpen']}}),[0,0]);
+ assert.deepEqual(at(1,played,fixture(visemes).caps),[0,0]);
+ const manual=structuredClone(played);
+ keyControl(manual,1,'viseme_aa',.16,caps);assert.deepEqual(at(1,manual),[.16,0]);
+ const trimmed=extractTake(valid,1,3).presenter.face;
+ assert.deepEqual(at(0,trimmed),[.6,0]);assert.deepEqual(at(2,trimmed),[0,.55]);
+ removeControlKey(trimmed,1);assert.deepEqual(controlTimes(trimmed),[0,2]);
+ const voiced={speech:[{time:0,value:.6}]};keyExpression(voiced,0,'laugh',1,caps);
+ assert.equal(voiced.oralAccents,undefined);
+ const noJaw=fixture(['mouthSmile',...visemes]).caps;
+ assert.equal(expressionSupport(noJaw,'laugh').enabled,false);
+ face.oralAccents={jawOpen:[{time:1,value:.6}]};assert.throws(()=>validateScene(s));
+});

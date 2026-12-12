@@ -21,3 +21,7 @@ The presenter SHALL sample authored controls deterministically with imported tra
 #### Scenario: Strong speech and emotion
 - **WHEN** an authored expression and strong visemes coincide
 - **THEN** the mouth motion stays within a shared deformation budget without rewriting speech keys
+
+#### Scenario: A silent pose receives narration
+- **WHEN** a compatible actor receives narration or authored mouth capture after a silent open-mouth pose
+- **THEN** the accent stops contributing without changing recorded coefficients or timing

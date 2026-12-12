@@ -5,3 +5,6 @@ The existing four-weight expression keys and rectangular imported tracks retain 
 
 ## Limitations
 Bounded weights do not prove anatomy, occlusion or perceived emotion. Test both synthetic combinations and actual rig bindings. New optional curves need the new reader; retain original projects for downgrade. Do not bundle private models.
+
+## Silent mouth accents
+A small static jaw lift alone can hide the teeth on V7. When a silent actor has both a real jaw and the matching surface target, a laugh or excited pose may add a measured AA shape and surprise may add OH. Keep these curves separate in face.oralAccents; loading any narration, imported mouth/jaw track or manual vowel keys suppresses the accent. Never use these optional shapes to unlock an unavailable pose or increment the ARKit count.

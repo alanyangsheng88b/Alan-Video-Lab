@@ -13,7 +13,7 @@ const recipes={
  neutral:['平静',{},[]],
  smile:['微笑',{...smile(.55)},['mouthSmile']],
  happy:['开心',{...smile(.72),...narrow(.21),...pair('cheekSquint',.32),browInnerUp:.11},['mouthSmile','eyeSquint|cheekSquint|browInnerUp']],
- laugh:['大笑',{...smile(.68),jawOpen:.52,...narrow(.44),...pair('cheekSquint',.55)},['mouthSmile','jawOpen']],
+ laugh:['大笑',{...smile(.68),jawOpen:.52,...narrow(.63),browInnerUp:.35,...pair('cheekSquint',.55)},['mouthSmile','jawOpen']],
  excited:['兴奋',{...smile(.57),jawOpen:.28,...wide(.39),...brow(.5),browInnerUp:.25},['mouthSmile','jawOpen','eyeWide|browOuterUp']],
  smug:['得意',{mouthSmileLeft:.53,browOuterUpLeft:.42,eyeSquintRight:.27,mouthDimpleLeft:.35},['mouthSmileLeft','browOuterUpLeft|eyeSquintRight']],
  surprised:['惊讶',{jawOpen:.52,...wide(.52),...brow(.56),browInnerUp:.49,mouthFunnel:.22},['jawOpen','eyeWide|browOuterUp|browInnerUp']],
@@ -50,10 +50,26 @@ export function supportedControls(caps,face={}){
  for(const id of face.arkitTrack?.channels??[])ids.delete(id);
  return faceControls.filter(c=>ids.has(c.id));
 }
+// Extra articulation for silent poses only. Never infer a jaw binding from
+// surface vowels, or add a vowel to speech, even during a measured pause.
+const accents={laugh:['viseme_aa',.6],excited:['viseme_aa',.31],surprised:['viseme_oh',.55]};
+const silent=face=>!face.visemes?.length&&!face.speech?.length&&
+ !face.arkitTrack?.channels?.some(id=>/^(jaw|mouth)/.test(id));
+
+export function applyOralAccents(face,time,caps,controls){
+ if(!face.oralAccents||!silent(face)||!caps.arkitChannels.includes('jawOpen')||
+    !controls.jawOpen||VISEME_CHANNELS.some(id=>Object.hasOwn(controls,id)))return;
+ for(const [id,keys] of Object.entries(face.oralAccents)){
+  if(caps.boundChannels.includes(id))controls[id]=sample(keys,time);
+ }
+}
+
 export function expressionSupport(caps,id,face={}){
  if(!Object.hasOwn(recipes,id))throw Error('未知表情');
  const [,requested,required]=recipes[id],ids=new Set(supportedControls(caps,face).map(c=>c.id));
- const targets={...requested};
+ const targets={...requested},accent=accents[id];
+ if(accent&&ids.has('jawOpen')&&ids.has(accent[0])&&silent(face)&&
+    !VISEME_CHANNELS.some(name=>face.controls?.[name]))targets[accent[0]]=accent[1];
  // A genuine symmetric legacy smile is not two independent smile targets.
  if(ids.has('mouthSmile')&&targets.mouthSmileLeft&&targets.mouthSmileRight&&
    !caps.arkitChannels?.some(c=>c.startsWith('mouthSmile'))){
@@ -77,16 +93,19 @@ export function controlValue(face,time,id){
  const keys=face.controls?.[id];return keys?.length?sample(keys,time):0;
 }
 export function controlTimes(face){
- return [...new Set(Object.values(face.controls??{}).flatMap(keys=>keys.map(k=>k.time)))].sort((a,b)=>a-b);
+ const curves=[...Object.values(face.controls??{}),...Object.values(face.oralAccents??{})];
+ return [...new Set(curves.flatMap(keys=>keys.map(k=>k.time)))].sort((a,b)=>a-b);
 }
 const otherKeys=(keys,time)=>keys.filter(k=>Math.abs(k.time-time)>.0005);
 export function removeControlKey(face,time){
- if(!face.controls)return;
- for(const [id,keys] of Object.entries(face.controls)){
-  const kept=otherKeys(keys,time);
-  if(kept.length)face.controls[id]=kept;else delete face.controls[id];
+ for(const field of ['controls','oralAccents']){
+  const curves=face[field];if(!curves)continue;
+  for(const [id,keys] of Object.entries(curves)){
+   const kept=otherKeys(keys,time);
+   if(kept.length)curves[id]=kept;else delete curves[id];
+  }
+  if(!Object.keys(curves).length)delete face[field];
  }
- if(!Object.keys(face.controls).length)delete face.controls;
 }
 function put(keys=[],time,value){
  const out=otherKeys(keys,time);
@@ -124,6 +143,15 @@ export function keyExpression(face,time,id,strength,caps){
  for(const {id:name} of supportedControls(caps,face)){
   if(poseChannels.has(name)||name==='eyeBlinkRight')changes[name]=(support.weights[name]??0)*strength;
  }
+ // Store accents separately so subsequent narration or manual articulation
+ // can take precedence without rewriting either set of authored keyframes.
+ const oral={...face.oralAccents};
+ if(Object.hasOwn(changes,'jawOpen'))for(const id of ['viseme_aa','viseme_oh']){
+  if(!oral[id]&&!support.weights[id])continue;
+  const rest=oral[id]??face.controls?.jawOpen?.map(k=>({time:k.time,value:0}));
+  oral[id]=put(rest,time,(support.weights[id]??0)*strength);
+ }
  write(face,time,changes);
+ if(Object.keys(oral).length)face.oralAccents=oral;
  return support;
 }
