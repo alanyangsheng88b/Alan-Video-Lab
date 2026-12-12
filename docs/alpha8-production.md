@@ -19,6 +19,8 @@ For local-only LLM, set AI_PROVIDER=ollama with a locally installed model; the l
 
 ## 一句话离线成片（Alpha 14）
 
+Alpha 15 可选用[本机神经网络普通话旁白](alpha15-offline-voices.md)。未配置时仍使用 eSpeak NG。
+
 这是本地命令行工具，不是网页编码器。先在仓库根目录安装依赖（Node 22、FFmpeg 和 ffprobe、eSpeak NG、中文字体），安装 Playwright Chromium 并构建一次：
 
 ```sh
