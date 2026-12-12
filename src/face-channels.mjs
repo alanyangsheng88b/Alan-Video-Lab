@@ -82,6 +82,7 @@ export function bindFaceChannels(meshes,hasEyeMeshes,subjectSide){
  const any=re=>[...available].some(k=>re.test(k));
  const capabilities={
   arkitChannels,arkitCount:arkitChannels.length,visemeCount,
+  smile:any(/smile/i),brow:any(/^brow(InnerUp|OuterUp|Raise|Up)/),blinkLeft:available.has('eyeBlinkLeft'),blinkRight:available.has('eyeBlinkRight'),
   blink:any(/blink/i),mouth:visemeCount>0||any(/^(jawOpen|mouthOpen|mouthFunnel|mouthPucker|mouthClose|mouthStretch|mouthRollLower)/),
   gaze:hasEyeMeshes||any(/^eyeLook/),gazeMeshes:hasEyeMeshes,expression:any(/smile|brow|frown/i)
  };

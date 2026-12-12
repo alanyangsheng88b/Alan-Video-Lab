@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased — Presenter face compatibility
+- Add an independent face panel with real frame crop, model-aware sliders, undoable keys and one-click smile pulse. Correct washed-out skin on matching legacy eyelids only.
 - Measure active, nonzero ARKit shape bindings and import keyed weights; calibrate legacy eyelid side and time blinks deterministically.
 - Rehearse estimated Mandarin mouth shapes in the 30 s quick start and respect pauses between timed words. No new GLB is bundled.
 ## Unreleased — Alan motion continuity

@@ -19,6 +19,8 @@ import {meshGraspCandidates} from './component-grasp.mjs';
 import {HAND_POSES,HAND_LABELS,HAND_DIGITS,fingerCurl,handChannel} from './natural-motion.mjs';
 import './style.css';
 import './mobile-studio.css';
+import {installFaceStudio} from './face-studio.js';
+let faceStudio;
 import {installMobileStudio} from './mobile-studio.js';
 import {version as studioVersion} from '../package.json';
 import {tracks,active,localTime,endTime,split,clamp,template,recipe,snapTime,fadeAt} from './core';
@@ -509,6 +511,7 @@ function installScienceStudio(host){
  panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
 }
 function showFaceCoverage(face){
+ faceStudio?.(face,generatedRuntime,screen);
  const status=$('faceCapabilities');if(!status)return;
  if(!face){delete screen.dataset.facePose;if(status.textContent!=='当前没有角色')status.textContent='当前没有角色';return}
  const {arkitCount,visemeCount,canBlink,canGaze,mouth,trackCount,drivenCount,visemeWeights}=face;
@@ -672,4 +675,19 @@ if(!localRender){
  const modes=node('button','简洁模式');modes.id='workspaceMode';modes.setAttribute('aria-pressed','false');nav.after(modes);modes.onclick=()=>{const simple=app.classList.toggle('simple-workspace');modes.textContent=simple?'专业模式':'简洁模式';modes.setAttribute('aria-pressed',String(simple));if(simple){$('animationInspector').open=false;for(const p of [left,right])p.classList.remove('drawer-open')}};
  for(const panel of [left,right]){const b=node('button','关闭面板');b.className='drawer-toggle';b.onclick=()=>panel.classList.remove('drawer-open');panel.prepend(b)}
  installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf});
+ faceStudio=installFaceStudio({
+  context:()=>{
+   const c=selectedClip(),actor=c?.ir?.presenter?c:null;
+   const visible=actor&&active(actor,time)&&!muted.has(actor.track)&&(actor.track===7?screen.dataset.actorClip===actor.id:screen.dataset.sceneClip===actor.id);
+   return {actor,visible,hasActor:clips.some(k=>k.ir?.presenter&&!muted.has(k.track)),blocked:!visible||playing||exporting||!!takeSession||locked.has(actor.track),
+    at:actor?localTime(actor,time):0,start:actor?.offset??0,end:actor?Math.min(actor.ir.duration,actor.offset+actor.duration):0};
+  },
+  commit:updateIR,say,
+  openActor:()=>{
+   const candidates=clips.filter(k=>k.ir?.presenter&&!muted.has(k.track)&&!k.nla?.disabled);
+   const actor=candidates.find(k=>k.id===screen.dataset.actorClip)??candidates[0];
+   if(actor)select(actor);else $('naturalPerformanceDemo').click();
+  },
+  seekKey:(actor,at)=>{playing=false;seek(actor.start+at-actor.offset)}
+ });
 }

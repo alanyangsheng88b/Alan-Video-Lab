@@ -1,0 +1,39 @@
+#faceStudio{grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--ink,#dfecfb);font-variant-numeric:tabular-nums}
+#faceStudio [hidden]{display:none!important}
+#faceStudio>summary{display:flex;align-items:center;gap:8px;cursor:pointer}
+#faceStudio>summary svg{color:#77d6ff}
+#faceTime{margin-left:auto;color:#89d7ff;font-size:12px}
+#faceStudio .face-content{display:grid;gap:12px;min-width:0;padding:10px 2px 3px}
+#faceStudio .face-current{display:flex;align-items:center;gap:10px;background:#0b1829;border:1px solid #243c56;border-radius:10px;padding:10px}
+#faceStudio .face-current>div{flex:1;min-width:0}
+#faceActorTitle{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#faceStudio #faceLiveThumb{position:static;display:block;flex:none;width:min(29%,110px);height:auto;aspect-ratio:1;border-radius:8px;background:#081526}
+#faceStudio #faceCapabilities{display:block;line-height:1.6;margin:4px 0;font-size:12px;color:#a8c7e5;white-space:normal}
+#faceStudio .face-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#faceStudio .face-row label{display:flex;align-items:center;gap:5px;margin:0}
+#faceStudio .face-row button,#faceStudio #faceSelectActor{min-height:36px;padding:6px 9px;min-width:0;white-space:normal;line-height:1.3}
+#faceStudio .face-presets button{flex:1}
+#faceStudio #faceKeyAdd,#faceStudio #faceSelectActor{background:#154b76;color:#d7f3ff;border-color:#357daf}
+#faceStudio #faceKeyCount{color:#96b0cd;font-size:12px}
+#faceStudio .face-sliders{display:grid;gap:2px;margin:8px 0}
+#faceStudio .face-sliders label{display:grid;grid-template-columns:5em minmax(58px,1fr) 3.4em;gap:5px;align-items:center;margin:0;font-size:12px}
+#faceStudio .face-sliders input{width:100%;height:29px;padding:0;min-width:0;margin:0;accent-color:#65caf8}
+#faceStudio .face-sliders label:has(input:disabled){opacity:.48}
+#faceStudio .face-sliders output{color:#94d4f4;text-align:right;font-size:12px}
+#faceStudio .face-keys{margin:10px 0 6px}
+#faceStudio #faceKeyPrev,#faceStudio #faceKeyNext{min-width:34px}
+#faceStudio .face-files{display:grid;gap:8px;min-width:0;border-top:1px solid var(--line,#2b425c);padding:10px 0 2px}
+#faceStudio .face-files label{display:grid;min-width:0;gap:5px;margin:0}
+#faceStudio .face-files input{min-width:0;max-width:100%;width:100%;font-size:12px}
+#faceStudio small{display:block;overflow-wrap:anywhere;font-size:11px;line-height:1.55;color:#a4b9d2}
+#faceStudio button:disabled{cursor:default;opacity:.48}
+#faceStudio input[type=checkbox]{width:17px;height:17px;margin:0}
+@container (min-width:580px){
+ #faceStudio .face-content{grid-template-columns:minmax(190px,.8fr) minmax(290px,1.2fr);align-items:start}
+ #faceStudio #faceEdit{grid-column:2;grid-row:1/3}
+ #faceStudio .face-files{grid-column:1;grid-row:2}
+}
+@media(pointer:coarse){
+ #faceStudio .face-row button,#faceStudio #faceSelectActor,#faceStudio>summary{min-height:44px}
+ #faceStudio .face-sliders input{height:38px}
+}

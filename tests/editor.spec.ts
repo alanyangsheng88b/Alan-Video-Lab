@@ -380,3 +380,35 @@ test('face import reports actual bindings, preserves silent gaps and clears a na
  await page.locator('#clearFaceTrack').evaluate((button:HTMLButtonElement)=>button.click());
  await expect(coverage).not.toContainText('轨道匹配');
 });
+
+test('independent face studio edits real keyframes, supports undo and previews the actor',async({page},testInfo)=>{
+ test.setTimeout(60000);await page.goto('/');
+ await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#faceStudio>summary').click({timeout:7000});
+ await expect(page.locator('#faceSelectActor')).toBeVisible();
+ await page.locator('#faceSelectActor').click();
+ await expect(page.locator('#faceSmile')).toBeEnabled();
+ await expect(page.locator('#faceBlinkLeft')).toBeDisabled();
+ await expect(page.locator('#faceBlinkRight')).toBeDisabled();
+ await expect(page.locator('#faceStudio #faceCapabilities')).toContainText('ARKit 0/52');
+ await expect(page.locator('#scienceStudio summary')).toHaveCount(1);
+ await expect.poll(async()=>page.locator('#faceLiveThumb').getAttribute('data-actor')).toBe('visible');
+ const face=async()=>JSON.parse(await page.locator('#irEditor').inputValue()).presenter.face;
+ await page.locator('#faceStudio [data-face-preset=smile]').click();
+ await expect.poll(async()=> (await face()).expressionKeys?.[0]?.value[0]).toBeCloseTo(.55);
+ const identity=await page.locator('#screen').getAttribute('data-actor-clip');
+ await page.locator('#undo').click();
+ // Shared project undo clears selection. Re-select the existing actor and
+ // verify its actual data rather than mistaking a blank inspector for undo.
+ await expect(page.locator('#faceSelectActor')).toHaveText('定位角色片段');
+ await page.locator('#faceSelectActor').click();
+ await expect(page.locator('.clip')).toHaveCount(1);
+ await expect(page.locator('#screen')).toHaveAttribute('data-actor-clip',identity!);
+ await expect.poll(async()=> (await face()).expressionKeys?.length??0).toBe(0);
+ await page.locator('#facePulse').click();
+ await expect.poll(async()=> (await face()).expressionKeys?.length).toBe(5);
+ await page.locator('#faceKeyNext').click();
+ await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeGreaterThan(0);
+ await page.locator('#faceKeyRemove').click();await expect.poll(async()=> (await face()).expressionKeys?.length).toBe(4);
+ await page.locator('#faceStudio').screenshot({path:testInfo.outputPath('face-studio.png')});
+});

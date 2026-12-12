@@ -14,3 +14,6 @@ The default Alan mesh has no embedded face shapes. Existing code reported face s
 
 ## Impact
 Presenter, face rig, scene validation and trim, local importer, tests. No change to production or existing project files.
+
+## Editing follow-up
+Expose the existing imports, measured bindings, blink controls and keyframe editing in an independent face panel without adding another WebGL context.

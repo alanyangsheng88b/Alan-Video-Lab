@@ -21,3 +21,10 @@ The presenter SHALL return to rest during gaps between timestamped utterances.
 #### Scenario: Pause between words
 - **WHEN** a local timing file has non-contiguous word intervals
 - **THEN** all six mouth weights are zero throughout the gap
+
+### Requirement: Visual editing panel
+The editor SHALL expose a separate face editor with real actor previews, capability-dependent controls and undoable local keyframes.
+
+#### Scenario: No authored eyelids
+- **WHEN** editing the default presenter
+- **THEN** the user can key an actual smile and undo it, but unavailable eyelid sliders remain disabled
