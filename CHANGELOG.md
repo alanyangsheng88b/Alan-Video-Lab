@@ -1,5 +1,8 @@
 # Changelog
 
+## Application 1.3.0-alpha.14.1 — Media-save compatibility preview
+- Preserve local recordings across save and reload when native IndexedDB Blob/File serialization fails; one capped atomic byte fallback preserves the exact original File metadata. No change to production or model assets.
+
 ## Application 1.3.0-alpha.14 — Digital human and video studio preview
 - Keep a larger monitor and a one-row responsive timeline toolbar. Cache real PCM waveforms, keep trim samples live and show late decode during playback.
 - Correct the source in-point for imported timed cues and optionally use local narration energy to gate mouth movement in pauses (not phoneme alignment).
