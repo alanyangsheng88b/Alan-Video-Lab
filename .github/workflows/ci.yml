@@ -47,6 +47,8 @@ jobs:
           npm run render:local -- /tmp/alan-production-smoke.json /tmp/alan-production-smoke.mp4 1080 mp4
           ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_read_frames -of json /tmp/alan-production-smoke.mp4 > /tmp/alan-production-probe.json
           node -e "const s=require('/tmp/alan-production-probe.json').streams[0];if(s.codec_name!=='h264'||s.width!==1440||s.height!==1080||s.r_frame_rate!=='60/1'||Number(s.nb_read_frames)<=0)throw Error(JSON.stringify(s));console.log(s)"
+      - name: Probe downloaded browser audio and visual onset
+        run: node tests/browser-audio.probe.mjs
       - uses: actions/upload-artifact@v6
         with:
           name: alan-production-4x3-60fps-smoke
@@ -57,6 +59,22 @@ jobs:
         with:
           name: alan-video-lab-dist
           path: dist
+
+  offline-science:
+    name: Offline Mandarin science film
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
+      - name: Verify an offline 180-frame GaN film with Mandarin AAC
+        run: node --test tests/science-voice.integration.mjs
 
   openspec:
     name: OpenSpec strict validation

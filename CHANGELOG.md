@@ -1,5 +1,11 @@
 # Changelog
 
+## Application 1.3.0-alpha.14 — Digital human and video studio preview
+- Keep a larger monitor and a one-row responsive timeline toolbar. Cache real PCM waveforms, keep trim samples live and show late decode during playback.
+- Correct the source in-point for imported timed cues and optionally use local narration energy to gate mouth movement in pauses (not phoneme alignment).
+- Preserve the default MP4 path and offer an explicit WebM/Opus compatibility option. Include the verified local H.264/AAC render baseline and an opt-in local science-film CLI for editable assets plus voiced MP4.
+- The V5 asset is an optional private model; it is not a default or part of the public build.
+
 ## Application 1.3.0-alpha.13 — Facial animation and experience preview
 - Distinguish pending edits from persisted projects; cover camera drag, commit, reload, aborted write and retry.
 - Add a live face studio with supported-channel diagnostics, smile/blink controls and keyframes; import compatible, user-supplied GLBs and timed face or viseme data. No rebuilt head or private GLB is bundled.

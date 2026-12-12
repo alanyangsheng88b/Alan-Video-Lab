@@ -134,3 +134,55 @@ test('selected clip opens directly at timing and the inspector can jump to objec
  await drawer.getByRole('button',{name:'片段属性',exact:true}).click();await expect(duration).toBeInViewport({ratio:.95});
  await expect(duration).toHaveValue('1.5');
 });
+
+// One strip, real editing handlers. A viewport check alone would miss 30px-wide touch targets.
+test('compact timeline actions fit one row, expose zoom and edit real subtitles',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const toolbar=page.locator('.timeline .bar');
+ for(const width of [390,320,820]){
+  await page.setViewportSize({width,height:width===820?1180:844});
+  const box=await toolbar.evaluate(bar=>{
+   const buttons=Array.from(bar.querySelectorAll('button')).filter(b=>b.offsetWidth);
+   return {count:buttons.length,minWidth:Math.min(...buttons.map(b=>b.offsetWidth)),minHeight:Math.min(...buttons.map(b=>b.offsetHeight)),
+    height:bar.offsetHeight,overflow:bar.scrollWidth-bar.clientWidth};
+  });
+  console.log('timeline strip',width,box);
+  expect(box.count).toBe(6);expect(box.height).toBeLessThanOrEqual(64);
+  expect(box.minWidth).toBeGreaterThanOrEqual(44);expect(box.minHeight).toBeGreaterThanOrEqual(44);expect(box.overflow).toBeLessThanOrEqual(1);
+  if(width===390){await expect(page.locator('#studioRecordJump')).toBeInViewport({ratio:.95});await page.screenshot({path:testInfo.outputPath('phone-edit-strip.png')})}
+ }
+ await page.setViewportSize({width:320,height:700});
+ await toolbar.getByRole('button',{name:'添加字幕'}).click();await expect(page.locator('#lanes .clip')).toHaveCount(1);
+ await page.locator('#seek').fill('2');await page.locator('#seek').dispatchEvent('input');await page.locator('#split').click();
+ await expect(page.locator('#lanes .clip')).toHaveCount(2);
+ const more=page.locator('#studioTimelineMore');await more.click();
+ await expect(more).toHaveAttribute('aria-expanded','true');
+ const scale=()=>page.locator('.trackbody').first().evaluate(el=>parseFloat(el.style.backgroundSize));
+ const before=await scale();await toolbar.getByRole('button',{name:'放大时间轴'}).click();
+ expect(await scale()).toBeGreaterThan(before);
+ await page.locator('#duplicate').click();await expect(page.locator('#lanes .clip')).toHaveCount(3);
+ await page.locator('#delete').click();await expect(page.locator('#lanes .clip')).toHaveCount(2);
+ await more.click();await page.locator('#timelineToggle').click();await expect(page.locator('#lanes')).toBeHidden();
+ await expect(page.locator('#timelineToggle')).toHaveAccessibleName('展开轨道');await page.locator('#timelineFull').click();
+ await expect(page.locator('#lanes')).toBeVisible();await expect(page.locator('#timelineFull')).toHaveAccessibleName('退出全屏');
+ await page.keyboard.press('Escape');await expect(page.locator('#timelineFull')).toHaveAccessibleName('全屏时间轴');
+});
+
+test('desktop monitor keeps real tools in view with space for the stage',async({page},testInfo)=>{
+ await page.setViewportSize({width:1440,height:900});await page.goto('/');
+ const screen=page.locator('#screen'),tools=page.locator('.viewport-tools');
+ for(const width of [1440,1025,1280]){
+  await page.setViewportSize({width,height:width===1440?900:768});
+  const sizes=await tools.evaluate(row=>({overflow:row.scrollWidth-row.clientWidth,
+   minimum:Math.min(...Array.from(row.querySelectorAll('button')).filter(b=>b.offsetWidth).map(b=>Math.min(b.offsetWidth,b.offsetHeight))),
+   stage:document.querySelector('#screen')!.getBoundingClientRect().height}));
+  console.log('monitor',width,sizes);expect(sizes.minimum).toBeGreaterThanOrEqual(44);expect(sizes.overflow).toBeLessThanOrEqual(1);
+  if(width===1440){expect(sizes.stage).toBeGreaterThanOrEqual(300);await page.screenshot({path:testInfo.outputPath('desktop-edit-tools.png')})}
+ }
+ await page.locator('#viewMove').click();await expect(screen).toHaveAttribute('data-view-mode','move');
+ await page.locator('#gizmoSpace').selectOption('local');await page.locator('#gizmoSnap').check();
+ await page.locator('#animationInspector summary').click();expect((await screen.boundingBox())!.height).toBeGreaterThan(120);
+ await page.locator('#animationInspector summary').click();await page.setViewportSize({width:390,height:844});
+ await page.locator('#studioAdvanced').click();await expect(page.locator('#gizmoSnap')).toBeChecked();
+ await expect(page.locator('#gizmoSpace')).toHaveValue('local');await expect(page.locator('.stage #viewMove')).toHaveAttribute('aria-pressed','true');
+});

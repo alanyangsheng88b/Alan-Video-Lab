@@ -1,5 +1,5 @@
 # Project state — 2026-12-12
-Application version on the integrated preview branch: 1.3.0-alpha.13 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
+Application version on the integrated preview branch: 1.3.0-alpha.14 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.
 Baseline CI: https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48954855040 — completed success; jobs report typecheck, unit tests, build, E2E and FFmpeg smoke steps successful. Individual skipped tests not established by job status alone.
@@ -26,3 +26,6 @@ The independent panel uses the rendered editor frame (no extra WebGL context). D
 
 ## Phase 2: Facial animation and experience preview
 Integration: `feature/video-lab-alpha13` on Alpha 12 (161efd0). Alpha 12 CI 48994105868 caught one camera save/restore regression after otherwise successful browser cases; keep the full dragged-track equality assertion. Alpha 13 makes the real transaction state visible and adds failure/retry coverage. The facial preview honors authored channels, does not bundle private GLBs, and does not imply ARKit 52 mesh coverage or measured Chinese audio alignment. Physical iOS performance, a remodeled head, and production rollout remain separate acceptance gates.
+
+## Phase 3: Digital human and video studio preview
+Integration: `feature/video-lab-alpha14` starts at verified local-narration commit afca538 (Alpha 13 34ef300). This preview adds a responsive monitor, real PCM waveform reuse and live trimmed windows, clip-local Mandarin cue import with an optional narration-pause gate, explicit browser WebM/Opus compatibility and a real offline Mandarin CLI voice-to-MP4 route. No public assets replaced. A private V5 model can be loaded locally for review; do not equate it with the default model, full ARKit 52, or audio-to-phoneme alignment. Full mobile-actor and encoder capabilities require actual device evidence, including a pre-existing Linux WebKit audio-file persistence issue tracked separately. Never use cloud emulation metrics as device FPS or production acceptance.

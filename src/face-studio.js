@@ -41,7 +41,7 @@ export function installFaceStudio({context,commit,openActor,seekKey,say}){
  // Move the application's real, session-local file inputs; do not duplicate them.
  const files=panel.querySelector('.face-files');
  const group=by('faceTrackFile').closest('details');
- files.append(by('facialGlb').closest('label'),...Array.from(group.children).slice(1),by('visemeTimingFile').closest('label'));
+ files.append(by('facialGlb').closest('label'),...Array.from(group.children).slice(1),by('faceTimingTools'));
  group.remove();
  const thumb=by('faceLiveThumb'),select=by('faceSelectActor'),pulse=by('facePulse'),auto=by('faceAutoBlink');
  const ranges=sliders.map(([id])=>by('face'+id)),[neutral,smile]=panel.querySelectorAll('[data-face-preset]');

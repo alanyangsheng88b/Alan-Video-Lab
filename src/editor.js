@@ -39,9 +39,11 @@ import {chipFilmProject} from './chip-film.mjs';
 import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.mjs';
 import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
+import {installExportControls} from './export-controls.js';
 import {usePresenterAsset} from './presenter.js';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
+import {timingTools} from './face-timing-ui.js';
 import {ganScene,taskText,inspectFrame,rigScene} from './procedural.mjs';
 import runtimeSource from './generated-runtime.js?raw';
 import inkSource from './ink-render.js?raw';
@@ -65,7 +67,7 @@ function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist
 let saveQueue=Promise.resolve();
 function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({clips,ratio,fps:frameRate,assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});const job=saveQueue.catch(()=>{}).then(()=>saveProject(snapshot));saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
-function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>{if(assetMap.get(key)===asset&&!exporting&&!takeSession&&!playing&&!viewGesture)refresh()}).catch(()=>{});return asset}
+function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>mountDecodedWaves(key,asset)).catch(()=>{});return asset}
 
 async function decodePeaks(asset){
  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!C||asset.file.size>64*1024*1024)return;
@@ -74,12 +76,47 @@ async function decodePeaks(asset){
  for(let channel=0;channel<audio.numberOfChannels;channel++){const data=audio.getChannelData(channel);for(let i=0;i<n;i++){const from=Math.min(data.length,Math.floor(i*data.length/n)),to=Math.min(data.length,Math.ceil((i+1)*data.length/n));let max=0;for(let j=from;j<to;j+=Math.max(1,Math.floor(step/256)))max=Math.max(max,Math.abs(data[j]));peaks[i]=Math.max(peaks[i],max)}}
  asset.peaks=peaks;asset.peakDuration=audio.duration;
 }
-function drawAudioWave(c,button){
- const a=assetMap.get(c.asset);if(!a?.peaks||!a.peakDuration)return;
- const canvas=node('canvas');canvas.className='clip-waveform';canvas.width=Math.round(clamp(c.duration*zoom,24,1024));canvas.height=24;canvas.setAttribute('aria-label','真实音频波形');
- const g=canvas.getContext('2d');g.fillStyle='#9be9dd';const peaks=a.peaks;
- for(let x=0;x<canvas.width;x++){const start=(c.offset+x/canvas.width*c.duration)/a.peakDuration,end=(c.offset+(x+1)/canvas.width*c.duration)/a.peakDuration;if(start>=1)continue;let p=0;for(let i=Math.max(0,Math.floor(start*peaks.length));i<=Math.min(peaks.length-1,Math.floor(end*peaks.length));i++)p=Math.max(p,peaks[i]);const h=Math.max(1,p*22);g.fillRect(x,(24-h)/2,1,h)}
- button.append(canvas);
+// Only the current clip's raster is retained. History and project saves stay data-only.
+const waveViews=new WeakMap();
+function mountDecodedWaves(key,asset){
+ if(assetMap.get(key)!==asset||!asset.peaks)return;
+ for(const c of clips){
+  if(c.asset!==key)continue;
+  const pending=waveViews.get(c);
+  if(pending?.button?.isConnected)drawAudioWave(c,pending.button,pending.offset,pending.duration);
+ }
+}
+function drawAudioWave(c,button,offset=c.offset,duration=c.duration){
+ const a=assetMap.get(c.asset);
+ if(!a)return;
+ if(!a.peaks||!a.peakDuration){
+  // A trim or lane rebuild may occur before decoding resolves.
+  waveViews.set(c,{button,offset,duration});
+  return;
+ }
+ const {peaks,peakDuration}=a,width=Math.round(clamp(duration*zoom,24,1024));
+ const previous=waveViews.get(c);
+ const canvas=previous?.canvas??node('canvas');
+ if(!previous?.canvas){
+  canvas.className='clip-waveform';canvas.height=24;
+  canvas.setAttribute('aria-label','真实音频波形');
+ }
+ if(canvas.parentNode!==button)button.insertBefore(canvas,button.querySelector('.trim-handle'));
+ if(previous?.peaks===peaks&&previous.peakDuration===peakDuration&&
+    previous.offset===offset&&previous.duration===duration&&canvas.width===width)return;
+ if(canvas.width!==width)canvas.width=width;
+ const g=canvas.getContext('2d');
+ g.clearRect(0,0,width,24);g.fillStyle='#9be9dd';
+ for(let x=0;x<width;x++){
+  const start=(offset+x/width*duration)/peakDuration,end=(offset+(x+1)/width*duration)/peakDuration;
+  if(start>=1)continue;
+  const from=Math.max(0,Math.floor(start*peaks.length)),to=Math.min(peaks.length-1,Math.floor(end*peaks.length));
+  let p=0;
+  for(let i=from;i<=to;i++)p=Math.max(p,peaks[i]);
+  const h=Math.max(1,p*22);
+  g.fillRect(x,(24-h)/2,1,h);
+ }
+ waveViews.set(c,{canvas,peaks,peakDuration,offset,duration});
 }
 // Keep native drag-and-drop for library assets. Only existing clips have a grab point.
 let clipDrag=null;
@@ -188,17 +225,27 @@ function bindTrim(b,c,side){
    const delta=Math.round((ev.clientX-x)*frameRate/zoom)/frameRate;
    return left?clamp(delta,-Math.min(start,offset),d-min):Math.max(min-d,delta);
   };
-  const paint=shift=>{
+  let waveFrame=null,waveShift=0;
+  const paintWave=()=>{
+   waveFrame=null;
+   if(b.isConnected)drawAudioWave(c,b,left?offset+waveShift:offset,left?d-waveShift:d+waveShift);
+  };
+  const paint=(shift,restore=false)=>{
    b.style.left=(left?start+shift:start)*zoom+'px';
    b.style.width=Math.max(12,(left?d-shift:d+shift)*zoom)+'px';
+   if(c.kind!=='audio')return;
+   waveShift=shift;
+   if(restore)paintWave();
+   else waveFrame??=requestAnimationFrame(paintWave);
   };
   handle.setPointerCapture(id);
   handle.onpointermove=ev=>{if(ev.pointerId===id)paint(shiftAt(ev))};
   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=ev=>{
    if(ev.pointerId!==id)return;
    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
+   if(waveFrame!==null)cancelAnimationFrame(waveFrame);
    const shift=ev.type==='pointerup'?shiftAt(ev):0;
-   if(!shift||!b.isConnected||exporting||takeSession||locked.has(c.track)){paint(0);return}
+   if(!shift||!b.isConnected||exporting||takeSession||locked.has(c.track)){paint(0,true);return}
    change(()=>{
     if(left){c.start=start+shift;c.offset=offset+shift;c.duration=d-shift}
     else c.duration=d+shift;
@@ -631,7 +678,12 @@ function installScienceStudio(host){
  const details=node('details'),trackLabel=node('label','导入 ARKit 权重 JSON');
  trackLabel.append(shapes);
  details.append(node('summary','面部曲线 · ARKit'),node('small','只驱动模型已有的有效形变，左右按人物自身。示例（秒）：[{"time":0,"value":{"eyeBlinkLeft":1}}]'),trackLabel,clear);
- const timings=node('input');timings.type='file';timings.id='visemeTimingFile';timings.accept='.json';timings.onchange=async()=>{try{const c=selectedClip();if(!c?.ir?.presenter||locked.has(c.track)||exporting)throw Error('请先选择角色片段');const file=timings.files?.[0];if(!file)return;if(file.size>200000)throw Error('时间戳文件过大');const data=JSON.parse(await file.text()),raw=structuredClone(c.ir);if(!Array.isArray(data)||!data.length||data.length>300||data.some((k,i)=>!k||typeof k.text!=='string'||!k.text.trim()||k.text.length>180||!Number.isFinite(k.start)||!Number.isFinite(k.end)||k.start<0||k.end>raw.duration||k.end<=k.start||i&&k.start<data[i-1].end))throw Error('需要按时间排序的 {text,start,end} 数组，单位秒，相对于角色片段');raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.visemes=visemeTimeline('',raw.duration,data);updateIR(c,raw);say('已按时间戳估算中文口型')}catch(e){say(e.message)}finally{timings.value=''}};const timingLabel=node('label','导入口型时间戳 JSON（词级 / 字级）');timingLabel.append(timings);
+ const timingLabel=timingTools({
+  context:()=>{
+   const actor=selectedClip();
+   return {actor,clips,assets:assetMap,muted,blocked:playing||exporting||takeSession||locked.has(actor?.track)};
+  },commit:updateIR,say
+ });
  panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
 }
 function showFaceCoverage(face){
@@ -782,7 +834,32 @@ $('save').onclick=async()=>{
  finally{btn.disabled=false;btn.textContent='保存'}
 };
 $('open').onclick=()=>loadProject().then(p=>p?(load(p),say('已打开工程')):say('无保存工程')).catch(e=>say(e.message));$('jsonOut').onclick=()=>download(new Blob([JSON.stringify({clips,ratio,fps:frameRate},null,2)],{type:'application/json'}),'alan-project.json');$('jsonIn').onclick=()=>$('jsonFile').click();$('jsonFile').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()));say('JSON 已打开；外部媒体需重新导入，首版不支持自动重连')}catch(err){say(err.message)}e.target.value=''};
-$('export').onclick=async()=>{if(exporting)return;playing=false;exporting=true;abort=new AbortController();$('cancel').hidden=false;$('export').disabled=true;app.classList.add('exporting');try{while(drawBusy)await new Promise(r=>setTimeout(r,20));for(const a of assetMap.values())a.el.pause?.();const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');const {exportMp4}=await import('./export.js');const blob=await exportMp4({canvas:out,draw:t=>draw(out,g,t,true),duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});download(blob,'alan-video.mp4');say('MP4 已生成（实拍原声暂不混合；可添加独立音轨）')}catch(e){say('导出失败：'+e.message)}finally{dirty=true;exporting=false;$('cancel').hidden=true;$('export').disabled=false;app.classList.remove('exporting')}};$('cancel').onclick=()=>abort?.abort();
+const exportControls=installExportControls(async format=>{
+ if(exporting)return;
+ if(takeSession)return say('请先停止录制再导出');
+ playing=false;exporting=true;abort=new AbortController();exportControls.busy(true);
+ app.classList.add('exporting');say('正在检查导出格式…');
+ try{
+  while(drawBusy)await new Promise(r=>setTimeout(r,20));
+  for(const a of assetMap.values())a.el.pause?.();
+  const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');
+  const {exportVideo}=await import('./export.js');
+  const {blob,profile}=await exportVideo({format,canvas:out,draw:t=>draw(out,g,t,true),
+   duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,
+   signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});
+  if(abort.signal.aborted)throw Error('已取消导出');
+  download(blob,'alan-video.'+profile.format);
+  const codecs=profile.video==='avc'?'H.264':profile.video.toUpperCase();
+  const sound=profile.audio==='opus'?' + Opus':profile.audio?' + AAC':' · 无独立音轨';
+  say((format==='mp4'?'MP4':'WebM')+' 已生成（'+codecs+sound+'；实拍原声暂不混合）');
+ }catch(e){
+  if(abort.signal.aborted)say('已取消导出');
+  else {say('导出失败：'+e.message);if(e.alternative)exportControls.offer(e)}
+ }finally{
+  dirty=true;exporting=false;exportControls.busy(false);app.classList.remove('exporting');
+ }
+});
+$('cancel').onclick=()=>abort?.abort();
 dimensions(screen);refresh();requestAnimationFrame(loop);
 const localRender=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('alan-render')==='1';
 if(localRender){window.__alanRender={async prepare(p){exporting=true;playing=false;while(drawBusy)await new Promise(r=>setTimeout(r,10));if(!p||!Array.isArray(p.clips)||p.clips.length>100||p.clips.some(c=>!['scene','text'].includes(c.kind)))throw Error('本地逐帧首版仅支持三维场景及文字；最多100片段');load(p);if(duration()>60)throw Error('首版最长60秒');return {duration:duration(),ratio,fps:frameRate}},async frame(t,w,h){if(!Number.isFinite(t)||t<0||t>duration()||![720,960,1080,1280,1440,1920,2160,2880,3840].includes(w)||![720,960,1080,1280,1440,1920,2160,2880,3840].includes(h))throw Error('invalid frame');const out=node('canvas');out.width=w;out.height=h;await draw(out,out.getContext('2d'),t,true);return out.toDataURL('image/png').split(',')[1]}}}
