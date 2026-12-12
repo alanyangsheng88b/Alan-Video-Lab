@@ -8,3 +8,6 @@ Asset audit: original Alan_textured.glb verified by GitHub tree metadata; origin
 Active change: bootstrap-github-native-framework. Read tasks.md for outstanding acceptance. Framework CI and PR acceptance must be verified against actual head; this file intentionally does not predeclare them green.
 Known gaps: no npm lockfile, production deployment access not verified, real iPhone and browser codec acceptance require evidence, live AI provider calls are distinct from mock tests. README contains historical version sections; use package.json for current version.
 Next: validate framework, review PR, owner-authorized merge only; then inventory current regression coverage and address missing tests before V2.0 feature work.
+
+## Preview recovery
+Draft PR https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/2 created. Owner observed missing preview alias; Cloudflare dashboard deployment details unavailable. Bootstrap commit a618ac4 run https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48955712070: OpenSpec, typecheck, unit and build steps successful at audit; browser and renderer completion not yet established. Build provenance and recovery instructions added on the feature branch; verify the new head separately. No production merge.

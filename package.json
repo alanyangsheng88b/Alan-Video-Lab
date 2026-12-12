@@ -17,7 +17,8 @@
     "assets:preview": "node server/build-preview-assets.mjs",
     "prebuild": "npm run assets:preview",
     "predev": "npm run assets:preview",
-    "pretest": "npm run assets:preview"
+    "pretest": "npm run assets:preview",
+    "postbuild": "node server/write-build-info.mjs"
   },
   "dependencies": {
     "three": "0.170.0",

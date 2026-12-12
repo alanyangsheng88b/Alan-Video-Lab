@@ -16,3 +16,6 @@ main c88ca5f is the verified Alpha 11 baseline. The rebuild branch was one commi
 - A green workflow can contain skipped individual tests; retain JSON and require honest interpretation.
 - GitHub branch protection and Cloudflare configuration need separate admin access and owner approval.
 - Rollback: revert framework-only commit via reviewed PR, preserve all existing history.
+
+## Preview provenance
+A postbuild script writes the application version and validated commit SHA to dist/build-info.json; no credentials or arbitrary environment data are exposed. CI asserts the built metadata matches the checked-out workflow SHA. Cloudflare dashboard controls remain external.
