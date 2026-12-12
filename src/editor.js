@@ -36,6 +36,7 @@ import {ganCinemaProject} from './gan-cinema.mjs';
 import {chipFilmProject} from './chip-film.mjs';
 import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.mjs';
 import {createScienceFilm} from './science-film.mjs';
+import {installGuidedScience} from './guided-science-ui.js';
 import {usePresenterAsset} from './presenter.js';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
 import {ganScene,taskText,inspectFrame,rigScene} from './procedural.mjs';
@@ -558,6 +559,28 @@ function appendMotion(key){
  }catch(e){say(e.message)}
 }
 function installScienceStudio(host){
+ installGuidedScience(host,{
+  notice:say,
+  context(){
+   if(exporting||takeSession||generationBusy)throw Error('请等待导出、录制或生成完成');
+   playing=false;
+   return {ratio,fps:frameRate,at:clips.length?duration():0};
+  },
+  insert({at},film,audio){
+   if(exporting||takeSession||generationBusy||at!==(clips.length?duration():0)||film.ratio!==ratio||film.fps!==frameRate)
+    throw Error('工程已改变，请重新打开向导');
+   if([1,4,7,...(audio?[5]:[])].some(t=>locked.has(t)||muted.has(t)))
+    throw Error('请先解锁并启用科学、字幕、角色及所需的旁白轨道');
+   const batch=film.clips.map(c=>({...c,id:id(),start:at+c.start}));
+   const key=audio?id():null;
+   if(audio)batch.push({id:id(),kind:'audio',track:5,name:audio.file.name,asset:key,start:at,duration:audio.duration,offset:0,gain:1});
+   change(()=>{
+    if(audio)assetMap.set(key,makeAsset(key,audio.file));
+    clips.push(...batch);selected=batch[0].id;
+   });
+   seek(at);
+  }
+ });
  const panel=node('details');panel.id='scienceStudio';panel.append(node('summary','科普电影工厂 · 一句话生成'));
  const prompt=node('textarea');prompt.id='sciencePrompt';prompt.rows=3;prompt.value='制作一部60秒的 GaN 氮化镓科普视频，解释异质结、2DEG 和高频开关。';
  const seconds=node('input');seconds.id='scienceSeconds';seconds.type='number';seconds.min=6;seconds.max=60;seconds.step=1;seconds.value=60;

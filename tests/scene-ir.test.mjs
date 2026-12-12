@@ -437,3 +437,5 @@ test('wave and jump clocks cross a cycle seam without rewinding the whole action
   }
  }
 });
+
+import './guided-science.test.mjs';
