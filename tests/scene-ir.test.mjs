@@ -139,6 +139,42 @@ test('one-line GaN production has exact editable 60s timeline, 8 shots and face 
  const sub=extractTake(actor.ir,1,3);assert.equal(sub.duration,2);assert.ok(sub.presenter.face.speech.every(k=>k.time<=2));
 });
 
+test('31s GaN scene and film keep terminal samples inside the declared interval',()=>{
+ const scene=electronicsScene('gan',{duration:31,section:.72});
+ assert.equal(scene.captions.at(-1).end,31);
+ const ir=createScienceFilm('31 秒氮化镓',{duration:31}).clips[0].ir;
+ assert.equal(ir.electrical.gate.at(-1).time,31);
+ assert.deepEqual(ir,validateScene(ir));
+});
+test('local science films fit complete Chinese cues to all six topics and 55 durations',()=>{
+ for(const [kind,prompt] of ELECTRONICS){
+  for(let duration=6;duration<=60;duration++){
+   const p=createScienceFilm(prompt,{duration}),actors=p.clips.filter(c=>c.track===7);
+   assert.equal(p.kind,kind);assert.equal(p.duration,duration);
+   assert.equal(p.clips[0].ir.duration,duration);
+   assert.equal(actors.length,p.narration.length);
+   assert.deepEqual(narrationCues(p.clips),p.narration);
+   let at=0;
+   for(const [i,cue] of p.narration.entries()){
+    const actor=actors[i],span=cue.end-cue.start;
+    assert.equal(cue.start,at);assert.equal(actor.start,at);
+    assert.equal(actor.duration,span);assert.equal(actor.ir.duration,span);
+    assert.equal(actor.ir.presenter.face.visemes.at(-1).time,span);
+    assert.equal(actor.ir.presenter.face.speech.at(-1).time,span);
+    assert.match(cue.text,/[。！？]$/);
+    assert.ok(cue.text.length<=span*6,kind+' '+duration+'s: '+cue.text+' in '+span+'s');
+    at=cue.end;
+   }
+   assert.equal(at,duration);
+  }
+ }
+});
+test('short GaN storyboard explains switching, not only a greeting',()=>{
+ const p=createScienceFilm('做一条氮化镓短片',{duration:10});
+ assert.match(p.narration.map(x=>x.text).join(''),/栅/);
+ assert.ok(p.narration.length<8);
+});
+
 import {compileFilm} from '../src/film-director.mjs';
 import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
 import {electricalAt} from '../src/electrical-state.mjs';
