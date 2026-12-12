@@ -1,5 +1,5 @@
 # Project state — 2026-12-12
-Application version: 1.3.0-alpha.11 (package.json). Framework version: 1.0 bootstrap, not yet accepted.
+Application version on the integrated preview branch: 1.3.0-alpha.12 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.
 Baseline CI: https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48954855040 — completed success; jobs report typecheck, unit tests, build, E2E and FFmpeg smoke steps successful. Individual skipped tests not established by job status alone.
@@ -15,3 +15,6 @@ Draft PR https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/2 created. Owne
 ## Presenter motion continuity (2026-12-12)
 [Isolated branch](https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/feature/alan-motion-continuity) from [development baseline](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/5bf86405c518e7c36d28618de262852c45a0839c). OpenSpec: [smooth-alan-motion](../openspec/changes/smooth-alan-motion/tasks.md). No main edit, merge or production release.
 Three new regressions failed before the fix (6 s gait seam, 6.43 s palm reversal, cyclic action clock). After: 80/80 cloud-sandbox tests via `node --import tsx --test tests/core.test.ts tests/scene-ir.test.mjs tests/alan-asset.test.mjs` (the tsx CLI could not create its IPC pipe); typecheck and build passed. Four focused Playwright cases passed with a local Chromium/SwiftShader executable, including the editor quick-start path, grasp and the 21 s pinch transition. Compare the same frames using the 30 s performance at 6.43, 10.85 and 21 s. Review exact-SHA [Actions](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions?query=branch%3Afeature%2Falan-motion-continuity), real device and owner acceptance separately.
+
+## Phase 1 experience preview
+Integration: `feature/video-lab-experience-phase1`; resolve its current head and GitHub Actions before quoting test status. Scope includes studio responsiveness, timeline editing, terminal-frame preview parity, Alan body-motion continuity and Chinese science-film template generation. Keep models and project files backward compatible. The existing default model is not an ARKit facetracking asset; do not infer private face imports, physical iOS behavior, online AI provider runs or deployment status from a passing CI run. Maintain the prior Alpha 11 production reference until release gates are evidenced.

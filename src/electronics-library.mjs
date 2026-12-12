@@ -6,7 +6,13 @@ export function classifyTopic(text){const s=String(text);if(/GaN|氮化镓|2DEG/
 export function electronicsScene(kind,options={}){
  if(!ELECTRONICS.some(x=>x[0]===kind))throw Error('未知科学模型');
  const duration=Math.max(4,Math.min(60,Number(options.duration)||10)),spread=Math.max(0,Math.min(2,Number(options.explode)||0)),cut=Math.max(.15,Math.min(1,Number(options.section)||1));
- if(kind==='gan'){const s=ganScene();s.version=2;s.title='GaN HEMT · 参数化异质结';const factor=duration/s.duration;for(const tr of s.tracks)for(const k of tr.keys)k.time*=factor;for(const sig of s.signals)for(const k of sig.samples)k.time*=factor;s.captions=s.captions.map(c=>({...c,start:c.start*factor,end:c.end*factor}));s.duration=duration;for(const o of s.objects){if(o.shape==='box'){o.scale[2]*=cut;o.position[1]+=spread*(o.id==='gate'?1.5:o.id==='barrier'?.5:0)}else{o.position[2]*=cut}}for(const tr of s.tracks.filter(t=>t.object.startsWith('electron')&&t.property==='position'))for(const k of tr.keys)k.value[2]*=cut;s.review.push('剖面为缩减显示深度，爆炸图为部件分离，不是工艺尺度。');return validateScene(s)}
+ if(kind==='gan'){const s=ganScene();s.version=2;s.title='GaN HEMT · 参数化异质结';
+  // Normalize first: the final sample must be exactly duration, even for 31 / 30.
+  const sourceDuration=s.duration,retime=t=>(t/sourceDuration)*duration;
+  for(const tr of s.tracks)for(const k of tr.keys)k.time=retime(k.time);
+  for(const sig of s.signals)for(const k of sig.samples)k.time=retime(k.time);
+  s.captions=s.captions.map(c=>({...c,start:retime(c.start),end:retime(c.end)}));
+  s.duration=duration;for(const o of s.objects){if(o.shape==='box'){o.scale[2]*=cut;o.position[1]+=spread*(o.id==='gate'?1.5:o.id==='barrier'?.5:0)}else{o.position[2]*=cut}}for(const tr of s.tracks.filter(t=>t.object.startsWith('electron')&&t.property==='position'))for(const k of tr.keys)k.value[2]*=cut;s.review.push('剖面为缩减显示深度，爆炸图为部件分离，不是工艺尺度。');return validateScene(s)}
  const objects=[],tracks=[],labels=[],captions=[],review=['定性结构或功能框图，不是特定器件的版图、SPICE 或 TCAD 结果。'];
  const add=(id,name,pos,scale,color,shape='box',opacity=1)=>{objects.push({id,name,shape,position:pos,scale,color,opacity,rotation:[0,0,0],metalness:.2,roughness:.5});return id};
  const label=(id,text)=>labels.push({object:id,text});const tr=(object,property,keys)=>tracks.push({object,property,keys:keys.map(([time,value])=>({time,value,ease:'smooth'}))});

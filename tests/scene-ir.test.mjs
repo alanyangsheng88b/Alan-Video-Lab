@@ -139,6 +139,68 @@ test('one-line GaN production has exact editable 60s timeline, 8 shots and face 
  const sub=extractTake(actor.ir,1,3);assert.equal(sub.duration,2);assert.ok(sub.presenter.face.speech.every(k=>k.time<=2));
 });
 
+test('31s GaN scene and film keep terminal samples inside the declared interval',()=>{
+ const scene=electronicsScene('gan',{duration:31,section:.72});
+ assert.equal(scene.captions.at(-1).end,31);
+ const ir=createScienceFilm('31 秒氮化镓',{duration:31}).clips[0].ir;
+ assert.equal(ir.electrical.gate.at(-1).time,31);
+ assert.deepEqual(ir,validateScene(ir));
+});
+test('local science films fit complete Chinese cues to all six topics and 55 durations',()=>{
+ for(const [kind,prompt] of ELECTRONICS){
+  for(let duration=6;duration<=60;duration++){
+   const p=createScienceFilm(prompt,{duration}),actors=p.clips.filter(c=>c.track===7);
+   assert.equal(p.kind,kind);assert.equal(p.duration,duration);
+   assert.equal(p.clips[0].ir.duration,duration);
+   assert.equal(actors.length,p.narration.length);
+   assert.deepEqual(narrationCues(p.clips),p.narration);
+   let at=0;
+   for(const [i,cue] of p.narration.entries()){
+    const actor=actors[i],span=cue.end-cue.start;
+    assert.equal(cue.start,at);assert.equal(actor.start,at);
+    assert.equal(actor.duration,span);assert.equal(actor.ir.duration,span);
+    assert.equal(actor.ir.presenter.face.visemes.at(-1).time,span);
+    assert.equal(actor.ir.presenter.face.speech.at(-1).time,span);
+    assert.match(cue.text,/[。！？]$/);
+    assert.ok(cue.text.length<=span*6,kind+' '+duration+'s: '+cue.text+' in '+span+'s');
+    at=cue.end;
+   }
+   assert.equal(at,duration);
+  }
+ }
+});
+test('short GaN storyboard explains switching, not only a greeting',()=>{
+ const p=createScienceFilm('做一条氮化镓短片',{duration:10});
+ assert.match(p.narration.map(x=>x.text).join(''),/栅/);
+ assert.ok(p.narration.length<8);
+});
+
+test('GaN camera keeps the speaker beside the device and above signal plots',async()=>{
+ const {PerspectiveCamera,Vector3,Spherical}=await import('three');
+ for(const ratio of ['16:9','4:3','1:1','9:16']){
+  const {clips}=createScienceFilm('氮化镓',{duration:60,ratio}),ir=clips[0].ir;
+  const [w,h]=ratio.split(':').map(Number),cam=new PerspectiveCamera(ir.camera.fov,w/h,.01,100);
+  const target=new Vector3(...ir.camera.target);
+  const path=ir.tracks.find(tr=>tr.object==='@camera'&&tr.property==='position');
+  assert.equal(ir.labels.length,7);
+  for(let t=0;t<60;t+=.5){
+   const actor=clips.find(c=>c.track===7&&c.start<=t&&t<c.start+c.duration);
+   const p=actor.ir.presenter,[yaw,pitch,zoom]=sample(p.cameraOrbit,t-actor.start);
+   const view=new Spherical().setFromVector3(new Vector3(...sample(path.keys,t)).sub(target));
+   view.theta+=yaw;view.phi+=pitch;view.radius*=zoom;
+   cam.position.copy(target).add(new Vector3().setFromSpherical(view));
+   cam.lookAt(target);cam.updateMatrixWorld();
+   const feet=new Vector3(...p.position),head=feet.clone().add(new Vector3(0,p.height,0));
+   const screen=v=>v.clone().project(cam).multiply(new Vector3(.5,-.5,1)).add(new Vector3(.5,.5,0));
+   const nearEdge=screen(new Vector3(-4,0,1.44));
+   assert.ok(screen(head).x>.08&&screen(feet).x+.08<nearEdge.x,ratio+' occluded at '+t);
+   assert.ok(screen(head).y>.32&&screen(feet).y<.6,ratio+' outside safe height at '+t);
+   const facing=Math.atan2(cam.position.x-feet.x,cam.position.z-feet.z);
+   assert.ok(p.take.every(frame=>Math.abs(frame.yaw-facing)<.35),ratio+' facing away at '+t);
+  }
+ }
+});
+
 import {compileFilm} from '../src/film-director.mjs';
 import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
 import {electricalAt} from '../src/electrical-state.mjs';

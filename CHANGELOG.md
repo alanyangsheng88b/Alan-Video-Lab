@@ -1,4 +1,10 @@
 # Changelog
+
+## Application 1.3.0-alpha.12 — Experience preview
+- Keep the character path continuous and the studio usable on desktop, tablet and landscape phones.
+- Correct drag anchoring, 30/60 fps trims, no-op undo and final-frame preview.
+- Fit Chinese science-film cues to the selected duration and keep the GaN presenter clear in four aspect ratios.
+- This is a development preview, not a production release.
 ## Unreleased — Alan motion continuity
 - Preserve the outgoing body pose and automatic head attention across gesture changes, stabilize running wrists and soften the automatic waving path.
 - Interpolate wave/jump clocks across loop seams without replaying a cycle in reverse. No changes to project format, rig, assets or release version.
