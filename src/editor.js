@@ -65,7 +65,7 @@ function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist
 let saveQueue=Promise.resolve();
 function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({clips,ratio,fps:frameRate,assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});const job=saveQueue.catch(()=>{}).then(()=>saveProject(snapshot));saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
-function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>{if(assetMap.get(key)===asset&&!exporting&&!takeSession&&!playing&&!viewGesture)refresh()}).catch(()=>{});return asset}
+function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>mountDecodedWaves(key,asset)).catch(()=>{});return asset}
 
 async function decodePeaks(asset){
  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!C||asset.file.size>64*1024*1024)return;
@@ -74,12 +74,47 @@ async function decodePeaks(asset){
  for(let channel=0;channel<audio.numberOfChannels;channel++){const data=audio.getChannelData(channel);for(let i=0;i<n;i++){const from=Math.min(data.length,Math.floor(i*data.length/n)),to=Math.min(data.length,Math.ceil((i+1)*data.length/n));let max=0;for(let j=from;j<to;j+=Math.max(1,Math.floor(step/256)))max=Math.max(max,Math.abs(data[j]));peaks[i]=Math.max(peaks[i],max)}}
  asset.peaks=peaks;asset.peakDuration=audio.duration;
 }
-function drawAudioWave(c,button){
- const a=assetMap.get(c.asset);if(!a?.peaks||!a.peakDuration)return;
- const canvas=node('canvas');canvas.className='clip-waveform';canvas.width=Math.round(clamp(c.duration*zoom,24,1024));canvas.height=24;canvas.setAttribute('aria-label','真实音频波形');
- const g=canvas.getContext('2d');g.fillStyle='#9be9dd';const peaks=a.peaks;
- for(let x=0;x<canvas.width;x++){const start=(c.offset+x/canvas.width*c.duration)/a.peakDuration,end=(c.offset+(x+1)/canvas.width*c.duration)/a.peakDuration;if(start>=1)continue;let p=0;for(let i=Math.max(0,Math.floor(start*peaks.length));i<=Math.min(peaks.length-1,Math.floor(end*peaks.length));i++)p=Math.max(p,peaks[i]);const h=Math.max(1,p*22);g.fillRect(x,(24-h)/2,1,h)}
- button.append(canvas);
+// Only the current clip's raster is retained. History and project saves stay data-only.
+const waveViews=new WeakMap();
+function mountDecodedWaves(key,asset){
+ if(assetMap.get(key)!==asset||!asset.peaks)return;
+ for(const c of clips){
+  if(c.asset!==key)continue;
+  const pending=waveViews.get(c);
+  if(pending?.button?.isConnected)drawAudioWave(c,pending.button,pending.offset,pending.duration);
+ }
+}
+function drawAudioWave(c,button,offset=c.offset,duration=c.duration){
+ const a=assetMap.get(c.asset);
+ if(!a)return;
+ if(!a.peaks||!a.peakDuration){
+  // A trim or lane rebuild may occur before decoding resolves.
+  waveViews.set(c,{button,offset,duration});
+  return;
+ }
+ const {peaks,peakDuration}=a,width=Math.round(clamp(duration*zoom,24,1024));
+ const previous=waveViews.get(c);
+ const canvas=previous?.canvas??node('canvas');
+ if(!previous?.canvas){
+  canvas.className='clip-waveform';canvas.height=24;
+  canvas.setAttribute('aria-label','真实音频波形');
+ }
+ if(canvas.parentNode!==button)button.insertBefore(canvas,button.querySelector('.trim-handle'));
+ if(previous?.peaks===peaks&&previous.peakDuration===peakDuration&&
+    previous.offset===offset&&previous.duration===duration&&canvas.width===width)return;
+ if(canvas.width!==width)canvas.width=width;
+ const g=canvas.getContext('2d');
+ g.clearRect(0,0,width,24);g.fillStyle='#9be9dd';
+ for(let x=0;x<width;x++){
+  const start=(offset+x/width*duration)/peakDuration,end=(offset+(x+1)/width*duration)/peakDuration;
+  if(start>=1)continue;
+  const from=Math.max(0,Math.floor(start*peaks.length)),to=Math.min(peaks.length-1,Math.floor(end*peaks.length));
+  let p=0;
+  for(let i=from;i<=to;i++)p=Math.max(p,peaks[i]);
+  const h=Math.max(1,p*22);
+  g.fillRect(x,(24-h)/2,1,h);
+ }
+ waveViews.set(c,{canvas,peaks,peakDuration,offset,duration});
 }
 // Keep native drag-and-drop for library assets. Only existing clips have a grab point.
 let clipDrag=null;
@@ -188,17 +223,27 @@ function bindTrim(b,c,side){
    const delta=Math.round((ev.clientX-x)*frameRate/zoom)/frameRate;
    return left?clamp(delta,-Math.min(start,offset),d-min):Math.max(min-d,delta);
   };
-  const paint=shift=>{
+  let waveFrame=null,waveShift=0;
+  const paintWave=()=>{
+   waveFrame=null;
+   if(b.isConnected)drawAudioWave(c,b,left?offset+waveShift:offset,left?d-waveShift:d+waveShift);
+  };
+  const paint=(shift,restore=false)=>{
    b.style.left=(left?start+shift:start)*zoom+'px';
    b.style.width=Math.max(12,(left?d-shift:d+shift)*zoom)+'px';
+   if(c.kind!=='audio')return;
+   waveShift=shift;
+   if(restore)paintWave();
+   else waveFrame??=requestAnimationFrame(paintWave);
   };
   handle.setPointerCapture(id);
   handle.onpointermove=ev=>{if(ev.pointerId===id)paint(shiftAt(ev))};
   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=ev=>{
    if(ev.pointerId!==id)return;
    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
+   if(waveFrame!==null)cancelAnimationFrame(waveFrame);
    const shift=ev.type==='pointerup'?shiftAt(ev):0;
-   if(!shift||!b.isConnected||exporting||takeSession||locked.has(c.track)){paint(0);return}
+   if(!shift||!b.isConnected||exporting||takeSession||locked.has(c.track)){paint(0,true);return}
    change(()=>{
     if(left){c.start=start+shift;c.offset=offset+shift;c.duration=d-shift}
     else c.duration=d+shift;
