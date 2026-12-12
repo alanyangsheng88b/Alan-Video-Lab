@@ -69,12 +69,16 @@ export function createPresenter(gltf){
  function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
-  let direction=fore.clone(),thumb=forward.clone();
+  // When a bent running forearm swings past straight ahead, projecting
+  // forward onto the palm plane is singular. Use the actor's lateral axis.
+  const lateralThumb=new T.Vector3(-1,0,0).applyAxisAngle(Y,yaw).cross(fore);
+  const reference=(style==='run'||style==='wave')&&lateralThumb.lengthSq()>.01?lateralThumb:forward;
+  let direction=fore.clone(),thumb=reference.clone();
   if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
   else if(style==='lift'||style==='flip'){thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?1:-1);if(style==='flip')thumb.negate();if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
-  const relaxed=frame(fore,forward).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
+  const relaxed=frame(fore,reference).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
   wanted.copy(relaxed.slerp(wanted,weight));
   // Share axial rotation with the forearm instead of concentrating all pronation at the wrist.
   const lower=bones.get(side+'ForeArm'),now=h.hand.getWorldQuaternion(new T.Quaternion()),delta=wanted.clone().multiply(now.clone().invert()).normalize();
@@ -170,7 +174,13 @@ export function createPresenter(gltf){
   let goal=explicit?V(explicit):null;
   if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*.88)),style.gestureWeight)}
   if(!goal&&mode==='think'&&side==='Right'){goal=fk.wrist.clone().lerp(world(bones.get('Head')).add(localOffset(-.045,-.035,.13)),style.gestureWeight)}
-  if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));goal=fk.wrist.clone().lerp(raised,style.gestureWeight)}
+  if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){
+   const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));
+   // Arc the hand in front of the elbow pole during lift/lower. A straight
+   // chord through that pole reverses the forearm in just a couple frames.
+   const w=style.gestureWeight;
+   goal=fk.wrist.clone().lerp(raised,w).addScaledVector(forward,.09*h*4*w*(1-w));
+  }
   if(goal){const pole=wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
   const override=config.handPose?.[side];poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,override?.weight??(explicit?1:style.gestureWeight),override?.digits,config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null);
@@ -182,18 +192,20 @@ export function createPresenter(gltf){
  function solvePose(config,t,target,targets={}){
   const blend=motionBlend(config.take,t,config.blendDuration??.3);
   if(!blend)return poseRaw(config,t,target,targets);
-  const current=sampleTake(config.take,t);
-  poseRaw({...config,take:[{...blend.from,position:current.position,yaw:current.yaw,phase:current.phase}]},t,target,targets);
-  const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}])),oldY=root.position.y;
+  // Reconstruct the true outgoing pose instead of a one-key clip that
+  // prematurely closes its gesture envelope and loses the stance history.
+  poseRaw(config,blend.outgoingTime,target,targets);
+  const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]));
+  const oldOffsetY=root.position.y-sampleTake(config.take,blend.outgoingTime).position[1];
   poseRaw(config,t,target,targets);
   for(const [b,p] of old){b.quaternion.copy(p.q.clone().slerp(b.quaternion,blend.weight));b.position.copy(p.p.clone().lerp(b.position,blend.weight))}
-  root.position.y=oldY+(root.position.y-oldY)*blend.weight;
+  root.position.y=T.MathUtils.lerp(sampleTake(config.take,t).position[1]+oldOffsetY,root.position.y,blend.weight);
   for(const [name,limbData] of Object.entries(diagnostics.limbs)){
    const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
    const chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];
    limbData.points=chain.map(n=>world(bones.get(n)).toArray());limbData.error=V(limbData.points[2]).distanceTo(V(limbData.target));
   }
-  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
+  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendFrom:blend.from.mode,blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
   for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].locked=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
   return diagnostics;
@@ -229,7 +241,11 @@ export function createPresenter(gltf){
   
   if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));const footRotation=foot.getWorldQuaternion(new T.Quaternion());limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(footRotation)).normalize();}}
   const gaze=config.face?.gaze??0,head= bones.get('Head');
-  if(gaze>0&&!targets.Head){const pos=world(head),front=Z.clone().applyAxisAngle(Y,root.rotation.y),look=V(target).sub(pos);if(look.lengthSq()>.0001){const amount=gaze*gazeWeight(diagnostics.motion,t,config.face?.speech?.length?sample(config.face.speech,t):0),dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
+  if(gaze>0&&!targets.Head){const pos=world(head),front=Z.clone().applyAxisAngle(Y,root.rotation.y),look=V(target).sub(pos);if(look.lengthSq()>.0001){
+   const speech=config.face?.speech?.length?sample(config.face.speech,t):0;
+   const incoming=gazeWeight(diagnostics.motion,t,speech);
+   const amount=gaze*(diagnostics.blendFrom?T.MathUtils.lerp(gazeWeight(diagnostics.blendFrom,t,speech),incoming,diagnostics.blendWeight):incoming);
+   const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
  }
  function applyFace(config,t){const f=config.face??{blink:false,gaze:0,expression:'neutral'};const period=3.7,phase=(t+.8)%period,blink=f.blink===false?0:Math.max(0,1-Math.abs(phase-2.8)/.12),speech=f.speech?.length?sample(f.speech,t):0,vis=f.visemes?.length?sample(f.visemes,t):null,expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;for(const o of faceMeshes){for(const [name,i] of Object.entries(o.morphTargetDictionary)){if(/blink/i.test(name))o.morphTargetInfluences[i]=Math.max(blink,expression?(/left|_l$|\.l$/i.test(name)?expression[2]:/right|_r$|\.r$/i.test(name)?expression[3]:Math.max(expression[2],expression[3])):0);else if(name.startsWith('viseme_')){const index=VISEMES.indexOf(name.slice(7))-1;o.morphTargetInfluences[i]=index>=0?(vis?vis[index]*(f.speech?.length?Math.max(.15,speech):1):index===0?speech:0):0}else if(/jawOpen|mouthOpen/i.test(name))o.morphTargetInfluences[i]=speech;else if(/smile/i.test(name))o.morphTargetInfluences[i]=expression?expression[0]:f.expression==='happy'?.45:0;else if(/brow.*up/i.test(name))o.morphTargetInfluences[i]=expression?expression[1]:f.expression==='curious'?.3:0}}for(const {o,base} of gazeMeshes){o.position.copy(base);if(f.gaze&&diagnostics.faceTarget&&o.parent){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const center=o.geometry.boundingBox.getCenter(new T.Vector3());const local=o.parent.worldToLocal(V(diagnostics.faceTarget)).sub(center).normalize();o.position.x+=T.MathUtils.clamp(local.x,-1,1)*.004*f.gaze;o.position.y+=T.MathUtils.clamp(local.y,-1,1)*.002*f.gaze}}diagnostics.face={...faceCapabilities,blink,speechCue:speech,expression:f.expression??'neutral',gaze:f.gaze??0,mouthSynchronized:false,expressionTrack:!!expression,expressionWeights:expression,visemeDriven:!!vis&&faceCapabilities.mouth,headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(f.gaze&&gazeMeshes.length&&diagnostics.faceTarget)}}

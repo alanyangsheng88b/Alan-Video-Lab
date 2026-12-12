@@ -28,3 +28,54 @@ test('texture LODs preserve original bone/mesh/UV data and bound decoded texture
   for(const im of g.images){const v=g.bufferViews[im.bufferView],m=await sharp(bin.subarray(v.byteOffset,v.byteOffset+v.byteLength)).metadata();assert.equal(Math.max(m.width,m.height),size)}assert.ok(b.length<source.length)
  }
 });
+
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createPresenter} from '../src/presenter.js';
+import {naturalPerformanceScene} from '../src/natural-performance.mjs';
+
+// The actual GLB's skeleton, meshes, skin and inverse bind matrices. Remove
+// texture references only in this in-memory copy so Node needs no DOM decoders.
+async function naturalPresenter(){
+ const bytes=readFileSync(new URL('../public/models/Alan_textured.glb',import.meta.url));
+ const n=bytes.readUInt32LE(12),g=JSON.parse(bytes.subarray(20,20+n));
+ delete g.images;delete g.textures;delete g.materials;
+ for(const mesh of g.meshes)for(const primitive of mesh.primitives)delete primitive.material;
+ const body=Buffer.from(JSON.stringify(g));assert.ok(body.length<=n);
+ bytes.fill(32,20,20+n);body.copy(bytes,20);
+ const asset=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+ return createPresenter(asset);
+}
+
+test('the real 30 s take preserves pose and auto gaze through cuts and nonlinear seeking',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const scene=naturalPerformanceScene(),config=scene.presenter,target=scene.objects.find(o=>o.id===config.target).position;
+ const pose=time=>actor.pose(config,time,target),distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+ for(let time=3;time<30;time+=3){
+  const a=pose(time-1e-5),b=pose(time);
+  assert.equal(b.blendWeight,0);
+  assert.ok(Math.abs(a.autoHeadGaze-b.autoHeadGaze)<.001,'head gaze at '+time);
+  for(const [i,bone] of a.bones.entries()){
+   assert.ok(distance(bone.position,b.bones[i].position)<.001*config.height,bone.name+' at '+time);
+  }
+ }
+ const at=pose(21.12);pose(3.6);
+ const replay=pose(21.12);assert.deepEqual(replay.bones,at.bones);assert.deepEqual(replay.handPose,at.handPose);
+});
+
+test('the real presenter keeps running palms stable and never replays a wave in one frame',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const scene=naturalPerformanceScene(),config=scene.presenter,target=scene.objects.find(o=>o.id===config.target).position;
+ let prev=actor.pose(config,6.4,target);
+ for(let i=385;i<=720;i++){
+  const current=actor.pose(config,i/60,target);
+  if(i<540)for(const side of ['Left','Right']){
+   const p=prev.handPose[side].palmNormal,q=current.handPose[side].palmNormal;
+   assert.ok(p.reduce((sum,x,j)=>sum+x*q[j],0)>.95,side+' palm flipped at '+i/60);
+  }
+  if(i>540)for(const [j,bone] of current.bones.entries()){
+   const step=Math.hypot(...bone.position.map((x,k)=>x-prev.bones[j].position[k]));
+   assert.ok(step<.12*config.height,bone.name+' moved '+step+' at '+i/60);
+  }
+  prev=current;
+ }
+});

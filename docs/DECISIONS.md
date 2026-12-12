@@ -7,3 +7,5 @@ OpenSpec CLI @fission-ai/openspec@2.4.0 (MIT; Node >=22.20.0); Superpowers v7.1.
 Fast-forward rebuild ref when no unique commits exist; preserve main and historical refs. Use draft PR and explicit merge authorization; no auto-merge. Framework docs do not change application version.
 ## ADR-004 — Evidence and limitations
 Exact-SHA Actions evidence is required; skipped/failed/not-run tests cannot be counted as passing. Production deployment requires exact SHA and live site acceptance, independent of CI success. Branch protection is a separate admin configuration, not implied by YAML.
+## ADR-005 — Seekable presenter continuity (2026-12-12)
+Use the outgoing limit on the original motion take, not a synthetic one-frame clip or a cache of the last rendered pose. This retains gesture and stance context and keeps random-access export deterministic. The local wrist and wave path adjustments do not change the rig or authoring schema.

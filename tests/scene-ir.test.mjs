@@ -360,3 +360,18 @@ alpha97Test('Alpha 10.1 capsule BVH detects centerline crossings, edge proximity
 
 import {fitCapsuleRadius} from '../src/hand-proxy-fit.mjs';
 alpha97Test('Alpha 10.1 weighted rest radius robust quantile and invalid/undersampled fallback',()=>{const p=[[0.25,0.1,0],[0.5,0.1,0],[0.75,0.1,0],[0.5,0,0.1],[0.6,0,-0.1],[0.4,0,0.1],[0.5,0.9,0],[9,9,9]],f=fitCapsuleRadius([0,0,0],[1,0,0],p,10);alpha97Assert.ok(Math.abs(f.radius-.1)<1e-9);alpha97Assert.equal(f.samples,7);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[0,0,0],p,10),null);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[1,0,0],p.slice(0,2),10),null);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[1,0,0],Array(5).fill([.5,1,0]),10),null)});
+
+test('wave and jump clocks cross a cycle seam without rewinding the whole action',()=>{
+ for(const [mode,period] of [['wave',1.9],['jump',.9]]){
+  const frames=authorMotion(mode,{duration:4});
+  assert.ok(Math.abs(sampleTake(frames,period-.05).actionTime-(period-.05))<1e-8);
+  for(const speed of [.45,1,1.25,2]){
+   const take=authorMotion(mode,{duration:5,speed});
+   for(let i=1;i<300;i++){
+    const t=i/60,actual=sampleTake(take,t).actionTime,expected=(t*speed)%period;
+    const d=Math.abs(actual-expected);
+    assert.ok(Math.min(d,Math.abs(period-d))<1e-6,mode+' '+speed+'x at '+t);
+   }
+  }
+ }
+});

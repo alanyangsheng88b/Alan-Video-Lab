@@ -344,3 +344,18 @@ test('Alpha 11 direct object surface drag commits a position key when recording'
  await page.screenshot({path:testInfo.outputPath('alpha11-direct-object.png'),fullPage:true});
  await page.locator('#undo').click();await page.locator('.clip').click();expect(JSON.parse(await page.locator('#irEditor').inputValue())).toEqual(before);
 });
+
+test('continuous Alan performance holds the pointing hand into the pinch blend',async({page},testInfo)=>{
+ test.setTimeout(60000);
+ await page.goto('/');
+ await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ await page.locator('#naturalPerformanceDemo').click();
+ const screen=page.locator('#screen'),seek=page.locator('#seek');
+ const curl=async()=>JSON.parse(await screen.getAttribute('data-hand-pose')??'{}').Left?.fingerCurl;
+ await seek.fill('21');await seek.dispatchEvent('input');
+ await expect.poll(async()=> (await curl())?.Index??1).toBeLessThan(.10);
+ expect((await curl()).Ring).toBeGreaterThan(.5);
+ await screen.screenshot({path:testInfo.outputPath('alan-point-to-pinch.png')});
+ await seek.fill('22');await seek.dispatchEvent('input');
+ await expect.poll(async()=> (await curl())?.Index??0).toBeGreaterThan(.2);
+});

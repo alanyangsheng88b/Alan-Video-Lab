@@ -30,12 +30,23 @@ export function validateTake(raw,duration){
  return {time:f.time,position:[...f.position],yaw:f.yaw,phase:f.phase,mode:f.mode,actionTime:f.actionTime};
  });
 }
+function sampleActionTime(a,b,u){
+ if(a.mode!==b.mode||u===0)return a.actionTime;
+ // Only unwrap a large reset in a cyclic action. Preserve other authored
+ // values, including small backwards adjustments and held end keys.
+ const period=a.mode==='wave'?1.9:a.mode==='jump'?.9:0;
+ if(period&&a.actionTime-b.actionTime>period/2){
+  const elapsed=mix(a.actionTime,b.actionTime+period,u);
+  return elapsed>=period?elapsed-period:elapsed;
+ }
+ return mix(a.actionTime,b.actionTime,u);
+}
 export function sampleTake(frames,t){
  if(t<=frames[0].time)return frames[0];
  if(t>=frames.at(-1).time)return frames.at(-1);
  let lo=0,hi=frames.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(frames[m].time<=t)lo=m;else hi=m;}
  const a=frames[lo],b=frames[hi],u=(t-a.time)/(b.time-a.time);
- return {time:t,position:a.position.map((x,i)=>mix(x,b.position[i],u)),yaw:a.yaw+angle(a.yaw,b.yaw)*u,phase:mix(a.phase,b.phase,u),mode:a.mode,actionTime:a.mode===b.mode?mix(a.actionTime,b.actionTime,u):a.actionTime};
+ return {time:t,position:a.position.map((x,i)=>mix(x,b.position[i],u)),yaw:a.yaw+angle(a.yaw,b.yaw)*u,phase:mix(a.phase,b.phase,u),mode:a.mode,actionTime:sampleActionTime(a,b,u)};
 }
 
 // Authored motion clips are deterministic sampled controller data, not video assets.
@@ -71,7 +82,11 @@ export function motionBlend(frames,t,transition=.3){
  let i=frames.findIndex(f=>f.time>t);if(i<0)i=frames.length;
  const current=frames[Math.max(0,i-1)];let j=i-1;while(j>0&&frames[j-1].mode===current.mode)j--;
  if(j<=0)return null;const u=clamp((t-frames[j].time)/clamp(transition,.1,1),0,1);if(u>=1)return null;
- return {from:frames[j-1],weight:u*u*(3-2*u)};
+ // Sample the left limit of the cut on the original take, so the outgoing
+ // gesture envelope, gait anchors and interpolated root are all available.
+ const cut=frames[j].time;
+ const outgoingTime=Math.max(frames[j-1].time,cut-Number.EPSILON*Math.max(1,cut));
+ return {from:frames[j-1],outgoingTime,weight:u*u*(3-2*u)};
 }
 
 // Sample the beginning of the current stance in authored/recorded motion time.
