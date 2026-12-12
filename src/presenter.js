@@ -5,7 +5,8 @@ import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
-import {alanMouthDeltas,VISEMES} from './facial-rig.mjs';
+import {alanMouthDeltas} from './facial-rig.mjs';
+import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
 import {naturalMotion,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
@@ -16,11 +17,26 @@ export async function usePresenterAsset(file){if(!(file instanceof Blob)||file.s
 export function loadAlan(quality='2048'){if(assetPromise)return assetPromise;const name=quality==='original'?'Alan_textured.glb':quality==='1024'?'Alan_preview_1024.glb':'Alan_preview_2048.glb';if(!defaultAssets.has(name))defaultAssets.set(name,new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/'+name).catch(e=>{defaultAssets.delete(name);throw Error('大A模型加载失败：'+e.message)}));return defaultAssets.get(name)}
 export function createPresenter(gltf){
  const root=new T.Group(),model=clone(gltf.scene);root.add(model);const bones=new Map(),rest=new Map(),skins=[],ownedMaterials=new Set(),ownedGeometry=new Set(),ownedSkeletons=new Set();
- model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){const fix=m=>{const n=m.clone();ownedMaterials.add(n);if(n.isMeshStandardMaterial){n.metalness=0;n.roughness=Math.max(.65,n.roughness);if(n.map){n.emissive.set(0xffffff);n.emissiveMap=n.map;n.emissiveIntensity=.28}else{n.emissive.copy(n.color);n.emissiveIntensity=.18}}o.castShadow=true;o.receiveShadow=false;return n};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)}});
- const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();ownedGeometry.add(o.geometry);o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});const faceNames=new Set(faceMeshes.flatMap(o=>Object.keys(o.morphTargetDictionary)));const faceCapabilities={blink:[...faceNames].some(n=>/blink/i.test(n)),mouth:[...faceNames].some(n=>/jawOpen|mouthOpen|viseme_aa/i.test(n)),gaze:gazeMeshes.length>0,expression:[...faceNames].some(n=>/smile|brow|frown/i.test(n))};
+ model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){const fix=m=>{const n=m.clone();ownedMaterials.add(n);if(n.isMeshStandardMaterial){n.metalness=0;n.roughness=Math.max(.65,n.roughness);if(n.map){n.emissive.set(0xffffff);n.emissiveMap=n.map;n.emissiveIntensity=.28}else{n.emissive.copy(n.color);n.emissiveIntensity=.18}
+  // Legacy lid skin stored sampled sRGB as linear factors. The standard
+  // fill washes a closed lid white. Adapt only the known untextured pieces.
+  if(!n.map&&n.name==='Alan_Eyelid_Skin'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(o.name)){
+   n.color.convertSRGBToLinear().multiplyScalar(.65);n.emissive.copy(n.color);
+   n.emissiveIntensity=o.name.startsWith('Alan_LidLower') ? .38:.06;
+  }
+ }o.castShadow=true;o.receiveShadow=false;return n};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)}});
+ const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();ownedGeometry.add(o.geometry);o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.position&&/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
  model.position.y-=bounds.min.y;root.updateMatrixWorld(true);let diagnostics=null;
+ const subjectSide=mesh=>{
+  const left=world(bones.get('LeftArm')),right=world(bones.get('RightArm'));
+  const mid=left.clone().lerp(right,.5),axis=left.sub(right);
+  const center=new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).getCenter(new T.Vector3());
+  const x=mesh.localToWorld(center).sub(mid).dot(axis);
+  return Math.abs(x)<1e-8?null:x>0?'Left':'Right';
+ };
+ const faceRig=bindFaceChannels(faceMeshes,gazeMeshes.length>0,subjectSide),faceCapabilities=faceRig.capabilities;
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
  const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
@@ -248,7 +264,33 @@ export function createPresenter(gltf){
    const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
  }
- function applyFace(config,t){const f=config.face??{blink:false,gaze:0,expression:'neutral'};const period=3.7,phase=(t+.8)%period,blink=f.blink===false?0:Math.max(0,1-Math.abs(phase-2.8)/.12),speech=f.speech?.length?sample(f.speech,t):0,vis=f.visemes?.length?sample(f.visemes,t):null,expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;for(const o of faceMeshes){for(const [name,i] of Object.entries(o.morphTargetDictionary)){if(/blink/i.test(name))o.morphTargetInfluences[i]=Math.max(blink,expression?(/left|_l$|\.l$/i.test(name)?expression[2]:/right|_r$|\.r$/i.test(name)?expression[3]:Math.max(expression[2],expression[3])):0);else if(name.startsWith('viseme_')){const index=VISEMES.indexOf(name.slice(7))-1;o.morphTargetInfluences[i]=index>=0?(vis?vis[index]*(f.speech?.length?Math.max(.15,speech):1):index===0?speech:0):0}else if(/jawOpen|mouthOpen/i.test(name))o.morphTargetInfluences[i]=speech;else if(/smile/i.test(name))o.morphTargetInfluences[i]=expression?expression[0]:f.expression==='happy'?.45:0;else if(/brow.*up/i.test(name))o.morphTargetInfluences[i]=expression?expression[1]:f.expression==='curious'?.3:0}}for(const {o,base} of gazeMeshes){o.position.copy(base);if(f.gaze&&diagnostics.faceTarget&&o.parent){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const center=o.geometry.boundingBox.getCenter(new T.Vector3());const local=o.parent.worldToLocal(V(diagnostics.faceTarget)).sub(center).normalize();o.position.x+=T.MathUtils.clamp(local.x,-1,1)*.004*f.gaze;o.position.y+=T.MathUtils.clamp(local.y,-1,1)*.002*f.gaze}}diagnostics.face={...faceCapabilities,blink,speechCue:speech,expression:f.expression??'neutral',gaze:f.gaze??0,mouthSynchronized:false,expressionTrack:!!expression,expressionWeights:expression,visemeDriven:!!vis&&faceCapabilities.mouth,headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(f.gaze&&gazeMeshes.length&&diagnostics.faceTarget)}}
+ function applyFace(config,t){
+  const f=config.face??{blink:false},blink=f.blink===false?0:blinkEnvelope(t);
+  const speech=f.speech?.length?sample(f.speech,t):0;
+  const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(f.speech?.length?speech:1)):null;
+  const expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;
+  const automatic=[f.expression==='happy'?.45:0,f.expression==='curious'?.3:0,0,0];
+  const track=f.arkitTrack,weights=track?sample(track.keys,t):[];
+  const explicit=track?Object.fromEntries(track.channels.map((name,i)=>[name,weights[i]])):{};
+  const gaze=f.gaze??0,aim=gaze&&diagnostics.faceTarget;
+  const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
+  const {drivenCount}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
+   speech,visemes,explicit,lookX:look.x,lookY:look.y});
+  for(const {o,base} of gazeMeshes){
+   o.position.copy(base);
+   if(aim&&o.parent){
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const center=o.geometry.boundingBox.getCenter(new T.Vector3()).applyQuaternion(o.quaternion).add(base);
+    const local=o.parent.worldToLocal(V(aim)).sub(center).normalize();
+    o.position.x+=local.x*.004*gaze;o.position.y+=local.y*.002*gaze;
+   }
+  }
+  diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
+   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!expression,
+   expressionWeights:expression,visemeDriven:!!visemes&&faceCapabilities.mouth,visemeWeights:visemes,
+   headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze),
+   trackCount:weights.length,drivenCount};
+ }
  function measurePose(config,t){
   root.updateMatrixWorld(true);
   

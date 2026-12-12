@@ -79,3 +79,27 @@ test('the real presenter keeps running palms stable and never replays a wave in 
   prev=current;
  }
 });
+
+test('original Alan reports measured surface visemes separately from ARKit coverage',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ assert.equal(actor.faceCapabilities.arkitCount,0);
+ assert.equal(actor.faceCapabilities.visemeCount,6);
+ assert.equal(actor.faceCapabilities.blink,false);
+ assert.equal(actor.faceCapabilities.gaze,false);
+});
+
+test('nonzero ARKit shapes drive the correct subject side and zero targets do not count',async()=>{
+ const {bindFaceChannels,driveFaceChannels,blinkEnvelope}=await import('../src/face-channels.mjs');
+ const attr=(dx)=>({count:1,getX:()=>dx,getY:()=>0,getZ:()=>0});
+ const eye={name:'Alan_LidUpper_R',parent:{name:'Alan_Facial_V3_1_HeadFollower'},morphTargetDictionary:{eyeBlinkRight:0},morphTargetInfluences:[0],
+  geometry:{attributes:{position:attr(0)},morphTargetsRelative:true,morphAttributes:{position:[attr(.01)]}}};
+ const lips={...eye,name:'Lip',morphTargetDictionary:{Jaw_Open:0,cheekPuff:1,mouthPucker:2,tongueOut:3},morphTargetInfluences:[0,0,0,0],
+  geometry:{...eye.geometry,morphAttributes:{position:[attr(.01),attr(0),attr(.02),attr(NaN)]}}};
+ const rig=bindFaceChannels([eye,lips],false,()=> 'Left');
+ assert.equal(rig.capabilities.arkitCount,3);
+ const state=driveFaceChannels(rig,{blink:0,expression:[0,0,1,0],visemes:[0,0,0,.8,0,0],speech:0,explicit:{jawOpen:.45,tongueOut:1}});
+ assert.deepEqual(eye.morphTargetInfluences,[1]);assert.deepEqual(lips.morphTargetInfluences,[.45,0,.8,0]);
+ assert.equal(state.drivenCount,1);
+ assert.equal(blinkEnvelope(2),1);assert.ok(blinkEnvelope(1.94)>0);
+ assert.equal(blinkEnvelope(2.3),0);assert.equal(blinkEnvelope(2),blinkEnvelope(2+12.8));
+});

@@ -1,5 +1,5 @@
 # Project state — 2026-12-12
-Application version on the integrated preview branch: 1.3.0-alpha.12 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
+Application version on the integrated preview branch: 1.3.0-alpha.13 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.
 Baseline CI: https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48954855040 — completed success; jobs report typecheck, unit tests, build, E2E and FFmpeg smoke steps successful. Individual skipped tests not established by job status alone.
@@ -18,3 +18,11 @@ Three new regressions failed before the fix (6 s gait seam, 6.43 s palm reversal
 
 ## Phase 1 experience preview
 Integration: `feature/video-lab-experience-phase1`; resolve its current head and GitHub Actions before quoting test status. Scope includes studio responsiveness, timeline editing, terminal-frame preview parity, Alan body-motion continuity and Chinese science-film template generation. Keep models and project files backward compatible. The existing default model is not an ARKit facetracking asset; do not infer private face imports, physical iOS behavior, online AI provider runs or deployment status from a passing CI run. Maintain the prior Alpha 11 production reference until release gates are evidenced.
+
+## Presenter face compatibility (2026-12-12)
+[Independent branch](https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/feature/alan-face-compatibility) from [4c98fdb](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/4c98fdb7fd03b2442109413158a3761a13091fbf). Five new unit regressions failed before implementation. After: 85/85 Node tests, typecheck, build and five focused Chromium tests passed in an isolated sandbox. Two separately supplied, local-only GLBs were also imported and checked there: matching 65-joint names and inverse binds, two usable ARKit eyelid channels plus eye meshes and runtime or embedded mouth shapes. No private GLB is in this patch. The default model has 0/52 ARKit shapes and six surface visemes at runtime. [OpenSpec](../openspec/changes/alan-face-compatibility/tasks.md). Acceptance requires exact-SHA CI and target-device review.
+
+The independent panel uses the rendered editor frame (no extra WebGL context). Desktop Chromium passed key creation, shared undo with reselection, pulse, key navigation and deletion, existing importer and two production-template checks. A separate 390×844 Chromium emulation using a local-only eye rig confirmed left/right controls and blink toggle; not a physical iPhone. Side-by-side V4 checks showed the corrected legacy lid material no longer blows out to white under the editor's default lights. This does not resolve all artwork or anatomical limitations.
+
+## Phase 2: Facial animation and experience preview
+Integration: `feature/video-lab-alpha13` on Alpha 12 (161efd0). Alpha 12 CI 48994105868 caught one camera save/restore regression after otherwise successful browser cases; keep the full dragged-track equality assertion. Alpha 13 makes the real transaction state visible and adds failure/retry coverage. The facial preview honors authored channels, does not bundle private GLBs, and does not imply ARKit 52 mesh coverage or measured Chinese audio alignment. Physical iOS performance, a remodeled head, and production rollout remain separate acceptance gates.

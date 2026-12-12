@@ -19,6 +19,8 @@ import {meshGraspCandidates} from './component-grasp.mjs';
 import {HAND_POSES,HAND_LABELS,HAND_DIGITS,fingerCurl,handChannel} from './natural-motion.mjs';
 import './style.css';
 import './mobile-studio.css';
+import {installFaceStudio} from './face-studio.js';
+let faceStudio;
 import {installMobileStudio} from './mobile-studio.js';
 import {version as studioVersion} from '../package.json';
 import {tracks,active,localTime,endTime,split,clamp,template,recipe,snapTime,fadeAt} from './core';
@@ -36,7 +38,9 @@ import {ganCinemaProject} from './gan-cinema.mjs';
 import {chipFilmProject} from './chip-film.mjs';
 import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.mjs';
 import {createScienceFilm} from './science-film.mjs';
+import {installGuidedScience} from './guided-science-ui.js';
 import {usePresenterAsset} from './presenter.js';
+import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
 import {ganScene,taskText,inspectFrame,rigScene} from './procedural.mjs';
 import runtimeSource from './generated-runtime.js?raw';
@@ -230,7 +234,7 @@ function drawCaption(g,text,w,h,subtitle=true){
  const step=font*1.38,top=h*(subtitle?.965:.80)-lines.length*step-font*.4;g.fillStyle='#081326dd';g.fillRect(w*.045,top-font*.2,w*.91,lines.length*step+font*.4);g.fillStyle='#f5f9ff';lines.forEach((s,i)=>g.fillText(s,w/2,top+step*(i+.5)));g.restore()
 }
 async function draw(canvas,g,t,strict=false){const w=canvas.width,h=canvas.height;g.globalAlpha=1;g.fillStyle='#081326';g.fillRect(0,0,w,h);if(!strict){$('footSlipStatus').hidden=true;delete screen.dataset.collision;delete screen.dataset.grasp;const graspStatus=$('cadGraspDiagnostic');if(graspStatus)graspStatus.textContent='当前帧无抓握事件';delete screen.dataset.presenterPosition;delete screen.dataset.handPose;delete screen.dataset.nlaWeights;delete screen.dataset.selectedObject;delete screen.dataset.cadMeasurements;delete screen.dataset.cameraState;visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;delete screen.dataset.gizmoAxes;delete screen.dataset.ikControls}let any=false;const activeClips=clips.filter(c=>active(c,t)&&!muted.has(c.track)),actors=activeClips.filter(c=>c.track===7&&c.ir?.presenter&&!c.nla?.disabled).sort((a,b)=>a.start-b.start),actor=actors.at(-1),base=activeClips.filter(c=>c.track===1&&c.scene==='generated').at(-1);if(!strict){screen.dataset.actorClip=actor?.id??'';screen.dataset.nlaCount=String(actors.length);screen.dataset.sceneClip=base?.id??''}for(const c of activeClips.filter(c=>(c.track!==7||(!base&&c===actor))&&(!base||c.track!==1||c===base)).sort((a,b)=>(a.track===7?1:a.track)-(b.track===7?1:b.track))){const lt=localTime(c,t);g.globalAlpha=fadeAt(t-c.start,c.duration,c.fadeIn,c.fadeOut);if(c.kind==='scene'){if(c.scene==='generated'){mainRuntime();generatedRuntime.setFastPreview(!strict&&(mobilePreview||autoScale<=1/3));generatedRuntime.setLODPreview(!strict&&lodMode==='auto',!playing?objectId:null);await generatedRuntime.prepare(c.ir);const layer=actor&&(c===base||(!base&&c===actor))?{ir:!strict&&viewGesture?.clip===actor&&viewGesture.draft?viewGesture.draft:actor.ir,time:localTime(actor,t),layers:nlaLayers(actors,t,strict)}:null;if(layer)await generatedRuntime.prepare(layer.ir);const debug=!strict&&$('animationInspector').open;g.drawImage(generatedRuntime.render(!strict&&viewGesture?.draft&&viewGesture.clip===c?viewGesture.draft:c.ir,lt,w,h,debug?debugPass:(['beauty','ink','normal','depth','id','lighting','wire'].includes(c.style)?c.style:'beauty'),!strict?{...orbit,hand:handCloseup}:null,!strict&&(takeSession?.clip===c||layer&&takeSession?.clip===actor)?takeSession.frames.at(-1):null,layer),0,0,w,h);if(!strict&&(c.ir.presenter||layer)&&generatedRuntime.presenterDiagnostics){screen.dataset.presenterPosition=JSON.stringify(generatedRuntime.presenterDiagnostics.rootPosition);screen.dataset.handPose=JSON.stringify(generatedRuntime.presenterDiagnostics.handPose??{});if(generatedRuntime.presenterDiagnostics.collision)screen.dataset.collision=JSON.stringify(generatedRuntime.presenterDiagnostics.collision);if(generatedRuntime.presenterDiagnostics.grasp){const gr=generatedRuntime.presenterDiagnostics.grasp;screen.dataset.grasp=JSON.stringify(gr);const out=$('cadGraspDiagnostic');if(out&&gr.meshContact)out.textContent=gr.phase+' · 指尖至候选表面点误差 '+gr.surfaceError.map(v=>v.toFixed(3)).join(' / ')+' 场景单位（'+(gr.tipProxy?'含估算指尖':'骨骼端点')+'，非皮肤接触）'+(gr.targetPinchGap==null?'':' · 目标夹距 '+gr.targetPinchGap.toFixed(3)+' / 实测 '+gr.pinchGap.toFixed(3)+' / 偏差 '+gr.pinchGapError.toFixed(3))+(gr.contactRefinement?' · 独立接触误差 '+gr.contactErrorBefore.toFixed(3)+' → '+gr.contactErrorAfter.toFixed(3):'')+(gr.inwardAxisOffset?' · 接触轴内偏 '+gr.inwardAxisOffset.map(v=>v.toFixed(3)).join(' / ')+'（非网格穿模深度）':'')+(gr.meshCollisionAfter?' · 网格点代理 '+gr.meshCollisionStatus+' / 最大内部深度 '+(gr.meshCollisionBefore?.maxDepth?.toFixed(4)??'未知')+' → '+(gr.meshCollisionAfter.maxDepth?.toFixed(4)??'未知')+' / 未知点 '+gr.meshCollisionAfter.unknown+' · 胶囊代理 '+gr.meshCollisionAfter.capsuleCount+'（蒙皮拟合 '+gr.meshCollisionAfter.fittedCapsuleCount+'）'+' / 表面重叠 '+(gr.meshCollisionBefore?.maxSurfaceOverlap?.toFixed(4)??'未知')+' → '+(gr.meshCollisionAfter.maxSurfaceOverlap?.toFixed(4)??'未知')+'（非皮肤穿透深度）'+(gr.collisionFallback?' · 保留初始姿态':''):'')}if(generatedRuntime.presenterDiagnostics.nla)screen.dataset.nlaWeights=JSON.stringify(generatedRuntime.presenterDiagnostics.nla.layers);const feet=generatedRuntime.presenterDiagnostics.footSlip;if(feet&&(viewportMode==='bone'||viewportMode==='ik')){const out=$('footSlipStatus');out.hidden=false;out.textContent=Object.entries(feet).map(([side,f])=>(side==='Left'?'左脚':'右脚')+' '+(f.locked?'锁定偏差 '+f.anchorError.toFixed(3)+(f.slipSpeed==null?'':' / 滑速 '+f.slipSpeed.toFixed(3)+'/s'):'未锁定')).join(' · ')}}if(!debug||debugPass==='beauty'||debugPass==='ink')generatedOverlay(g,c.ir,lt,w,h,generatedRuntime.projectLabels());if(c.inspect&&!debug)drawTechnicalOverlay(g,c.ir,lt,w,h);if(!strict){visibleScene={clip:c,actor:layer?actor:(c.ir.presenter?c:null),ir:c.ir,time:t};screen.dataset.cameraState=JSON.stringify(generatedRuntime.cameraState);if(c.id===selected)$('cameraDirector')?.__cameraUpdate?.(generatedRuntime.cameraState);if(!playing&&!takeSession&&(!debug||debugPass==='beauty')){const selectedActor=layer?actor:(c.ir.presenter?c:null);if(objectId==='@presenter'&&selectedActor?.id===selected&&viewportMode!=='measure')drawSelection(g,selectedActor,w,h);else if(c.id===selected){if(viewportMode!=='measure'&&objectId!=='@presenter')drawSelection(g,c,w,h);if(c.ir.cad)drawCADMeasurements(g,c,w,h)}}const poseClip=layer?(actors.find(a=>a.id===selected)??actor):c;if(viewportMode==='ik'&&poseClip.ir.presenter&&poseClip.id===selected&&!playing&&(!takeSession||takeSession.clip===poseClip)&&!locked.has(poseClip.track)&&(!debug||debugPass==='beauty'))drawIK(g,poseClip,w,h);if(viewportMode==='bone'&&poseClip.ir.presenter&&poseClip.id===selected&&!playing&&(!takeSession||takeSession.clip===poseClip)&&!locked.has(poseClip.track))drawBones(g,poseClip,w,h)}if(debug)showInspector(layer&&actor.id===selected?actor:c,layer&&actor.id===selected?layer.time:lt)}else{if(!strict)visibleScene=null;runtime??=makeRuntime();g.drawImage(runtime.render(c.scene,lt,c,w,h),0,0,w,h);overlay(g,c,lt,w,h);}any=true}else if(c.kind==='video'||c.kind==='image'){if(!strict)visibleScene=null;const a=assetMap.get(c.asset);if(!a){if(strict)throw Error('缺少素材：'+c.name);g.globalAlpha=1;continue}if(c.kind==='video'){if(strict||!playing)await seekMedia(a.el,lt);else if(a.el.readyState>=2&&Math.abs(a.el.currentTime-lt)>.2)a.el.currentTime=lt; }else if(!a.el.complete||!a.el.naturalWidth){if(strict)await a.el.decode();else {dirty=true;g.globalAlpha=1;continue}}fit(g,a.el,w,h);any=true}else if(c.kind==='text'){drawCaption(g,c.text||c.name,w,h,c.track===4);any=true}g.globalAlpha=1}
- if(!strict&&$('animationInspector').open&&!clips.some(c=>c.scene==='generated'&&active(c,t)&&!muted.has(c.track))){$('frameData').textContent='当前时间没有生成场景';$('frameEvents').replaceChildren();delete $('frameEvents').dataset.signature;lastInspector=''}if(!any&&!strict&&!clips.length){mainRuntime();generatedRuntime.setFastPreview(!strict&&(mobilePreview||autoScale<=1/3));generatedRuntime.setLODPreview(!strict&&lodMode==='auto',!playing?objectId:null);await generatedRuntime.prepare(welcomeScene);g.drawImage(generatedRuntime.render(!viewGesture?.clip&&viewGesture?.draft?viewGesture.draft:rehearsalPose??welcomeScene,0,w,h,'beauty',orbit,viewGesture?.direct&&!viewGesture.clip&&viewGesture.draft?{...rehearsalFrame,position:viewGesture.draft.presenter.position}:rehearsalFrame),0,0,w,h);screen.dataset.presenterPosition=JSON.stringify(generatedRuntime.presenterDiagnostics.rootPosition);screen.dataset.handPose=JSON.stringify(generatedRuntime.presenterDiagnostics.handPose??{});if(viewportMode==='ik')drawIK(g,null,w,h);any=true}if(!any){g.fillStyle='#7e99b4';g.font=Math.round(w*.03)+'px sans-serif';g.textAlign='center';g.fillText('添加科学动画或本地素材',w/2,h/2);g.textAlign='left'}}
+ if(!strict&&$('animationInspector').open&&!clips.some(c=>c.scene==='generated'&&active(c,t)&&!muted.has(c.track))){$('frameData').textContent='当前时间没有生成场景';$('frameEvents').replaceChildren();delete $('frameEvents').dataset.signature;lastInspector=''}if(!any&&!strict&&!clips.length){mainRuntime();generatedRuntime.setFastPreview(!strict&&(mobilePreview||autoScale<=1/3));generatedRuntime.setLODPreview(!strict&&lodMode==='auto',!playing?objectId:null);await generatedRuntime.prepare(welcomeScene);g.drawImage(generatedRuntime.render(!viewGesture?.clip&&viewGesture?.draft?viewGesture.draft:rehearsalPose??welcomeScene,0,w,h,'beauty',orbit,viewGesture?.direct&&!viewGesture.clip&&viewGesture.draft?{...rehearsalFrame,position:viewGesture.draft.presenter.position}:rehearsalFrame),0,0,w,h);screen.dataset.presenterPosition=JSON.stringify(generatedRuntime.presenterDiagnostics.rootPosition);screen.dataset.handPose=JSON.stringify(generatedRuntime.presenterDiagnostics.handPose??{});if(viewportMode==='ik')drawIK(g,null,w,h);any=true}if(!strict)showFaceCoverage(screen.dataset.presenterPosition?generatedRuntime?.presenterDiagnostics?.face:null);if(!any){g.fillStyle='#7e99b4';g.font=Math.round(w*.03)+'px sans-serif';g.textAlign='center';g.fillText('添加科学动画或本地素材',w/2,h/2);g.textAlign='left'}}
 function drawCADMeasurements(g,c,w,h){
  const fmt=n=>Number(n.toPrecision(5))+' mm',readings=[];g.save();g.globalAlpha=1;g.strokeStyle='#54e4eb';g.fillStyle='#54e4eb';g.lineWidth=Math.max(2,w/640);g.font='bold '+Math.max(12,Math.round(w*.016))+'px sans-serif';
  const dot=p=>{if(!p)return;g.beginPath();g.arc(p[0]*w,p[1]*h,Math.max(4,w/200),0,Math.PI*2);g.fill()};
@@ -530,7 +534,7 @@ setInterval(rehearseTick,MOTION_STEP*1000);
 
 function naturalPerformanceDemo(){
  if(exporting||takeSession||locked.has(7))return say('角色轨道不可修改');
- try{const at=time,ir=naturalPerformanceScene();addScene('generated',at,{track:7,name:ir.title,ir,duration:30});seek(at);say('已插入30秒连续骨骼表演，可拖动时间轴检视和导出')}catch(e){say(e.message)}
+ try{const at=time,ir=naturalPerformanceScene();addScene('generated',at,{track:7,name:ir.title,ir,duration:30});seek(at);say('已插入30秒连续表演，口型按字幕估算，未配音。可拖动时间轴检视和导出')}catch(e){say(e.message)}
 }
 function naturalMotionDemo(){
  if(exporting||takeSession||locked.has(7))return say('角色轨道不可修改');
@@ -558,6 +562,28 @@ function appendMotion(key){
  }catch(e){say(e.message)}
 }
 function installScienceStudio(host){
+ installGuidedScience(host,{
+  notice:say,
+  context(){
+   if(exporting||takeSession||generationBusy)throw Error('请等待导出、录制或生成完成');
+   playing=false;
+   return {ratio,fps:frameRate,at:clips.length?duration():0};
+  },
+  insert({at},film,audio){
+   if(exporting||takeSession||generationBusy||at!==(clips.length?duration():0)||film.ratio!==ratio||film.fps!==frameRate)
+    throw Error('工程已改变，请重新打开向导');
+   if([1,4,7,...(audio?[5]:[])].some(t=>locked.has(t)||muted.has(t)))
+    throw Error('请先解锁并启用科学、字幕、角色及所需的旁白轨道');
+   const batch=film.clips.map(c=>({...c,id:id(),start:at+c.start}));
+   const key=audio?id():null;
+   if(audio)batch.push({id:id(),kind:'audio',track:5,name:audio.file.name,asset:key,start:at,duration:audio.duration,offset:0,gain:1});
+   change(()=>{
+    if(audio)assetMap.set(key,makeAsset(key,audio.file));
+    clips.push(...batch);selected=batch[0].id;
+   });
+   seek(at);
+  }
+ });
  const panel=node('details');panel.id='scienceStudio';panel.append(node('summary','科普电影工厂 · 一句话生成'));
  const prompt=node('textarea');prompt.id='sciencePrompt';prompt.rows=3;prompt.value='制作一部60秒的 GaN 氮化镓科普视频，解释异质结、2DEG 和高频开关。';
  const seconds=node('input');seconds.id='scienceSeconds';seconds.type='number';seconds.min=6;seconds.max=60;seconds.step=1;seconds.value=60;
@@ -572,9 +598,51 @@ function installScienceStudio(host){
  const production=node('button','应用大A 4:3 / 60 fps 规格');production.id='scienceProduction';production.onclick=()=>change(()=>{ratio='4:3';frameRate=60;$('ratio').value=ratio;$('frameRate').value='60';dimensions(screen)});
  const ai=node('button','真实 AI 生成完整影片');ai.id='scienceAIFilm';ai.onclick=async()=>{if(generationBusy||exporting||takeSession||[1,4,7].some(i=>locked.has(i)))return say('当前不可生成');generationBusy=true;ai.disabled=true;const at=time;status.textContent='正在调用本机模型…';try{const res=await fetch(aiOrigin+'/film',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt.value,duration:Number(seconds.value),ratio,fps:frameRate}),signal:AbortSignal.timeout(95000)});const p=await res.json();if(!res.ok||p.source!=='llm'||!Array.isArray(p.clips))throw Error(p.error??'无有效影片');const next=p.clips.map(item=>({...item,id:id(),start:at+item.start,...(item.ir?{ir:validateScene(item.ir)}:{})}));if(exporting||takeSession||[1,4,7].some(i=>locked.has(i)))throw Error('轨道已锁定或正在导出');change(()=>{clips.push(...next);selected=next[0].id});seek(at);status.textContent='真实模型 · '+p.narration.length+' 段分镜';say('AI 影片已生成，科学内容待审核')}catch(e){status.textContent='真实 AI 失败：'+e.message;say(status.textContent)}finally{generationBusy=false;ai.disabled=false}};
  const tts=node('button','生成 MiniMax 旁白并插入音轨');tts.id='scienceMiniMax';tts.onclick=async()=>{if(generationBusy||exporting||takeSession||locked.has(5))return say('当前不可配音');const source=clips.find(c=>c.track===7&&c.ir?.presenter&&active(c,time)),internal=source?.ir.captions?.find(k=>localTime(source,time)>=k.start&&localTime(source,time)<k.end),caption=clips.find(c=>c.track===4&&c.kind==='text'&&active(c,time))??(internal?{text:internal.text,start:source.start+internal.start-source.offset,duration:internal.end-internal.start,source}:null);if(!caption)return say('请将播放头移到需要配音的字幕片段');generationBusy=true;tts.disabled=true;try{const res=await fetch(aiOrigin+'/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:caption.text}),signal:AbortSignal.timeout(95000)});if(!res.ok)throw Error('MiniMax 生成失败：'+res.status);const blob=await res.blob();const file=new File([blob],'ALAN-voice-'+Math.round(caption.start*1000)+'.mp3',{type:'audio/mpeg'}),key=id(),asset=makeAsset(key,file);await new Promise((ok,bad)=>{if(Number.isFinite(asset.el.duration))return ok();asset.el.onloadedmetadata=ok;asset.el.onerror=()=>bad(Error('音频解码失败'))});if(exporting||locked.has(5)||!(caption.source?clips.includes(caption.source):clips.includes(caption)))throw Error('字幕已改变');assetMap.set(key,asset);const audio={id:id(),kind:'audio',track:5,name:file.name,asset:key,start:caption.start,duration:asset.el.duration,offset:0,gain:1};const actor=caption.source??clips.find(c=>c.track===7&&c.ir?.presenter&&caption.start>=c.start-.001&&caption.start<c.start+c.duration);let revised=null;if(actor&&!locked.has(7)){const raw=structuredClone(actor.ir),d=raw.duration,offset=clamp(caption.start-actor.start+actor.offset,0,d),span=Math.min(d-offset,asset.el.duration);if(span<=0)throw Error('旁白超出角色片段');raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.visemes=mergeCueKeys(raw.presenter.face.visemes,visemeTimeline(caption.text,span),offset,d,[0,0,0,0,0,0]);const ac=new AudioContext();try{const decoded=await ac.decodeAudioData(await file.arrayBuffer()),samples=decoded.getChannelData(0),keys=[];for(let i=0;i<=Math.ceil(span*10);i++){const t=Math.min(span,i/10),a=Math.floor(t*decoded.sampleRate),end=Math.min(samples.length,a+Math.floor(decoded.sampleRate*.06));let sum=0;for(let j=a;j<end;j++)sum+=samples[j]*samples[j];keys.push({time:t,value:end>a?Math.min(1,Math.sqrt(sum/(end-a))*5):0})}keys[keys.length-1].value=0;raw.presenter.face.speech=mergeCueKeys(raw.presenter.face.speech,keys,offset,d,0);revised=validateScene(raw)}finally{await ac.close()}}change(()=>{clips.push(audio);if(revised&&clips.includes(actor))actor.ir=revised;selected=audio.id});say(asset.el.duration>caption.duration+.05?'真实 MiniMax 旁白已完整插入；音频超过分镜，请调整后续片段避免重叠':'真实 MiniMax 旁白已插入')}catch(e){say(e.message)}finally{generationBusy=false;tts.disabled=false}};
- const face=node('input');face.type='file';face.accept='.glb';face.id='facialGlb';const faceStatus=node('output','默认原始 ALAN · 可选导入 V3.1 Lite');faceStatus.id='faceCapabilities';face.onchange=async()=>{try{if(exporting||takeSession)throw Error('请先停止录制或导出');const file=face.files?.[0];if(!file)return;const caps=await usePresenterAsset(file);faceStatus.textContent='真实眨眼 '+(caps.blink?'支持':'缺失')+' · 嘴部 '+(caps.mouth?'支持':'缺失')+' · 眼部网格 '+(caps.gaze?'存在':'缺失');dirty=true;say('面部模型已在当前会话载入')}catch(e){faceStatus.textContent=e.message}};const faceLabel=node('label','载入本机授权面部 GLB');faceLabel.append(face);
- const timings=node('input');timings.type='file';timings.id='visemeTimingFile';timings.accept='.json';timings.onchange=async()=>{try{const c=selectedClip();if(!c?.ir?.presenter||locked.has(c.track)||exporting)throw Error('请先选择角色片段');const file=timings.files?.[0];if(!file)return;if(file.size>200000)throw Error('时间戳文件过大');const data=JSON.parse(await file.text()),raw=structuredClone(c.ir);if(!Array.isArray(data)||!data.length||data.length>300||data.some((k,i)=>!k||typeof k.text!=='string'||!k.text.trim()||k.text.length>180||!Number.isFinite(k.start)||!Number.isFinite(k.end)||k.start<0||k.end>raw.duration||k.end<=k.start||i&&k.start<data[i-1].end))throw Error('需要按时间排序的 {text,start,end} 数组，单位秒，相对于角色片段');raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.visemes=visemeTimeline('',raw.duration,data);updateIR(c,raw);say('已导入词级时间戳与估算音节 Viseme')}catch(e){say(e.message)}finally{timings.value=''}};const timingLabel=node('label','导入口型时间戳 JSON（词级 / 字级）');timingLabel.append(timings);
- panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
+ const face=node('input');face.type='file';face.accept='.glb';face.id='facialGlb';
+ const faceStatus=node('output','请先载入角色');faceStatus.id='faceCapabilities';
+ face.onchange=async()=>{
+  try{
+   if(exporting||takeSession)throw Error('请先停止录制或导出');
+   const file=face.files?.[0];if(!file)return;
+   const caps=await usePresenterAsset(file);
+   faceStatus.textContent=describeFace(caps);dirty=true;say('面部模型已在当前会话载入');
+  }catch(e){say(e.message)}finally{face.value=''}
+ };
+ const faceLabel=node('label','载入本机授权面部 GLB');faceLabel.append(face);
+ const shapes=node('input');shapes.id='faceTrackFile';shapes.type='file';shapes.accept='.json';
+ shapes.onchange=async()=>{
+  try{
+   const c=selectedClip(),file=shapes.files?.[0];if(!file)return;
+   if(!c?.ir?.presenter)throw Error('请先选择角色片段');
+   if(file.size>2000000)throw Error('面部曲线文件过大');
+   const data=JSON.parse(await file.text());
+   if(c!==selectedClip()||locked.has(c.track)||exporting||takeSession)throw Error('请先选择可编辑的角色片段');
+   const raw=structuredClone(c.ir),track=parseFaceTrack(data,raw.duration);
+   raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.arkitTrack=track;
+   updateIR(c,raw);say('已导入 '+track.channels.length+' 条面部曲线，实际驱动数以当前模型为准');
+  }catch(e){say(e.message)}finally{shapes.value=''}
+ };
+ const clear=node('button','移除面部曲线');clear.id='clearFaceTrack';
+ clear.onclick=()=>{
+  const c=selectedClip();
+  if(!c?.ir?.presenter?.face?.arkitTrack||locked.has(c.track)||exporting||takeSession)return say('请先选择有面部曲线的可编辑角色片段');
+  const raw=structuredClone(c.ir);delete raw.presenter.face.arkitTrack;updateIR(c,raw);say('已移除面部曲线');
+ };
+ const details=node('details'),trackLabel=node('label','导入 ARKit 权重 JSON');
+ trackLabel.append(shapes);
+ details.append(node('summary','面部曲线 · ARKit'),node('small','只驱动模型已有的有效形变，左右按人物自身。示例（秒）：[{"time":0,"value":{"eyeBlinkLeft":1}}]'),trackLabel,clear);
+ const timings=node('input');timings.type='file';timings.id='visemeTimingFile';timings.accept='.json';timings.onchange=async()=>{try{const c=selectedClip();if(!c?.ir?.presenter||locked.has(c.track)||exporting)throw Error('请先选择角色片段');const file=timings.files?.[0];if(!file)return;if(file.size>200000)throw Error('时间戳文件过大');const data=JSON.parse(await file.text()),raw=structuredClone(c.ir);if(!Array.isArray(data)||!data.length||data.length>300||data.some((k,i)=>!k||typeof k.text!=='string'||!k.text.trim()||k.text.length>180||!Number.isFinite(k.start)||!Number.isFinite(k.end)||k.start<0||k.end>raw.duration||k.end<=k.start||i&&k.start<data[i-1].end))throw Error('需要按时间排序的 {text,start,end} 数组，单位秒，相对于角色片段');raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.visemes=visemeTimeline('',raw.duration,data);updateIR(c,raw);say('已按时间戳估算中文口型')}catch(e){say(e.message)}finally{timings.value=''}};const timingLabel=node('label','导入口型时间戳 JSON（词级 / 字级）');timingLabel.append(timings);
+ panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
+}
+function showFaceCoverage(face){
+ faceStudio?.(face,generatedRuntime,screen);
+ const status=$('faceCapabilities');if(!status)return;
+ if(!face){delete screen.dataset.facePose;if(status.textContent!=='当前没有角色')status.textContent='当前没有角色';return}
+ const {arkitCount,visemeCount,canBlink,canGaze,mouth,trackCount,drivenCount,visemeWeights}=face;
+ const report={arkitCount,visemeCount,blink:canBlink,gaze:canGaze,mouth,trackCount,drivenCount,visemeWeights};
+ screen.dataset.facePose=JSON.stringify(report);
+ const line=describeFace(report)+(trackCount?' · 轨道匹配 '+drivenCount+'/'+trackCount:'');
+ if(status.textContent!==line)status.textContent=line;
 }
 function installDirector(host){
  const panel=node('details');panel.id='animationDirector';panel.append(node('summary','智能动画导演 · 文案 / 分镜'));const ta=node('textarea');ta.id='directorScript';ta.rows=4;ta.placeholder='输入中文科普文案，例如：大家好！我们看看栅极。为什么需要控制电压？';const info=node('div');info.id='directorPlan';const source=node('button','读取当前字幕');source.id='directorCaptions';source.onclick=()=>{const c=selectedClip();ta.value=clips.filter(x=>x.track===4&&x.kind==='text').sort((a,b)=>a.start-b.start).map(x=>x.text).join('\n')||c?.ir?.captions?.map(x=>x.text).join('\n')||''};
@@ -703,7 +771,17 @@ function addText(track){if(locked.has(track))return say('轨道已锁定');const
 $('split').onclick=()=>{const c=selectedClip();if(!c||locked.has(c.track))return;try{const p=split(c,time);change(()=>{clips.splice(clips.indexOf(c),1,...p);selected=p[1].id})}catch(e){say(e.message)}};
 $('duplicate').onclick=()=>{const c=selectedClip();if(c&&!locked.has(c.track))change(()=>{const n={...structuredClone(c),id:id(),start:c.start+c.duration};clips.push(n);selected=n.id})};$('delete').onclick=()=>{const c=selectedClip();if(c&&!locked.has(c.track))change(()=>{clips=clips.filter(x=>x!==c);selected=null})};$('undo').onclick=()=>{if(history.length&&!exporting){future.push(snap());restore(history.pop())}};$('redo').onclick=()=>{if(future.length&&!exporting){history.push(snap());restore(future.pop())}};
 $('seek').oninput=e=>{playing=false;seek(+e.target.value)};$('play').onclick=()=>{if(!exporting){if(time>=duration())seek(0);playing=!playing}};$('back').onclick=()=>{playing=false;seek(time-1/frameRate)};$('forward').onclick=()=>{playing=false;seek(time+1/frameRate)};$('full').onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return}if(screen.requestFullscreen){await screen.requestFullscreen();return}app.classList.toggle('immersive-preview');$('full').textContent=app.classList.contains('immersive-preview')?'退出全屏':'全屏'}catch(e){say('全屏不可用：'+e.message)}};$('zoomIn').onclick=()=>{zoom=Math.min(150,zoom*1.3);refresh()};$('zoomOut').onclick=()=>{zoom=Math.max(8,zoom/1.3);refresh()};$('ratio').onchange=e=>change(()=>{ratio=e.target.value;dimensions(screen)});$('frameRate').onchange=e=>change(()=>{frameRate=Number(e.target.value)});$('theme').onclick=()=>document.body.classList.toggle('light');
-$('new').onclick=()=>{if(!exporting&&confirm('新建将清除当前本地工程，确定？')){load({clips:[],ratio:'16:9'});scheduleSave()}};$('save').onclick=async()=>{const btn=$('save');btn.disabled=true;btn.textContent='保存中…';try{await persist();say('工程已保存到本机')}catch(e){say(e.message)}finally{btn.disabled=false;btn.textContent='保存'}};$('open').onclick=()=>loadProject().then(p=>p?(load(p),say('已打开工程')):say('无保存工程')).catch(e=>say(e.message));$('jsonOut').onclick=()=>download(new Blob([JSON.stringify({clips,ratio,fps:frameRate},null,2)],{type:'application/json'}),'alan-project.json');$('jsonIn').onclick=()=>$('jsonFile').click();$('jsonFile').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()));say('JSON 已打开；外部媒体需重新导入，首版不支持自动重连')}catch(err){say(err.message)}e.target.value=''};
+$('new').onclick=()=>{if(!exporting&&confirm('新建将清除当前本地工程，确定？')){load({clips:[],ratio:'16:9'});scheduleSave()}};
+$('save').onclick=async()=>{
+ const btn=$('save');
+ btn.disabled=true;btn.textContent='保存中…';
+ // Invalidate previous edit/save feedback before yielding to the write queue.
+ say('正在保存工程…');
+ try{await persist();say('工程已保存到本机')}
+ catch(e){say('工程保存失败：'+(e?.message||'无法写入本机存储'))}
+ finally{btn.disabled=false;btn.textContent='保存'}
+};
+$('open').onclick=()=>loadProject().then(p=>p?(load(p),say('已打开工程')):say('无保存工程')).catch(e=>say(e.message));$('jsonOut').onclick=()=>download(new Blob([JSON.stringify({clips,ratio,fps:frameRate},null,2)],{type:'application/json'}),'alan-project.json');$('jsonIn').onclick=()=>$('jsonFile').click();$('jsonFile').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()));say('JSON 已打开；外部媒体需重新导入，首版不支持自动重连')}catch(err){say(err.message)}e.target.value=''};
 $('export').onclick=async()=>{if(exporting)return;playing=false;exporting=true;abort=new AbortController();$('cancel').hidden=false;$('export').disabled=true;app.classList.add('exporting');try{while(drawBusy)await new Promise(r=>setTimeout(r,20));for(const a of assetMap.values())a.el.pause?.();const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');const {exportMp4}=await import('./export.js');const blob=await exportMp4({canvas:out,draw:t=>draw(out,g,t,true),duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});download(blob,'alan-video.mp4');say('MP4 已生成（实拍原声暂不混合；可添加独立音轨）')}catch(e){say('导出失败：'+e.message)}finally{dirty=true;exporting=false;$('cancel').hidden=true;$('export').disabled=false;app.classList.remove('exporting')}};$('cancel').onclick=()=>abort?.abort();
 dimensions(screen);refresh();requestAnimationFrame(loop);
 const localRender=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('alan-render')==='1';
@@ -731,4 +809,19 @@ if(!localRender){
  const modes=node('button','简洁模式');modes.id='workspaceMode';modes.setAttribute('aria-pressed','false');nav.after(modes);modes.onclick=()=>{const simple=app.classList.toggle('simple-workspace');modes.textContent=simple?'专业模式':'简洁模式';modes.setAttribute('aria-pressed',String(simple));if(simple){$('animationInspector').open=false;for(const p of [left,right])p.classList.remove('drawer-open')}};
  for(const panel of [left,right]){const b=node('button','关闭面板');b.className='drawer-toggle';b.onclick=()=>panel.classList.remove('drawer-open');panel.prepend(b)}
  installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf});
+ faceStudio=installFaceStudio({
+  context:()=>{
+   const c=selectedClip(),actor=c?.ir?.presenter?c:null;
+   const visible=actor&&active(actor,time)&&!muted.has(actor.track)&&(actor.track===7?screen.dataset.actorClip===actor.id:screen.dataset.sceneClip===actor.id);
+   return {actor,visible,hasActor:clips.some(k=>k.ir?.presenter&&!muted.has(k.track)),blocked:!visible||playing||exporting||!!takeSession||locked.has(actor.track),
+    at:actor?localTime(actor,time):0,start:actor?.offset??0,end:actor?Math.min(actor.ir.duration,actor.offset+actor.duration):0};
+  },
+  commit:updateIR,say,
+  openActor:()=>{
+   const candidates=clips.filter(k=>k.ir?.presenter&&!muted.has(k.track)&&!k.nla?.disabled);
+   const actor=candidates.find(k=>k.id===screen.dataset.actorClip)??candidates[0];
+   if(actor)select(actor);else $('naturalPerformanceDemo').click();
+  },
+  seekKey:(actor,at)=>{playing=false;seek(actor.start+at-actor.offset)}
+ });
 }

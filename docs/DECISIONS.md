@@ -9,3 +9,5 @@ Fast-forward rebuild ref when no unique commits exist; preserve main and histori
 Exact-SHA Actions evidence is required; skipped/failed/not-run tests cannot be counted as passing. Production deployment requires exact SHA and live site acceptance, independent of CI success. Branch protection is a separate admin configuration, not implied by YAML.
 ## ADR-005 — Seekable presenter continuity (2026-12-12)
 Use the outgoing limit on the original motion take, not a synthetic one-frame clip or a cache of the last rendered pose. This retains gesture and stance context and keeps random-access export deterministic. The local wrist and wave path adjustments do not change the rig or authoring schema.
+## ADR-006 — Measured presenter face compatibility (2026-12-12)
+Bind only finite nonzero position targets. A file using the 52 ARKit names may drive a subset on a compatible model. Keep imported geometry local to the session, store validated keyed weights in Scene IR, and never equate a shape count or a caption-based estimate with an anatomical rig or audio alignment.
