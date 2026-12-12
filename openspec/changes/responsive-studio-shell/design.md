@@ -11,3 +11,7 @@ Keep the screen usable through rotation, put the first desktop track in reach an
 
 ## Risks / Trade-offs
 The professional sidebar view now requires a wider window; the same tools remain one tap away on tablets. Test responsive resizing on an already populated project and test keyboard access, not only initial mobile display. Revert the isolated shell change to restore previous ordering.
+
+## Reference adaptation
+
+The compact shell uses a navy palette with cyan active states on five actions: character, scene, timeline, science and AI. Export stays directly accessible in the header. Move the original select, orbit, reset, transform, bone and IK controls to hideable rails, leaving advanced options behind 高级 on the smallest screens. Preserve the original desktop toolbar order via DOM anchors. Only expose camera operations supported by the current renderer, never simulated point-of-view modes or sample timeline tracks. The timeline sits directly below the monitor and is followed by five character actions, recording and four starter examples. These shortcuts invoke the existing motion library and history rather than a separate animation engine.

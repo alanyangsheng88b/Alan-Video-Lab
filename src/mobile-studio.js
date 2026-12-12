@@ -18,11 +18,60 @@ const icons={
  undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
  redo:'m15 5 6 6-6 6M21 11H10a6 6 0 0 0-6 6v2',
  monitor:'M3 4h18v13H3zM12 17v3m-5 0h10',
+ spark:'M10 5q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8zM19 2v6m-3-3h6',
+ move:'M12 2v20m-3-17 3-3 3 3M9 19l3 3 3-3M2 12h20M5 9l-3 3 3 3m14-6 3 3-3 3',
+ rotate:'M20 10a8 8 0 1 0-2 7M20 4v6h-6',
+ scale:'M4 14v6h6M4 20 20 4M14 4h6v6',
+ bone:'M6 17 17 6M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ ik:'M4 17 11 6l9 12M2 18h4v4H2zM9 2h4v4H9zM18 18h4v4h-4z',
+ orbit:'M15 9 21 8l-2-6M9 15l-6 1 2 6M3 10a9 9 0 0 1 17-3M21 14a9 9 0 0 1-17 3M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ reset:'M12 2v4m0 12v4M2 12h4m12 0h4M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 12h.01',
+ select:'M4 3l5 17 3-6 6 6 2-2-6-6 6-3z',
+ point:'M3 10 8 5q2-2 4 0l-2 3h10a2 2 0 0 1 0 4h-6v6q0 2-3 2H8l-5-3z',
+ jump:'M10 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M3 5l5 5h8l5-5M12 10v5m0 0-6 6m6-6 6 6',
  record:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
  sliders:'M5 3v6m0 4v8M12 3v11m0 4v3M19 3v3m0 4v11M2 9h6v4H2zM9 14h6v4H9zM16 6h6v4h-6z'
 };
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('studio-icon');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',icons[name]);svg.append(p);return svg}
 function decorate(button,name,description){const title=button.textContent;button.setAttribute('aria-label',title);button.replaceChildren(icon(name),el('span','studio-button-title',title));if(description)button.append(el('small','studio-button-description',description))}
+
+// Reparent actual tools, not proxies: preserve hotkeys, pressed state, gesture handlers and focus.
+function installStageRails(main,bar,compact){
+ const stage=main.querySelector('.stage');
+ const rails=[el('div','studio-rail studio-transform'),el('div','studio-rail studio-camera')];
+ const slots=[];
+ const groups=[
+  [['viewMove','move','移动'],['viewRotate','rotate','旋转'],['viewScale','scale','缩放'],['viewBone','bone','骨骼'],['viewIK','ik','IK']],
+  [['viewSelect','select','选择'],['viewOrbit','orbit','环绕'],['viewReset','reset','复位']]
+ ];
+ for(const [i,rail] of rails.entries()){
+  rail.id=i?'studioCamera':'studioTransform';
+  rail.setAttribute('role','group');rail.setAttribute('aria-label',i?'选择与视角':'变换与骨骼');
+  for(const [id,symbol,label] of groups[i]){
+   const button=by(id),anchor=document.createComment(id),title=button.textContent;
+   button.before(anchor);button.setAttribute('aria-label',title);button.title=title;
+   slots.push({button,anchor,rail,symbol,label,title});
+  }
+  stage.append(rail);
+ }
+ const toggle=el('button','studio-mobile-only');toggle.id='studioRailsToggle';toggle.append(icon('sliders'));
+ toggle.setAttribute('aria-controls',rails.map(r=>r.id).join(' '));
+ const show=open=>{
+  for(const rail of rails)rail.hidden=!open;
+  toggle.setAttribute('aria-expanded',String(open));toggle.title=open?'隐藏画面工具':'显示画面工具';toggle.setAttribute('aria-label',toggle.title);
+ };
+ toggle.onclick=()=>show(toggle.getAttribute('aria-expanded')!=='true');bar.append(toggle);
+ const layout=()=>{
+  for(const {button,anchor,rail,symbol,label,title} of slots){
+   if(compact.matches){button.replaceChildren(icon(symbol),el('span','',label));rail.append(button)}
+   else{button.textContent=title;anchor.after(button)}
+  }
+  show(compact.matches);
+ };
+ compact.addEventListener('change',layout);layout();
+ return ()=>show(true);
+}
+
 export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf}){
  // Match the compact layout in mobile-studio.css, including tablet portrait and split view.
  const compact=matchMedia('(max-width:1024px), (max-height:500px)');
@@ -44,28 +93,34 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  }
  by('seek').setAttribute('aria-label','播放位置（秒）');
  for(const [i,b] of [...nav.children].entries())decorate(b,['person','cube','atom','timeline','film'][i]);
- // The primary navigation always scrolls to its own real editor, not a mock screen.
- const roleTab=nav.firstElementChild;roleTab.addEventListener('click',()=>scrollToEditor(tools));
+ const [roleTab,sceneTab,scienceTab,timelineTab,renderTab]=nav.children;
+ const aiTab=el('button','','AI 创作');decorate(aiTab,'spark');
+ aiTab.onclick=()=>{
+  nav.querySelectorAll('[aria-current]').forEach(b=>b.removeAttribute('aria-current'));aiTab.setAttribute('aria-current','page');
+  left.classList.remove('drawer-open');right.classList.add('drawer-open');by('prompt').focus();
+ };
+ scienceTab.before(timelineTab);renderTab.before(aiTab);renderTab.classList.add('studio-export-shortcut');
+ sceneTab.querySelector('.studio-button-title').textContent='场景编辑';sceneTab.setAttribute('aria-label','场景编辑');
  // Navigation and the monitor toolbar open the same native panels. Keep both paths in sync.
  const drawerButtons=bar.querySelectorAll('.drawer-toggle');
  let opener;
  for(const [i,panel] of [left,right].entries()){
-  const button=drawerButtons[i],tab=nav.children[i+1];
+  const button=drawerButtons[i],sources=i?[button,scienceTab,aiTab]:[button,sceneTab];
   panel.id ||= i?'studioAssistant':'studioLibrary';
   decorate(button,i?'sliders':'cube');
   button.setAttribute('aria-controls',panel.id);
   const sync=()=>button.setAttribute('aria-expanded',String(panel.classList.contains('drawer-open')));
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
-  for(const source of [button,tab])source.addEventListener('click',()=>{
+  for(const source of sources)source.addEventListener('click',()=>{
    opener=source;
    if(source===button&&panel.classList.contains('drawer-open'))panel.querySelector('.drawer-toggle').focus({preventScroll:true});
   });
   panel.querySelector('.drawer-toggle').addEventListener('click',()=>opener?.focus({preventScroll:true}));
  }
  bar.firstElementChild.replaceChildren(icon('monitor'),el('span','','监视器'));by('status').setAttribute('aria-live','off');
- const viewport=main.querySelector('.viewport-tools');
- const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');viewport.append(advanced);
- const setAdvanced=open=>{app.classList.toggle('studio-advanced',open);advanced.setAttribute('aria-expanded',String(open));advanced.textContent=open?'收起':'高级';if(!open)by('animationInspector').open=false};
+ const showRails=installStageRails(main,bar,compact);
+ const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');bar.append(advanced);
+ const setAdvanced=open=>{app.classList.toggle('studio-advanced',open);advanced.setAttribute('aria-expanded',String(open));advanced.textContent=open?'收起':'高级';if(open)showRails();else by('animationInspector').open=false};
  advanced.onclick=()=>setAdvanced(advanced.getAttribute('aria-expanded')!=='true');
  const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');info.append(fps,by('viewHint'),notice);main.querySelector('.center').append(info);
  const quick=el('section','studio-quick');quick.setAttribute('aria-label','快速开始');
@@ -83,10 +138,22 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
   demos.append(b);
  }
  quick.append(demos);
- const row=el('div','studio-section-heading');row.append(el('strong','','常用动作'),el('small','','点击即可插入当前时间轴'));presets.before(row);
+ const row=el('div','studio-section-heading');row.append(el('strong','','场景与动作库'),el('small','','点击即可插入当前时间轴'));presets.before(row);
  for(const [i,b] of [...presets.children].entries())decorate(b,['person','walk','hand','chip'][i]);
- // Match the keyboard order to the visible order: preview → example → edit → optional tools.
- main.after(quick,timeline);
+ // Reuse library selection and insertion, including the project's duration, speed, locks and undo history.
+ const shortcuts=el('section','studio-action-strip');shortcuts.setAttribute('aria-label','插入角色动作');
+ for(const [key,symbol,label] of [['idle','person','待机'],['walk','walk','走路'],['wave','hand','挥手'],['point','point','指向'],['jump','jump','跳跃']]){
+  const button=el('button','',label);decorate(button,symbol);button.title='插入'+label+'动作';button.setAttribute('aria-label',button.title);
+  button.onclick=()=>{
+   by('motionLibrary').querySelector('[data-motion-asset="'+key+'"]').click();
+   by('motionInsert').click();
+   scrollToEditor(main);by('play').focus({preventScroll:true});
+  };
+  shortcuts.append(button);
+ }
+ roleTab.addEventListener('click',()=>scrollToEditor(shortcuts));
+ // DOM order mirrors the working order. The timeline stays near the canvas even on a phone.
+ main.after(timeline,shortcuts,quick);
  // Keep the existing motion library immediately available. Move dense authoring panels below the timeline on phones.
  const editing=el('section','studio-editing');const eh=el('div','studio-section-heading');eh.append(el('strong','','角色与专业编辑'),el('small','','录制 · AI · 精细控制'));editing.append(eh);
  for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}
@@ -96,7 +163,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  const extra=el('div','studio-timeline-extra');const original=timelineBar.querySelector('div');if(original){for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));original.append(extra)}
  const more=el('button','studio-mobile-only studio-timeline-more');more.id='studioTimelineMore';more.setAttribute('aria-label','更多时间轴工具');more.setAttribute('aria-expanded','false');more.append(icon('more'));if(original)original.append(more);
  more.onclick=()=>{const open=extra.classList.toggle('is-open');more.setAttribute('aria-expanded',String(open))};
- const recordJump=el('button','studio-mobile-only studio-record-jump','录制动作');recordJump.id='studioRecordJump';decorate(recordJump,'record');recordJump.setAttribute('aria-label','前往角色录制');recordJump.onclick=()=>{motion.open=true;scrollToEditor(motion);by('motionRecord').focus({preventScroll:true})};presets.after(recordJump);
+ const recordJump=el('button','studio-record-jump','录制');recordJump.id='studioRecordJump';decorate(recordJump,'record');recordJump.setAttribute('aria-label','前往角色录制');recordJump.onclick=()=>{motion.open=true;scrollToEditor(motion);by('motionRecord').focus({preventScroll:true})};shortcuts.append(recordJump);
  // Use a real, focusable close control and close a sheet on Escape, without touching editor state.
  document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;

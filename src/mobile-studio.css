@@ -1,4 +1,7 @@
 /* Alpha 9.3: responsive studio shell. All editing controls are the original DOM nodes. */
+body:not(.light){--panel:#0c192b;--input:#0b1525;--line:#243c56;--muted:#a0b5cd;--fg:#edf6ff;background:#05101e;color:var(--fg)}
+.workspace-nav{border-bottom:1px solid var(--line)}
+.brand b{color:#ff596c}
 .studio-icon{width:19px;height:19px;flex:none;display:block}
 .studio-mobile-only{display:none!important}
 .studio-project-menu,.studio-timeline-extra{display:contents}
@@ -27,7 +30,17 @@
 .light .studio-preview-info #previewPerf{color:#00634f}
 .light .studio-preview-info #notice{color:#175692}
 .workspace-nav button,.preset-strip button{display:flex;align-items:center;justify-content:center;gap:6px}
-.workspace-nav button[aria-current]{background:linear-gradient(135deg,#1f7dec,#1554b2);border-color:#5699ef;box-shadow:inset 0 1px 0 #ffffff23}
+.workspace-nav button[aria-current],.studio-rail button[aria-pressed=true]{background:linear-gradient(145deg,#0b597a,#064362);color:#fff;border-color:#30dfef;box-shadow:inset 0 0 8px #2fdcff42,0 0 10px #22c8f224}
+.workspace-nav button[aria-current] .studio-icon,.studio-rail [aria-pressed=true] .studio-icon{color:#9df9ff}
+.studio-action-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:8px;max-width:1080px;margin:auto}
+.studio-action-strip button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:9px 1px;min-height:48px;font-weight:600;border:1px solid #35688d;border-radius:10px}
+body:not(.light) .studio-action-strip button{background:linear-gradient(160deg,#113452,#091827);color:#e8f9ff}
+.studio-action-strip .studio-icon{width:24px;height:24px}
+.studio-action-strip #studioRecordJump{background:#3d1928;color:#ffe9ec;border-color:#ee667d}
+.studio-action-strip #studioRecordJump .studio-icon{color:#ff7185}
+.studio-action-strip button:hover{border-color:#43e7ff}
+.studio-rail[hidden]{display:none}
+.timeline .bar .studio-timeline-extra{display:contents}
 .studio-preview-info{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px;padding:3px 8px;background:var(--panel);border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
 .studio-preview-info #previewPerf{color:#9bd8c7;white-space:nowrap;font-variant-numeric:tabular-nums}
 .studio-preview-info #notice{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:right}
@@ -57,6 +70,7 @@
  .studio-project-menu #workspaceMode{grid-column:1/-1}
  .workspace-nav{gap:3px;padding:5px 6px;overflow:visible}
  .workspace-nav button{flex:1 1 0;min-width:0;min-height:48px;padding:5px 1px;flex-direction:column;gap:3px;border-radius:8px;font-size:10px;line-height:1.15;white-space:nowrap}
+ .workspace-nav .studio-export-shortcut{display:none}
  .workspace-nav .studio-icon{width:18px;height:18px}
  .center .bar{gap:5px;min-height:42px;padding:4px 7px;flex-wrap:nowrap}
  .center .bar>span:first-child{font-weight:650;white-space:nowrap}
@@ -66,16 +80,22 @@
  .viewport-tools{padding:4px 7px;gap:5px}
  .viewport-tools button{min-height:44px;font-size:11px}
  .viewport-tools [aria-pressed=true]{color:#fff}
- .studio-advanced-toggle{margin-left:auto}
- #app:not(.studio-advanced) #animationInspector{display:none}
- #app:not(.studio-advanced) .viewport-tools>:not(#viewSelect):not(#viewOrbit):not(#viewReset):not(#studioAdvanced){display:none}
+ .studio-advanced-toggle,#studioRailsToggle{min-height:44px;min-width:44px;font-size:11px;padding:4px}
+ #app:not(.studio-advanced) :is(#animationInspector,.viewport-tools){display:none}
  #app.studio-advanced .viewport-tools{flex-wrap:wrap;overflow:visible}
+ #app.studio-advanced .viewport-tools #footSlipStatus{white-space:normal}
+ .studio-rail{position:absolute;top:50%;transform:translateY(-50%);display:grid;gap:1px;border:1px solid #42627d;border-radius:12px;padding:2px;background:#041325e8}
+ .studio-transform{left:5px}
+ .studio-camera{right:5px}
+ .studio-rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:44px;gap:2px;color:#eff7ff;background:transparent;font-size:10px;line-height:1;padding:2px;border:1px solid transparent;border-radius:9px}
+ .studio-rail button:hover{border-color:#40cdff}
+ .studio-rail .studio-icon{width:20px;height:20px}
+ .studio-action-strip{padding:3px 8px 8px;gap:5px}
+ .studio-action-strip button{flex-direction:column;gap:5px;font-size:12px;min-height:65px}
  .studio-preview-info{min-height:28px}
  .studio-quick{padding:2px 8px 9px;border:0;background:transparent}
- .studio-record-jump{min-height:42px;gap:6px;width:100%;margin:2px 0;background:#312219;border-color:#a66a46;color:#ffb185;font-weight:600}
- .studio-timeline-extra{display:none}
- .studio-timeline-extra.is-open{display:contents}
- .studio-timeline-more{width:38px;min-height:38px}
+ .timeline .bar .studio-timeline-extra:not(.is-open){display:none}
+ .studio-timeline-more{width:44px}
  .studio-editing #motionStudio[open]{display:grid;grid-template-columns:92px minmax(0,1fr);gap:5px 8px;align-items:center}
  .studio-editing #motionStudio summary,.studio-editing #motionStudio output,.studio-editing #motionStudio p,.studio-editing #motionStudio small{grid-column:1/-1}
  .studio-editing #motionStudio p,.studio-editing #motionStudio small{font-size:11px;line-height:1.45;margin:2px 0}
@@ -91,7 +111,8 @@
  #app>header{padding-top:max(7px,env(safe-area-inset-top))}
  #app>main{display:block;height:auto;min-height:0;padding:5px 6px;background:transparent}
  #app>main>.center{width:100%;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
- .stage{flex:none;min-height:0;max-height:none;height:clamp(200px,min(60vw,42dvh),540px);background:radial-gradient(ellipse at 50% 65%,#132237,#080d16 75%)}
+ #app.studio-advanced .stage{min-height:238px}
+ .stage{position:relative;flex:none;min-height:0;max-height:none;height:clamp(200px,min(60vw,42dvh),540px);background:radial-gradient(ellipse at 50% 65%,#132237,#080d16 75%)}
  .stage canvas{display:block;width:100%;height:100%;object-fit:contain}
  .transport{display:grid;grid-template-columns:44px minmax(68px,1fr) 44px minmax(63px,1fr) 44px;gap:5px;padding:6px 7px;overflow:visible}
  .transport button{min-width:44px;min-height:44px;padding:5px 2px;font-size:12px}
@@ -112,8 +133,8 @@
  .timeline .bar>div{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:4px}
  .timeline .bar button{min-height:44px;font-size:11px;padding:4px 7px;white-space:nowrap}
  .timeline #ruler{font-size:10px;padding:5px 7px}
- #lanes{max-height:260px;overscroll-behavior:contain}
- .tracklabel{width:110px;gap:2px}
+ #lanes{max-height:clamp(144px,20dvh,260px);overscroll-behavior:contain}
+ .tracklabel{width:140px;gap:2px}
  .tracklabel .track-name{font-size:10px;padding:3px}
  .tracklabel button{font-size:9px;padding:3px}
  .timeline .lane{height:36px}
@@ -127,25 +148,29 @@
  #app .timeline.timeline-full{margin:0;border:0;border-radius:0}
  #app .timeline.timeline-full #lanes{max-height:none}
 }
+@media(max-width:539px),(max-height:570px){
+ #app:not(.studio-advanced) .studio-rail :is(#viewBone,#viewIK){display:none}
+}
+@media(max-width:379px){
+ .center .bar>span:first-child{display:none}
+ .center .bar{gap:3px}
+ .center .drawer-toggle{padding-inline:5px}
+}
 @media(min-width:540px) and (max-width:1024px),(min-width:540px) and (max-height:500px){
  .transport{grid-template-columns:44px 86px 44px 70px minmax(0,1fr) 66px;gap:8px}
  #seek,#full{grid-column:auto;grid-row:auto}
  #seek{height:44px}
  .workspace-nav button{flex-direction:row;font-size:12px;gap:6px}
+ .studio-action-strip button{min-height:74px;border-radius:13px;font-size:14px}
+ .studio-action-strip button .studio-icon{width:29px;height:29px}
  .timeline .bar>div{flex:0 1 auto}
+ .tracklabel{width:165px}
 }
 @media(max-height:500px){
  #app>header{padding:4px 8px}
  .workspace-nav{padding:3px 6px}
  .workspace-nav button{min-height:44px}
- .stage{height:max(135px,calc(100dvh - 310px))}
-}
-@media(min-width:660px) and (max-height:500px){
- /* One top row keeps both the preview and transport in view on short handsets. */
- #app:not(.studio-advanced):not(.immersive-preview) main>.center{display:grid;grid-template-columns:minmax(0,1fr) auto}
- .center .viewport-tools{justify-content:end}
- .center :is(.stage,.transport,.studio-preview-info){grid-column:1/-1}
- .stage{height:max(135px,calc(100dvh - 255px))}
+ .stage{height:max(142px,calc(100dvh - 255px))}
 }
 @media(min-width:1025px) and (min-height:501px){
  #app>main{height:clamp(412px,50dvh,720px)}

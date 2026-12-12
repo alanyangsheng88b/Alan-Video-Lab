@@ -16,3 +16,6 @@ The alpha 11 editor puts authoring panels ahead of the timeline. In a clean Chro
 ## Impact
 
 Presentation, accessibility semantics and Playwright layout tests only. Reuse the editor's project, tracks, preview canvas and actions; no new dependencies, serialization or render changes.
+
+## Reference-guided follow-up
+- Restyle dark mode, add direct AI access, and keep the real transform and camera controls at the edges of the compact monitor. Expose character action and recording shortcuts next to the timeline.

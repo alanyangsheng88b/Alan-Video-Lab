@@ -21,3 +21,14 @@ The editor SHALL expose the real project tools, library, AI and playback control
 #### Scenario: Dismiss overlays
 - **WHEN** a user opens a compact project menu or drawer and presses Escape
 - **THEN** it closes, reports collapsed state and restores focus to its opener
+
+### Requirement: Direct manipulation and action shortcuts
+The compact editor SHALL use the existing canvas tools and reusable motion pipeline for its on-screen controls.
+
+#### Scenario: A first gesture
+- **WHEN** the user selects a transform on the monitor, hides the rails, chooses an action and then undoes it
+- **THEN** the real canvas mode changes, the rails stop covering the canvas, a character clip is inserted and undo removes it
+
+#### Scenario: AI panel and rotation
+- **WHEN** the editor activates AI creation, dismisses it and resizes to desktop
+- **THEN** the existing prompt receives focus, and each transform returns once to its desktop toolbar

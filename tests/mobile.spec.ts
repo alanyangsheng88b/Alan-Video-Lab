@@ -68,3 +68,23 @@ test('rotate with an inserted clip and step a frame in the visible transport',as
  await page.getByRole('button',{name:'上一帧'}).click();await expect(page.locator('#seek')).toHaveValue('0');
  await page.screenshot({path:testInfo.outputPath('landscape-transport.png')});
 });
+
+test('phone transform rails, action shortcuts and AI open the actual editor',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const rail=page.locator('.stage #viewMove'),screen=page.locator('#screen');
+ await expect(rail).toBeVisible();await rail.click();await expect(screen).toHaveAttribute('data-view-mode','move');
+ await page.locator('.stage #viewOrbit').click();await expect(screen).toHaveAttribute('data-view-mode','orbit');
+ await page.locator('#studioRailsToggle').click();await expect(rail).toBeHidden();await page.locator('#studioRailsToggle').click();
+ await page.locator('.stage #viewSelect').click();await expect(screen).toHaveAttribute('data-view-mode','select');
+ await expect(page.locator('#duplicate')).toBeHidden();await page.locator('#studioTimelineMore').click();await expect(page.locator('#duplicate')).toBeVisible();
+ await page.locator('#studioTimelineMore').click();await page.getByRole('button',{name:'AI 创作',exact:true}).click();
+ await expect(page.locator('#prompt')).toBeFocused();await page.keyboard.press('Escape');
+ await expect(page.locator('.studio-action-strip button')).toHaveCount(6);
+ await page.getByRole('button',{name:'插入指向动作'}).click();
+ await expect(page.locator('#lanes .clip')).toContainText('指向');
+ await expect(page.locator('#seek')).toHaveAttribute('max','2');
+ await page.locator('#studioMenu').click();await page.locator('#undo').click();await expect(page.locator('.clip')).toHaveCount(0);
+ await page.setViewportSize({width:1280,height:800});
+ await expect(page.locator('.viewport-tools #viewMove')).toBeVisible();await expect(page.locator('.stage #viewMove')).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('expanded-after-phone.png')});
+});
