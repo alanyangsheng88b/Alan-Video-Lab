@@ -190,9 +190,9 @@ test('desktop monitor keeps real tools in view with space for the stage',async({
 test('face workspace has a visible monitor shortcut, reachable timing and real file inputs',async({page},testInfo)=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  const panel=page.locator('#faceStudio'),launch=page.locator('#faceStudioJump');
- console.log('face panel position',await panel.locator('summary').boundingBox(),'launch',await launch.boundingBox());
+ console.log('face panel position',await panel.locator(':scope > summary').boundingBox(),'launch',await launch.boundingBox());
  await expect(launch).toBeInViewport({ratio:.95});
- await launch.click();await expect(panel.locator('summary')).toBeFocused();
+ await launch.click();await expect(panel.locator(':scope > summary')).toBeFocused();
  for(const width of [390,320,1280]){
   await page.setViewportSize({width,height:width===1280?800:844});
   const sizes=await panel.evaluate(el=>{
@@ -231,4 +231,31 @@ test('face playback follows the real transport and reports missing actor without
  await expect(page.locator('#faceTimingTools [role=status]')).toContainText('角色片段');
  await expect(page.locator('#lanes .clip')).toHaveCount(1);
  await page.locator('#faceReturn').click();await expect(page.locator('#faceStudioJump')).toBeFocused();await expect(page.locator('#screen')).toBeInViewport();
+});
+
+// Visible even before choosing an actor. A disabled card must not pretend to render a pose.
+test('expression palette shows twelve distinct touch-sized poses without assuming model support',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.getByRole('button',{name:'表情与口型',exact:true}).click();
+ const group=page.getByRole('group',{name:'表情预设',exact:true}),cards=group.locator('[data-face-preset]');
+ await expect(cards).toHaveCount(12);
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).toEqual(
+  ['平静','微笑','开心','大笑','兴奋','得意','惊讶','疑惑','难过','生气','挑衅','眨眼']);
+ await expect(group.locator('[data-face-preset]:disabled')).toHaveCount(12);
+ expect(new Set(await cards.locator('svg').evaluateAll(nodes=>nodes.map(n=>n.innerHTML))).size).toBe(12);
+ for(const width of [390,320,1280]){
+  await page.setViewportSize({width,height:width===1280?800:844});
+  const layout=await group.evaluate(el=>{
+   const targets=Array.from(el.querySelectorAll<HTMLButtonElement>('[data-face-preset]'));
+   const panel=el.closest('#faceStudio')!;
+   return {minimum:Math.min(...targets.map(t=>Math.min(t.offsetWidth,t.offsetHeight))),
+    overflow:panel.scrollWidth-panel.clientWidth,rows:new Set(targets.map(t=>t.offsetTop)).size};
+  });
+  console.log('expression palette',width,layout);
+  expect(layout.minimum).toBeGreaterThanOrEqual(44);expect(layout.overflow).toBeLessThanOrEqual(1);
+  expect(layout.rows).toBeLessThanOrEqual(4);
+  if(width===390)await page.screenshot({path:testInfo.outputPath('face-palette-phone.png')});
+ }
+ await page.locator('#faceAssets').click();await expect(page.locator('#facialGlb')).toBeInViewport({ratio:.95});
+ await page.locator('#faceReturn').click();await expect(page.locator('#faceStudioJump')).toBeFocused();
 });
