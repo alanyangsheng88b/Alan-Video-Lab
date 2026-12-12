@@ -23,3 +23,48 @@ test('phone beginner studio keeps preview prominent and real controls reachable'
  const diagnostics=page.locator('#studioDiagnostics'),lod=page.locator('#geometryLOD');await expect(diagnostics.locator('summary')).toBeVisible();await expect(lod).toBeHidden();await diagnostics.locator('summary').click();await expect(lod).toBeVisible();await lod.selectOption('full');await expect(lod).toHaveValue('full');await lod.selectOption('auto');await expect(lod).toHaveValue('auto');await diagnostics.locator('summary').click();await expect(lod).toBeHidden();
  await page.screenshot({path:testInfo.outputPath('phone-alpha93-beginner.png'),fullPage:true});
 });
+
+test('first edit puts starters and actual timeline before optional tools',async({page},testInfo)=>{
+ await page.setViewportSize({width:1440,height:900});await page.goto('/');
+ const cards=page.locator('.studio-demo'),rows=()=>cards.evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().top)));
+ await expect(cards).toHaveCount(4);
+ expect(new Set(await rows()).size).toBe(1);
+ await expect(page.locator('#lanes .lane').first()).toBeInViewport({ratio:0.95});
+ await page.screenshot({path:testInfo.outputPath('desktop-first-edit.png')});
+ await page.setViewportSize({width:320,height:568});
+ const [first,second,third,fourth]=await rows();
+ expect(first).toBe(second);expect(third).toBe(fourth);expect(third).toBeGreaterThan(first);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('compact tablet project menu and drawers are keyboard reachable',async({page},testInfo)=>{
+ await page.setViewportSize({width:820,height:1180});await page.goto('/');
+ const menu=page.getByRole('button',{name:'工程菜单'}),library=page.getByRole('button',{name:'素材',exact:true});
+ await expect(menu).toBeVisible();await expect(page.locator('#new')).toBeHidden();
+ expect((await page.locator('#screen').boundingBox())!.width).toBeGreaterThan(780);
+ await menu.focus();await page.keyboard.press('Enter');await page.keyboard.press('Tab');await expect(page.locator('#new')).toBeFocused();
+ await page.keyboard.press('Escape');await expect(menu).toHaveAttribute('aria-expanded','false');await expect(menu).toBeFocused();
+ await library.click();await expect(page.locator('.library')).toBeVisible();await expect(library).toHaveAttribute('aria-expanded','true');
+ await page.keyboard.press('Escape');await expect(library).toHaveAttribute('aria-expanded','false');await expect(library).toBeFocused();
+ await page.getByRole('button',{name:'科学动画',exact:true}).click();await expect(page.locator('.assistant')).toBeVisible();
+ await page.locator('.assistant').getByRole('button',{name:'关闭面板'}).click();
+ await expect(page.getByRole('button',{name:'属性 / AI',exact:true})).toHaveAttribute('aria-expanded','false');
+ await page.screenshot({path:testInfo.outputPath('tablet-drawers.png')});
+});
+
+test('rotate with an inserted clip and step a frame in the visible transport',async({page},testInfo)=>{
+ await page.setViewportSize({width:820,height:1180});await page.goto('/');
+ await page.locator('#componentGraspDemo').click();await expect(page.locator('#seek')).toHaveAttribute('max','16');
+ await page.setViewportSize({width:844,height:390});
+ await expect(page.locator('#seek')).toHaveAttribute('max','16');
+ const controls=page.locator('.transport button');
+ expect(await controls.evaluateAll(buttons=>buttons.every(button=>{
+  const r=button.getBoundingClientRect(),parent=button.parentElement!.getBoundingClientRect();
+  return r.height>=44&&r.width>=44&&r.top>=parent.top&&r.bottom<=parent.bottom&&r.left>=parent.left&&r.right<=parent.right;
+ }))).toBe(true);
+ expect((await page.locator('#screen').boundingBox())!.width).toBeGreaterThan(780);
+ await page.getByRole('button',{name:'下一帧'}).click();
+ await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeCloseTo(1/30,2);
+ await page.getByRole('button',{name:'上一帧'}).click();await expect(page.locator('#seek')).toHaveValue('0');
+ await page.screenshot({path:testInfo.outputPath('landscape-transport.png')});
+});
