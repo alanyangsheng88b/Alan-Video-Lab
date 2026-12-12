@@ -8,3 +8,6 @@ The editor rebuilds lanes for committed changes. Desktop uses native drag and dr
 
 ## Risks and rollback
 Keep pointer state transient. A click after the pointer release must not turn a no-op trim into a selection redraw. Verify locked tracks and redo in the real editor. Revert the feature commit if native dragging or transport regresses; no project migration is needed.
+
+## Endpoint follow-up
+A terminal playhead denotes a boundary, not an extra video frame. Only adapt the paused preview sample to the last valid export index. Do not clamp every clip, modify half-open cuts or fades, or change empty-project rehearsal, export clocks, or the restart condition.

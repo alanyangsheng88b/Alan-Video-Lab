@@ -25,3 +25,10 @@ Seeking SHALL immediately align all lane playheads with the chosen time while av
 #### Scenario: Repeated scrubbing
 - **WHEN** successive identical seek values are received
 - **THEN** the displayed time and all playheads stay synchronized without duplicate clock text replacement
+
+### Requirement: Inclusive transport, exclusive media end
+The editor SHALL hold the final exportable frame at the end of a non-empty project, without moving the transport off the project boundary or changing cut semantics.
+
+#### Scenario: Seek to the end of a 30 second performance
+- **WHEN** the user seeks to 30 s in a 60 fps Alan project
+- **THEN** the preview samples frame 1799, the transport reads 30 s, and Play starts at zero
