@@ -359,3 +359,24 @@ test('continuous Alan performance holds the pointing hand into the pinch blend',
  await seek.fill('22');await seek.dispatchEvent('input');
  await expect.poll(async()=> (await curl())?.Index??0).toBeGreaterThan(.2);
 });
+
+test('face import reports actual bindings, preserves silent gaps and clears a named track',async({page})=>{
+ test.setTimeout(60000);
+ await page.goto('/');await expect(page.locator('#status')).toHaveText('实时预览',{timeout:30000});
+ const coverage=page.locator('#faceCapabilities'),screen=page.locator('#screen');
+ await expect(coverage).toContainText('ARKit 0/52');await expect(coverage).toContainText('6/6 口型');
+ await page.locator('#naturalPerformanceDemo').click();
+ await page.locator('#facialGlb').setInputFiles('public/models/Alan_preview_1024.glb');
+ await expect(page.locator('#notice')).toContainText('面部模型已在当前会话载入');
+ const upload=(id:string,data:unknown)=>page.locator('#'+id).setInputFiles({name:'track.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await upload('faceTrackFile',[{time:0,value:{eyeBlink_L:1}},{time:1,value:{eyeBlink_L:0}}]);
+ await expect(coverage).toContainText('轨道匹配 0/1');
+ await upload('visemeTimingFile',[{text:'妈',start:.4,end:1},{text:'发',start:2,end:2.8}]);
+ await expect(page.locator('#notice')).toContainText('口型');
+ const seek=async(t:string)=>{await page.locator('#seek').fill(t);await page.locator('#seek').dispatchEvent('input')};
+ const weights=async()=>JSON.parse(await screen.getAttribute('data-face-pose')??'{}').visemeWeights;
+ await seek('0.55');await expect.poll(async()=> (await weights())?.[4]??0).toBeGreaterThan(.7);
+ await seek('1.5');await expect.poll(weights).toEqual([0,0,0,0,0,0]);
+ await page.locator('#clearFaceTrack').evaluate((button:HTMLButtonElement)=>button.click());
+ await expect(coverage).not.toContainText('轨道匹配');
+});

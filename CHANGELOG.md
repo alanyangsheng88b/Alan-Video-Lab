@@ -1,4 +1,7 @@
 # Changelog
+## Unreleased — Presenter face compatibility
+- Measure active, nonzero ARKit shape bindings and import keyed weights; calibrate legacy eyelid side and time blinks deterministically.
+- Rehearse estimated Mandarin mouth shapes in the 30 s quick start and respect pauses between timed words. No new GLB is bundled.
 ## Unreleased — Alan motion continuity
 - Preserve the outgoing body pose and automatic head attention across gesture changes, stabilize running wrists and soften the automatic waving path.
 - Interpolate wave/jump clocks across loop seams without replaying a cycle in reverse. No changes to project format, rig, assets or release version.

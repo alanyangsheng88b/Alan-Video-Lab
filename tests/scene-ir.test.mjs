@@ -375,3 +375,34 @@ test('wave and jump clocks cross a cycle seam without rewinding the whole action
   }
  }
 });
+
+test('timed Mandarin cues keep the mouth closed before, between and after words',()=>{
+ const keys=visemeTimeline('',4,[{text:'妈',start:.5,end:1},{text:'发',start:2,end:3}]);
+ for(const t of [.1,.5,1,1.5,2,3,3.9])assert.deepEqual(sample(keys,t),[0,0,0,0,0,0]);
+ assert.ok(sample(keys,.625)[4]>.8);assert.ok(sample(keys,2.25)[5]>.8);
+});
+
+test('face tracks are bounded, canonical and survive a trimmed take',async()=>{
+ const {ARKIT_CHANNELS,parseFaceTrack}=await import('../src/face-channels.mjs');
+ assert.equal(new Set(ARKIT_CHANNELS).size,52);
+ const track=parseFaceTrack([{time:0,value:{eyeBlink_L:0,jawOpen:1}},{time:2,value:{eyeBlinkLeft:1}}],3);
+ assert.deepEqual(track.channels,['eyeBlinkLeft','jawOpen']);
+ assert.deepEqual(sample(track.keys,1),[.5,.5]);
+ const s=studioShowcase();s.presenter.face={blink:true,arkitTrack:track};
+ const trimmed=extractTake(validateScene(s),.5,1.5);
+ assert.deepEqual(trimmed.presenter.face.arkitTrack.keys,[{time:0,value:[.25,.75]},{time:1,value:[.75,.25]}]);
+ for(const value of [{eyeBlink:1},{jawOpen:1.01},{jawOpen:null},{jawOpen:1,Jaw_Open:0},{smileLeft:1}]){
+  assert.throws(()=>parseFaceTrack([{time:0,value}],2));
+ }
+ assert.throws(()=>parseFaceTrack([{time:1,value:{jawOpen:0}},{time:1,value:{jawOpen:1}}],2));
+ s.presenter.face.arkitTrack.channels[0]='x';assert.throws(()=>validateScene(s));
+});
+
+test('the 30 s quick start estimates mouth shapes for every caption with quiet boundaries',()=>{
+ const ir=naturalPerformanceProject().clips[0].ir;
+ for(const cue of ir.captions){
+  const keys=ir.presenter.face.visemes;
+  assert.ok(keys?.some(k=>k.time>cue.start&&k.time<cue.end&&k.value.some(v=>v>.5)));
+  assert.deepEqual(sample(keys,cue.start),[0,0,0,0,0,0]);
+ }
+});
