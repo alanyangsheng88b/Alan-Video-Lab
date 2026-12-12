@@ -439,6 +439,7 @@ test('wave and jump clocks cross a cycle seam without rewinding the whole action
 });
 
 import './face-timing.test.mjs';
+import './face-expressions.test.mjs';
 import './kokoro-alignment.test.mjs';
 
 test('timed Mandarin cues keep the mouth closed before, between and after words',()=>{

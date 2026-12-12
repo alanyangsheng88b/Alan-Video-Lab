@@ -1,5 +1,5 @@
 # Project state — 2026-12-12
-Application version on the integrated preview branch: 1.3.0-alpha.15 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
+Application version on the integrated preview branch: 1.3.0-alpha.16 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.
 Baseline CI: https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48954855040 — completed success; jobs report typecheck, unit tests, build, E2E and FFmpeg smoke steps successful. Individual skipped tests not established by job status alone.
@@ -35,3 +35,6 @@ On the exact Linux WebKit native Blob/File preparation failure, save retries onc
 
 ## Phase 4: Natural voice and character performance preview
 Integration: `feature/video-lab-alpha15`; base c425567 (Alpha 14.1). Use [offline voice documentation](alpha15-offline-voices.md) and [Kokoro token timing](kokoro-token-timing.md). Engineering acceptance is exact-head CI plus actual offline voices with local model files. CI need not download weights; do not mistake contract or mocked tests for real speech. The private V6 rig retains 65 bones and has 6 of 52 verified ARKit channels, not a full new default. Model token events refer only to the originating waveform; no synthesis of an authorized personal voice, arbitrary-audio forced alignment, physical iOS performance or production release is implied.
+
+## Phase 5: Facial expression studio preview
+Integration: `feature/video-lab-alpha16` from 927b3ae. Read [the local audit instructions](face-rig-audit.md) before counting model controls. Preset availability is bound to genuine measured geometry per model; missing and reduced poses are intentional. V7 Orbital is private with 65 joints, 16 of 52 canonical ARKit channels and six visemes; its visual turnarounds and 30-second narration are separate Library deliverables. The clear geometry preview is not a full 52-channel rig, independently measured human phonemes or physical-device QA. No public model or production change.

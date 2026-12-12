@@ -57,3 +57,19 @@ test('empty or counterfeit models and oversized scripts fail closed even in nati
     /Invalid local Kokoro asset/);
   assert.deepEqual(await readdir(dir),['model.onnx']);
 });
+
+test('per-cue speeds are explicit, bounded, native-only and matched before inference',async()=>{
+  const env={ALAN_VOICE_MODEL_DIR:'./not-a-bundle',ALAN_VOICE_TIMING:'native'};
+  const list=ALAN_VOICE_CUE_SPEEDS=>stockVoice('kokoro',{...env,ALAN_VOICE_CUE_SPEEDS});
+  assert.equal(stockVoice('kokoro',env).speed,1.04);
+  assert.equal(stockVoice('kokoro',{...env,ALAN_VOICE_SPEED:'0.93'}).speed,.93);
+  const voice=list('0.75, 1.04,1.5');
+  assert.deepEqual(voice.cueSpeeds,[.75,1.04,1.5]);
+  assert.equal(voice.speed,undefined);
+  for(const bad of ['','1,','1,,1','0.74','1.51','true','1e0','0x1','NaN','1\n2',Array(21).fill('1').join(',')])
+    assert.throws(()=>list(bad),/CUE_SPEEDS/);
+  assert.throws(()=>stockVoice('kokoro',{...env,ALAN_VOICE_SPEED:'1',ALAN_VOICE_CUE_SPEEDS:'1'}),/CUE_SPEEDS/);
+  for(const provider of ['offline','minimax','melo','kokoro'])
+    assert.throws(()=>stockVoice(provider,{ALAN_VOICE_MODEL_DIR:'./local',ALAN_VOICE_CUE_SPEEDS:'1'}),/CUE_SPEEDS/);
+  await assert.rejects(prepareStockSpeech(voice,[{start:0,end:3,text:'氮化镓。'}],null),/CUE_SPEEDS/);
+});

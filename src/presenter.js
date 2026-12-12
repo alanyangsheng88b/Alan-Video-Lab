@@ -5,6 +5,7 @@ import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
+import {applyOralAccents} from './face-expressions.mjs';
 import {alanMouthDeltas} from './facial-rig.mjs';
 import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
@@ -297,8 +298,11 @@ export function createPresenter(gltf){
   const explicit=track?Object.fromEntries(track.channels.map((name,i)=>[name,weights[i]])):{};
   const gaze=f.gaze??0,aim=gaze&&diagnostics.faceTarget;
   const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
-  const {drivenCount}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
-   speech,visemes,explicit,lookX:look.x,lookY:look.y});
+  const controls={};
+  if(f.controls)for(const [id,keys] of Object.entries(f.controls))controls[id]=sample(keys,t);
+  if(f.oralAccents)applyOralAccents(f,t,faceCapabilities,controls);
+  const {drivenCount,applied}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
+   speech,visemes,explicit,controls,lookX:look.x,lookY:look.y});
   for(const {o,base} of gazeMeshes){
    o.position.copy(base);
    if(aim&&o.parent){
@@ -307,11 +311,18 @@ export function createPresenter(gltf){
     const local=o.parent.worldToLocal(V(aim)).sub(center).normalize();
     o.position.x+=local.x*.004*gaze;o.position.y+=local.y*.002*gaze;
    }
+   // The local +X axis is Alan's left. Mesh gaze is not an ARKit target.
+   const dx=(controls.irisLeft??0)-(controls.irisRight??0),dy=(controls.irisUp??0)-(controls.irisDown??0);
+   if(dx||dy){
+    o.position.x=base.x+T.MathUtils.clamp(o.position.x-base.x+dx*.004,-.004,.004);
+    o.position.y=base.y+T.MathUtils.clamp(o.position.y-base.y+dy*.002,-.002,.002);
+   }
   }
   diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
-   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!expression,
+   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls),
    expressionWeights:expression,visemeDriven:!!visemes&&faceCapabilities.mouth,visemeWeights:visemes,
-   headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze),
+   headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze||faceCapabilities.gazeMeshes&&(controls.irisLeft||controls.irisRight||controls.irisUp||controls.irisDown)),
+   applied,
    trackCount:weights.length,drivenCount};
  }
  function measurePose(config,t){

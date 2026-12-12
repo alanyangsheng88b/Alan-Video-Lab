@@ -15,10 +15,30 @@ for(const name of ARKIT_CHANNELS){
  names.set(name.replace(/Left$/,'L').replace(/Right$/,'R').toLowerCase(),name);
 }
 const canonical=name=>typeof name==='string'&&name.length<=64?names.get(name.toLowerCase().replace(/[ ._-]/g,'')):undefined;
-const visemeNames=['viseme_aa','viseme_ee','viseme_oh','viseme_ou','viseme_mbp','viseme_fv'];
-const legacy=new Set([...visemeNames,'mouthSmile','mouthOpen','browRaise','browUp','blink','eyeBlink']);
+export const VISEME_CHANNELS=['viseme_aa','viseme_ee','viseme_oh','viseme_ou','viseme_mbp','viseme_fv'];
+const legacy=new Set([...VISEME_CHANNELS,'mouthSmile','mouthOpen','browRaise','browUp','blink','eyeBlink']);
 const invalid=()=>{throw Error('面部曲线无效：使用有序的 {time,value}，标准通道名和 0 到 1 的权重')};
 const object=o=>o&&typeof o==='object'&&!Array.isArray(o);
+
+export const IRIS_CONTROLS=['irisLeft','irisRight','irisUp','irisDown'];
+// Blinks and legacy smile remain in the original four-weight expression keys.
+const independent=new Set([...ARKIT_CHANNELS.filter(id=>!id.startsWith('eyeBlink')),...VISEME_CHANNELS,...IRIS_CONTROLS]);
+const oralAccents=new Set(['viseme_aa','viseme_oh']);
+export function validateFaceControls(raw,duration,accentsOnly=false){
+ if(!object(raw)||!Object.keys(raw).length)invalid();
+ const controls={};
+ for(const [id,keys] of Object.entries(raw)){
+  if(!(accentsOnly?oralAccents:independent).has(id)||!Array.isArray(keys)||!keys.length||keys.length>120)invalid();
+  let last=-1;
+  controls[id]=keys.map(k=>{
+   if(!object(k)||Object.keys(k).some(p=>p!=='time'&&p!=='value'))invalid();
+   const {time,value}=k;
+   if(!Number.isFinite(time)||time<0||time>duration||time<=last||!Number.isFinite(value)||value<0||value>1)invalid();
+   last=time;return {time,value};
+  });
+ }
+ return controls;
+}
 
 // The persisted track is rectangular. Only its columns override automatic
 // animation; a missing value in an authored column means neutral on that key.
@@ -78,15 +98,15 @@ export function bindFaceChannels(meshes,hasEyeMeshes,subjectSide){
   }
  }
  const arkitChannels=ARKIT_CHANNELS.filter(k=>available.has(k));
- const visemeCount=visemeNames.filter(k=>available.has(k)).length;
+ const visemeCount=VISEME_CHANNELS.filter(k=>available.has(k)).length;
  const any=re=>[...available].some(k=>re.test(k));
  const capabilities={
-  arkitChannels,arkitCount:arkitChannels.length,visemeCount,
+  boundChannels:[...available],arkitChannels,arkitCount:arkitChannels.length,visemeCount,
   smile:any(/smile/i),brow:any(/^brow(InnerUp|OuterUp|Raise|Up)/),blinkLeft:available.has('eyeBlinkLeft'),blinkRight:available.has('eyeBlinkRight'),
   blink:any(/blink/i),mouth:visemeCount>0||any(/^(jawOpen|mouthOpen|mouthFunnel|mouthPucker|mouthClose|mouthStretch|mouthRollLower)/),
   gaze:hasEyeMeshes||any(/^eyeLook/),gazeMeshes:hasEyeMeshes,expression:any(/smile|brow|frown/i)
  };
- return {bindings,capabilities};
+ return {bindings,capabilities,bound:available};
 }
 
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -99,7 +119,44 @@ export function blinkEnvelope(t){
  }
  return 0;
 }
-export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=false,visemes=null,speech=0,explicit={},lookX=0,lookY=0}){
+const unit=v=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;
+
+// Imported channels own their inputs. Eyelids close over, never through, a
+// squint or a wide eye. Antagonists cancel on their own anatomical side.
+function limitLids(values,side){
+ const closed=unit(values['eyeBlink'+side]);
+ const difference=unit(values['eyeWide'+side])-unit(values['eyeSquint'+side]);
+ values['eyeWide'+side]=(1-closed)*Math.max(0,difference);
+ values['eyeSquint'+side]=(1-closed)*Math.max(0,-difference);
+}
+
+const oral=['mouthOpen','jawOpen','mouthSmile','mouthSmileLeft','mouthSmileRight','mouthFrownLeft','mouthFrownRight'];
+function mixMouth(values,bound,controls){
+ // Use a single deformation budget on rigs with both surface visemes and
+ // an additional jaw. Without a measured viseme, the ARKit fallback remains
+ // available. We never normalize a recording on disk or mutate its tracks.
+ const amount=name=>bound.has(name)?unit(values[name]):0;
+ let voiced=0,manual=0;
+ for(const id of VISEME_CHANNELS){
+  voiced+=amount(id);
+  if(bound.has(id))manual+=unit(controls[id]);
+ }
+ const voicedScale=1/Math.max(1,voiced);
+ const remaining=Math.max(0,1-voiced);
+ const manualScale=manual>0?Math.min(1,remaining/manual):0;
+ for(const id of VISEME_CHANNELS)values[id]=amount(id)*voicedScale+unit(controls[id])*manualScale;
+ const budget=Math.max(0,remaining-manual*manualScale);
+ const closed=Math.max(amount('mouthClose'),amount('viseme_mbp'));
+ for(const id of ['mouthOpen','jawOpen'])values[id]=amount(id)*(1-closed);
+ // Left and right smiles move separate corners. Do not halve a symmetric
+ // expression, but do not stack an extra legacy smile on top either.
+ const left=amount('mouthSmileLeft')+amount('mouthFrownLeft');
+ const right=amount('mouthSmileRight')+amount('mouthFrownRight');
+ const demand=amount('mouthOpen')+amount('jawOpen')+amount('mouthSmile')+Math.max(left,right);
+ if(demand>budget)for(const id of oral)values[id]=amount(id)*budget/demand;
+}
+
+export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=false,visemes=null,speech=0,explicit={},controls={},lookX=0,lookY=0}){
  const [smile,brow,left,right]=expression;
  const [aa,ee,oh,ou,mbp,fv]=visemes??[speech,0,0,0,0,0];
  const jaw=visemes?.length ? .78*aa+.23*ee+.56*oh+.26*ou+.08*fv:speech;
@@ -115,11 +172,21 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
   values['mouthPress'+side]=mbp;values['mouthStretch'+side]=ee;
   values['eyeLookUp'+side]=lookY;values['eyeLookDown'+side]=-lookY;
  }
- visemeNames.forEach((name,i)=>values[name]=[aa,ee,oh,ou,mbp,fv][i]);
+ VISEME_CHANNELS.forEach((name,i)=>values[name]=[aa,ee,oh,ou,mbp,fv][i]);
  let drivenCount=0;
- for(const name of rig.capabilities.arkitChannels)if(Object.hasOwn(explicit,name)){values[name]=explicit[name];drivenCount++}
- for(const {weights,i,channel} of rig.bindings)weights[i]=Math.max(0,Math.min(1,values[channel]??0));
- return {drivenCount};
+ for(const name of rig.capabilities.arkitChannels){
+  if(Object.hasOwn(explicit,name)){values[name]=explicit[name];drivenCount++}
+  else if(Object.hasOwn(controls,name)){
+   // A zero expression must not silence the ongoing narration.
+   const spoken=/^(?:jawOpen|mouth(?:Close|Funnel|Pucker|RollLower|PressLeft|PressRight|StretchLeft|StretchRight))$/.test(name);
+   values[name]=spoken?Math.max(unit(values[name]),controls[name]):controls[name];
+  }
+ }
+ for(const side of ['Left','Right'])limitLids(values,side);
+ mixMouth(values,rig.bound,controls);
+ const applied={};
+ for(const {weights,i,channel} of rig.bindings)applied[channel]=weights[i]=unit(values[channel]);
+ return {drivenCount,applied};
 }
 export function describeFace(caps){
  const mouth=caps.visemeCount?caps.visemeCount+'/6 口型':caps.mouth?'口部形变':'无口型';

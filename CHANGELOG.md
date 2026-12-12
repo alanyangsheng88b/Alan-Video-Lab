@@ -1,5 +1,11 @@
 # Changelog
 
+## Application 1.3.0-alpha.16 — Facial expression studio preview
+- Add a 12-preset expression palette with real model capability guards, independent scalar keyframes, intensity and accurate current-frame preview. Missing controls stay disabled; available reduced poses are identified as such.
+- Bound lip, jaw and lid mixtures, and add measured vowel accents for silent surprise/laugh without displacing active speech.
+- Add local geometry/rig inspection and model-specific preset checks, plus opt-in Kokoro rates per cue with same-pass timing.
+- V7 remains a private session import. Neither the personal asset nor the design reference is included with the application.
+
 ## Application 1.3.0-alpha.15 — Natural voice and character performance preview
 - Offer explicit local Kokoro or MeloTTS Mandarin narration, adjusted electronics terms, and volume controls, preserving eSpeak defaults and never bundling neural weights.
 - Use paired same-pass Kokoro duration data and PCM for the supported six visemes with silence gating; do not label this as forced alignment for arbitrary recordings.

@@ -6,6 +6,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {kokoroTrack} from '../server/kokoro-alignment.mjs';
+import {stockVoice,prepareStockSpeech} from '../server/mandarin-voice.mjs';
 import {naturalPerformanceProject} from '../src/natural-performance.mjs';
 import {applyNarrationCue} from '../src/narration-cues.mjs';
 import {sample,validateScene} from '../src/scene-ir.mjs';
@@ -57,4 +58,39 @@ test('real stock Mandarin: matching token timeline, PCM, pauses and cropped scen
  assert.ok(Math.abs(onsetDeltaMs)<80);
  console.log({voice:meta.voice,frames:frame,pcmSamples:meta.samples,nativeSeconds:meta.samples/24000,
    tokenCount:meta.events.length,onsetDeltaMs,peak,visemes:visemes.length,speech:speech.length});
+});
+
+test('real per-cue speeds change PCM and native token lengths together without retiming',async t=>{
+ const model=process.env.ALAN_KOKORO_MODEL_DIR;
+ assert.ok(model,'Set ALAN_KOKORO_MODEL_DIR to an installed Kokoro bundle');
+ const dir=await mkdtemp(join(tmpdir(),'alan-kokoro-rates-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const lines=['妈妈，爸爸发光。','妈妈，爸爸发光。'],cueSpeeds=[.86,1.2];
+ const generate=fields=>execFileSync('python3',['server/kokoro-durations.py','--model-dir',model,'--output-dir',dir],
+   {input:JSON.stringify({lines,sid:95,...fields}),timeout:120000,stdio:'pipe'});
+ for(const bad of [[1],[.74,1],[1,1.51],['1',1],[true,1],null])
+   assert.throws(()=>generate({cueSpeeds:bad}),/cueSpeeds/);
+ assert.throws(()=>generate({cueSpeeds,speed:1}),/cueSpeeds/);
+ const voice=stockVoice('kokoro',{ALAN_VOICE_MODEL_DIR:model,ALAN_VOICE_TIMING:'native',
+   ALAN_VOICE_CUE_SPEEDS:cueSpeeds.join(',')});
+ const entries=await prepareStockSpeech(voice,lines.map((text,i)=>({text,start:i*6,end:i*6+6})),dir);
+ const results=[];
+ for(const [i,speed] of cueSpeeds.entries()){
+  const wav=await readFile(join(dir,i+'.wav')),meta=JSON.parse(await readFile(join(dir,i+'.events.json')));
+  assert.equal(meta.speed,speed);
+  assert.equal(entries[i].speed,speed);
+  assert.equal(entries[i].seconds,meta.samples/24000);
+  assert.equal(entries[i].pcmSha256,meta.pcmSha256);
+  assert.equal(meta.text,lines[i]);
+  assert.equal(meta.samples*2+44,wav.length);
+  assert.equal(meta.events.reduce((n,[,frames])=>n+600*frames,0),meta.samples);
+  assert.throws(()=>kokoroTrack(meta,wav,meta.samples/24000-.01),/exceeds/);
+  const keys=kokoroTrack(meta,wav,6);
+  assert.deepEqual(entries[i].keys,keys);
+  assert.equal(keys.speech.at(-1).time,6);
+  assert.equal(keys.visemes.at(-1).time,6);
+  results.push(meta.samples);
+ }
+ assert.ok(results[0]>results[1]);
+ console.log({cueSpeeds,nativeSamples:results});
 });

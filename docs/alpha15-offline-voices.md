@@ -34,3 +34,20 @@ ALAN_VOICE_PROVIDER=kokoro ALAN_VOICE_MODEL_DIR="$HOME/models/kokoro-multi-lang-
 ## 验证范围
 
 云端 Linux CPU 使用真实权重，分别完成 6 秒 Kokoro / Melo 估算模式（−18.54 / −18.51 LUFS）；配套原生适配器完成 60 秒 GaN 版，8 段，48 kHz 单声道共 2,880,000 个样本，−18.57 LUFS、−1.96 dBTP。后一次命令耗时约 60 秒，未含视频渲染。不是 iPhone 或 Mac 实测。CI 仅验证无权重契约并保留原 eSpeak 有声渲染测试，不会下载神经网络或调用付费接口。
+
+## 逐句控制语速（Alpha 16，可选）
+
+原生 Kokoro 可以让提问慢一点、解释稍快一点。为**已经有五条旁白**的本地工程指定五个速率，例如：
+
+```sh
+unset ALAN_VOICE_SPEED
+ALAN_PROJECT_PATH="./my-project.json" \
+  ALAN_VOICE_PROVIDER=kokoro ALAN_VOICE_TIMING=native \
+  ALAN_VOICE_MODEL_DIR="$HOME/models/kokoro-multi-lang-v1_1" \
+  ALAN_VOICE_CUE_SPEEDS="0.86,0.96,0.95,0.96,1.02" \
+  npm run film:produce -- ./new-take
+```
+
+列表按旁白起点排序，每段一个十进制数（0.75–1.50），用英文逗号分隔，最多 20 段。不要与整轨 `ALAN_VOICE_SPEED` 同时设置。增删或调整字幕顺序后，请同步修改列表。旁白条数不符、时长超出分镜、模型不符均报错，不会裁切或改用拼音估算。去掉列表即恢复原有整轨设定。
+
+语速直接送入模型，同一次推理产生声音及词元时长，不对导出的声音二次变速。核对 `science60-voice.json` 中的 `cues[i].speed`（逐句合成速率）、`seconds`（原生秒数）和 `tempo`（原生模式恒为 1）。重新合成后请使用新工程与同次生成的 WAV。直接调用 Python 时可用 `"cueSpeeds":[0.86,1.2]` 替代单值 `"speed"`，此例需要两行台词。
