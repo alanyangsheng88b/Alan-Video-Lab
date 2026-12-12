@@ -36,6 +36,8 @@ jobs:
           if-no-files-found: ignore
       - name: Install FFmpeg for renderer
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Verify local H.264 + AAC narration timing and decoded signal
+        run: node --test tests/narration-render.integration.mjs
       - name: Local deterministic renderer smoke
         run: |
           ffmpeg -version

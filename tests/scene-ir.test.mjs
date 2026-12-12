@@ -469,3 +469,5 @@ test('the 30 s quick start estimates mouth shapes for every caption with quiet b
  }
 });
 import './guided-science.test.mjs';
+
+import './local-narration.test.mjs';
