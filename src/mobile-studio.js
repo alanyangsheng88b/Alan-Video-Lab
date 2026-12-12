@@ -14,6 +14,19 @@ const icons={
  menu:'M4 6h16M4 12h16M4 18h16',
  more:'M5 12h.01M12 12h.01M19 12h.01',
  play:'M8 5l12 7-12 7z',
+ caption:'M3 5h18v14H3zM6 11h4m4 0h4M6 15h8m3 0h1',
+ split:'M8 9l12 10M8 15 20 5M3 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ trash:'M3 6h18M9 3h6l1 3H8zM5 6l1 15h12l1-15M10 10v7m4-7v7',
+ text:'M4 7V4h16v3M12 5v15m-4 0h8',
+ duplicate:'M8 8h13v13H8zM16 5V3H3v13h2M11 14h7m-3.5-3.5v7',
+ magnet:'M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0zM4 9h5m6 0h5',
+ expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+ restore:'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6',
+ up:'M5 15l7-7 7 7',
+ down:'M5 9l7 7 7-7',
+ zoomIn:'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M7 10h6m-3-3v6',
+ zoomOut:'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6M7 10h6',
+ measure:'M3 16 16 3l5 5L8 21zM7 12l3 3m1-7 2 2m1-5 2 2',
  previous:'M5 5v14M19 5 8 12l11 7z',
  next:'M19 5v14M5 5l11 7-11 7z',
  undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
@@ -36,9 +49,54 @@ const icons={
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('studio-icon');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',icons[name]);svg.append(p);return svg}
 function decorate(button,name,description){const title=button.textContent;button.setAttribute('aria-label',title);button.replaceChildren(icon(name),el('span','studio-button-title',title));if(description)button.append(el('small','studio-button-description',description))}
 
+// Keep clip handling and shortcut logic in the editor. Only the button presentation changes.
+function toolLabel(button,symbol,label,name=label){
+ button.title=name;
+ button.setAttribute('aria-label',name);
+ button.replaceChildren(icon(symbol),el('span','studio-button-title',label));
+}
+function installTimelineStrip(timeline,bar){
+ const title=bar.querySelector('b'),primary=bar.querySelector('div');
+ title.id='studioTimelineTitle';title.prepend(icon('timeline'));
+ timeline.setAttribute('aria-labelledby',title.id);
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','时间轴工具');
+ primary.classList.add('studio-edit-tools');
+ const extra=el('div','studio-timeline-extra');extra.id='studioTimelineExtra';
+ const more=el('button','studio-mobile-only studio-timeline-more');more.id='studioTimelineMore';
+ more.setAttribute('aria-controls',extra.id);
+ const setMore=open=>{
+  extra.classList.toggle('is-open',open);more.setAttribute('aria-expanded',String(open));
+  toolLabel(more,open?'up':'more',open?'关闭':'更多',open?'关闭更多时间轴工具':'更多时间轴工具');
+ };
+ more.onclick=()=>setMore(!extra.classList.contains('is-open'));
+ setMore(false);
+ for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));
+ bar.append(title,primary,by('timelineToggle'),by('timelineFull'),more,extra);
+ for(const [id,symbol,label,name] of [
+  ['addSubtitle','caption','字幕','添加字幕'],['split','split','分割'],['delete','trash','删除'],
+  ['addText','text','标注','添加中文标注'],['duplicate','duplicate','复制'],
+  ['zoomOut','zoomOut','缩小','缩小时间轴'],['zoomIn','zoomIn','放大','放大时间轴']
+ ])toolLabel(by(id),symbol,label,name);
+ // Existing controls update text and ARIA for both menu actions and keyboard shortcuts.
+ const stateLabel=(id,attribute,on,off)=>{
+  const button=by(id);
+  const sync=()=>toolLabel(button,...(button.getAttribute(attribute)==='true'?on:off));
+  new MutationObserver(sync).observe(button,{attributes:true,attributeFilter:[attribute]});sync();
+ };
+ stateLabel('timelineToggle','aria-expanded',['up','收起','收起轨道'],['down','展开','展开轨道']);
+ stateLabel('timelineFull','aria-pressed',['restore','退出','退出全屏'],['expand','全屏','全屏时间轴']);
+ stateLabel('snap','aria-pressed',['magnet','吸附','吸附'],['magnet','吸附','吸附']);
+ return ()=>setMore(false);
+}
+
 // Reparent actual tools, not proxies: preserve hotkeys, pressed state, gesture handlers and focus.
 function installStageRails(main,bar,compact){
- const stage=main.querySelector('.stage');
+ const stage=main.querySelector('.stage'),viewport=main.querySelector('.viewport-tools');
+ const options=el('div','studio-view-options');
+ options.setAttribute('role','group');options.setAttribute('aria-label','变换选项');
+ options.append(by('showSkeleton').closest('label'),by('gizmoSpace'),by('gizmoSnap').closest('label'),by('directAutoKey').closest('label'));
+ toolLabel(by('viewMeasure'),'measure','测距','两点测距');
+ toolLabel(by('ikCapture'),'person','保存','保存姿势');
  const rails=[el('div','studio-rail studio-transform'),el('div','studio-rail studio-camera')];
  const slots=[];
  const groups=[
@@ -63,9 +121,10 @@ function installStageRails(main,bar,compact){
  };
  toggle.onclick=()=>show(toggle.getAttribute('aria-expanded')!=='true');bar.append(toggle);
  const layout=()=>{
+  if(compact.matches)viewport.prepend(options);else bar.append(options);
   for(const {button,anchor,rail,symbol,label,title} of slots){
-   if(compact.matches){button.replaceChildren(icon(symbol),el('span','',label));rail.append(button)}
-   else{button.textContent=title;anchor.after(button)}
+   toolLabel(button,symbol,label,title);
+   if(compact.matches)rail.append(button);else anchor.after(button);
   }
   show(compact.matches);
  };
@@ -169,7 +228,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');bar.append(advanced);
  const setAdvanced=open=>{app.classList.toggle('studio-advanced',open);advanced.setAttribute('aria-expanded',String(open));advanced.textContent=open?'收起':'高级';if(open)showRails();else by('animationInspector').open=false};
  advanced.onclick=()=>setAdvanced(advanced.getAttribute('aria-expanded')!=='true');
- const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');info.append(fps,by('viewHint'),notice);main.querySelector('.center').append(info);
+ const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');info.append(fps,by('footSlipStatus'),by('viewHint'),notice);main.querySelector('.center').append(info);
  const quick=el('section','studio-quick');quick.setAttribute('aria-label','快速开始');
  const title=el('div','studio-section-heading');title.append(el('strong','','快速开始'),el('small','','选一个示例 → 播放 → 编辑'));quick.append(title);
  const demos=el('div','studio-demo-grid');
@@ -206,10 +265,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}
  const diagnostic=el('details','studio-diagnostics');diagnostic.id='studioDiagnostics';diagnostic.append(el('summary','','预览画质、几何 LOD 与性能诊断'),perf);editing.append(diagnostic);
  tools.after(editing);
- const timelineTitle=timelineBar.querySelector('b');if(timelineTitle)timelineTitle.textContent='多轨时间轴';
- const extra=el('div','studio-timeline-extra');const original=timelineBar.querySelector('div');if(original){for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));original.append(extra)}
- const more=el('button','studio-mobile-only studio-timeline-more');more.id='studioTimelineMore';more.setAttribute('aria-label','更多时间轴工具');more.setAttribute('aria-expanded','false');more.append(icon('more'));if(original)original.append(more);
- more.onclick=()=>{const open=extra.classList.toggle('is-open');more.setAttribute('aria-expanded',String(open))};
+ const closeTimelineMore=installTimelineStrip(timeline,timelineBar);
  const recordJump=el('button','studio-record-jump','录制');recordJump.id='studioRecordJump';decorate(recordJump,'record');recordJump.setAttribute('aria-label','前往角色录制');recordJump.onclick=()=>{motion.open=true;scrollToEditor(motion);by('motionRecord').focus({preventScroll:true})};shortcuts.append(recordJump);
  // Use a real, focusable close control and close a sheet on Escape, without touching editor state.
  document.addEventListener('keydown',e=>{
@@ -221,7 +277,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
   }
  });
  compact.addEventListener('change',()=>{
-  setMenu(false);setAdvanced(false);extra.classList.remove('is-open');more.setAttribute('aria-expanded','false');
+  setMenu(false);setAdvanced(false);closeTimelineMore();
   for(const p of [left,right])p.classList.remove('drawer-open');
  });
 }
