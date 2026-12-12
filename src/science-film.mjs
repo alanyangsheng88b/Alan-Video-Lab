@@ -54,6 +54,20 @@ function fitReading(readings,duration){
  throw Error('当前时长不足以完整显示科普字幕，请增加时长');
 }
 const camera=(scene,id,keys)=>{scene.tracks=scene.tracks.filter(t=>!(t.object===id&&t.property==='position'));scene.tracks.push({object:id,property:'position',keys:keys.map(([time,value])=>({time,value,ease:'smooth'}))})};
+// Reserve the left column for the presenter, below the callouts and above the
+// charts. Keep horizontal coverage constant across all editor aspect presets.
+function frameGan(scene,duration,ratio){
+ const [w,h]=({ '4:3':[4,3], '1:1':[1,1], '9:16':[9,16] })[ratio]??[16,9];
+ const halfAngle=Math.tan(Math.PI/9)*(16/9)*h/w;
+ scene.camera.fov=Math.min(80,2*Math.atan(halfAngle)*180/Math.PI);
+ const distance=Math.max(1,halfAngle/Math.tan(40*Math.PI/180));
+ const target=scene.camera.target=[-.7,-1.86,0];
+ const path=[[0,[8,2.8,15]],[6,[7.8,2.8,14.8]],[13,[7.6,2.7,14.5]],
+             [29,[7.5,2.6,14]],[45,[7.8,2.8,14.8]],[60,[8,2.8,15]]];
+ const keys=path.map(([t,pos])=>[t/60*duration,pos.map((v,i)=>target[i]+(v-target[i])*distance)]);
+ scene.camera.position=keys[0][1];
+ camera(scene,'@camera',keys);
+}
 const track=(object,property,keys)=>({object,property,keys:keys.map(([time,value])=>({time,value,ease:'smooth'}))});
 export function speechEnvelope(text,duration){
  const units=Array.from(text).filter(x=>!/[\s，。！？、；：,.!?]/.test(x));const n=Math.max(1,units.length),step=(duration-.35)/n,keys=[{time:0,value:0}];
@@ -72,7 +86,10 @@ export function createScienceFilm(prompt,options={}){
   base.tracks=base.tracks.filter(t=>!(t.object==='channel'&&t.property==='opacity'));
   base.tracks.push(track('channel','opacity',[[0,.15],[29*scale,.15],[30*scale,.85],[37*scale,.85],[38*scale,.15],[39*scale,.85],[40*scale,.15],[41*scale,.85],[42*scale,.15],[43*scale,.85],[44*scale,.15],[45*scale,.85],[53*scale,.55],[duration,.55]]));
   attachGanElectrical(base,[0,29,30,37,38,39,40,41,42,43,44,45,60].map((t,i)=>({time:t/60*duration,value:[0,0,1,1,0,1,0,1,0,1,0,1,1][i]})));
-  camera(base,'@camera',[[0,[10,6,13]],[6*scale,[9,5,12]],[13*scale,[8,4,11]],[29*scale,[7,4,10]],[45*scale,[9,5,12]],[duration,[10,6,13]]]);base.camera.target=[-1.3,.1,0];
+  frameGan(base,duration,options.ratio);
+  // Label slots alternate right/left. Match the actual projected sides.
+  const order=['drain','source','gate','channelLeft','pgan','barrier','channel'];
+  base.labels.sort((a,b)=>order.indexOf(a.object)-order.indexOf(b.object));
   const readings=GAN_READINGS.map(lines=>({duration:60,shots:lines.map(([index,caption])=>{
    const [start,,motion,targetId]=GAN_SHOTS[index];
    const target=targetId?base.objects.find(o=>o.id===targetId):null;
@@ -91,7 +108,14 @@ export function createScienceFilm(prompt,options={}){
  }
  base.review.push('讲解员、结构与归一化波形为教学示意；旁白使用离线合成时不代表真实大A音色。');
  const validated=validateScene(base),clips=[{id:'science-base',track:1,kind:'scene',scene:'generated',name:validated.title,start:0,duration,offset:0,ir:validated}];
- const actor=presenterScene('walk');for(const shot of shots){const d=shot.duration;const raw=directorTake(actor,shot,[-4.4,-1.38,1.1]);raw.presenter.height=2.8;raw.presenter.face={blink:true,gaze:1,expression:shot.motion==='think'?'curious':shot.motion==='wave'?'happy':'neutral',speech:speechEnvelope(shot.caption,d),visemes:visemeTimeline(shot.caption,d)};
+ const actor=presenterScene('walk'),mark=kind==='gan'?[-7.3,-3.08,2.6]:[-4.4,-1.38,1.1];
+ for(const shot of shots){
+ const d=shot.duration,raw=directorTake(actor,shot,mark);
+ if(kind==='gan'){
+  raw.presenter.yaw=.93;
+  for(const frame of raw.presenter.take)frame.yaw=raw.presenter.yaw;
+ }
+ raw.presenter.height=2.8;raw.presenter.face={blink:true,gaze:1,expression:shot.motion==='think'?'curious':shot.motion==='wave'?'happy':'neutral',speech:speechEnvelope(shot.caption,d),visemes:visemeTimeline(shot.caption,d)};
  if(shot.target){const target=raw.objects.find(o=>o.id===raw.presenter.target);target.position=shot.target.position.slice();raw.presenter.targets={...raw.presenter.targets,Head:raw.presenter.target}}
  raw.review.push('中文拼音 Viseme 与语音包络为估算；原始融合唇面仅做表面变形，不是音素强制对齐。');
  const i=clips.length;clips.push({id:'actor-'+i,track:7,kind:'scene',scene:'generated',name:'大A · '+shot.motion,start:shot.start,duration:d,offset:0,ir:validateScene(raw),nla:{layer:0}});

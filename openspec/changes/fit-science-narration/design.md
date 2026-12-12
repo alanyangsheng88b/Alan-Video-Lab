@@ -6,3 +6,6 @@ Normalize source times before scaling, keeping the final endpoint exact without 
 
 ## Risks and rollback
 Character density is a readability proxy, not measured voice speed or phoneme alignment. These presets are qualitative explanations, not simulated data. Revert the generator and scaling changes together to restore the previous templates; no project migrations are required.
+
+## Framing follow-up
+Use a dedicated GaN camera path and standing mark on the left of the device. Compensate for narrower project ratios by widening the vertical field of view, then increasing camera distance when the Scene IR limit is reached. Compact left-side annotations only for electrical scenes where the presenter occupies that column. Keep the rig, seven labels and signal plots intact.

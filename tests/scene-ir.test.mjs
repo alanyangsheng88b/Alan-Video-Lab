@@ -175,6 +175,32 @@ test('short GaN storyboard explains switching, not only a greeting',()=>{
  assert.ok(p.narration.length<8);
 });
 
+test('GaN camera keeps the speaker beside the device and above signal plots',async()=>{
+ const {PerspectiveCamera,Vector3,Spherical}=await import('three');
+ for(const ratio of ['16:9','4:3','1:1','9:16']){
+  const {clips}=createScienceFilm('氮化镓',{duration:60,ratio}),ir=clips[0].ir;
+  const [w,h]=ratio.split(':').map(Number),cam=new PerspectiveCamera(ir.camera.fov,w/h,.01,100);
+  const target=new Vector3(...ir.camera.target);
+  const path=ir.tracks.find(tr=>tr.object==='@camera'&&tr.property==='position');
+  assert.equal(ir.labels.length,7);
+  for(let t=0;t<60;t+=.5){
+   const actor=clips.find(c=>c.track===7&&c.start<=t&&t<c.start+c.duration);
+   const p=actor.ir.presenter,[yaw,pitch,zoom]=sample(p.cameraOrbit,t-actor.start);
+   const view=new Spherical().setFromVector3(new Vector3(...sample(path.keys,t)).sub(target));
+   view.theta+=yaw;view.phi+=pitch;view.radius*=zoom;
+   cam.position.copy(target).add(new Vector3().setFromSpherical(view));
+   cam.lookAt(target);cam.updateMatrixWorld();
+   const feet=new Vector3(...p.position),head=feet.clone().add(new Vector3(0,p.height,0));
+   const screen=v=>v.clone().project(cam).multiply(new Vector3(.5,-.5,1)).add(new Vector3(.5,.5,0));
+   const nearEdge=screen(new Vector3(-4,0,1.44));
+   assert.ok(screen(head).x>.08&&screen(feet).x+.08<nearEdge.x,ratio+' occluded at '+t);
+   assert.ok(screen(head).y>.32&&screen(feet).y<.6,ratio+' outside safe height at '+t);
+   const facing=Math.atan2(cam.position.x-feet.x,cam.position.z-feet.z);
+   assert.ok(p.take.every(frame=>Math.abs(frame.yaw-facing)<.35),ratio+' facing away at '+t);
+  }
+ }
+});
+
 import {compileFilm} from '../src/film-director.mjs';
 import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
 import {electricalAt} from '../src/electrical-state.mjs';

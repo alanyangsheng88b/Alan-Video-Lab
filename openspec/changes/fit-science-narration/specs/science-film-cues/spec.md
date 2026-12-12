@@ -14,3 +14,10 @@ The generator SHALL produce a valid scene, aligned editable presenter and captio
 #### Scenario: Original full-length film
 - **WHEN** generating the 60-second GaN preset
 - **THEN** the original eight narration and camera beats remain available for editing
+
+### Requirement: Presenter clearance in the local GaN film
+The local GaN storyboard SHALL keep Alan beside the device and below the left annotations at each authored camera beat for all four supported aspect ratios.
+
+#### Scenario: Pointing cut
+- **WHEN** rendering an original or compact GaN explanation at a gate-control cut
+- **THEN** the body is visible to the left of the device, the face is clear of label boxes and the feet remain above the signal graphs
