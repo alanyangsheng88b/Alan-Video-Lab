@@ -32,6 +32,7 @@ test('texture LODs preserve original bone/mesh/UV data and bound decoded texture
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createPresenter} from '../src/presenter.js';
 import {naturalPerformanceScene} from '../src/natural-performance.mjs';
+import {sampleTake} from '../src/motion-controller.mjs';
 
 // The actual GLB's skeleton, meshes, skin and inverse bind matrices. Remove
 // texture references only in this in-memory copy so Node needs no DOM decoders.
@@ -45,6 +46,46 @@ async function naturalPresenter(){
  const asset=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
  return createPresenter(asset);
 }
+
+test('natural gait transfers weight continuously over each real foot strike and release',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const scene=naturalPerformanceScene(),config=scene.presenter,frames=config.take;
+ const target=scene.objects.find(o=>o.id===config.target).position;
+ const pose=time=>actor.pose(config,time,target),distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ let switches=0,peakBoundary=0,peakStep=0,peakSlip=0;
+ // Sample both sides of each phase boundary, not only the few frames on the display grid.
+ for(let i=1;i<frames.length;i++){
+  const a=frames[i-1],b=frames[i];
+  if(a.mode!==b.mode||!['walk','run'].includes(a.mode))continue;
+  for(const [side,offset] of [['Left',0],['Right',.5]])for(const edge of [0,a.mode==='run'?.42:.55]){
+   const phase=Math.floor(a.phase+offset-edge)+1+edge-offset;
+   if(phase<=a.phase||phase>b.phase)continue;
+   const time=a.time+(b.time-a.time)*(phase-a.phase)/(b.phase-a.phase);
+   const before=pose(time-1e-6),after=pose(time+1e-6);
+   peakBoundary=Math.max(peakBoundary,distance(before.controls.Hips,after.controls.Hips));
+   if(!before.blendFrom&&!after.blendFrom){
+    assert.equal(before.contacts[side].locked,edge!==0);
+    assert.equal(after.contacts[side].locked,edge===0);
+   }
+   switches++;
+  }
+ }
+ assert.equal(switches,13);
+ let previous=pose(3);
+ for(let frame=181;frame<=540;frame++){
+  const current=pose(frame/60);
+  assert.deepEqual(current.rootPosition,sampleTake(frames,frame/60).position);
+  peakStep=Math.max(peakStep,distance(previous.controls.Hips,current.controls.Hips));
+  for(const foot of Object.values(current.footSlip))peakSlip=Math.max(peakSlip,foot.slipSpeed??0);
+  previous=current;
+ }
+ const running=pose(7.75);pose(3.12);assert.deepEqual(pose(7.75).bones,running.bones);
+ const hips=running.controls.Hips.slice();hips[0]+=.03;
+ assert.ok(distance(actor.pose(config,7.75,target,{Hips:hips}).controls.Hips,hips)<1e-7);
+ assert.ok(peakBoundary<.0001*config.height,'peak hip support discontinuity: '+peakBoundary);
+ assert.ok(peakStep<.01*config.height,'peak hip step at 60 fps: '+peakStep);
+ assert.ok(peakSlip<.08,'peak locked-foot slip speed: '+peakSlip);
+});
 
 test('the real 30 s take preserves pose and auto gaze through cuts and nonlinear seeking',async t=>{
  const actor=await naturalPresenter();t.after(()=>actor.dispose());
