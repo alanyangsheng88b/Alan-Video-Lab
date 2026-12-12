@@ -39,6 +39,7 @@ import {chipFilmProject} from './chip-film.mjs';
 import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.mjs';
 import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
+import {installExportControls} from './export-controls.js';
 import {usePresenterAsset} from './presenter.js';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
@@ -782,7 +783,32 @@ $('save').onclick=async()=>{
  finally{btn.disabled=false;btn.textContent='保存'}
 };
 $('open').onclick=()=>loadProject().then(p=>p?(load(p),say('已打开工程')):say('无保存工程')).catch(e=>say(e.message));$('jsonOut').onclick=()=>download(new Blob([JSON.stringify({clips,ratio,fps:frameRate},null,2)],{type:'application/json'}),'alan-project.json');$('jsonIn').onclick=()=>$('jsonFile').click();$('jsonFile').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()));say('JSON 已打开；外部媒体需重新导入，首版不支持自动重连')}catch(err){say(err.message)}e.target.value=''};
-$('export').onclick=async()=>{if(exporting)return;playing=false;exporting=true;abort=new AbortController();$('cancel').hidden=false;$('export').disabled=true;app.classList.add('exporting');try{while(drawBusy)await new Promise(r=>setTimeout(r,20));for(const a of assetMap.values())a.el.pause?.();const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');const {exportMp4}=await import('./export.js');const blob=await exportMp4({canvas:out,draw:t=>draw(out,g,t,true),duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});download(blob,'alan-video.mp4');say('MP4 已生成（实拍原声暂不混合；可添加独立音轨）')}catch(e){say('导出失败：'+e.message)}finally{dirty=true;exporting=false;$('cancel').hidden=true;$('export').disabled=false;app.classList.remove('exporting')}};$('cancel').onclick=()=>abort?.abort();
+const exportControls=installExportControls(async format=>{
+ if(exporting)return;
+ if(takeSession)return say('请先停止录制再导出');
+ playing=false;exporting=true;abort=new AbortController();exportControls.busy(true);
+ app.classList.add('exporting');say('正在检查导出格式…');
+ try{
+  while(drawBusy)await new Promise(r=>setTimeout(r,20));
+  for(const a of assetMap.values())a.el.pause?.();
+  const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');
+  const {exportVideo}=await import('./export.js');
+  const {blob,profile}=await exportVideo({format,canvas:out,draw:t=>draw(out,g,t,true),
+   duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,
+   signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});
+  if(abort.signal.aborted)throw Error('已取消导出');
+  download(blob,'alan-video.'+profile.format);
+  const codecs=profile.video==='avc'?'H.264':profile.video.toUpperCase();
+  const sound=profile.audio==='opus'?' + Opus':profile.audio?' + AAC':' · 无独立音轨';
+  say((format==='mp4'?'MP4':'WebM')+' 已生成（'+codecs+sound+'；实拍原声暂不混合）');
+ }catch(e){
+  if(abort.signal.aborted)say('已取消导出');
+  else {say('导出失败：'+e.message);if(e.alternative)exportControls.offer(e)}
+ }finally{
+  dirty=true;exporting=false;exportControls.busy(false);app.classList.remove('exporting');
+ }
+});
+$('cancel').onclick=()=>abort?.abort();
 dimensions(screen);refresh();requestAnimationFrame(loop);
 const localRender=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('alan-render')==='1';
 if(localRender){window.__alanRender={async prepare(p){exporting=true;playing=false;while(drawBusy)await new Promise(r=>setTimeout(r,10));if(!p||!Array.isArray(p.clips)||p.clips.length>100||p.clips.some(c=>!['scene','text'].includes(c.kind)))throw Error('本地逐帧首版仅支持三维场景及文字；最多100片段');load(p);if(duration()>60)throw Error('首版最长60秒');return {duration:duration(),ratio,fps:frameRate}},async frame(t,w,h){if(!Number.isFinite(t)||t<0||t>duration()||![720,960,1080,1280,1440,1920,2160,2880,3840].includes(w)||![720,960,1080,1280,1440,1920,2160,2880,3840].includes(h))throw Error('invalid frame');const out=node('canvas');out.width=w;out.height=h;await draw(out,out.getContext('2d'),t,true);return out.toDataURL('image/png').split(',')[1]}}}

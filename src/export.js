@@ -1,21 +1,68 @@
-import {Output,Mp4OutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
-export async function exportMp4({canvas,draw,duration,fps=30,clips,assets,signal,progress}){
- if(![30,60].includes(fps))throw Error('Invalid fps');
- if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
- if(duration>60)throw Error('首版本地导出限制 60 秒');
- const supported=await canEncodeVideo('avc',{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:fps});
- if(!supported)throw Error('浏览器不支持所需 H.264 编码，请换浏览器');
- const output=new Output({format:new Mp4OutputFormat(),target:new BufferTarget()});
- const video=new CanvasSource(canvas,{codec:'avc',bitrate:6000000});output.addVideoTrack(video,{frameRate:fps});
- const audioClips=clips.filter(c=>c.kind==='audio');
- let mix=null,source=null;
- if(audioClips.length){if(!await canEncodeAudio('aac',{numberOfChannels:2,sampleRate:48000,bitrate:128000}))throw Error('浏览器不支持 AAC 音频编码；请在支持 AAC 的浏览器中导出');const offline=new OfflineAudioContext(2,Math.ceil(duration*48000),48000);
-  for(const c of audioClips){const f=assets.get(c.asset)?.file;if(!f)throw Error('音频素材缺失');const b=await offline.decodeAudioData(await f.arrayBuffer());const n=offline.createBufferSource();n.buffer=b;const g=offline.createGain();g.gain.value=c.gain??1;n.connect(g).connect(offline.destination);const length=Math.min(c.duration,b.duration-c.offset);if(length>0)n.start(c.start,c.offset,length)}
-  mix=await offline.startRendering();source=new AudioBufferSource({codec:'aac',bitrate:128000});output.addAudioTrack(source);
- }
- await output.start();let audioTask=null;
- try {if(source){audioTask=source.add(mix).then(()=>source.close());audioTask.catch(()=>{})}
- for(let i=0;i<Math.ceil(duration*fps);i++){if(signal.aborted)throw Error('已取消导出');await draw(i/fps);await video.add(i/fps,1/fps);progress((i+1)/Math.ceil(duration*fps))}
- video.close();if(audioTask)await audioTask;await output.finalize();return new Blob([output.target.buffer],{type:'video/mp4'});
- }catch(e){await output.cancel().catch(()=>{});throw e}
+import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
+import {selectProfile,sampleRate,frameSamples,mixSpan} from './browser-export-plan.mjs';
+
+function check(signal){
+  if(signal?.aborted)throw Error('已取消导出');
+}
+
+async function mixAudio(clips,assets,total,signal){
+  const offline=new OfflineAudioContext(2,total,sampleRate);
+  for(const clip of clips){
+    check(signal);
+    const file=assets.get(clip.asset)?.file;
+    if(!file)throw Error('音频素材缺失，请重新导入原录音');
+    const buffer=await offline.decodeAudioData(await file.arrayBuffer());
+    const span=mixSpan(clip,buffer.length,total);
+    const source=offline.createBufferSource(),gain=offline.createGain();
+    source.buffer=buffer;gain.gain.value=span.gain;
+    source.connect(gain);gain.connect(offline.destination);
+    source.start(span.start/sampleRate,span.offset/sampleRate,span.length/sampleRate);
+  }
+  check(signal);
+  return offline.startRendering();
+}
+
+export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress}){
+  if(![30,60].includes(fps))throw Error('Invalid fps');
+  if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
+  if(duration>60)throw Error('首版本地导出限制 60 秒');
+  const audioClips=clips.filter(c=>c.kind==='audio');
+  const profile=await selectProfile(format,audioClips.length>0,{
+    video:codec=>canEncodeVideo(codec,{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:fps}),
+    audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})
+  });
+  check(signal);
+  const mix=profile.audio?await mixAudio(audioClips,assets,frameSamples(duration,fps),signal):null;
+  check(signal);
+  const container=format==='mp4'?new Mp4OutputFormat():new WebMOutputFormat();
+  const output=new Output({format:container,target:new BufferTarget()});
+  const video=new CanvasSource(canvas,{codec:profile.video,bitrate:6000000});
+  output.addVideoTrack(video,{frameRate:fps});
+  const audio=mix?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
+  if(audio)output.addAudioTrack(audio);
+  await output.start();
+  try{
+    let audioError;
+    const audioTask=audio?.add(mix).then(()=>audio.close()).catch(error=>{audioError=error});
+    const frames=Math.ceil(duration*fps);
+    for(let i=0;i<frames;i++){
+      check(signal);
+      if(audioError)throw audioError;
+      await draw(i/fps);check(signal);
+      await video.add(i/fps,1/fps);progress((i+1)/frames);
+    }
+    video.close();await audioTask;
+    if(audioError)throw audioError;
+    check(signal);
+    await output.finalize();check(signal);
+    return {profile,blob:new Blob([output.target.buffer],{type:container.mimeType})};
+  }catch(error){
+    await output.cancel().catch(()=>{});
+    throw error;
+  }
+}
+
+// Retain the original programmatic MP4 API for existing integrations.
+export async function exportMp4(options){
+  return (await exportVideo({...options,format:'mp4'})).blob;
 }

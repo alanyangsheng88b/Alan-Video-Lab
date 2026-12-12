@@ -40,7 +40,7 @@ export function installGuidedScience(host,{context,insert,notice}){
       </section>
       <section id="guideDone" hidden>
         <strong>已写入时间轴</strong><p id="guideSummary"></p>
-        <p>导出包含整个工程。视频需要浏览器支持 H.264，有声音时还需要 AAC。工程 JSON 不包含音频文件，请保留原录音。</p>
+        <p>导出包含整个工程。MP4 需要 H.264，有声音时还需要 AAC。不支持时，可在兼容浏览器中选择 WebM（VP9 或 VP8 + Opus）。工程 JSON 不包含音频文件，请保留原录音。</p>
         <button id="guideProject">下载工程 JSON</button>
       </section>
     </div>
