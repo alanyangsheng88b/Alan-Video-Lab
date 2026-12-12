@@ -1,5 +1,11 @@
 # Changelog
 
+## Application 1.3.0-alpha.15 — Natural voice and character performance preview
+- Offer explicit local Kokoro or MeloTTS Mandarin narration, adjusted electronics terms, and volume controls, preserving eSpeak defaults and never bundling neural weights.
+- Use paired same-pass Kokoro duration data and PCM for the supported six visemes with silence gating; do not label this as forced alignment for arbitrary recordings.
+- Smooth pelvis support transfer on planted gait contacts without increasing measured locked-foot slip in the demo.
+- Bring real expression, timing, assets and shared playback to a first-screen workspace shortcut. The optional V6 model and produced media are private, not bundled or referenced by download URL.
+
 ## Application 1.3.0-alpha.14.1 — Media-save compatibility preview
 - Preserve local recordings across save and reload when native IndexedDB Blob/File serialization fails; one capped atomic byte fallback preserves the exact original File metadata. No change to production or model assets.
 

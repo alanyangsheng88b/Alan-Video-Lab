@@ -73,6 +73,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
+      - name: Check local stock voice contracts without model downloads
+        run: node --test tests/mandarin-stock.test.mjs
       - name: Verify an offline 180-frame GaN film with Mandarin AAC
         run: node --test tests/science-voice.integration.mjs
 

@@ -8,7 +8,7 @@ import {sample} from './scene-ir.mjs';
 import {alanMouthDeltas} from './facial-rig.mjs';
 import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
-import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
+import {sampleTake,motionBlend,phaseAnchor} from './motion-controller.mjs';
 import {naturalMotion,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;const defaultAssets=new Map();
@@ -169,16 +169,39 @@ export function createPresenter(gltf){
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t),config.take?.at(-1)?.time??10);
  root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
- const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
+ const anchors={},footQ={},stanceTargets={},stepOrigins={},duty=style.run?.42:.55;
+ const support=new T.Vector3();let totalLoad=0;
+ for(const side of sideNames){
+  const foot=bones.get(side+'Foot'),sidePhase=side==='Left'?0:.5;
+  anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());
+  if(!walk||!take)continue;
+  const origin=stepOrigins[side]=phaseAnchor(config.take,t,sidePhase);
+  if(!origin)continue;
+  const phase=(elapsed+sidePhase)%1;
+  const offset=anchors[side].clone().sub(root.position).applyAxisAngle(Y,origin.yaw-yaw);
+  const plant=V(origin.position).add(offset);
+  if(phase<duty)stanceTargets[side]=plant;
+  // Transfer weight over a fraction of the stride, independently of the
+  // exact foot lock. In flight the remaining support fades toward neutral.
+  const ramp=.18,release=Math.min(duty,.5);
+  const load=T.MathUtils.smoothstep(phase,0,ramp)*(1-T.MathUtils.smoothstep(phase,release,release+ramp));
+  support.addScaledVector(plant,load);totalLoad+=load;
+ }
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0;hip.y+=h*style.bob;if(!targets.Hips&&accent)hip.add(new T.Vector3(.018*h*accent,0,0).applyAxisAngle(Y,yaw));if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0;hip.y+=h*style.bob;if(!targets.Hips&&accent)hip.add(new T.Vector3(.018*h*accent,0,0).applyAxisAngle(Y,yaw));if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
+ if(!targets.Hips&&totalLoad>0){
+  // Do not normalize fading weights back to a full foot of support.
+  const delta=support.addScaledVector(hip,-totalLoad);delta.y=0;
+  hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10));
+ }
+ hips.position.copy(hips.parent.worldToLocal(hip));
  modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent).multiply(Q(X,style.lean-.07*accent)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
-  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,duty=style.run?.42:.55,stance=phase<duty;
+  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<duty;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-duty)/(1-duty)),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
+  if(walk){const u=Math.max(0,(phase-duty)/(1-duty)),smooth=u*u*(3-2*u);const a=stepOrigins[side],b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
   limbs[side+'Foot']=limb(side,footTarget,knee,true);
