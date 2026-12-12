@@ -1,0 +1,16 @@
+schema: spec-driven
+
+context: |
+  Alan Video Lab; Node 22, Vite, TypeScript/ESM, Three.js, npm, Playwright.
+  GitHub is the engineering source of truth; Actions is the execution environment.
+  Preserve the current editor, character assets, CAD, science scenes, export and mobile workflows.
+  Never commit credentials or merge main without explicit owner authorization.
+rules:
+  proposal:
+    - Identify user outcome, scope, non-goals and impacted capabilities.
+  design:
+    - Include compatibility, security, rollback and verification considerations.
+  specs:
+    - Use observable SHALL requirements and WHEN/THEN scenarios.
+  tasks:
+    - Record exact paths, commands and actual CI evidence; never mark skipped or failed checks as passed.
