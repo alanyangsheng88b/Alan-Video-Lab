@@ -144,3 +144,26 @@ test('nonzero ARKit shapes drive the correct subject side and zero targets do no
  assert.equal(blinkEnvelope(2),1);assert.ok(blinkEnvelope(1.94)>0);
  assert.equal(blinkEnvelope(2.3),0);assert.equal(blinkEnvelope(2),blinkEnvelope(2+12.8));
 });
+
+test('measured Alan surface expression and oral controls drive the bundled mesh after scene validation',async t=>{
+ const {keyExpression,keyControl,expressionSupport,facePresets}=await import('../src/face-expressions.mjs');
+ const {validateScene}=await import('../src/scene-ir.mjs');
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const caps=actor.faceCapabilities;
+ assert.deepEqual(facePresets.filter(p=>expressionSupport(caps,p.id).enabled).map(p=>p.id),['neutral','smile']);
+ const scene=naturalPerformanceScene(),f=scene.presenter.face={blink:false};
+ keyExpression(f,0,'smile',1,caps);
+ keyControl(f,0,'viseme_aa',0,caps);keyControl(f,1,'viseme_aa',.85,caps);
+ const config=validateScene(JSON.parse(JSON.stringify(scene))).presenter;
+ const target=scene.objects.find(o=>o.id===config.target).position;
+ const mesh=actor.skins.find(o=>o.morphTargetDictionary?.mouthSmile!==undefined);
+ assert.ok(mesh);
+ for(const [time,aa,smile] of [[0,0,.55],[1,.85,.15],[.5,.425,.55],[0,0,.55]]){
+  const applied=actor.pose(config,time,target).face.applied;
+  for(const [name,expected] of [['viseme_aa',aa],['mouthSmile',smile]]){
+   const actual=mesh.morphTargetInfluences[mesh.morphTargetDictionary[name]];
+   assert.equal(applied[name],actual);
+   assert.ok(Math.abs(actual-expected)<1e-8);
+  }
+ }
+});
