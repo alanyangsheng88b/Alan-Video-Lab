@@ -84,14 +84,18 @@ def main():
     if len(raw) > 32768:
         raise ValueError("Input exceeds 32 KiB")
     request = json.loads(raw)
-    if not isinstance(request, dict) or set(request) - {"lines", "speed", "sid"}:
-        raise ValueError("Expected JSON lines, speed and sid")
+    if not isinstance(request, dict) or set(request) - {"lines", "speed", "sid", "cueSpeeds"}:
+        raise ValueError("Expected JSON lines, speed or cueSpeeds, and sid")
     lines, speed = request.get("lines"), request.get("speed", 1.04)
     if (not isinstance(lines, list) or not 1 <= len(lines) <= 20 or
             any(not isinstance(s, str) or not 1 <= len(s) <= 180 for s in lines) or
             sum(map(len, lines)) > 600 or type(speed) not in (int, float) or
             not .75 <= speed <= 1.5 or request.get("sid", SID) != SID):
         raise ValueError("Use 1–20 Mandarin lines, 600 characters total, speed .75–1.5 and sid 95")
+    speeds = request.get("cueSpeeds", [speed] * len(lines))
+    if (("cueSpeeds" in request and "speed" in request) or not isinstance(speeds, list) or
+            len(speeds) != len(lines) or any(type(s) not in (int, float) or not .75 <= s <= 1.5 for s in speeds)):
+        raise ValueError("cueSpeeds requires one speed per line in [0.75, 1.5] and no global speed")
     folder, out = args.model_dir, args.output_dir
     if out.is_symlink() or out.exists() and not out.is_dir():
         raise ValueError("Expected a local output directory")
@@ -116,7 +120,8 @@ def main():
             [o.type for o in session.get_outputs()] != ["tensor(float)", "tensor(int64)"]):
         raise ValueError("Missing native Kokoro duration output or voice")
     out.mkdir(parents=True, exist_ok=True)
-    for i, phones in enumerate(encoded):
+    for i, (phones, speed) in enumerate(zip(encoded, speeds, strict=True)):
+        # Obtain PCM and duration frames at this speed in the same model invocation.
         data, events = synthesize(session, styles, tokens, phones, speed)
         meta = {"format": "alan-kokoro-events-v1", "voice": VOICE, "modelSha256": DIGESTS["model.onnx"],
                 "speed": speed, "text": lines[i], "sampleRate": RATE, "hopSamples": HOP,

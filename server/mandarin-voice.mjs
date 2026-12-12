@@ -29,6 +29,18 @@ export function stockVoice(provider,env=process.env){
   const timing=env.ALAN_VOICE_TIMING??'estimated';
   if(!['estimated','native'].includes(timing)||timing==='native'&&provider!=='kokoro')
     throw Error('ALAN_VOICE_TIMING=native requires the Kokoro stock voice');
+  const list=env.ALAN_VOICE_CUE_SPEEDS;
+  let cueSpeeds;
+  if(list!==undefined){
+    if(provider!=='kokoro'||timing!=='native'||env.ALAN_VOICE_SPEED!==undefined)
+      throw Error('ALAN_VOICE_CUE_SPEEDS requires native Kokoro without ALAN_VOICE_SPEED');
+    if(typeof list!=='string'||list.length>240||/[\r\n]/.test(list))
+      throw Error('Invalid ALAN_VOICE_CUE_SPEEDS');
+    const parts=list.split(',').map(s=>s.trim());
+    if(parts.length>20||parts.some(s=>!/^(?:\d+|\d*\.\d+)$/.test(s)||Number(s)<.75||Number(s)>1.5))
+      throw Error('ALAN_VOICE_CUE_SPEEDS expects 1–20 comma-separated speeds from 0.75 to 1.5');
+    cueSpeeds=parts.map(Number);
+  }
   if(['offline','minimax'].includes(provider))return null;
   if(!Object.hasOwn(voices,provider))throw Error('Invalid ALAN_VOICE_PROVIDER');
   const dir=env.ALAN_VOICE_MODEL_DIR,speed=Number(env.ALAN_VOICE_SPEED??(provider==='kokoro'?1.04:1));
@@ -36,7 +48,7 @@ export function stockVoice(provider,env=process.env){
      (/^[a-z][\w+.-]*:/i.test(dir.trim())&&!/^[a-z]:[\\/]/i.test(dir)))
     throw Error('Set ALAN_VOICE_MODEL_DIR to an extracted local stock model directory');
   if(!Number.isFinite(speed)||speed<.75||speed>1.5)throw Error('ALAN_VOICE_SPEED must be 0.75–1.5');
-  return {...voices[provider],provider,speed,timing,dir:resolve(dir)};
+  return {...voices[provider],provider,timing,dir:resolve(dir),...(cueSpeeds?{cueSpeeds}:{speed})};
 }
 
 // Speech-only readings: do not replace the actual symbols in the editable captions.
@@ -63,6 +75,8 @@ export async function prepareStockSpeech(voice,cues,temp){
   const lines=cues.map(c=>spokenMandarin(c.text));
   if(!lines.length||lines.length>20||lines.join('').length>600)
     throw Error('Stock voices support 1–20 cues, up to 600 spoken characters');
+  if(voice.cueSpeeds&&voice.cueSpeeds.length!==lines.length)
+    throw Error('ALAN_VOICE_CUE_SPEEDS requires exactly one speed per narration cue ('+lines.length+')');
   const folder=await lstat(voice.dir).catch(()=>null);
   if(!folder?.isDirectory())throw Error('Missing local model directory, or a symlink was supplied');
   const native=voice.timing==='native';
@@ -80,7 +94,7 @@ export async function prepareStockSpeech(voice,cues,temp){
   const args=['-B',adapter,'--model-dir',voice.dir,'--output-dir',temp];
   if(!native)args.push('--provider',voice.provider);
   const result=spawnSync('python3',args,{encoding:'utf8',timeout:240000,maxBuffer:1024*1024,
-    input:JSON.stringify({lines,sid:voice.sid,speed:voice.speed})});
+    input:JSON.stringify({lines,sid:voice.sid,speed:voice.speed,cueSpeeds:voice.cueSpeeds})});
   if(result.error?.code==='ENOENT')throw Error('Install Python 3.11+ for local stock voices');
   if(result.error||result.status!==0)throw Error('Local '+voice.label+' failed: '+
     (result.error?.message??result.stderr.trim().slice(-1200)));
@@ -95,7 +109,9 @@ export async function prepareStockSpeech(voice,cues,temp){
     const item={line,seconds};
     if(native){
       const meta=JSON.parse(await readFile(join(temp,i+'.events.json'),'utf8'));
-      if(meta.text!==line||meta.speed!==voice.speed)throw Error('Native timing does not match the requested reading');
+      const speed=voice.cueSpeeds?.[i]??voice.speed;
+      if(meta.text!==line||meta.speed!==speed)throw Error('Native timing does not match the requested reading');
+      if(voice.cueSpeeds)item.speed=meta.speed;
       if(seconds>span)throw Error('第 '+(i+1)+' 段原生配音超过分镜，请缩短台词或提高语速。');
       item.keys=track(meta,wav,span);
       item.pcmSha256=meta.pcmSha256;
