@@ -42,6 +42,7 @@ import {installGuidedScience} from './guided-science-ui.js';
 import {usePresenterAsset} from './presenter.js';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
+import {timingTools} from './face-timing-ui.js';
 import {ganScene,taskText,inspectFrame,rigScene} from './procedural.mjs';
 import runtimeSource from './generated-runtime.js?raw';
 import inkSource from './ink-render.js?raw';
@@ -631,7 +632,12 @@ function installScienceStudio(host){
  const details=node('details'),trackLabel=node('label','导入 ARKit 权重 JSON');
  trackLabel.append(shapes);
  details.append(node('summary','面部曲线 · ARKit'),node('small','只驱动模型已有的有效形变，左右按人物自身。示例（秒）：[{"time":0,"value":{"eyeBlinkLeft":1}}]'),trackLabel,clear);
- const timings=node('input');timings.type='file';timings.id='visemeTimingFile';timings.accept='.json';timings.onchange=async()=>{try{const c=selectedClip();if(!c?.ir?.presenter||locked.has(c.track)||exporting)throw Error('请先选择角色片段');const file=timings.files?.[0];if(!file)return;if(file.size>200000)throw Error('时间戳文件过大');const data=JSON.parse(await file.text()),raw=structuredClone(c.ir);if(!Array.isArray(data)||!data.length||data.length>300||data.some((k,i)=>!k||typeof k.text!=='string'||!k.text.trim()||k.text.length>180||!Number.isFinite(k.start)||!Number.isFinite(k.end)||k.start<0||k.end>raw.duration||k.end<=k.start||i&&k.start<data[i-1].end))throw Error('需要按时间排序的 {text,start,end} 数组，单位秒，相对于角色片段');raw.presenter.face??={blink:true,gaze:1};raw.presenter.face.visemes=visemeTimeline('',raw.duration,data);updateIR(c,raw);say('已按时间戳估算中文口型')}catch(e){say(e.message)}finally{timings.value=''}};const timingLabel=node('label','导入口型时间戳 JSON（词级 / 字级）');timingLabel.append(timings);
+ const timingLabel=timingTools({
+  context:()=>{
+   const actor=selectedClip();
+   return {actor,clips,assets:assetMap,muted,blocked:playing||exporting||takeSession||locked.has(actor?.track)};
+  },commit:updateIR,say
+ });
  panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
 }
 function showFaceCoverage(face){

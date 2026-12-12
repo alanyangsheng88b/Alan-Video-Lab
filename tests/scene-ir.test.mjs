@@ -438,6 +438,8 @@ test('wave and jump clocks cross a cycle seam without rewinding the whole action
  }
 });
 
+import './face-timing.test.mjs';
+
 test('timed Mandarin cues keep the mouth closed before, between and after words',()=>{
  const keys=visemeTimeline('',4,[{text:'妈',start:.5,end:1},{text:'发',start:2,end:3}]);
  for(const t of [.1,.5,1,1.5,2,3,3.9])assert.deepEqual(sample(keys,t),[0,0,0,0,0,0]);
