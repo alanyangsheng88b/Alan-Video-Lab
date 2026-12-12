@@ -88,3 +88,49 @@ test('phone transform rails, action shortcuts and AI open the actual editor',asy
  await expect(page.locator('.viewport-tools #viewMove')).toBeVisible();await expect(page.locator('.stage #viewMove')).toHaveCount(0);
  await page.screenshot({path:testInfo.outputPath('expanded-after-phone.png')});
 });
+
+test('recording controls keep a full-width guide, joystick and directions on narrow phones',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.locator('#studioRecordJump').click();await expect(page.locator('#motionRecord')).toBeFocused();
+ const studio=page.locator('#motionStudio');
+ for(const width of [390,320,820]){
+  await page.setViewportSize({width,height:width===820?1180:844});
+  const layout=await studio.evaluate(panel=>{
+   const rect=(s:string)=>panel.querySelector(s)!.getBoundingClientRect();
+   const guide=rect('p'),pad=rect('.motion-pad'),stick=rect('#motionJoystick');
+   return {guide:Math.round(guide.width),panel:Math.round(panel.getBoundingClientRect().width),
+    aligned:pad.left>=stick.right&&Math.abs(pad.top-stick.top)<8,
+    largeTargets:Array.from(panel.querySelectorAll('button')).every(b=>b.offsetHeight>=44&&b.offsetWidth>=44),
+    fits:panel.scrollWidth<=panel.clientWidth+1};
+  });
+  console.log('Recording layout',width,layout);
+  expect(layout.guide).toBeGreaterThan(layout.panel*.85);expect(layout.aligned).toBe(true);
+  expect(layout.largeTargets).toBe(true);expect(layout.fits).toBe(true);
+ }
+ await studio.locator('summary').click();await expect(page.locator('#motionRecord')).toBeHidden();
+ await studio.locator('summary').click();await expect(page.locator('#motionRecord')).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await studio.screenshot({path:testInfo.outputPath('motion-panel.png')});
+});
+
+test('selected clip opens directly at timing and the inspector can jump to objects or prompt',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.getByRole('button',{name:'插入指向动作'}).click();
+ const drawer=page.locator('.assistant'),open=page.getByRole('button',{name:'属性 / AI',exact:true});
+ await open.click();
+ const duration=drawer.locator('[data-param="duration"]');
+ await expect(duration).toBeInViewport({ratio:.95});await expect(duration).toHaveValue('2');
+ await duration.fill('1.5');await duration.press('Tab');await expect(page.locator('#seek')).toHaveAttribute('max','1.5');
+ await expect(drawer.locator('#nlamode')).toBeVisible();
+ const clearance=await drawer.locator('#properties').evaluate(props=>
+  props.nextElementSibling!.getBoundingClientRect().top-props.lastElementChild!.getBoundingClientRect().bottom);
+ expect(clearance).toBeGreaterThanOrEqual(0);
+ await drawer.getByRole('button',{name:'场景对象',exact:true}).click();await expect(drawer.locator('#sceneObjects')).toBeInViewport();
+ await drawer.getByRole('button',{name:'AI 输入',exact:true}).click();await expect(drawer.locator('#prompt')).toBeFocused();
+ await drawer.getByRole('button',{name:'片段属性',exact:true}).click();await expect(duration).toBeInViewport({ratio:.95});
+ await page.screenshot({path:testInfo.outputPath('phone-clip-inspector.png')});
+ await page.keyboard.press('Escape');await expect(drawer).toBeHidden();await expect(open).toBeFocused();
+ await page.setViewportSize({width:1280,height:800});
+ await drawer.getByRole('button',{name:'片段属性',exact:true}).click();await expect(duration).toBeInViewport({ratio:.95});
+ await expect(duration).toHaveValue('1.5');
+});

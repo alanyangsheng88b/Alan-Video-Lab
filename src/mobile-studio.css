@@ -96,17 +96,19 @@ body:not(.light) .studio-action-strip button{background:linear-gradient(160deg,#
  .studio-quick{padding:2px 8px 9px;border:0;background:transparent}
  .timeline .bar .studio-timeline-extra:not(.is-open){display:none}
  .studio-timeline-more{width:44px}
- .studio-editing #motionStudio[open]{display:grid;grid-template-columns:92px minmax(0,1fr);gap:5px 8px;align-items:center}
- .studio-editing #motionStudio summary,.studio-editing #motionStudio output,.studio-editing #motionStudio p,.studio-editing #motionStudio small{grid-column:1/-1}
- .studio-editing #motionStudio p,.studio-editing #motionStudio small{font-size:11px;line-height:1.45;margin:2px 0}
- .studio-editing #motionJoystick{grid-column:1;grid-row:3/6}
- .studio-editing .motion-actions,.studio-editing .motion-pad{grid-column:2;display:flex;flex-wrap:wrap;gap:4px;margin:0}
- .studio-editing #motionStudio button{min-width:40px;min-height:44px}
+ .studio-editing #motionStudio p,.studio-editing #motionStudio small{font-size:12px;line-height:1.5;margin:4px 0}
+ .studio-motion-controls{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
+ .studio-motion-controls .motion-actions{grid-column:1/-1;display:flex;gap:6px;margin:0}
+ .studio-motion-controls .motion-actions button{flex:1 0 auto}
+ .studio-motion-controls .motion-pad{min-width:0;margin:0}
+ .studio-editing #motionStudio button{min-width:44px;min-height:44px}
+ .studio-motion-controls .motion-pad button{padding:4px;font-size:16px}
+ .studio-motion-controls button:active{border-color:#36dbf1}
  .studio-editing details:not(#motionStudio){border:1px solid var(--line);border-radius:9px;padding:7px}
  .studio-editing details summary{min-height:32px;display:flex;align-items:center;cursor:pointer}
  .studio-editing details summary:before{content:'›';font-size:17px;color:var(--muted);margin-right:6px}
  .studio-editing details[open] summary:before{transform:rotate(90deg)}
- .assistant.drawer-open>button.drawer-toggle,.library.drawer-open>button.drawer-toggle{position:sticky;top:0;z-index:5;min-height:42px;background:var(--panel);font-weight:650}
+ .library.drawer-open>button.drawer-toggle{position:sticky;top:0;z-index:5;min-height:42px;background:var(--panel);font-weight:650}
  #app{min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
  #app>header{padding-top:max(7px,env(safe-area-inset-top))}
  #app>main{display:block;height:auto;min-height:0;padding:5px 6px;background:transparent}
@@ -182,6 +184,36 @@ body:not(.light) .studio-action-strip button{background:linear-gradient(160deg,#
  .studio-editing{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  .studio-editing>.studio-section-heading{grid-column:1/-1}
  .studio-editing>#motionStudio{grid-row:span 3}
+}
+
+/* Inspector links move within the same panel; the resize handle sticks with them. */
+.assistant{scroll-padding-top:60px}
+/* Never compress the property list to its old minimum while later sections draw over it. */
+.assistant>*{flex-shrink:0}
+.assistant select:not([size]):not([multiple]){appearance:none;-webkit-appearance:none;min-width:0;max-width:100%;padding-right:25px;background-color:var(--input);color:var(--fg);background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.assistant :is(select,textarea,input){max-width:100%}
+.assistant>details>summary,#properties>details>summary{cursor:pointer;padding:7px 0}
+.assistant>details{border-block-start:1px solid var(--line)}
+.studio-inspector-nav{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:none;padding:4px 0 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.studio-inspector-nav .sheet-resize{position:static;flex:1 0 100%}
+.studio-inspector-nav button{min-height:38px;padding:5px 2px;font-size:12px;white-space:nowrap}
+.studio-inspector-nav button:not(.drawer-toggle){display:flex;align-items:center;justify-content:center;gap:4px;flex:1}
+.studio-inspector-nav .studio-icon{width:16px;height:16px;color:#7ccdf7}
+.light .studio-inspector-nav .studio-icon{color:#175692}
+.assistant.drawer-open .studio-inspector-nav .drawer-toggle{display:grid;place-items:center;width:44px}
+#properties,#sceneObjects{min-width:0;overflow-wrap:anywhere}
+#properties>strong{display:block;margin-bottom:6px;color:var(--fg)}
+.studio-clip-timing{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:5px;margin-bottom:10px}
+.studio-clip-timing label{min-width:0;margin:0;font-size:11px}
+.studio-clip-timing input{font-size:13px;min-width:0;min-height:36px;font-variant-numeric:tabular-nums}
+@media(max-width:1024px),(max-height:500px){
+ .assistant{scroll-padding-top:94px}
+ #app .assistant.drawer-open .studio-inspector-nav button,.studio-clip-timing input{min-height:44px}
+ .studio-clip-timing input,.assistant #properties select{font-size:16px}
+ .assistant #properties :is(select,input[type="number"]),.assistant>details>summary,#properties>details>summary{min-height:44px}
+}
+@media(max-width:370px),(min-width:1025px) and (max-width:1190px){
+ .studio-inspector-nav button:not(.drawer-toggle){flex-direction:column;gap:2px;font-size:11px}
 }
 
 .cad-asset-thumbnail{display:block;width:100%;max-width:240px;height:auto;aspect-ratio:8/5;border:1px solid #31465d;border-radius:6px}.cad-group-controls{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.cad-group-controls input{min-width:0;width:88px}#cadAssembly details{margin-left:8px;min-width:0}#cadAssembly summary{overflow-wrap:anywhere}

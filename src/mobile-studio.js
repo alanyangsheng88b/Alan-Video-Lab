@@ -10,6 +10,7 @@ const icons={
  walk:'M13 4a2 2 0 1 0 .01 0M12 8l-2 6 4 3 1 4M10 14l-3 4-3 2M11 10l-4 3M13 9l4 4h3',
  hand:'M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-4-6a1.5 1.5 0 0 1 2-2z',
  chip:'M6 6h12v12H6zM9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',
+ close:'M5 5l14 14M19 5 5 19',
  menu:'M4 6h16M4 12h16M4 18h16',
  more:'M5 12h.01M12 12h.01M19 12h.01',
  play:'M8 5l12 7-12 7z',
@@ -72,6 +73,50 @@ function installStageRails(main,bar,compact){
  return ()=>show(true);
 }
 
+// The browser owns the <details> content wrapper. Grid only the controls, never that wrapper.
+function groupRecordingControls(motion){
+ const controls=el('div','studio-motion-controls');
+ const groups=[...motion.querySelectorAll(':scope > .motion-actions,:scope > #motionJoystick,:scope > .motion-pad')];
+ groups[0].before(controls);
+ controls.append(...groups);
+}
+
+// Keep one inspector and the original inputs. Navigation only scrolls inside the inspector.
+function installInspector(panel,trigger){
+ const properties=by('properties'),close=panel.querySelector('.drawer-toggle');
+ const bar=el('div','studio-inspector-nav');
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','检查器导航');
+ close.before(bar);
+ bar.append(panel.querySelector('.sheet-resize'));
+ const jump=id=>{
+  const section=by(id),heading=id==='prompt'?panel.querySelector('h3'):section.previousElementSibling;
+  if(id==='prompt')section.focus({preventScroll:true});
+  else{heading.tabIndex=-1;heading.focus({preventScroll:true})}
+  panel.scrollTop+=heading.getBoundingClientRect().top-bar.getBoundingClientRect().bottom-8;
+ };
+ for(const [id,symbol,label] of [['properties','timeline','片段属性'],['sceneObjects','cube','场景对象'],['prompt','spark','AI 输入']]){
+  const button=el('button','',label);decorate(button,symbol);
+  button.setAttribute('aria-controls',id);button.onclick=()=>jump(id);bar.append(button);
+ }
+ close.setAttribute('aria-label','关闭面板');close.title='关闭面板';close.replaceChildren(icon('close'));bar.append(close);
+ // The editor rebuilds only #properties on selection changes. Promote timing before optional NLA.
+ const groupTiming=()=>{
+  if(!properties.firstElementChild||properties.querySelector('.studio-clip-timing'))return;
+  const labels=['start','duration','offset'].map(key=>properties.querySelector('[data-param="'+key+'"]')?.closest('label'));
+  if(!labels.every(label=>label?.parentElement===properties))return;
+  const timing=el('div','studio-clip-timing');
+  timing.setAttribute('role','group');timing.setAttribute('aria-label','片段时间');
+  properties.firstElementChild.after(timing);timing.append(...labels);
+ };
+ new MutationObserver(groupTiming).observe(properties,{childList:true});
+ groupTiming();
+ trigger.addEventListener('click',()=>{
+  if(!panel.classList.contains('drawer-open'))return;
+  if(properties.firstElementChild)jump('properties');
+  else panel.scrollTop=0;
+ });
+}
+
 export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf}){
  // Match the compact layout in mobile-studio.css, including tablet portrait and split view.
  const compact=matchMedia('(max-width:1024px), (max-height:500px)');
@@ -117,6 +162,8 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
   });
   panel.querySelector('.drawer-toggle').addEventListener('click',()=>opener?.focus({preventScroll:true}));
  }
+ groupRecordingControls(motion);
+ installInspector(right,drawerButtons[1]);
  bar.firstElementChild.replaceChildren(icon('monitor'),el('span','','监视器'));by('status').setAttribute('aria-live','off');
  const showRails=installStageRails(main,bar,compact);
  const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');bar.append(advanced);
