@@ -1,4 +1,4 @@
-#faceStudio{grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--ink,#dfecfb);font-variant-numeric:tabular-nums}
+#faceStudio{grid-column:1/-1;min-width:0;container-type:inline-size;color:var(--fg,#dfecfb);font-variant-numeric:tabular-nums}
 #faceStudio [hidden]{display:none!important}
 #faceStudio>summary{display:flex;align-items:center;gap:8px;cursor:pointer}
 #faceStudio>summary svg{color:#77d6ff}
@@ -11,20 +11,20 @@
 #faceStudio #faceCapabilities{display:block;line-height:1.6;margin:4px 0;font-size:12px;color:#a8c7e5;white-space:normal}
 #faceStudio .face-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #faceStudio .face-row label{display:flex;align-items:center;gap:5px;margin:0}
-#faceStudio .face-row button,#faceStudio #faceSelectActor{min-height:36px;padding:6px 9px;min-width:0;white-space:normal;line-height:1.3}
+#faceStudio .face-row button,#faceStudio #faceSelectActor{min-height:44px;padding:6px 9px;min-width:0;white-space:normal;line-height:1.3}
 #faceStudio .face-presets button{flex:1}
 #faceStudio #faceKeyAdd,#faceStudio #faceSelectActor{background:#154b76;color:#d7f3ff;border-color:#357daf}
 #faceStudio #faceKeyCount{color:#96b0cd;font-size:12px}
 #faceStudio .face-sliders{display:grid;gap:2px;margin:8px 0}
 #faceStudio .face-sliders label{display:grid;grid-template-columns:5em minmax(58px,1fr) 3.4em;gap:5px;align-items:center;margin:0;font-size:12px}
-#faceStudio .face-sliders input{width:100%;height:29px;padding:0;min-width:0;margin:0;accent-color:#65caf8}
+#faceStudio .face-sliders input{width:100%;height:44px;padding:0;min-width:0;margin:0;accent-color:#65caf8}
 #faceStudio .face-sliders label:has(input:disabled){opacity:.48}
 #faceStudio .face-sliders output{color:#94d4f4;text-align:right;font-size:12px}
 #faceStudio .face-keys{margin:10px 0 6px}
-#faceStudio #faceKeyPrev,#faceStudio #faceKeyNext{min-width:34px}
+#faceStudio #faceKeyPrev,#faceStudio #faceKeyNext{min-width:44px}
 #faceStudio .face-files{display:grid;gap:8px;min-width:0;border-top:1px solid var(--line,#2b425c);padding:10px 0 2px}
 #faceTimingTools{display:grid;gap:6px;min-width:0}
-#faceTimingTools button{min-height:40px;white-space:normal}
+#faceTimingTools button{min-height:44px;white-space:normal}
 #faceTimingTools [role=status]{color:#8bdcff}
 #faceTimingTools [role=status]:empty{display:none}
 #faceStudio .face-files label{display:grid;min-width:0;gap:5px;margin:0}
@@ -37,7 +37,38 @@
  #faceStudio #faceEdit{grid-column:2;grid-row:1/3}
  #faceStudio .face-files{grid-column:1;grid-row:2}
 }
-@media(pointer:coarse){
- #faceStudio .face-row button,#faceStudio #faceSelectActor,#faceStudio>summary{min-height:44px}
- #faceStudio .face-sliders input{height:38px}
+
+/* The monitor entry fits in the existing header even on a 320px phone. */
+#faceStudioJump,#faceNav button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;padding:4px 8px;font-size:12px}
+#faceStudioJump{flex:none;white-space:nowrap}
+#faceStudioJump svg,#faceNav svg{color:#8ddffc;width:18px;height:18px}
+#app.immersive-preview #faceStudioJump{display:none}
+#faceStudio>summary{min-height:44px}
+#faceNav{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:6px 0;background:var(--panel);border-block:1px solid var(--line)}
+#faceNav button{min-width:0}
+#faceNav button[aria-current],#faceNav button[aria-pressed=true],#faceStudioJump[aria-expanded=true]{background:linear-gradient(145deg,#0b597a,#064362);color:white;border-color:#30dfef}
+#faceNav #faceCapabilityNote{grid-column:1/-1;line-height:1.45;color:var(--muted);margin:0}
+#faceStudio :is(#faceCurrent,#faceTimingTools,#faceLocalFiles){scroll-margin-top:118px;min-width:0}
+#faceStudio #faceLocalFiles{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+#faceStudio .face-files :is(input,button){min-height:44px}
+#faceStudio .face-row label:has(#faceAutoBlink){min-height:44px;cursor:pointer}
+#faceStudio .face-sliders input{touch-action:pan-y}
+#faceStudio .face-row button{padding:5px 7px}
+.light #faceStudio .face-current{background:var(--input);border-color:var(--line)}
+.light #faceStudio :is(small,#faceKeyCount,#faceCapabilities,#faceTime,.face-sliders output),.light #faceStudio>summary svg,.light #faceStudioJump:not([aria-expanded=true]) svg,.light #faceNav button:not([aria-current]):not([aria-pressed=true]) svg{color:#205b84}
+@container (max-width:579px){
+ #faceNav button{flex-direction:column;gap:3px;padding:4px 1px;font-size:11px}
+ #faceStudio .face-keys{gap:4px}
+}
+@media(max-width:1260px),(max-height:500px){
+ #app .center .bar:has(#faceStudioJump)>span:first-child{display:none}
+ #faceStudioJump{font-size:11px;gap:3px;padding:4px 6px}
+}
+@media(max-width:409px){
+ #app .center .bar:has(#faceStudioJump){gap:3px;padding-inline:4px}
+ #app .center .bar:has(#faceStudioJump) .drawer-toggle{min-width:44px;justify-content:center;padding-inline:4px}
+}
+@media(max-width:379px){
+ #faceStudioJump{flex-direction:column;gap:1px;padding:2px;font-size:10px}
+ .center .drawer-toggle .studio-icon{display:none}
 }

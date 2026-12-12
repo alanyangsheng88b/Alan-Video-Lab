@@ -186,3 +186,49 @@ test('desktop monitor keeps real tools in view with space for the stage',async({
  await page.locator('#studioAdvanced').click();await expect(page.locator('#gizmoSnap')).toBeChecked();
  await expect(page.locator('#gizmoSpace')).toHaveValue('local');await expect(page.locator('.stage #viewMove')).toHaveAttribute('aria-pressed','true');
 });
+
+test('face workspace has a visible monitor shortcut, reachable timing and real file inputs',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const panel=page.locator('#faceStudio'),launch=page.locator('#faceStudioJump');
+ console.log('face panel position',await panel.locator('summary').boundingBox(),'launch',await launch.boundingBox());
+ await expect(launch).toBeInViewport({ratio:.95});
+ await launch.click();await expect(panel.locator('summary')).toBeFocused();
+ for(const width of [390,320,1280]){
+  await page.setViewportSize({width,height:width===1280?800:844});
+  const sizes=await panel.evaluate(el=>{
+   const buttons=Array.from(el.querySelectorAll<HTMLButtonElement>('#faceNav button'));
+   const header=document.querySelector('.center .bar')!,status=document.querySelector('#status')!;
+   return {width:el.clientWidth,overflow:el.scrollWidth-el.clientWidth,headerOverflow:header.scrollWidth-header.clientWidth,
+    statusOverflow:status.scrollWidth-status.clientWidth,
+    minimum:Math.min(...buttons.map(b=>Math.min(b.offsetWidth,b.offsetHeight))),
+    count:buttons.length};
+  });
+  console.log('face navigation',width,sizes);expect(sizes.count).toBe(5);expect(sizes.minimum).toBeGreaterThanOrEqual(44);
+  expect(sizes.overflow).toBeLessThanOrEqual(1);expect(sizes.headerOverflow).toBeLessThanOrEqual(1);
+  expect(sizes.statusOverflow).toBeLessThanOrEqual(1);
+  await page.locator('#faceMouth').click();
+  await expect(page.locator('#faceTimingTools')).toBeFocused();
+  await expect(page.locator('#visemeTimingFile')).toBeInViewport({ratio:.95});
+  await expect(page.locator('#faceCapabilityNote')).toContainText('不识别音素');
+  await page.locator('#faceAssets').click();await expect(page.locator('#facialGlb')).toBeInViewport({ratio:.95});
+  await expect(page.locator('#faceTrackFile')).toHaveCount(1);
+  await page.locator('#faceExpressions').click();await expect(page.locator('#faceCurrent')).toBeInViewport();
+  if(width===390)await page.screenshot({path:testInfo.outputPath('face-workspace-phone.png')});
+ }
+ await page.keyboard.press('Escape');await expect(launch).toBeFocused();await expect(launch).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#faceNav')).toBeHidden();
+});
+
+test('face playback follows the real transport and reports missing actor without editing',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.locator('#addSubtitle').click();
+ await page.locator('#faceStudioJump').click();
+ const toggle=page.locator('#facePlayToggle'),play=page.locator('#play'),seek=page.locator('#seek');
+ await toggle.click();await expect(play).toContainText('暂停');
+ await expect.poll(async()=>Number(await seek.inputValue())).toBeGreaterThan(0);
+ await toggle.click();await expect(play).toContainText('播放');await expect(toggle).toHaveAttribute('aria-pressed','false');
+ await page.locator('#faceMouth').click();await page.locator('#faceNarrationSync').click();
+ await expect(page.locator('#faceTimingTools [role=status]')).toContainText('角色片段');
+ await expect(page.locator('#lanes .clip')).toHaveCount(1);
+ await page.locator('#faceReturn').click();await expect(page.locator('#faceStudioJump')).toBeFocused();await expect(page.locator('#screen')).toBeInViewport();
+});
