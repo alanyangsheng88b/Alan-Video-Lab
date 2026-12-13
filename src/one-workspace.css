@@ -1,0 +1,40 @@
+#app[data-one-workspace="true"] .one-quick {
+ display:flex;align-items:center;gap:6px;min-height:36px;min-width:0;grid-column:1/-1;flex:0 0 auto;padding:4px 8px;
+ border-bottom:1px solid var(--line,#253750);background:var(--panel,#101b2c)
+}
+#app .one-quick button{display:inline-flex;align-items:center;gap:5px;min-height:28px;white-space:nowrap;padding:4px 7px}
+#app .one-quick svg {width:15px;height:15px;flex:none}
+#oneCurrent {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22%;font-size:.83rem}
+#oneHint {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.78rem;line-height:1.25;color:var(--muted,#a4b8cc)}
+.one-panel {display:grid;gap:9px;padding:12px;margin:6px 0 12px;border:1px solid var(--line,#253750);border-radius:9px}
+.one-panel[hidden],#oneReview[hidden],#oneExample[hidden]{display:none!important}
+.one-panel h3,#oneStartStatus,#oneExportState {margin:0;line-height:1.4}
+.one-panel label {display:grid;gap:4px;min-width:0;font-size:.81rem}
+.one-panel input,.one-panel select{width:100%;min-width:0;box-sizing:border-box}
+.one-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#oneApply,#onePlan,#oneExportRun{background:#48dde4;color:#09272d;border-color:#48dde4;font-weight:650}
+#oneReview ol{padding-left:1.4rem;line-height:1.4;font-size:.82rem}
+#oneReview button{margin:2px}
+#app[data-one-workspace="true"] button:focus-visible {outline:2px solid #54e0ed;outline-offset:2px}
+@media(max-width:1024px),(max-height:500px){
+ #app[data-one-workspace="true"] .one-quick{padding:4px;gap:4px}
+ #app .one-quick button{min-height:32px;padding:3px 5px;font-size:.72rem}
+ #app .one-quick svg{display:none}
+ #oneHint{display:none}
+ #app .one-quick #oneDesktopTools{display:none}
+ #oneCurrent {flex:1;max-width:none;font-size:.75rem}
+ .one-panel input,.one-panel select{min-height:36px;font-size:16px}
+}
+@media(min-width:1025px) and (min-height:501px){
+ #app[data-one-workspace="true"][data-one-desktop-tools="closed"] .workspace-nav{display:none}
+}
+@media(max-width:560px){
+ #app[data-one-workspace="true"] .one-quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+ #app[data-one-workspace="true"] .one-quick button{justify-content:center;min-width:0;padding-inline:2px;font-size:.69rem}
+ #app[data-one-workspace="true"] .one-quick button span{overflow:hidden;text-overflow:ellipsis}
+ #app[data-one-workspace="true"] #oneCurrent{display:none}
+}
+
+.one-panel label[hidden]{display:none}
+#oneExportWarning:not(:empty){color:#ffba95;font-size:.82rem}
+#oneExportKeepVoice{width:auto;min-height:0}

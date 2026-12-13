@@ -11,8 +11,9 @@ const faceOrigin='https://alan-facial-expression-geometry.alanyangsheng88b.chatg
 const v9Origin='https://alan-v9-reconstruction-geometry.alanyangsheng88b.chatgpt.site';
 const v10Origin='https://alan-v10-scientific-geometry.alanyangsheng88b.chatgpt.site';
 const productionOrigin='https://alan-ai-video-production-geometry.alanyangsheng88b.chatgpt.site';
+const oneOrigin='https://alan-unified-editor-geometry.alanyangsheng88b.chatgpt.site';
 const configured=import.meta.env?.VITE_SCULTA_SERVICE_ORIGIN;
-export const geometryServiceOrigin=value=>[approvedOrigin,proOrigin,hybridOrigin,cinemaOrigin,motionOrigin,faceOrigin,v9Origin,v10Origin,productionOrigin].includes(value)?value:'';
+export const geometryServiceOrigin=value=>[approvedOrigin,proOrigin,hybridOrigin,cinemaOrigin,motionOrigin,faceOrigin,v9Origin,v10Origin,productionOrigin,oneOrigin].includes(value)?value:'';
 export const serviceOrigin=geometryServiceOrigin(configured);
 export const requestFor=model=>({template:model.template,parameters:{...model.parameters}});
 const jsonLimit=16*1024*1024;

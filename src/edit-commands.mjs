@@ -1,3 +1,4 @@
+import {writeCaption} from './production-cue.mjs';
 import {facePresets} from './face-expressions.mjs';
 import {canGradeLights,gradeByName} from './cinematic-grades.mjs';
 import {commandScope,planEdits} from './edit-operations.mjs';
@@ -162,6 +163,9 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
   // Partial flat edits split a clip. The central portion keeps its id; a
   // different live mark must not be silently left on an outer fragment.
   const kept=parts.find(p=>p.id===c.id);
+  if(c.track===4&&c.kind==='text'&&kept.text!==c.text){
+   parts[parts.indexOf(kept)]=writeCaption({...kept,text:c.text},kept.text,s.clips);
+  }
   if(kept.start!==c.start||kept.duration!==c.duration){
    const fits=(n,p)=>n.startFrame>=Math.ceil(p.start*n.fps-EPS)&&n.endFrame<Math.ceil((p.start+p.duration)*n.fps-EPS);
    for(const n of s.notes){

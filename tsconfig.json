@@ -22,6 +22,7 @@
     "tests/motion-library.spec.ts",
     "tests/face-pro.spec.ts",
     "tests/production-studio.spec.ts",
-    "tests/production-export.spec.ts"
+    "tests/production-export.spec.ts",
+    "tests/one-editor.spec.ts"
   ]
 }

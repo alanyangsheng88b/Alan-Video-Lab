@@ -1,6 +1,6 @@
 {
   "name": "alan-video-lab",
-  "version": "1.3.0-alpha.18.production.1",
+  "version": "1.3.0-alpha.18.unified.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/core.test.ts tests/scene-ir.test.mjs tests/alan-asset.test.mjs tests/face-audit.test.mjs tests/private-sample.test.mjs tests/sculta-model.test.mjs tests/sculta-mosfet.test.mjs tests/sculta-examples.test.mjs tests/sculta-electronics.test.mjs tests/sculta-recipe.test.mjs tests/hybrid*.test.mjs tests/cine*.test.mjs tests/motion-library*.test.mjs tests/face-pro*.test.mjs tests/production*.test.mjs",
+    "test": "tsx --test tests/core.test.ts tests/scene-ir.test.mjs tests/alan-asset.test.mjs tests/face-audit.test.mjs tests/private-sample.test.mjs tests/sculta-model.test.mjs tests/sculta-mosfet.test.mjs tests/sculta-examples.test.mjs tests/sculta-electronics.test.mjs tests/sculta-recipe.test.mjs tests/hybrid*.test.mjs tests/cine*.test.mjs tests/motion-library*.test.mjs tests/face-pro*.test.mjs tests/production*.test.mjs tests/one*.test.mjs",
     "face:audit": "node server/audit-alan-face.mjs",
     "e2e": "playwright test",
     "ai:local": "node server/ai.mjs",

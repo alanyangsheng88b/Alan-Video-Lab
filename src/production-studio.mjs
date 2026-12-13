@@ -8,6 +8,7 @@ import {visemeTimeline} from './facial-rig.mjs';
 import {validateScene} from './scene-ir.mjs';
 import {applyCinematicSet,cinematicSetOf,cinematicSets} from './cinematic-sets.mjs';
 import {sampleTake} from './motion-controller.mjs';
+import {voiceStale,writeCaption} from './production-cue.mjs';
 
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 const uid=()=>crypto.randomUUID();
@@ -66,7 +67,8 @@ function locate(s,id,match){
 function describeState(s,revision){
  const active=s.clips.filter(c=>enabled(s,c)).sort(byTime);
  const scenes=active.filter(isScene).map(sceneInfo),actors=active.filter(isActor).map(actorInfo);
- const script=active.filter(isCaption).map(captionInfo);
+ const script=active.filter(isCaption).map(c=>voiceStale(c)?{...captionInfo(c),voiceStale:true}:captionInfo(c));
+ const staleCaptions=script.filter(c=>c.voiceStale).length;
  const visible=active.filter(c=>['scene','image','video'].includes(c.kind)).length;
  const audible=c=>!!c.asset&&(c.gain??1)>0&&(!s.hasAsset||s.hasAsset(c.asset));
  // A sample's existing voice must not make a newly appended, silent film
@@ -83,7 +85,7 @@ function describeState(s,revision){
  }).length;
  const counts={clips:s.clips.length,tracks:new Set(active.map(c=>c.track)).size,
   scenes:scenes.length,actors:actors.length,captions:script.length,
-  voice:voices.length,voicedCaptions,
+  voice:voices.length,voicedCaptions,staleCaptions,
   music:active.filter(c=>c.kind==='audio'&&c.track===6&&audible(c)).length};
  const duration=span(s.clips),exported=s.exported===true&&!!visible;
  const steps=[
@@ -92,7 +94,7 @@ function describeState(s,revision){
   ['场景与素材',!!visible,scenes.length?scenes.length+' 个三维场景':visible?visible+' 个画面片段':'选择画面素材'],
   ['人物表演',!!actors.length,actors.length?actors.length+' 段角色表演':'添加 Alan 或动作'],
   ['配音与字幕',!!script.length&&voicedCaptions===script.length,
-   !script.length?'待添加字幕':counts.voice?'旁白覆盖 '+voicedCaptions+' / '+counts.captions+' 条字幕':'待添加旁白'],
+   staleCaptions?staleCaptions+' 句旁白需更新':!script.length?'待添加字幕':counts.voice?'旁白覆盖 '+voicedCaptions+' / '+counts.captions+' 条字幕':'待添加旁白'],
   ['视频剪辑',!!visible&&counts.tracks>1,counts.tracks+' 条启用轨道 · '+counts.clips+' 个片段'],
   ['预览与导出',exported,exported?'已导出':duration>60?'请将时长缩短至 60 秒内':visible?'待预览导出':'先添加画面']
  ].map(([title,done,detail],i)=>({id:i+1,title,done,detail}));
@@ -172,7 +174,7 @@ function scriptPlan(s,p){
   exact(entry,['id','text']);const c=locate(s,entry.id,isCaption),text=line(entry.text);
   assert(!seen.has(c.id),'同一条字幕不可重复修改');seen.add(c.id);
   if(c.text===text)continue;
-  first??=c;updates.set(c,{...c,text});
+  first??=c;updates.set(c,writeCaption({...c},text,s.clips));
   diff.push({id:c.id,before:c.text,after:text});
   // Only a unique, full-length actor with the exact matching cut can use a
   // regenerated text estimate. Do not clobber authored or measured speech.

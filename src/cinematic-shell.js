@@ -22,12 +22,32 @@ function seek(frame){
 // a frame advance never rebuilds the timeline or writes to the project.
 function installScale(icon){
  const ruler=by('ruler'),lanes=by('lanes'),scale=element('div','cineScale');
+ const native=by('app').dataset.oneWorkspace==='true';
+ const trackNames=['实拍','画面','动画','标注','字幕','旁白','音乐','Alan'];
+ if(native){
+  const all=element('button','oneAllTracks'),label=element('span',null,'全部轨');
+  all.type='button';all.append(icon('timeline'),label);
+  all.setAttribute('aria-controls','lanes');all.setAttribute('aria-pressed','false');
+  all.title='显示空的实拍、动画和标注轨道。有内容的轨道始终显示。';
+  all.onclick=()=>{
+   const open=lanes.classList.toggle('show-all-tracks');
+   all.setAttribute('aria-pressed',String(open));
+   label.textContent=open?'常用轨':'全部轨';
+   all.title=open?'只收起空的扩展轨道':'显示空的实拍、动画和标注轨道。有内容的轨道始终显示。';
+  };
+  by('studioTimelineExtra').append(all);
+  // Imported media still has a drop target before its first insertion.
+  by('assets').addEventListener('dragstart',()=>lanes.classList.add('media-drag'));
+  document.addEventListener('dragend',()=>lanes.classList.remove('media-drag'));
+  document.addEventListener('drop',()=>lanes.classList.remove('media-drag'));
+ }
  scale.tabIndex=0;scale.setAttribute('role','slider');scale.setAttribute('aria-label','时间标尺 · 按帧定位');
  scale.setAttribute('aria-valuemin','0');
  const heading=element('span','cineScaleHeading');
  const track=()=>lanes.querySelector('.trackbody');
  const resolution=()=>parseFloat(track()?.style.backgroundSize);
- let pending=0,previous='',stamp='';
+ let pending=0,previous='',stamp='',visiblePixels=0,visibleOffset=0;
+ const head=()=>scale.style.setProperty('--head-x',by('seek').valueAsNumber*visiblePixels-visibleOffset+'px');
  function paint(){
   pending=0;
   const pixels=resolution(),width=scale.clientWidth;
@@ -36,7 +56,7 @@ function installScale(icon){
   const offset=lanes.scrollLeft,max=Number(by('seek').max);
   const key=[pixels,width,offset,max].join('/');
   if(key===previous)return;
-  previous=key;
+  previous=key;visiblePixels=pixels;visibleOffset=offset;head();
   scale.style.setProperty('--tick',pixels*interval/5+'px');
   scale.style.backgroundPositionX=-offset+'px';
   const ticks=[];
@@ -51,12 +71,15 @@ function installScale(icon){
  const schedule=()=>{if(!pending)pending=requestAnimationFrame(paint)};
  const updateFrame=()=>{
   const frame=String(current());
-  if(frame!==stamp){scale.setAttribute('aria-valuenow',frame);stamp=frame}
+  if(frame!==stamp){scale.setAttribute('aria-valuenow',frame);stamp=frame;head()}
  };
  const refresh=()=>{
   if(!track())return;
   ruler.title=ruler.textContent;
   heading.textContent=clock(Number(by('seek').max))+' · '+fps()+' fps';
+  heading.dataset.hint=ruler.dataset.hint??'';
+  heading.title=heading.textContent;
+  scale.title='点按或拖动定位 · ← → 逐帧 · Shift 加方向键跳 1 秒';
   scale.setAttribute('aria-valuemax',String(last()));
   ruler.replaceChildren(heading,scale);updateFrame();schedule();
   for(const lane of lanes.querySelectorAll('.lane')){
@@ -64,7 +87,7 @@ function installScale(icon){
    const [name,mute,lock]=lane.querySelectorAll('.tracklabel button');
    if(!name||name.querySelector('svg'))continue;
    name.title=name.textContent;
-   const title=element('span','',name.textContent);
+   const title=element('span','',native?trackNames[i]:name.textContent);
    name.replaceChildren(icon(['film','cube','timeline','note','text','mic','music','person'][i]??'film'),title);
    for(const [button,pair] of [[mute,['sound','quiet']],[lock,['unlock','lock']]]){
     const pressed=button.textContent.startsWith('✓');
@@ -77,9 +100,25 @@ function installScale(icon){
  new MutationObserver(refresh).observe(lanes,{childList:true});
  new ResizeObserver(schedule).observe(ruler);
  lanes.addEventListener('scroll',schedule,{passive:true});refresh();
- scale.addEventListener('click',e=>{
-  const x=e.clientX-scale.getBoundingClientRect().left+lanes.scrollLeft;
-  seek(Math.round(x/resolution()*fps()));
+ // Scrub through the same frame API as keyboard navigation. Cache the origin
+ // for this gesture and ignore synthetic clicks after a pointer release.
+ let drag=null;
+ const scrub=e=>{
+  const x=e.clientX-drag.left+lanes.scrollLeft;
+  const frame=Math.max(0,Math.min(last(),Math.round(x/drag.pixels*fps())));
+  if(frame===drag.frame)return;
+  drag.frame=frame;seek(frame);
+ };
+ scale.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||drag||!(resolution()>0))return;
+  drag={id:e.pointerId,left:scale.getBoundingClientRect().left,pixels:resolution()};
+  scale.setPointerCapture(e.pointerId);scrub(e);
+ });
+ scale.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)scrub(e)});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])scale.addEventListener(type,e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(e.type==='pointerup')scrub(e);
+  drag=null;
  });
  scale.onkeydown=e=>{
   const frame=current(),step=e.shiftKey?fps():1;

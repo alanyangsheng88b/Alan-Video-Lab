@@ -5,10 +5,11 @@ export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n
 export const active=(c:Clip,t:number)=>t>=c.start && t<c.start+c.duration;
 export const localTime=(c:Clip,t:number)=>clamp(t-c.start,0,c.duration)+c.offset;
 export const endTime=(clips:Clip[])=>clips.length?Math.max(1/30,...clips.map(c=>c.start+c.duration)):10;
+export const canSplit=(c:Clip,t:number)=>active(c,t)&&t-c.start>=.05-1e-8&&c.start+c.duration-t>=.05-1e-8;
 export function split(c:Clip,t:number):[Clip,Clip] {
- if(!active(c,t)||t-c.start<0.05||c.start+c.duration-t<0.05)throw Error('分割点必须位于片段内部');
+ if(!canSplit(c,t))throw Error('分割点必须位于片段内部');
  const d=t-c.start;
- return [{...c,duration:d},{...c,id:crypto.randomUUID(),start:t,duration:c.duration-d,offset:c.offset+d}];
+ return [{...c,duration:d},{...structuredClone(c),id:crypto.randomUUID(),start:t,duration:c.duration-d,offset:c.offset+d}];
 }
 export const rcCharge=(t:number,r:number,c:number,v:number)=>v*(1-Math.exp(-Math.max(0,t)/(Math.max(1e-12,r*c))));
 export function template(prompt:string):SceneKind {

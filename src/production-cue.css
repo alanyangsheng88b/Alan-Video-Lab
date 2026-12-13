@@ -1,0 +1,15 @@
+#properties #cueVoice{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+ grid-column:1/-1;gap:6px;min-width:0;margin:5px 0 8px;padding:8px;
+ background:rgb(81 192 221 / .065);border-radius:8px;border:1px solid rgb(81 192 221 / .2)
+}
+#cueVoice #cueStatus{font-weight:600;grid-column:1/-1;font-size:.8rem;line-height:1.5}
+#cueVoice[data-stale=true] #cueStatus{color:#ffc57d}
+#cueVoice[data-stale=true]{border-color:#e7a04175}
+body.light #cueVoice[data-stale=true] #cueStatus{color:#864000}
+#properties #cueVoice button{padding:5px 3px;min-height:34px;min-width:0;width:100%;margin:0;font-size:.78rem}
+#properties #cueVoice #cueRestore,#cueVoice .cue-wide,#cueVoice small{grid-column:1/-1}
+#properties #cueVoice #cueRestore{min-height:28px;text-align:left;border:0;color:inherit;background:none;text-decoration:underline}
+#cueVoice #cueRecording[hidden]{display:none!important}
+#cueVoice small{font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+@media(pointer:coarse){#properties #cueVoice button,#properties #cueVoice #cueRestore{min-height:40px}}

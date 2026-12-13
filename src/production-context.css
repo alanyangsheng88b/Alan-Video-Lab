@@ -1,0 +1,60 @@
+/* One scrollable native inspector. The active scope precedes the other
+   controls; the mobile sheet, its sticky nav and handles stay in place. */
+#studioAssistant[data-context]>.studio-inspector-nav{order:-12}
+#studioAssistant[data-context] .studio-inspector-nav [aria-pressed=true]{
+ background:color-mix(in srgb,var(--accent,#35ccec) 13%,var(--panel));
+ color:var(--accent,#35ccec);border-color:color-mix(in srgb,var(--accent,#35ccec) 50%,var(--line))
+}
+#studioAssistant #contextPath{order:-11;display:grid;min-width:0;gap:5px;scroll-margin-top:5px}
+#studioAssistant #contextPath:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#studioAssistant #contextActions{order:-10;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,80px),1fr));gap:6px}
+#studioAssistant #contextActions:has(#contextMotion){grid-template-columns:repeat(2,minmax(0,1fr))}
+#studioAssistant #contextActions:empty{display:none}
+#studioAssistant #contextActions :is(button,select){
+ min-width:0;min-height:36px;padding-inline:5px;font-size:12px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden
+}
+#studioAssistant #contextActions select{width:100%;padding-right:20px}
+#studioAssistant #contextActions #contextCue{grid-column:1/-1}
+#studioAssistant #contextActions [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#studioAssistant .context-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#studioAssistant .context-meta b{font-size:12px;color:var(--accent,#35ccec)}
+#studioAssistant .context-meta em{font-style:normal;color:var(--fg);margin-inline-start:auto}
+#studioAssistant .context-crumbs{display:flex;gap:4px;align-items:center;color:var(--muted);overflow:auto;scrollbar-width:thin}
+#studioAssistant .context-crumbs>*{display:block;white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden;min-width:0}
+#studioAssistant .context-crumbs>:not(:last-child)::after{content:' ›';color:var(--muted)}
+#studioAssistant .context-crumbs>span{font-size:12px;flex:none}
+#studioAssistant .context-crumbs>button{padding:4px 1px;border:0;background:none;text-align:start;color:var(--ink);font-size:12px}
+#studioAssistant .context-crumbs>button:hover{color:var(--accent);text-decoration:underline}
+#studioAssistant .context-crumbs>strong{font-size:15px;font-weight:640;color:var(--fg);flex-shrink:.3}
+#studioAssistant[data-context=clip]>#properties,#studioAssistant[data-context=object]>#sceneObjects{order:-9}
+#studioAssistant[data-context=clip]>#contextClipHeading,
+#studioAssistant[data-context=object]>#contextObjectHeading,
+#studioAssistant[data-context=clip] #properties>strong,
+#studioAssistant[data-context=empty]>:is(#properties,#contextClipHeading),
+#studioAssistant[data-has-scene=false]>:is(#sceneObjects,#contextObjectHeading){display:none}
+#studioAssistant[data-context] #properties{display:flex;flex-direction:column}
+#studioAssistant[data-context] #properties>.context-main{order:-1;margin-top:0}
+#studioAssistant[data-context] #properties [data-param=text]{font-size:15px;min-height:40px}
+#studioAssistant[data-context] #properties [data-param=gain]{accent-color:var(--accent)}
+#studioAssistant[data-context] #properties .studio-clip-timing{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:6px}
+#studioAssistant[data-context] #properties .studio-clip-timing input{padding-inline:4px}
+#studioAssistant[data-context] #properties>details{border-top:1px solid var(--line);margin-top:7px}
+#studioAssistant[data-context] #sceneObjects>:is(details,strong,small,button),
+#studioAssistant[data-context] #sceneObjects>.context-fields{grid-column:1/-1;min-width:0}
+#studioAssistant[data-context] .context-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#studioAssistant[data-context] .context-fields:empty{display:none}
+#studioAssistant[data-context] .context-fields label{min-width:0;font-size:12px}
+#studioAssistant[data-context] .context-fields input{min-width:0;min-height:35px;padding-inline:5px}
+#studioAssistant[data-context] .context-fields input[type=color]{padding:2px}
+#studioAssistant[data-context] .context-fields label:has(#pbrMaterial),
+#studioAssistant[data-context] .context-axes,#studioAssistant[data-context] .context-fold{grid-column:1/-1}
+#studioAssistant[data-context] .context-axes{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#studioAssistant[data-context] .context-fold>summary{color:var(--ink);font-weight:550;font-size:12px}
+#studioAssistant[data-context] #sceneObjects summary{cursor:pointer;padding-block:7px}
+@media(max-width:1024px),(max-height:500px){
+ #studioAssistant[data-context] #contextActions :is(select,button),
+ #studioAssistant[data-context] #sceneObjects :is(select,input:not([type=checkbox]),button,summary){min-height:44px}
+ #studioAssistant[data-context] #contextActions select,
+ #studioAssistant[data-context] #properties [data-param=text],
+ #studioAssistant[data-context] #sceneObjects input{font-size:16px}
+}

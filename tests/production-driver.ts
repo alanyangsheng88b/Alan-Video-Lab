@@ -30,7 +30,7 @@ export function driver(page: Page, touch = false) {
       unexpected.push('Unexpected provider call: ' + req.method());
   });
   async function open() {
-    await page.goto('/?studio=production');
+    await page.goto('/?studio=legacy-production');
     const owner = (await page.locator('meta[name=alan-private-sample]').count()) > 0;
     if (process.env.ALAN_PRODUCTION_EXPECT_OWNER) expect(owner).toBe(true);
     if (owner) {
