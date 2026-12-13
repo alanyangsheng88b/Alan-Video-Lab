@@ -42,3 +42,7 @@ Integration: `feature/video-lab-alpha16` from 927b3ae. Read [the local audit ins
 
 ## Phase 6: Collaborative editing preview
 Development: `feature/video-lab-alpha17`, starting from Alpha 16 `8c128bc8ab431eca78f357779059b041f16e8e70`. Public GitHub keeps code, OpenSpec, reproducible synthetic acceptance evidence and CI. The owner-only Site is the only environment packaged with the editable narrated GaN example and private character. Use [the Alpha 17 guide](alpha17-collaboration.md) for the structured command API and limitations. Check exact-head Actions and the private Site's build provenance before treating a build as current. No merge into main and no update of the public production deployment.
+
+
+## Scientific CAD Studio (2026-12-13)
+Feature branch `feature/sculta-scientific-cad` starts at the verified Alpha 17 `6de73d1`; version `1.3.0-alpha.17.sculta.1`. [Issue #3](https://github.com/alanyangsheng88b/Alan-Video-Lab/issues/3), [operating guide](sculta-studio.md) and [teaching geometry evidence](sculta-teaching-examples.md) describe accepted scope. Keep private frontend and separate private modeling service isolated from Alpha 17, main and Cloudflare production. New preview retains the previous V8/GaN assets only under the same owner audience. No private media, credentials or Sculta WASM included in the public editor tree. Treat public synthetic models, exact branch CI, tested cloud outputs and physical devices as separate provenance.

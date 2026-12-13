@@ -1,0 +1,13 @@
+# Standalone Sculta edge service
+
+The frontend continues to use its existing Apache-2.0 program and exchange only bounded JSON recipes and export results over HTTPS. The separately deployed glue in this folder is GPL-3.0-or-later and runs the original pinned Sculta 0.4.6 WASM in a Cloudflare-compatible Worker. This engine is **not** installed as a frontend dependency or included in its Vite assets.
+
+The hosting deployment must enforce owner authentication on every route, including POSTs. Origin and CORS restrict ordinary browser calls but are **not authorization**. Do not deploy the artifact on a public service. The frontend origin is supplied explicitly at build time. When used from a separate browser origin, an authorized user first opens the service in a top-level tab to establish that site's session; the subsequent browser request uses a simple text/plain UTF-8 JSON body, credentials included, no secret in the frontend.
+
+Set up the separately pinned package as documented in `server/sculta`. The artifact builder verifies version, license and compiled WASM hash, and writes a new external directory containing the bundled JavaScript and immutable WASM module. No raw client DSL, command strings, remote URL, or paths are accepted. Unknown templates, unknown parameters and unsafe results are rejected. Each invocation opens a fresh engine session and frees it, with bounded JSON and result sizes; platform request and CPU limits also apply. There is no persistent job database or browser credentials stored by this adapter. Browser Cancel abandons the request; it does not interrupt an already-running synchronous WASM call.
+
+- `GET /health`: version and reachability, inside the owner boundary.
+- `GET /about` and `GET /license`: exact corresponding-source references and licensing notice for the server artifact.
+- `POST /api/sculta/generate`: validated MOSFET or flange recipe; returns canonical source plus measured engine-produced GLB, STL, STEP, PNG and SVG files. SVG is a download, not injected markup.
+
+Upstream license and source: [Sculta release source at the npm gitHead](https://github.com/wrong-nebula/sculta/tree/c2d1aa94b5be42c4445678d0114efd30eaaed51a), [GPL-3.0 license text](https://github.com/wrong-nebula/sculta/blob/c2d1aa94b5be42c4445678d0114efd30eaaed51a/LICENSE), [published npm metadata](https://registry.npmjs.org/sculta-3d/0.4.6). Do not redistribute the engine or a combined bundle beyond the approved boundary without reviewing corresponding-source and notice obligations. File format, units and topology tests are engineering evidence, not a license opinion or manufacturing validation.

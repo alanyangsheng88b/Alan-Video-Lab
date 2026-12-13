@@ -6,6 +6,7 @@ import {assemblyPartIds} from './cad-assembly.mjs';
 import {makeCADThumbnail} from './cad-thumbnail.js';
 import {listCAD,putCAD,deleteCAD} from './storage';
 import {importCAD} from './cad-import.js';
+import {createScultaSceneAdapter} from './sculta-scene.mjs';
 import {importTexture,MAP_TYPES} from './texture-pro.js';
 import {MAX_TEXTURE_EDGE,SCENE_TEXTURE_BYTES,textureBytes} from './texture-budget.mjs';
 import {assemblyTracks,cameraMove} from './assembly-pro.mjs';
@@ -975,6 +976,40 @@ if(!localRender){
    return clip?{clipId:clip.id,objectId:hit.id}:null;
   }
  });
+ const scultaState=()=>({
+  revision:[projectSequence,editEpoch,frameRate,ratio].join(':'),aspect:screen.width/screen.height,
+  busy:playing||exporting||generationBusy||!!takeSession||!!viewGesture,
+  disabled:locked.has(1)||muted.has(1)
+ });
+ window.alanScultaScene=createScultaSceneAdapter({
+  read:scultaState,
+  pause:()=>{if(exporting||takeSession)return false;playing=false;for(const a of assetMap.values())a.el?.pause?.();return true},
+  render:async(ir,at,signal)=>{
+   const until=performance.now()+3000;
+   while(drawBusy&&performance.now()<until){
+    signal?.throwIfAborted();
+    await new Promise(resolve=>setTimeout(resolve,16));
+   }
+   signal?.throwIfAborted();
+   if(drawBusy||scultaState().busy)throw Error('预览正忙，请稍后重试');
+   const out=node('canvas');out.width=mobilePreview?640:960;out.height=out.width*9/16;
+   const g=out.getContext('2d');if(!g)throw Error('无法创建 CAD 预览画布');
+   drawBusy=true;
+   try{
+    const r=mainRuntime();if(r.contextLost)throw Error('请先恢复主预览');
+    visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
+    r.setFastPreview(mobilePreview);r.setLODPreview(false);
+    g.drawImage(r.render(ir,at,out.width,out.height),0,0);
+    return out;
+   }finally{drawBusy=false;dirty=true}
+  },
+  append:ir=>{
+   const start=clips.length?Math.ceil(duration()*frameRate-1e-8)/frameRate:0;
+   time=start;objectId=ir.objects[0].id;
+   addScene('generated',start,{name:ir.title,ir,duration:ir.duration});
+   return {clipId:selected,objectIds:ir.objects.map(o=>o.id),duration:ir.duration,start};
+  }
+ });
  faceStudio=installFaceStudio({
   context:()=>{
    const c=selectedClip(),actor=c?.ir?.presenter?c:null;
@@ -994,6 +1029,7 @@ if(!localRender){
 
 // Local first-party bridge. No message listener, network listener or eval.
 window.alanEditor=createEditCommands({
+ getCad:()=>window.alanSculta??null,
  read:()=>({
   clips,selected,time,duration:duration(),fps:frameRate,locked,muted,epoch:editEpoch,project:projectSequence,
   notes:annotations,modelRevision:presenterAssetRevision(),

@@ -1,0 +1,13 @@
+# Scientific CAD cloud/browser acceptance
+
+Distinct evidence sets:
+
+1. **Package**: exact `sculta-3d@0.4.6`, tarball SRI and npm gitHead recorded in [the release audit](../sculta-release-audit.md). The public default/long MOSFET and flange samples contain independently generated geometry, not copied model data.
+2. **Cloud engine**: the owner-only service ran an external Cloudflare worker with the actual compiled Sculta module. After verifying owner visibility, requests for a 46 mm flange and a MOSFET with 18 mm leads returned verified-length and SHA-256 GLB, STL, STEP, PNG and SVG outputs with the correct named scene nodes. Anonymous generation returned 401, a foreign Origin returned 403 and excessive lead length returned 400. These checks use authenticated service requests, not pretend browser credentials.
+3. **Interactive smoke**: cloud Chromium used the integrated V8/GaN preview with private assets and the real cloud service. Starting from a 17-clip workspace, a reviewer typed a 16 mm lead change in Chinese, accepted the proposal, received the actual new generated bundle from the service, previewed the teaching animation, appended it to the existing timeline (18 clips), and reverted to the original 17 clips with Undo. The UI uploaded only the allowed template and reviewed dimensions. The browser's private requests used a scoped runner identity; no claim is made that a user's Mac or browser state was accessed.
+4. **Browser regressions**: Chromium and Linux WebKit cover narrow layouts, bounded CAD proposal input, geometry/range checks, existing project import, edit, split/reload, and clipping rather than invalid mesh reuse after parameter changes. Device form-factor emulation is not native iPhone/iPad/Mac validation.
+5. **Release**: verify both hardened GitHub worktree CI and the owner-only live deployment separately. Neither the original Alpha 17 link nor the production deployment is updated by this feature branch.
+
+No private media, personal project snapshots, service credentials or browser cookies are included in this evidence.
+
+Independent assistant handoff: a synthetic browser-exported task selected only the heat sink tab. The assistant read its live revision and current 3.2 mm bore, then returned an independent 3.6 mm request rather than the UI example. Wrong part, extra body dimension and stale revision requests failed. The accepted request was run by the pinned real CLI, imported back as 3D, and verified for unchanged other parts, native history and unchanged video timeline. This exercises JSON collaboration, not unattended account or Mac control.

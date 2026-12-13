@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "commit": null,
+  "engine": "sculta-3d@0.4.6",
+  "integrity": "sha512-RX7CRVzm3YJAaUkHTI7aRFLA+DwK/mBAJDiuO6fm9vUTT/U7Yosb4D7TSc0BLl2ytF/lDrQ+Mni5nTBeM0BETw==",
+  "wasmSha256": "ecc2059dc9b40a2a5a0be4de0147a12227dbd45405714ecfccac6bb23f4513d3",
+  "lockSha256": "ade36bf16c528357563a0bcf04d34f009d15b9daa6af12e245ce79658636350f",
+  "examples": {
+    "flange": {
+      "request.json": {
+        "sha256": "4e009a716e8263e3b978a3ff01849845bf6934b7bdf878bca1ada92624a34d28",
+        "bytes": 38
+      },
+      "model.sculta": {
+        "sha256": "200a99180557a185c5cda4c8ee623e1188fe3bad7500200be9af909fefc31b96",
+        "bytes": 653
+      },
+      "result.json": {
+        "sha256": "5cd2fa46fea0f43bdf15d85b832a1a53fc4f00f45302c503040843c9f68e4410",
+        "bytes": 217802
+      },
+      "model.glb": {
+        "sha256": "510b7b4f508ab819e3a6161076fb36f822d1679cf6c6d35b1b1691630eb9d746",
+        "bytes": 21200
+      },
+      "model.stl": {
+        "sha256": "f6e39bb91e8a9d7ec29d243782a32fbb7f22f7c5e253cb46d46f6aba753e110a",
+        "bytes": 33884
+      },
+      "model.step": {
+        "sha256": "b6f139de4f338e3a6a4c827a46738200720146a24ad415d387e70a3183254ea5",
+        "bytes": 14514
+      },
+      "preview.png": {
+        "sha256": "48c68c80702e43c4b68cc4d8edc7b85191ee3004b7622678819c372cdd87795a",
+        "bytes": 14604
+      },
+      "blueprint.svg": {
+        "sha256": "f40261bc5f795ad24a334fa14b9b581b0ffff9e7cee7744bfc29383861561629",
+        "bytes": 77419
+      }
+    },
+    "mosfet": {
+      "request.json": {
+        "sha256": "054568dbc4dd9069a88e48c93eb52786faa0fbd690501e9416297cbed7c842f8",
+        "bytes": 38
+      },
+      "model.sculta": {
+        "sha256": "e7ddae8f84e22d77addb5aa575ed536cd975c13908908231cc13566bf3d868dc",
+        "bytes": 1305
+      },
+      "result.json": {
+        "sha256": "e3130059108776fe5c80689eb2de7d5ff8b83de3a6d90b8d7f0824ba9cce8ae0",
+        "bytes": 169588
+      },
+      "model.glb": {
+        "sha256": "3b041b0071a0f6fe188beb7e6fb4828b6c1c7d367c49f728ce2a2f8346b743ec",
+        "bytes": 14580
+      },
+      "model.stl": {
+        "sha256": "2c3d9c0d6ca7fee812c07d87b6d3619b81a3078279af97f593dfd302d79e5f10",
+        "bytes": 11984
+      },
+      "model.step": {
+        "sha256": "6ef6e026235692120f172930884ae30ddc2ebf5297550cba20404313e266a20a",
+        "bytes": 53233
+      },
+      "preview.png": {
+        "sha256": "4a5b1260fbf73006abaf327c2a410bc35b94111efcbdabef15501d56af0c0e77",
+        "bytes": 10166
+      },
+      "blueprint.svg": {
+        "sha256": "5902ae8ac271a644aa00ed519d07794c847af11af3708c83007d79e4c0f4d018",
+        "bytes": 34474
+      }
+    }
+  }
+}

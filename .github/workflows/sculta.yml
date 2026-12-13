@@ -1,0 +1,63 @@
+name: Sculta public CAD fixtures
+
+on:
+  push:
+    branches: ['feature/sculta-scientific-cad', 'main']
+    paths:
+      - '.github/workflows/sculta.yml'
+      - 'server/sculta/**'
+      - 'server/sculta-edge/**'
+      - 'src/sculta*'
+      - 'tests/sculta*'
+      - 'tests/fixtures/sculta/**'
+  pull_request:
+    paths:
+      - '.github/workflows/sculta.yml'
+      - 'server/sculta/**'
+      - 'server/sculta-edge/**'
+      - 'src/sculta*'
+      - 'tests/sculta*'
+      - 'tests/fixtures/sculta/**'
+  workflow_dispatch:
+    inputs:
+      example:
+        description: Public fixture to generate (never paste a project, code, or credentials)
+        type: choice
+        options: [all, flange, mosfet]
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify isolated manifest, registry URL and SRI before installing
+        run: node tests/sculta-release.probe.mjs --preflight
+      - name: Install only the locked CLI without lifecycle scripts
+        run: npm ci --prefix server/sculta --ignore-scripts --no-audit --no-fund
+      - name: Test templates, scoped edits and the bounded local provider
+        run: node --test tests/sculta-model.test.mjs tests/sculta-mosfet.test.mjs tests/sculta-adapter.test.mjs
+      - name: Test edge contracts and both templates on the actual locked engine
+        run: node --test server/sculta-edge/worker.test.mjs server/sculta-edge/real-engine.test.mjs
+      - name: Probe CLI, JS, stdio MCP and reproducible public exports
+        env:
+          EXAMPLE: ${{ inputs.example || 'all' }}
+        run: node tests/sculta-release.probe.mjs --example "$EXAMPLE" --out "$RUNNER_TEMP/sculta-public"
+      - name: Upload only the verified fixture files and manifest
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sculta-public-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sculta-public/
+          if-no-files-found: error
+          retention-days: 7

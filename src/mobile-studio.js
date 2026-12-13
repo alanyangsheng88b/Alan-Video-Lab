@@ -1,3 +1,4 @@
+import {installScultaUI} from './sculta-ui.js';
 import {installEditReview} from './edit-review-ui.js';
 // Responsive presentation layer; original editor elements, IDs and handlers are reused.
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
@@ -262,6 +263,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  roleTab.addEventListener('click',()=>scrollToEditor(shortcuts));
  // DOM order mirrors the working order. The timeline stays near the canvas even on a phone.
  main.after(timeline,shortcuts,quick);
+ installScultaUI({app,quick,main});
  // Keep the existing motion library immediately available. Move dense authoring panels below the timeline on phones.
  const editing=el('section','studio-editing');const eh=el('div','studio-section-heading');eh.append(el('strong','','角色与专业编辑'),el('small','','录制 · AI · 精细控制'));editing.append(eh);
  for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}

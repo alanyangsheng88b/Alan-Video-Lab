@@ -1,5 +1,11 @@
 # Changelog
 
+## Sculta Scientific CAD preview 1.3.0-alpha.17.sculta.1
+- Add the separate Scientific CAD workspace, versioned dimensional proposals and a six-part MOSFET disassembly example while retaining the Alpha 17 editor and OCCT import.
+- Run Sculta 0.4.6 independently as a locked CLI/HTTP provider, a hosted owner-only edge service, and a GitHub build for synthetic fixtures.
+- Distinguish native geometry and engineering exports from the editorial cut and exploded animation. The MOSFET example is illustrative, not a package drawing.
+- Keep the original Alpha 17 preview, main and production unchanged.
+
 ## Application 1.3.0-alpha.17 — Collaborative editing preview
 - Capture and review viewport mark geometry, exact frame/range and target IDs.
 - Validate portable ChatGPT proposals against the same editor state, compare non-destructive before/after frames and use the shared editing history.
