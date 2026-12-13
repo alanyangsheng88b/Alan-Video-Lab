@@ -1,8 +1,8 @@
 // Gestures update only the temporary, validated mesh preview. At most one
 // draw and one queued request are alive, even on high-frequency pointer input.
-export function previewCamera({by,canMove,render}){
+export function previewCamera({by,canMove,render,home}){
  const viewport=by('Viewport');
- let pos={yaw:0,pitch:0,zoom:1},pointer=null,queued=0,busy=false,serial=0;
+ let pos=home(),pointer=null,queued=0,busy=false,serial=0;
  const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
  async function flush(){
   queued=0;
@@ -19,7 +19,7 @@ export function previewCamera({by,canMove,render}){
   enqueue();
  }
  const zoom=factor=>move(pos.yaw,pos.pitch,pos.zoom*factor);
- by('ResetView').onclick=()=>move(0,0,1);
+ by('ResetView').onclick=()=>{const {yaw,pitch,zoom}=home();move(yaw,pitch,zoom)};
  by('In').onclick=()=>zoom(1.2);
  by('Out').onclick=()=>zoom(1/1.2);
  viewport.onpointerdown=e=>{
@@ -37,7 +37,7 @@ export function previewCamera({by,canMove,render}){
   if(!moveKey)return;
   e.preventDefault();move(pos.yaw+moveKey[0],pos.pitch+moveKey[1],pos.zoom);
  };
- return {read:()=>pos,reset:(camera={yaw:0,pitch:0,zoom:1})=>{
+ return {read:()=>pos,reset:(camera=home())=>{
   pointer=null;cancelAnimationFrame(queued);queued=0;pos=camera;
  }};
 }

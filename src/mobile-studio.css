@@ -89,6 +89,8 @@ body:not(.light) .studio-action-strip button{background:linear-gradient(160deg,#
  .workspace-nav .studio-export-shortcut{display:none}
  .workspace-nav .studio-icon{width:18px;height:18px}
  .center .bar{gap:5px;min-height:42px;padding:4px 7px;flex-wrap:nowrap}
+ /* WebKit can paint the narrow layout before the media-query event moves these tools. */
+ .center .bar>.studio-view-options{display:none}
  .center .bar>span:first-child{font-weight:650;white-space:nowrap}
  #status{margin-right:auto;font-size:10px;color:var(--muted);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
  .center .drawer-toggle{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:4px 7px;font-size:11px;white-space:nowrap}

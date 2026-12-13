@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.3 Alpha 17 · Hybrid CAD & Cinematic Animation Pro
+
+- Independent preview from Scientific CAD Studio Pro, with explicit engineering and cinematic visual boundaries.
+- Editable 30-second MOSFET lesson: closer visual coverage, separate keyed shots, stable object identities and the original Mandarin narration and music. Teaching package internals are not manufacturing data.
+- Retain the original collaborative review, three-dimensional editor, Sculta assets, OCCT imports, export workflows and prior deployment links.
+
 ## Scientific CAD Studio Pro preview 1.3.0-alpha.17.sculta.pro.1
 
 - Add an independent CAD Studio Pro workspace for bounded constructive recipes and educational electronics.

@@ -49,3 +49,7 @@ Feature branch `feature/sculta-scientific-cad` starts at the verified Alpha 17 `
 
 ## Scientific CAD Studio Pro (2026-12-13)
 Independent `feature/cad-studio-pro`, version `1.3.0-alpha.17.sculta.pro.1`, starts at Sculta preview `fd02fdea`. The [Pro guide](cad-studio-pro.md) and [lesson provenance](cad-pro-lesson.md) track the general recipe subset, educational catalog, review boundaries and embedded science workflow. Keep both older private preview targets unchanged; do not merge to main or deploy production from this work. Keep the GPL kernel only in the independent backend, and private V8/audio only in the owner deployment. Check exact GitHub source/test runs separately from the private build and physical devices.
+
+## Hybrid CAD & Cinematic Animation Pro (2026-12-13)
+
+Isolated branch `feature/hybrid-cad-cinematic-pro` from Scientific CAD Studio Pro `582fe179`. Visual references `a177abed` and `2aac281`; see [Hybrid quality decisions and scope](hybrid-cinematic.md). Do not replace any prior preview, merge to main or publish to production without separate acceptance.

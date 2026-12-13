@@ -1,9 +1,10 @@
+import {applyCadFilm} from './cinematic-quality.mjs';
 import {verifyGeometry} from './sculta-geometry.mjs';
 import {createScultaUpdates} from './sculta-update.mjs';
 import {importCAD} from './cad-import.js';
 import {validateScene,sample} from './scene-ir.mjs';
 import {compileScultaRequest} from './sculta-model.mjs';
-import {checkScultaMode} from './sculta-record.mjs';
+import {checkScultaMode,checkScultaView} from './sculta-record.mjs';
 
 const ensure=(ok,message)=>{if(!ok)throw Error(message)};
 const same=(a,b)=>a===b||!!a&&!!b&&typeof a==='object'&&typeof b==='object'&&
@@ -131,17 +132,19 @@ function author(scene,model,record,aspect){
  const assembly=[{name:model.name,parent:-1,parts:[]},
   ...model.parts.map(p=>({name:p.name,parent:0,parts:[p.id]}))];
  scene.cad={...scene.cad,classification:'teaching',source:model.engine,assembly,sculta:record};
+ applyCadFilm(scene);
  scene.review=['Sculta 生成的教学三角网格；尺寸单位 mm，非原厂工程图、制造依据或电气仿真。',
   '剖面是可视化裁剪；拆解距离为演示偏移，不代表实际安装间隙。',
-  ...(mos?['硅片、引脚与封装用于结构示意，未建模键合线或完整电气连接；引脚顺序以具体器件资料为准。']:[])];
+  ...(mos?['工程网格不含键合线；可视化叠层为教学示意，非内部实测，不参与测量。引脚顺序以具体器件资料为准。']:[])];
  return validateScene(scene);
 }
 
-export async function buildScultaScene(result,{mode='demo',aspect=16/9,signal}={}){
+export async function buildScultaScene(result,{mode='demo',view,aspect=16/9,signal}={}){
  signal?.throwIfAborted();
  ensure(result?.version===1&&Number.isFinite(aspect)&&aspect>=.5&&aspect<=2,'Sculta 结果版本或画幅无效');
  const {model,source}=compileScultaRequest({template:result.model?.template,parameters:result.model?.parameters});
  checkScultaMode(mode,model);
+ if(view!==undefined)checkScultaView(view);
  ensure(result.engine===model.engine&&same(model,result.model)&&source===result.source,'Sculta 来源或参数不匹配');
  const file=result.files?.glb,bytes=unpack(file,model);
  const {name,sha256}=file;
@@ -155,6 +158,7 @@ export async function buildScultaScene(result,{mode='demo',aspect=16/9,signal}={
  scene.objects=objects;
  const record={engine:model.engine,template:model.template,parameters:model.parameters,
   source,sourceSha256,assetSha256,mode,centersMm};
+ if(view!==undefined)record.view=view;
  return author(scene,model,record,aspect);
 }
 
@@ -194,9 +198,12 @@ export function createScultaSceneAdapter({read,pause,render,append,replace}){
   if(insert)ensure(!state.disabled,'请先解锁并显示 Three.js 轨道');
  };
  return Object.freeze({pause,...createScultaUpdates({read,replace,build:buildScultaScene}),
-  async preview(result,{mode='demo',time,progress=0,highlight,hidden=[],signal,yaw=0,pitch=0,zoom=1}={}){
+  async preview(result,{mode='demo',view,time,progress=0,highlight,hidden=[],signal,yaw=0,pitch=0,zoom=1}={}){
    accessible(read());
+   if(view!==undefined)checkScultaView(view);
    const ir=await previewScene(result,mode,signal);
+   // View selection never dirties the checked geometry cache or its source packet.
+   if(view!==undefined)ir.cad={...ir.cad,sculta:{...ir.cad.sculta,view}};
    const at=time??progress*ir.duration,ids=new Set(ir.objects.map(o=>o.id));
    ensure(Number.isFinite(at)&&at>=0&&at<=ir.duration,'预览时间超出范围');
    ensure(Array.isArray(hidden)&&hidden.length<=ids.size&&hidden.every(id=>ids.has(id))&&
@@ -209,9 +216,9 @@ export function createScultaSceneAdapter({read,pause,render,append,replace}){
    accessible(read());
    return render(ir,at,signal);
   },
-  async insert(result,{mode='demo',signal}={}){
+  async insert(result,{mode='demo',view,signal}={}){
    const start=read();accessible(start,true);
-   const ir=await buildScultaScene(result,{mode,aspect:start.aspect,signal});
+   const ir=await buildScultaScene(result,{mode,view,aspect:start.aspect,signal});
    const end=read();accessible(end,true);
    ensure(start.revision===end.revision,'工程已变化，请重新确认追加');
    signal?.throwIfAborted();

@@ -1,0 +1,76 @@
+{
+  "request": {
+    "version": 1,
+    "revision": "004ba9eb-8e47-40ce-92e0-d5b2bc09e412",
+    "noteId": "d4cc793e-e328-422d-9ca1-2b24dc694647",
+    "annotation": {
+      "id": "d4cc793e-e328-422d-9ca1-2b24dc694647",
+      "tool": "arrow",
+      "text": "只在第 234 至 269 帧，把箭头所指的塑封体调到七成透明，拆解轨迹、其他零件和字幕保持不变。",
+      "frame": 240,
+      "startFrame": 234,
+      "endFrame": 269,
+      "fps": 30,
+      "track": 1,
+      "clipId": "mosfet-cut",
+      "objectId": "body",
+      "x1": 0.8180000048645704,
+      "y1": 0.26499997027207,
+      "x2": 0.6319999647318649,
+      "y2": 0.3980000264848831
+    },
+    "target": {
+      "clipId": "mosfet-cut",
+      "objectId": "body",
+      "kind": "scene",
+      "track": 1,
+      "start": 0,
+      "duration": 12,
+      "name": "环氧塑封体",
+      "opacity": 1,
+      "position": [
+        1.18,
+        0.375,
+        0.12
+      ],
+      "color": "#303947"
+    },
+    "allowed": [
+      {
+        "op": "object.opacity",
+        "label": "不透明度",
+        "value": "0 到 1"
+      },
+      {
+        "op": "object.position",
+        "label": "物体位置",
+        "value": "[x,y,z]，每轴 −30 到 30"
+      }
+    ],
+    "example": {
+      "revision": "004ba9eb-8e47-40ce-92e0-d5b2bc09e412",
+      "noteId": "d4cc793e-e328-422d-9ca1-2b24dc694647",
+      "operations": [
+        {
+          "op": "object.opacity",
+          "clipId": "mosfet-cut",
+          "objectId": "body",
+          "value": 0.6
+        }
+      ]
+    },
+    "instruction": "按 annotation.text 生成一个与 example 字段完全一致的 JSON 对象，只使用 allowed 中的操作。保留版本、标记和目标 ID。帧范围由标记锁定，首尾均包含。不要输出代码、链接或额外字段。"
+  },
+  "reply": {
+    "revision": "004ba9eb-8e47-40ce-92e0-d5b2bc09e412",
+    "noteId": "d4cc793e-e328-422d-9ca1-2b24dc694647",
+    "operations": [
+      {
+        "op": "object.opacity",
+        "clipId": "mosfet-cut",
+        "objectId": "body",
+        "value": 0.3
+      }
+    ]
+  }
+}

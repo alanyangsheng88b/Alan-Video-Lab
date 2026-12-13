@@ -1,3 +1,4 @@
+import {qualityControl,clipViewControl} from './cinematic-controls.js';
 import {installScultaUI} from './sculta-ui.js';
 import {installEditReview} from './edit-review-ui.js';
 // Responsive presentation layer; original editor elements, IDs and handlers are reused.
@@ -168,6 +169,7 @@ function installInspector(panel,trigger){
   const timing=el('div','studio-clip-timing');
   timing.setAttribute('role','group');timing.setAttribute('aria-label','片段时间');
   properties.firstElementChild.after(timing);timing.append(...labels);
+  if(properties.querySelector('#generatedStyle'))clipViewControl(timing);
  };
  new MutationObserver(groupTiming).observe(properties,{childList:true});
  groupTiming();
@@ -231,7 +233,11 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');bar.append(advanced);
  const setAdvanced=open=>{app.classList.toggle('studio-advanced',open);advanced.setAttribute('aria-expanded',String(open));advanced.textContent=open?'收起':'高级';if(open)showRails();else by('animationInspector').open=false};
  advanced.onclick=()=>setAdvanced(advanced.getAttribute('aria-expanded')!=='true');
- const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');info.append(fps,by('footSlipStatus'),by('viewHint'),notice);main.querySelector('.center').append(info);
+ const info=el('div','studio-preview-info');const fps=by('previewPerf'),notice=by('notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+ const readings=el('div','cine-readings');
+ readings.append(fps,by('footSlipStatus'),by('viewHint'),notice);
+ qualityControl('cinematicQuality',info,message=>notice.textContent=message);
+ info.append(readings);main.querySelector('.center').append(info);
  const quick=el('section','studio-quick');quick.setAttribute('aria-label','快速开始');
  const title=el('div','studio-section-heading');title.append(el('strong','','快速开始'),el('small','','选一个示例 → 播放 → 编辑'));quick.append(title);
  const demos=el('div','studio-demo-grid');

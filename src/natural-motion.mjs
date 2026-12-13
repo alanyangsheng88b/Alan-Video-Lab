@@ -13,8 +13,15 @@ export function naturalMotion(mode,phase,t,actionTime=t,duration=Infinity){
   let lower=1.34,forward=moving?opposite*.65*amp:.035*Math.sin(t*2.2+sign),bend=run?1.25:mode==='walk'?.30:.16,spread=0,hand='relax';
   if(run){lower=1.28;forward+=.10;bend+=.15*s;hand='run'}
   if(mode==='wave'&&side==='Left'){lower=1.34-wave*1.82;forward=.16*wave;bend=.16+wave*.96;spread=.10*Math.sin(actionTime*12)*wave;hand='wave'}
-  if(mode==='explain'){lower=1.30;forward=.26+.09*Math.sin(t*2.3+sign*.8);bend=.90+.13*Math.sin(t*2.8+sign);hand='explain'}
-  if(mode==='show'){lower=1.05;forward=.36;bend=.75;hand='show'}
+  // A presenter lifts one arm into a phrase and lets the other support it.
+  // The hands should not hang under the elbows or be mirrored metronomes.
+  if(mode==='explain'||mode==='show'){
+   const show=mode==='show',shift=Math.sin(t*1.67+sign*.71);
+   lower=show?1.12+.035*shift:1.23-.07*sign+.035*shift;
+   forward=(show?.50:.43)+.07*sign+.074*shift;
+   bend=(show?1.14:1.07)+.065*sign+.12*Math.sin(t*2.06+sign*1.08);
+   hand=mode;
+  }
   if(mode==='think'&&side==='Right'){lower=1.34;forward=.46;bend=1.75;hand='think'}
   if(mode==='jump'){lower=1.06;forward=.38;bend=.45;hand='relax'}
   if(mode==='point'&&side==='Left'){hand='point';lower=1.22;forward=.33;bend=.45}
@@ -64,3 +71,21 @@ export function sphereCorrection(point,center,radius,fallback=[0,0,1]){
   const base=mode==='point'||mode==='pinch'?.82:mode==='lift'||mode==='show'?.58:mode==='think'?.28:.13;
   return clamp(base+.10*Math.sin(t*1.2)-.08*speech,0,1);
  }
+
+// Only speech-accented, stationary takes use these extra offsets. Smooth
+// over the narration gates (often only 10 ms across), not rendered frames.
+export function speakerBeat(keys,t,duration,strength){
+ const calm=smooth(t/.72)*smooth((duration-t)/.8)*strength;
+ const pulse=(dt)=>smooth((dt+.34)/.42)*smooth((.63-dt)/.55);
+ let onset=0,settle=0;
+ for(let i=1;i<keys.length;i++){
+  const rise=keys[i].value-keys[i-1].value;
+  if(rise<=0)continue;
+  const dt=t-keys[i].time;
+  onset=Math.max(onset,rise*pulse(dt));
+  settle=Math.max(settle,rise*pulse(dt-.18));
+ }
+ // Shift over one planted foot, follow through at the shoulders, nod last.
+ return {load:calm*(.72*Math.sin(t*1.23-.74)+.28*onset),
+  stroke:calm*onset,nod:calm*settle};
+}

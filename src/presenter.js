@@ -10,7 +10,7 @@ import {alanMouthDeltas} from './facial-rig.mjs';
 import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,phaseAnchor} from './motion-controller.mjs';
-import {naturalMotion,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
+import {naturalMotion,speakerBeat,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;const defaultAssets=new Map();
 export const presenterAssetRevision=()=>assetRevision;
@@ -93,7 +93,14 @@ export function createPresenter(gltf){
   let direction=fore.clone(),thumb=reference.clone();
   if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
   else if(style==='lift'||style==='flip'){thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?1:-1);if(style==='flip')thumb.negate();if(thumb.lengthSq()<.01)thumb=forward}
-  else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
+  else if(style==='show'||style==='explain'){
+   direction=unit(fore.clone().lerp(forward,.10),fore);
+   // Palm = direction × thumb, with opposite handedness. Build from the
+   // desired up/inward palm, not a reversed thumb that shows knuckles.
+   const palm=up.clone().addScaledVector(inward,style==='show'?.38:.72);
+   thumb=palm.cross(direction).multiplyScalar(side==='Left'?1:-1);
+   if(thumb.lengthSq()<.01)thumb=forward;
+  }
   else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
   const relaxed=frame(fore,reference).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
   wanted.copy(relaxed.slerp(wanted,weight));
@@ -172,9 +179,12 @@ export function createPresenter(gltf){
  root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
  const anchors={},footQ={},stanceTargets={},stepOrigins={},duty=style.run?.42:.55;
  const support=new T.Vector3();let totalLoad=0;
+ const speaker=take&&['wave','point','show','explain','idle'].includes(mode)&&config.speechAccent>0&&config.face?.speech?.length
+  ?speakerBeat(config.face.speech,t,config.take.at(-1).time,config.speechAccent):null;
  for(const side of sideNames){
   const foot=bones.get(side+'Foot'),sidePhase=side==='Left'?0:.5;
   anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());
+  if(speaker&&config.footLock>0&&!targets[side+'Foot'])stanceTargets[side]=anchors[side];
   if(!walk||!take)continue;
   const origin=stepOrigins[side]=phaseAnchor(config.take,t,sidePhase);
   if(!origin)continue;
@@ -189,14 +199,20 @@ export function createPresenter(gltf){
   support.addScaledVector(plant,load);totalLoad+=load;
  }
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0;hip.y+=h*style.bob;if(!targets.Hips&&accent)hip.add(new T.Vector3(.018*h*accent,0,0).applyAxisAngle(Y,yaw));if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=speaker?.stroke??(!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0);
+ hip.y+=h*style.bob;
+ if(!targets.Hips&&(speaker||accent))hip.add(new T.Vector3(h*(speaker ? .025*speaker.load : .018*accent),0,0).applyAxisAngle(Y,yaw));
+ if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
  if(!targets.Hips&&totalLoad>0){
   // Do not normalize fading weights back to a full foot of support.
   const delta=support.addScaledVector(hip,-totalLoad);delta.y=0;
   hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10));
  }
  hips.position.copy(hips.parent.worldToLocal(hip));
- modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent).multiply(Q(X,style.lean-.07*accent)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));
+ const load=speaker?.load??0,nod=speaker?.nod??0;
+ modelPose('Hips',Q(Y,style.hipYaw-.058*load));
+ modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent)).multiply(Q(Z,-.07*load)));
+ modelPose('Head',Q(Y,style.headYaw-.06*load).multiply(Q(X,-style.lean*.35+.095*nod)).multiply(Q(Z,.042*load)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
@@ -236,6 +252,7 @@ export function createPresenter(gltf){
   // prematurely closes its gesture envelope and loses the stance history.
   poseRaw(config,blend.outgoingTime,target,targets);
   const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]));
+  const plants=diagnostics.contacts;
   const oldOffsetY=root.position.y-sampleTake(config.take,blend.outgoingTime).position[1];
   poseRaw(config,t,target,targets);
   for(const [b,p] of old){b.quaternion.copy(p.q.clone().slerp(b.quaternion,blend.weight));b.position.copy(p.p.clone().lerp(b.position,blend.weight))}
@@ -247,7 +264,13 @@ export function createPresenter(gltf){
   }
   Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendFrom:blend.from.mode,blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
-  for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].locked=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
+  for(const side of sideNames){
+   // A stationary speaker changes gestures, not supporting feet. Replant
+   // after interpolation only when both solves agree on the same anchor.
+   const c=diagnostics.contacts[side],old=plants[side];
+   const keep=config.footLock>0&&c.locked&&old.locked&&V(c.target).distanceToSquared(V(old.target))<1e-12;
+   c.planned=keep;c.locked=keep;c.error=diagnostics.limbs[side+'Foot'].error;
+  }
   return diagnostics;
  }
  // Optional bounded wrist proxy correction. Explicit authored IK targets retain priority.

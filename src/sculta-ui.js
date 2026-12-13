@@ -1,3 +1,4 @@
+import {qualityControl,viewNames,viewHint} from './cinematic-controls.js';
 import {proStage,proControls,installProWorkspace} from './sculta-pro.js';
 import {previewCamera} from './sculta-viewport.js';
 import {createScultaStudio,catalog,examples} from './sculta-model.mjs';
@@ -10,6 +11,9 @@ const node=(tag,text)=>{const el=document.createElement(tag);if(text!=null)el.te
 const modes={assembled:'装配',section:'剖切',exploded:'爆炸',demo:'演示'};
 const tabs={Params:'参数',Parts:'部件',Code:'源码',Chat:'AI 交接'};
 const icons={
+ engineering:'M4 5h16v14H4zM8 5v4m4-4v6m4-6v4M4 15h4m-4-3h2',
+ cinematic:'M4 4l16 4-10 13zM4 4l9 9m7-5-7 5-3 8',
+ hybrid:'M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
  cad:'M12 3l9 5-9 5-9-5zM3 8v9l9 5 9-5V8m-9 5v9M16 3h5v2',
  assembled:'M12 3l9 5-9 5-9-5zM3 8v9l9 5 9-5V8m-9 5v9',
  section:'M4 4h8v16H4zM16 4h4v16h-4M4 10l6-6M4 16l8-8M6 20l6-6',
@@ -42,6 +46,9 @@ const markup=[
  '<div class="cad-stage" data-check-width>',
  '<div class="cad-row"><strong id="scultaName"></strong><span id="scultaSourceLabel"></span></div>',
  '<div id="scultaViewport" aria-live="off"></div>',proStage,
+ '<div id="scultaLook" hidden><div role="group" aria-label="模型视图" aria-describedby="scultaLookHint">',
+ ...Object.entries(viewNames).map(([view,label])=>'<button type="button" data-sculta-view="'+view+'">'+icon(view)+label+'</button>'),
+ '</div><small id="scultaLookHint" role="status"></small></div>',
  '<div id="scultaModes" class="cad-strip" role="group" aria-label="动画模式">'+strip(modes,'mode')+'</div>',
  '<div id="scultaSeekRow"><input id="scultaSeek" aria-label="预览动画进度" type="range" min="0" max="100"><output id="scultaTime" for="scultaSeek"></output></div>',
  '<small id="scultaCaption"></small>',
@@ -110,24 +117,40 @@ export function installScultaUI({app,quick,main}){
  const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
  let state=studio.read(),pending=null,asset=null,display=null,sourceName='',job=null,insertBusy=false;
  let workspace,selection=null,replacement=null;
- let mode='assembled',progress=0,highlight=null,tab='Params';
+ let view='hybrid',mode='assembled',progress=0,highlight=null,tab='Params';
  const hidden=new Set();
  const scene=()=>window.alanScultaScene;
  const draft=()=>by('Source').value!==state.source||all('[data-cad-param]').some(el=>el.valueAsNumber!==state.model.parameters[el.dataset.cadParam]);
- const camera=previewCamera({by,canMove:()=>!!asset&&dialog.open&&!pending&&!replacement&&!insertBusy&&!job?.loading,render:()=>render()});
+ // A slight three-quarter angle exposes TO-220 thickness and chamfers.
+ // Preview-only orbit: do not alter the clip camera, dimensions or export.
+ const home=()=>state.model.template==='mosfet'?{yaw:.31,pitch:.15,zoom:1.06}:{yaw:0,pitch:0,zoom:1};
+ const camera=previewCamera({by,home,canMove:()=>!!asset&&dialog.open&&!pending&&!replacement&&!insertBusy&&!job?.loading,render:()=>render()});
  const length=()=>mode==='demo'?12:8;
  const timeLabel=()=>by('Time').textContent=(progress*length()).toFixed(1)+' / '+length()+' s';
  function sync(){
   const reviewing=!!(pending||replacement),busy=!!job||insertBusy,mesh=!!asset&&!reviewing;
   by('Tour').hidden=app.dataset.sampleState!=='ready'||reviewing;
   by('Orbit').hidden=!mesh;
+  const canChoose=mesh&&!!scene()?.setView;
+  by('Look').hidden=!canChoose;
+  const hint=viewHint(view,state.model.template);
+  if(by('LookHint').textContent!==hint)by('LookHint').textContent=hint;
+  for(const button of all('[data-sculta-view]')){
+   pressed(button,button.dataset.scultaView===view);
+   button.disabled=!!job?.loading;
+  }
+  if(by('Quality')){
+   by('Quality').parentElement.hidden=!mesh;
+   by('Quality').disabled=!!job?.loading;
+  }
   by('OrbitHint').hidden=!mesh;
   by('Viewport').classList.toggle('can-orbit',mesh);
   by('Viewport').tabIndex=mesh?0:-1;
   by('Viewport').title=mesh?'拖动画面或按方向键旋转，仅影响预览':'';
   by('Selected').hidden=!selection||reviewing;
   if(selection){
-   by('SelectedName').textContent='时间轴已选 · '+(catalog[selection.template]?.name||'自由建模');
+   by('SelectedName').textContent='时间轴已选 · '+(catalog[selection.template]?.name||'自由建模')+
+    (selection.view?' · '+viewNames[selection.view]:'');
    by('Update').disabled=busy||!mesh||draft()||state.model.template!==selection.template;
    by('LoadSelected').disabled=busy;
   }
@@ -153,7 +176,7 @@ export function installScultaUI({app,quick,main}){
    el.disabled=el.dataset.cadMode==='exploded'&&state.model.parts.length<2;
   }
   by('SourceLabel').textContent=replacement?'更新预览 · 3D':reviewing?'提议 · 2D':mesh?sourceName:'参数示意 · 2D';
-  by('Caption').textContent=replacement?'更新几何，不替换原有动画与镜头':mesh?
+  by('Caption').textContent=replacement?'更新视图或几何，保留原有动画与镜头':mesh?
    '近似网格 · '+modes[mode]+' '+length()+' 秒'+(hidden.size||highlight?' · 显隐和高亮仅影响预览':' · GLB 单位 m'):
    reviewing?'投影外包尺寸 · 虚线为布尔工具，尚未生成':'二维构造示意 · 生成或导入模型后可追加到片尾。';
   by('Seek').value=String(progress*100);timeLabel();
@@ -269,7 +292,7 @@ export function installScultaUI({app,quick,main}){
   if(!asset||!display){
    sketch();by('Service').open=true;return;
   }
-  mode=display.mode;progress=display.progress;highlight=display.highlight;camera.reset(display.camera);
+  view=display.view;mode=display.mode;progress=display.progress;highlight=display.highlight;camera.reset(display.camera);
   hidden.clear();for(const id of display.hidden)hidden.add(id);
   by('Viewport').replaceChildren(display.frame);partList();
  }
@@ -285,13 +308,13 @@ export function installScultaUI({app,quick,main}){
    const next=load?await verifyBundle(await obtainResult({...load,model:state.model,signal}),state,signal):asset;
    if(signal.aborted)return;
    if(!scene())throw Error('三维适配器未就绪');
-   const view=camera.read();
-   const frame=await scene().preview(next,{mode,progress,hidden:[...hidden],highlight,signal,...view});
+   const orbit=camera.read();
+   const frame=await scene().preview(next,{view,mode,progress,hidden:[...hidden],highlight,signal,...orbit});
    if(job!==token)return;
    if(!(frame instanceof HTMLCanvasElement)||!frame.width||!frame.height)throw Error('未获取有效的三维预览');
-   frame.setAttribute('role','img');frame.setAttribute('aria-label',state.model.name+' · '+modes[mode]);
+   frame.setAttribute('role','img');frame.setAttribute('aria-label',state.model.name+' · '+viewNames[view]+' · '+modes[mode]);
    by('Viewport').replaceChildren(frame);
-   display={frame,mode,progress,hidden:[...hidden],highlight,camera:view};
+   display={frame,view,mode,progress,hidden:[...hidden],highlight,camera:orbit};
    if(load){
     asset=next;
     sourceName=load.example?'预制示例 · 3D':load.file?'本机导入 · 3D':'服务生成 · 3D';
@@ -325,6 +348,8 @@ export function installScultaUI({app,quick,main}){
   if(!dialog.open){
    if(scene()?.pause?.()===false)throw Error('请先停止导出或录制');
    selection=scene()?.target?.()||null;
+   // Don't silently restyle a legacy clip when making a dimensional edit.
+   if(selection?.view)view=selection.view;
    dialog.showModal();
    workspace.top();resume();
   }
@@ -396,7 +421,7 @@ export function installScultaUI({app,quick,main}){
   if(!asset||job||pending||replacement||draft())throw Error('请先确认参数与三维预览');
   insertBusy=true;sync();status('校验并追加到片尾…');
   try{
-   const result=await scene().insert(asset,{mode});
+   const result=await scene().insert(asset,{mode,view});
    dialog.close();
    main.scrollIntoView({block:'start'});
    document.getElementById('play').focus({preventScroll:true});
@@ -416,6 +441,17 @@ export function installScultaUI({app,quick,main}){
  });
  window.alanSculta=api;
  workspace=installProWorkspace({dialog,api,by,node,run,pressed,click,status,catalog});
+ qualityControl('scultaQuality',by('StageActions'),status,()=>{
+  if(dialog.open&&asset&&!pending&&!replacement&&!insertBusy&&!job?.loading)render();
+ });
+ by('StageActions').append(by('Tour'));
+ by('StageActions').after(by('Look'));
+ for(const el of all('[data-sculta-view]')){
+  el.onclick=()=>{
+   if(!asset||pending||replacement||insertBusy||job?.loading||view===el.dataset.scultaView)return;
+   view=el.dataset.scultaView;render();
+  };
+ }
  for(const name of ['Open','LibraryOpen','Launch']){
   const el=by(name);el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-controls',dialog.id);
   click(name,open);
@@ -453,7 +489,7 @@ export function installScultaUI({app,quick,main}){
   const {clipId,revision}=selection;
   insertBusy=true;sync();status('正在核对所选片段与部件…');
   try{
-   replacement=await scene().propose(asset,{clipId,revision});
+   replacement=await scene().propose(asset,{clipId,revision,view});
    by('Affected').textContent=replacement.summary;by('Diff').replaceChildren();
    by('Changes').hidden=!replacement.diff?.length;
    by('Changes').open=false;

@@ -167,3 +167,85 @@ test('measured Alan surface expression and oral controls drive the bundled mesh 
   }
  }
 });
+
+test('presenting Alan raises an open palm rather than showing the back of both hands',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const {authorMotion}=await import('../src/motion-controller.mjs');
+ for(const mode of ['show','explain']){
+  const config={...naturalPerformanceScene().presenter,take:authorMotion(mode,{duration:4})};
+  for(const time of [.6,1.6,2.6,3.4]){
+   const p=actor.pose(config,time,[1.35,1.55,.18]);
+   for(const side of ['Left','Right']){
+    const h=p.handPose[side];
+    assert.ok(h.palmNormal[1]>.25,mode+' '+side+' palm Y '+h.palmNormal[1]);
+    assert.ok(h.wristAngle<.34,mode+' '+side+' wrist angle '+h.wristAngle);
+   }
+  }
+ }
+});
+
+async function syntheticLecture(){
+ const {authorMotion,initialMotion}=await import('../src/motion-controller.mjs');
+ const obj=(id,position)=>({id,name:id,shape:'sphere',position,rotation:[0,0,0],scale:[.04,.04,.04],opacity:0,color:'#99aaff',metalness:0,roughness:.8});
+ const base={version:2,title:'教学拆解',duration:6,background:'#101824',camera:{position:[.2,1.75,7],target:[0,1.45,0],fov:40},
+  objects:[obj('body',[1.15,1.8,.28]),obj('die',[1.15,1.8,.16]),obj('tab',[1.15,2.2,.15]),obj('gate',[.8,.68,.26]),obj('drain',[1.2,.66,.26]),obj('source',[1.6,.65,.26])],
+  tracks:[{object:'tab',property:'position',keys:[{time:0,value:[1.15,2.2,.15]},{time:3,value:[.1,2.25,.08]}]}],captions:[],signals:[],labels:[],review:['测试场景，标记仅作定位。']};
+ const start={...initialMotion(),position:[-1.57,.02,.27],yaw:.18};
+ const actor={...base,objects:[obj('pointTarget',[1.16,1.82,.29])],tracks:[],
+  presenter:{asset:'alan-original',position:start.position,height:2.8,yaw:start.yaw,target:'pointTarget',take:authorMotion('wave',{duration:6,start}),
+   face:{blink:true,gaze:.62,speech:[{time:0,value:0},{time:.91,value:1},{time:2.21,value:0},{time:2.57,value:1},{time:4.4,value:1},{time:4.45,value:0}]}}};
+ const clips=Array.from({length:5},(_,i)=>[{id:'base'+i,start:6*i,ir:structuredClone(base)},{id:'speaker'+i,start:6*i,ir:structuredClone(actor)}]).flat();
+ return {ratio:'16:9',clips};
+}
+
+test('lecture directs gaze from camera to actual moving parts and back without changing speech or clip identities',async()=>{
+ const {authorLecturePerformance}=await import('../src/lecture-performance.mjs');
+ const {evaluateObjects}=await import('../src/scene-ir.mjs');
+ const original=await syntheticLecture(),before=structuredClone(original),edited=authorLecturePerformance(original);
+ assert.deepEqual(original,before);
+ assert.deepEqual(edited.clips,authorLecturePerformance(original.clips));
+ for(const [i,c] of edited.clips.entries()){
+  const prev=original.clips[i];
+  if(!c.ir.presenter){assert.deepEqual(c,prev);continue}
+  assert.equal(c.id,prev.id);assert.equal(c.start,prev.start);
+  assert.deepEqual(c.ir.presenter.face,prev.ir.presenter.face);
+  assert.deepEqual(c.ir.presenter.take.map(k=>k.time),prev.ir.presenter.take.map(k=>k.time));
+  assert.equal(c.ir.presenter.take.at(-1).mode,'idle');
+ }
+ const wave=edited.clips[1].ir.presenter.take.filter(k=>k.mode==='wave');
+ assert.ok(wave.length>10&&wave.every((k,i)=>!i||k.actionTime>=wave[i-1].actionTime));
+ const position=(i,t,id='pointTarget')=>evaluateObjects(edited.clips[i].ir,t).get(id).position;
+ assert.deepEqual(position(5,0),edited.clips[4].ir.camera.position);
+ assert.deepEqual(position(5,6),edited.clips[4].ir.camera.position);
+ const near=(a,b)=>assert.ok(Math.hypot(...a.map((v,i)=>v-b[i]))<1e-6);
+ for(const t of [1.5,2.125])near(position(5,t),position(4,t,'tab'));
+ for(const [t,id] of [[1.5,'gate'],[3,'drain'],[4.125,'source']])near(position(7,t),position(6,t,id));
+});
+
+test('lecture shifts weight without sliding either foot or snapping the hand during gesture changes',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const {authorLecturePerformance}=await import('../src/lecture-performance.mjs');
+ const {evaluateObjects}=await import('../src/scene-ir.mjs');
+ const {clips}=authorLecturePerformance(await syntheticLecture());
+ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(const {ir,id} of clips.filter(c=>c.ir.presenter)){
+  const p=ir.presenter,pose=time=>actor.pose(p,time,evaluateObjects(ir,time).get(p.target).position);
+  const first=pose(0);let prev=first;
+  const hips=[];
+  for(let i=1;i<=180;i++){
+   const frame=pose(i/30);
+   hips.push(frame.pelvis[0]);
+   for(const side of ['Left','Right']){
+    const a=prev.handPose[side].palmNormal,b=frame.handPose[side].palmNormal;
+    assert.ok(a.reduce((sum,v,k)=>sum+v*b[k],0)>.89,id+' palm flipped at '+i);
+    assert.ok(dist(frame.controls[side+'Foot'],first.controls[side+'Foot'])<.0002*p.height,id+' foot drift at '+i);
+   }
+   for(const [j,b] of frame.bones.entries()){
+    assert.ok(dist(b.position,prev.bones[j].position)<.095*p.height,id+' '+b.name+' jumped at '+i);
+   }
+   prev=frame;
+  }
+  assert.ok(Math.max(...hips)-Math.min(...hips)>.015*p.height,id+' rigid hips');
+  const forward=pose(2.37);pose(.15);assert.deepEqual(pose(2.37).bones,forward.bones);
+ }
+});

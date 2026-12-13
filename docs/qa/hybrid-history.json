@@ -1,0 +1,53 @@
+{
+  "browser": "158.0.8127.0",
+  "width": 1280,
+  "height": 720,
+  "actorSha256": "1a2551d7006e72a15b78339b3ffa95b1bf01f5dc8aaf00f8da1c2656c36174c0",
+  "assetSha256": "3b041b0071a0f6fe188beb7e6fb4828b6c1c7d367c49f728ce2a2f8346b743ec",
+  "history": "2aac281b249bf433d27eec37ecfd9375711f0f8d",
+  "cad": "582fe179cac48151e4e0134ec9f27913ce979835",
+  "frames": [
+    {
+      "name": "package",
+      "time": 0.8,
+      "historyRGB": "6d1e144f3f76008fe3c0eb397c75d1ca4a0205418ad3b6549eb25cc94921105c",
+      "cadRGB": "6d1e144f3f76008fe3c0eb397c75d1ca4a0205418ad3b6549eb25cc94921105c",
+      "edgeCount": 5041
+    },
+    {
+      "name": "cut",
+      "time": 3.8,
+      "historyRGB": "e42965d0ca631509fa59bfc6d97b998179cf31bf843be472e367343b9823e7a2",
+      "cadRGB": "e42965d0ca631509fa59bfc6d97b998179cf31bf843be472e367343b9823e7a2",
+      "edgeCount": 5845
+    },
+    {
+      "name": "spread",
+      "time": 8,
+      "historyRGB": "99a280d3a2984e7e783d1ea3537849a9adbbcd0a1ddb1ecc6b4712641f5223b5",
+      "cadRGB": "99a280d3a2984e7e783d1ea3537849a9adbbcd0a1ddb1ecc6b4712641f5223b5",
+      "edgeCount": 5775
+    },
+    {
+      "name": "reach",
+      "time": 13.5,
+      "historyRGB": "ee10fcb1133382b7d309f0c97bac153353e40c5d2eae28d47fc654ab6c047ac9",
+      "cadRGB": "ee10fcb1133382b7d309f0c97bac153353e40c5d2eae28d47fc654ab6c047ac9",
+      "edgeCount": 10668
+    },
+    {
+      "name": "hold",
+      "time": 16,
+      "historyRGB": "e4fe98e20f660c7d34c16f58f2f0f5ab9574ecf52468b7070c9264680fefe298",
+      "cadRGB": "e4fe98e20f660c7d34c16f58f2f0f5ab9574ecf52468b7070c9264680fefe298",
+      "edgeCount": 10633
+    },
+    {
+      "name": "legacy",
+      "time": 23.1,
+      "historyRGB": "5ba09fc56538f469cf90e9dad35caee2941b1a947665e4e87bd509af3a8c8247",
+      "cadRGB": "5ba09fc56538f469cf90e9dad35caee2941b1a947665e4e87bd509af3a8c8247",
+      "edgeCount": 12272
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import {catalog,compileScultaRequest} from './sculta-model.mjs';
 import {limits,inScope} from './review-marks.mjs';
 import {validateScene} from './scene-ir.mjs';
+import {checkScultaView,scultaViews} from './sculta-record.mjs';
 
 const check=(condition,message)=>{if(!condition)throw Error(message)};
 const record=c=>c.ir.cad.sculta;
@@ -60,7 +61,8 @@ function describeChange(prev,next,a,b,changed){
 // Never replace an editor scene with the freshly generated demo. Preserve the
 // original world scale, user transforms and key offsets, object references,
 // measurements on untouched geometry, and all other channels and tracks.
-function remesh(clip,fresh,objectId){
+function remesh(clip,fresh,scope){
+ const {objectId,noteId}=scope;
  const prev=record(clip),next=fresh.cad.sculta,a=recipe(prev),b=recipe(next);
  check(prev.template===next.template&&a.length===b.length&&a.every(p=>b.some(q=>p.id===q.id)),
   '更新须保留模板和全部零件 ID；新增或移除零件请追加新片段');
@@ -70,7 +72,17 @@ function remesh(clip,fresh,objectId){
  }).map(p=>p.id);
  const colors=b.filter(p=>a.find(q=>q.id===p.id).color!==p.color);
  const changed=[...new Set([...geometry,...colors.map(p=>p.id)])];
- check(changed.length,'几何参数或颜色没有变化');
+ const fromView=prev.view??'engineering',toView=next.view??'engineering';
+ const switched=fromView!==toView;
+ check(changed.length||switched,'几何参数、颜色或视图没有变化');
+ check(!switched||(objectId==null&&noteId==null),'视图作用于整个片段，请先取消零件或批注范围');
+ const viewLine='视图 '+scultaViews[fromView]+' → '+scultaViews[toView];
+ if(!changed.length){
+  // Never replace a user's pivots, meshes, measurements or provenance with
+  // a re-exported variant when the intended change is display-only.
+  const ir=clone(clip.ir);ir.cad.sculta.view=toView;
+  return {ir:validateScene(ir),changed:a.map(p=>p.id),diff:[viewLine],summary:viewLine+' · 仅切换显示，原始网格、测量和动画不变。'};
+ }
  check(objectId==null||changed.every(id=>id===objectId),'该尺寸会联动其他零件，请审阅完整装配的变化');
  const ir=clone(clip.ir),mm=ir.cad.mmPerUnit,scale=fresh.cad.mmPerUnit/mm;
  check(!ir.cad.measurements?.some(m=>geometry.includes(m.a.object)||geometry.includes(m.b.object)),
@@ -90,6 +102,7 @@ function remesh(clip,fresh,objectId){
  const before=ir.cad.dimensionsMm,after=fresh.cad.dimensionsMm;
  Object.assign(ir.cad,{dimensionsMm:after,filename:fresh.cad.filename,sculta:next});
  const diff=describeChange(prev,next,a,b,changed);
+ if(switched)diff.push(viewLine);
  const compact=diff.join('，');
  const excerpt=compact.length>90?compact.slice(0,85)+'… 共 '+diff.length+' 项':compact;
  return {ir:validateScene(ir),changed,diff,summary:'仅更新所选片段的 '+changed.join('、')+
@@ -102,16 +115,32 @@ export function createScultaUpdates({read,replace,build}){
   const s=read(),c=selectedCad(s);
   if(!c)return null;
   const {mode,parameters,template}=record(c);
-  return clone({clipId:c.id,revision:s.revision,template,parameters,mode,objectIds:recipe(record(c)).map(p=>p.id)});
+  return clone({clipId:c.id,revision:s.revision,template,parameters,mode,view:record(c).view??'engineering',objectIds:recipe(record(c)).map(p=>p.id)});
  };
- async function propose(result,{clipId,revision,objectId,noteId,signal}={}){
+ // A display switch is a direct, whole-clip edit, with the same stale
+ // revision, track lock and native undo checks as approved replacements.
+ function setView(view,scope={}){
+  checkScultaView(view);
+  const c=resolve(read(),scope);
+  check(scope.objectId==null&&scope.noteId==null,'视图作用于整个片段');
+  if((record(c).view??'engineering')===view)return target();
+  const ir=clone(c.ir);ir.cad.sculta.view=view;
+  const checked=validateScene(ir);
+  serial++;pending=null;
+  replace(c,checked);
+  return target();
+ }
+ async function propose(result,{clipId,revision,objectId,noteId,view,signal}={}){
   const scope={clipId,revision,objectId,noteId},s=read(),c=resolve(s,scope);
   const token=++serial;pending=null;
   const original=JSON.stringify(c);
-  const ir=await build(result,{mode:record(c).mode,aspect:s.aspect,signal});
+  if(view!==undefined)checkScultaView(view);
+  // Keep legacy records without a view tag byte-compatible on geometry edits.
+  const chosen=view===undefined||view===(record(c).view??'engineering')?record(c).view:view;
+  const ir=await build(result,{mode:record(c).mode,view:chosen,aspect:s.aspect,signal});
   const current=resolve(read(),scope);
   check(token===serial&&JSON.stringify(current)===original,'片段或建议已变化，请重新审阅');
-  const plan=remesh(current,ir,objectId);
+  const plan=remesh(current,ir,scope);
   const entry={id:crypto.randomUUID(),...scope,objectIds:plan.changed,diff:plan.diff,summary:plan.summary};
   pending={ir:plan.ir,entry,original};
   return clone(entry);
@@ -127,5 +156,5 @@ export function createScultaUpdates({read,replace,build}){
   replace(c,ir);
   return clone(entry);
  }
- return {target,propose,accept,reject:id=>clone(take(id).entry)};
+ return {target,setView,propose,accept,reject:id=>clone(take(id).entry)};
 }
