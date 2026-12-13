@@ -1,0 +1,79 @@
+#reviewOpen{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:30px;color:#8ee6ff;background:#12354b;border-color:#256079;white-space:nowrap;font-size:12px;padding:4px 10px}
+.studio-preview-info #previewPerf{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#reviewMarks{--line:#314661;--fg:#edf4fe;--input:#0d1b2e;--muted:#a9bed5;position:fixed;inset:0;margin:auto;width:min(1200px,96vw);max-width:none;height:min(790px,94dvh);max-height:none;background:#0e1a2c;border:1px solid #314963;color:var(--fg);border-radius:18px;overflow:hidden;padding:0;box-shadow:0 30px 100px #0008;font:14px system-ui,sans-serif}
+#reviewMarks[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(292px,31%);grid-template-rows:auto minmax(0,1fr) auto}
+#reviewMarks::backdrop{background:#020815dc}
+#reviewMarks :is(button,input,textarea,select){font:inherit;color:inherit;min-width:0;min-height:40px;background:#13263c;border:1px solid #354c66;box-shadow:none;border-radius:9px;padding:8px}
+#reviewMarks :is(button,select){cursor:pointer}
+#reviewMarks button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#reviewMarks button:hover:not(:disabled){border-color:#5bc3ee}
+#reviewMarks button:disabled{opacity:.43;cursor:default}
+#reviewMarks :focus-visible{outline:2px solid #74dfff;outline-offset:1px}
+#reviewMarks :is(input,textarea,select){width:100%;background:#0b1829;font-variant-numeric:tabular-nums;color:var(--fg)}
+#reviewMarks button[aria-pressed=true]{background:#124263;border-color:#4fc1e8;color:#98edff}
+#reviewMarks .mark-top,.mark-actions,.mark-player,.mark-tools,.mark-row{display:flex;align-items:center;gap:8px}
+#reviewMarks .mark-top{grid-column:1/-1;padding:12px 16px;border-bottom:1px solid var(--line);background:#14243a}
+#markTitle{font-size:16px;white-space:nowrap}
+#reviewMarks #markHistory{margin-left:auto;width:auto;max-width:48%;text-overflow:ellipsis}
+#reviewMarks #markClose{font-size:23px;min-width:40px;line-height:1}
+.mark-main{grid-row:2/4;min-height:0;min-width:0;padding:12px;display:flex;flex-direction:column;gap:10px;background:#081324}
+.mark-monitor{flex:1;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;background:#040a14;border-radius:10px;overflow:hidden}
+.mark-fit{position:relative}
+#reviewMarks #screen,#reviewSurface{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;min-height:0}
+#reviewSurface{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 1px 2px #000b)}
+#reviewSurface[data-ready=false]{cursor:wait}
+.mark-tools{justify-content:center}
+.mark-tools button{flex:1;max-width:120px}
+#reviewMarks .mark-player button{min-width:40px;font-size:22px;line-height:1}
+#reviewMarks #markScrub{min-width:20px;flex:1;accent-color:#47d9e9;background:none;padding:0;border:0}
+#markClock{color:#bde6fc;font:12px ui-monospace,monospace;white-space:nowrap}
+.mark-details{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:14px}
+#reviewMarks label{display:flex;flex-direction:column;gap:6px;min-width:0;align-items:stretch;margin:0;color:#b9cce2;font-size:13px}
+#reviewMarks label :is(input,textarea,select){font-size:14px}
+.mark-row label{flex:1}
+.mark-row output,#markStatus{font-size:12px;line-height:1.6;color:#9fd1f6;overflow-wrap:anywhere}
+#markStatus{display:block;min-height:20px}
+#markRequest{resize:vertical}
+.mark-actions{gap:6px;padding:12px 16px;border-top:1px solid var(--line)}
+.mark-actions button{flex:1}
+#reviewMarks #markRemove{flex:0 0 auto;color:#f68e9c}
+#reviewMarks #markSend{background:#156ac3;border-color:#368bee;font-weight:650}
+@media(max-width:900px),(pointer:coarse){
+ #reviewOpen{min-height:44px}
+ #reviewMarks{width:100vw;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ #reviewMarks :is(button,input,textarea,select){min-height:44px}
+ #reviewMarks label :is(input,textarea,select){font-size:16px}
+ #reviewMarks .mark-top,.mark-actions{padding:6px 9px}
+ .mark-details{gap:10px;padding:10px}
+ .mark-main{padding:7px;gap:5px}
+ .mark-tools,.mark-player{gap:4px}
+ #reviewMarks .mark-tools button{padding:4px;gap:3px;font-size:12px}
+}
+@media(max-width:700px) and (orientation:portrait),(max-width:580px){
+ #reviewMarks[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(215px,43dvh,495px) minmax(0,1fr) auto}
+ .mark-main{grid-row:auto}
+ #markTitle{font-size:14px}
+ #reviewMarks #markHistory{max-width:34%;flex:1}
+ .mark-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px}
+ .mark-details :is(.mark-row,label:has(textarea),output){grid-column:1/-1}
+ .mark-row{gap:5px}
+ #reviewMarks .mark-row input{padding:6px}
+ .mark-row output{margin-left:auto}
+ .mark-actions button{font-size:14px}
+}
+@media(max-width:360px),(max-height:500px){
+ #reviewMarks .mark-tools button svg{display:none}
+ #reviewMarks .mark-tools button{padding:2px}
+ #reviewMarks .mark-top{gap:4px}
+ #markClock{font-size:10px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #reviewMarks[open]{grid-template-columns:minmax(0,1fr) 275px;grid-template-rows:auto minmax(0,1fr) auto}
+ .mark-main{grid-row:2/4}
+ .mark-details{display:flex}
+ #reviewMarks .mark-top,.mark-actions{padding:3px 5px}
+}
+#reviewMarks{color-scheme:dark}
+/* iOS WebKit otherwise paints a system light popup behind light labels. */
+#reviewMarks select{-webkit-appearance:none;appearance:none;padding-right:25px;background-color:#0b1829;background-image:linear-gradient(45deg,transparent 50%,#a9bed5 50%),linear-gradient(135deg,#a9bed5 50%,transparent 50%);background-position:right 13px center,right 8px center;background-size:5px 5px;background-repeat:no-repeat}
+#reviewMarks select:disabled{opacity:1;color:#9caec3;-webkit-text-fill-color:#9caec3}

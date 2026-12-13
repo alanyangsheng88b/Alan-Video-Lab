@@ -1,5 +1,5 @@
-# Project state — 2026-12-12
-Application version on the integrated preview branch: 1.3.0-alpha.16 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
+# Project state — 2026-12-13
+Application version on the integrated preview branch: 1.3.0-alpha.17 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.
 Baseline CI: https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/48954855040 — completed success; jobs report typecheck, unit tests, build, E2E and FFmpeg smoke steps successful. Individual skipped tests not established by job status alone.
@@ -38,3 +38,7 @@ Integration: `feature/video-lab-alpha15`; base c425567 (Alpha 14.1). Use [offlin
 
 ## Phase 5: Facial expression studio preview
 Integration: `feature/video-lab-alpha16` from 927b3ae. Read [the local audit instructions](face-rig-audit.md) before counting model controls. Preset availability is bound to genuine measured geometry per model; missing and reduced poses are intentional. V7 Orbital is private with 65 joints, 16 of 52 canonical ARKit channels and six visemes; its visual turnarounds and 30-second narration are separate Library deliverables. The clear geometry preview is not a full 52-channel rig, independently measured human phonemes or physical-device QA. No public model or production change.
+
+
+## Phase 6: Collaborative editing preview
+Development: `feature/video-lab-alpha17`, starting from Alpha 16 `8c128bc8ab431eca78f357779059b041f16e8e70`. Public GitHub keeps code, OpenSpec, reproducible synthetic acceptance evidence and CI. The owner-only Site is the only environment packaged with the editable narrated GaN example and private character. Use [the Alpha 17 guide](alpha17-collaboration.md) for the structured command API and limitations. Check exact-head Actions and the private Site's build provenance before treating a build as current. No merge into main and no update of the public production deployment.

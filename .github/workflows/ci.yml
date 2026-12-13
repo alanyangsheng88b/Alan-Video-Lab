@@ -27,6 +27,8 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
         run: npm run e2e -- --reporter=list,json
+      - name: Replay scoped ChatGPT edits through the real browser review
+        run: node tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay
       - name: Upload browser screenshots and failure traces
         if: always()
         uses: actions/upload-artifact@v6

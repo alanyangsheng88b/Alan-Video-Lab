@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sampleDocument, verifyManifest, slotFor} from '../src/private-sample.mjs';
+import {checkWav, checkGlb} from '../server/stage-private-sample.mjs';
+const digest='abcdef01'.repeat(8);
+const meta=()=>({version:1,actor:'V1',files:Object.fromEntries(['project','actor','voice','music'].map(k=>[k,{sha256:digest,bytes:100}]))});
+test('private example keys cannot collide with current or another model',()=>{
+ const m=meta();assert.equal(slotFor(null),'current');assert.notEqual(slotFor(m),'current');
+ assert.equal(slotFor(verifyManifest(structuredClone(m))),slotFor(m));
+ const other=meta();other.files.actor.sha256='b'.repeat(64);assert.notEqual(slotFor(other),slotFor(m));
+ const bad=meta();bad.files.voice.sha256='../file';assert.throws(()=>verifyManifest(bad));
+ const extra=meta();extra.files.actor.url='https://example.invalid';assert.throws(()=>verifyManifest(extra));
+});
+test('real time-zero files are referenced by separate T5/T6 clips; user assets are not lost',()=>{
+ const p={clips:[{id:'part',kind:'scene'}],ratio:'16:9',fps:30,duration:30};
+ const tracks=['voice','music'].map(name=>({key:'sample-'+name,file:{name:name+'.wav'}}));
+ const fresh=sampleDocument(p,tracks,null);
+ assert.deepEqual(fresh.clips.slice(-2).map(c=>[c.track,c.start,c.duration,c.asset]),[[5,0,30,'sample-voice'],[6,0,30,'sample-music']]);
+ assert.equal(p.clips.length,1);
+ const saved={clips:[{id:'mine'}],assets:[{key:'added',file:{name:'new.wav'}}],bundledKeys:['sample-voice'],annotations:[{id:'note'}]};
+ const reopened=sampleDocument(p,tracks,saved);
+ assert.deepEqual(reopened.clips,saved.clips);assert.deepEqual(reopened.annotations,saved.annotations);
+ assert.deepEqual(reopened.assets.map(x=>x.key),['added','sample-voice']);
+ assert.deepEqual(sampleDocument(p,tracks,{clips:[],assets:[]}).clips,[]);
+});
+test('reject truncated or linked media before staging',()=>{
+ assert.throws(()=>checkWav(Buffer.from('RIFF'),1,30));
+ assert.throws(()=>checkGlb(Buffer.alloc(20)));
+ const data=Buffer.from(JSON.stringify({skins:[{joints:Array(65).fill(0)}],images:[{uri:'https://example.invalid/a.png'}]}));
+ const bytes=Buffer.concat([Buffer.alloc(20),data]);
+ for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,data.length],[16,0x4e4f534a]])bytes.writeUInt32LE(value,offset);
+ assert.throws(()=>checkGlb(bytes),/独立|外部/);
+});

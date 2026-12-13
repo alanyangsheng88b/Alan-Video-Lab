@@ -412,3 +412,20 @@ test('independent face studio edits real keyframes, supports undo and previews t
  await page.locator('#faceKeyRemove').click();await expect.poll(async()=> (await face()).expressionKeys?.length).toBe(4);
  await page.locator('#faceStudio').screenshot({path:testInfo.outputPath('face-studio.png')});
 });
+
+test('technical source is fetched only as the inspector opens',async({page})=>{
+ const requests:string[]=[];
+ page.on('request',r=>{if(/\/technical-source-excerpts-[\w-]+\.js$/.test(new URL(r.url()).pathname))requests.push(r.url())});
+ await page.goto('/');
+ await expect(page.getByTestId('studio-brand')).toBeVisible();
+ await expect(page.locator('#perfCode')).toHaveText('展开后加载实际源码节选');
+ expect(requests).toHaveLength(0);
+ await page.locator('#animationInspector summary').click();
+ await expect(page.locator('#perfCode')).toContainText('function seek(');
+ await expect(page.locator('#materialCode')).toContainText('float boundary');
+ expect(requests).toHaveLength(1);
+ await page.locator('#animationInspector summary').click();
+ await page.locator('#animationInspector summary').click();
+ await expect(page.locator('#materialCode')).toContainText('float boundary');
+ expect(requests).toHaveLength(1);
+});

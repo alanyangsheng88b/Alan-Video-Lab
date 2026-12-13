@@ -1,0 +1,13 @@
+.sample-boot{position:fixed;z-index:9999;inset:0;display:grid;place-content:center;background:#081321f2;padding:20px;color:#e6f6ff;text-align:center}
+.sample-boot>div{width:min(360px,calc(100vw - 40px));padding:32px 18px;border:1px solid #2e465d;border-radius:18px;background:#112338}
+.sample-boot strong{font-size:17px}
+.sample-boot p{line-height:1.6;color:#acc6d9;margin:12px auto 0;overflow-wrap:anywhere}
+.sample-boot button{min-height:44px;margin:16px 5px 0;padding-inline:20px}
+#sampleSwitch{white-space:nowrap;color:var(--fg);padding-inline:8px}
+@media(max-width:1024px){#sampleSwitch{min-height:44px}}
+/* The extra project switch must not push Export off a narrow desktop. */
+@media(min-width:1025px) and (max-width:1199px) and (min-height:501px){
+ #app[data-sample-state]>header{gap:4px;padding-inline:8px}
+ #app[data-sample-state]>header :is(button,select){padding-inline:5px}
+ #app[data-sample-state]>header .brand small{letter-spacing:.5px}
+}

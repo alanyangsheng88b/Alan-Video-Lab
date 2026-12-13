@@ -1,5 +1,12 @@
 # Changelog
 
+## Application 1.3.0-alpha.17 — Collaborative editing preview
+- Capture and review viewport mark geometry, exact frame/range and target IDs.
+- Validate portable ChatGPT proposals against the same editor state, compare non-destructive before/after frames and use the shared editing history.
+- Load technical source excerpts on demand without removing live frame data or tools.
+- Package the editable narrated GaN example separately for an owner-only preview; no private assets enter the public application.
+- Verify the exact integrated revision and its release limits in [the Alpha 17 guide](docs/alpha17-collaboration.md). Production remains on its previous release.
+
 ## Application 1.3.0-alpha.16 — Facial expression studio preview
 - Add a 12-preset expression palette with real model capability guards, independent scalar keyframes, intensity and accurate current-frame preview. Missing controls stay disabled; available reduced poses are identified as such.
 - Bound lip, jaw and lid mixtures, and add measured vowel accents for silent surprise/laugh without displacing active speech.
