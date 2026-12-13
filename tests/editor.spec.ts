@@ -398,10 +398,9 @@ test('independent face studio edits real keyframes, supports undo and previews t
  await expect.poll(async()=> (await face()).expressionKeys?.[0]?.value[0]).toBeCloseTo(.55);
  const identity=await page.locator('#screen').getAttribute('data-actor-clip');
  await page.locator('#undo').click();
- // Shared project undo clears selection. Re-select the existing actor and
- // verify its actual data rather than mistaking a blank inspector for undo.
- await expect(page.locator('#faceSelectActor')).toHaveText('定位角色片段');
- await page.locator('#faceSelectActor').click();
+ // Undo restores the same chosen actor; don't re-select via the fallback.
+ await expect(page.locator('#faceSelectActor')).toBeHidden();
+ await expect(page.locator('#lanes .clip[aria-pressed=true]')).toHaveAttribute('data-clip-id',identity!);
  await expect(page.locator('.clip')).toHaveCount(1);
  await expect(page.locator('#screen')).toHaveAttribute('data-actor-clip',identity!);
  await expect.poll(async()=> (await face()).expressionKeys?.length??0).toBe(0);

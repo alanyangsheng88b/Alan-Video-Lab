@@ -88,12 +88,12 @@ function installTimelineStrip(timeline,bar){
  };
  more.onclick=()=>setMore(!extra.classList.contains('is-open'));
  setMore(false);
- for(const id of ['addText','snap','duplicate','zoomOut','zoomIn'])extra.append(by(id));
+ for(const id of ['addText','snap','duplicate','zoomOut','zoomIn','fitTimeline'])extra.append(by(id));
  bar.append(title,primary,by('timelineToggle'),by('timelineFull'),more,extra);
  for(const [id,symbol,label,name] of [
   ['addSubtitle','caption','字幕','添加字幕'],['split','split','分割'],['delete','trash','删除'],
   ['addText','text','标注','添加中文标注'],['duplicate','duplicate','复制'],
-  ['zoomOut','zoomOut','缩小','缩小时间轴'],['zoomIn','zoomIn','放大','放大时间轴']
+  ['zoomOut','zoomOut','缩小','缩小时间轴'],['zoomIn','zoomIn','放大','放大时间轴'],['fitTimeline','expand','全片','缩放时间轴以显示全片']
  ])toolLabel(by(id),symbol,label,name);
  // Existing controls update text and ARIA for both menu actions and keyboard shortcuts.
  const stateLabel=(id,attribute,on,off)=>{
@@ -103,7 +103,7 @@ function installTimelineStrip(timeline,bar){
  };
  stateLabel('timelineToggle','aria-expanded',['up','收起','收起轨道'],['down','展开','展开轨道']);
  stateLabel('timelineFull','aria-pressed',['restore','退出','退出全屏'],['expand','全屏','全屏时间轴']);
- stateLabel('snap','aria-pressed',['magnet','吸附','吸附'],['magnet','吸附','吸附']);
+ stateLabel('snap','aria-pressed',['magnet','吸附','吸附已开启：拖动贴齐片段边缘或播放头'],['magnet','自由','吸附已关闭：拖动不贴齐']);
  return ()=>setMore(false);
 }
 

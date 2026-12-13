@@ -34,3 +34,8 @@
 #app[data-one-workspace=true] #oneAllTracks[aria-pressed=true] {color:var(--accent);border-color:currentColor}
 #app[data-one-workspace=true] #lanes .lane[data-track="1"] .cursor::before {content:'';position:absolute;top:0;left:-5px;border-inline:6px solid transparent;border-top:8px solid #ffcc36}
 #app[data-one-workspace=true] #lanes .lane[data-track="0"] .cursor::before {display:none}
+
+/* Move just the playhead layer and the dragged clip; do not rebuild the lanes. */
+#lanes .cursor {transform:translateX(var(--timeline-head-x,0px))}
+#app .timeline .clip[data-moving=true] {z-index:4;box-shadow:0 2px 8px #020810b0,0 0 0 1px #62e2df;will-change:transform}
+#app .timeline #snap[aria-pressed=true] {color:var(--accent);border-color:currentColor}

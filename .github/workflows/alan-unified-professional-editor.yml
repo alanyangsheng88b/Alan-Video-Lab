@@ -1,7 +1,7 @@
 name: Alan Unified Professional Editor verification
 on:
   push:
-    branches: ['feature/unified-professional-editor']
+    branches: ['feature/unified-professional-editor','feature/editor-flow-polish']
 permissions:
   contents: read
 jobs:
@@ -22,9 +22,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/alan-v9-python"
           "$RUNNER_TEMP/alan-v9-python/bin/python" -m pip install --disable-pip-version-check numpy==2.3.5
           OPENBLAS_NUM_THREADS=1 "$RUNNER_TEMP/alan-v9-python/bin/python" -B tools/alan-v9/test_contours.py
+          OPENBLAS_NUM_THREADS=1 "$RUNNER_TEMP/alan-v9-python/bin/python" -B tools/alan-v10/test_cheek_finish.py
       - run: npm run typecheck
       - run: node --test tests/face-pro*.test.mjs tests/face-expressions.test.mjs tests/private-sample.test.mjs tests/production*.test.mjs tests/one*.test.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run e2e -- one-editor timeline-native production-context cinematic-shell production-studio --reporter=list
+      - run: npm run e2e -- one-editor one-flow one-ux-refine timeline-native face-presets production-context cinematic-shell production-studio --reporter=list
       - run: npm run e2e -- editor -g 'Alpha 9.9 actual OCCT WASM STEP import and local CAD catalog' --reporter=list

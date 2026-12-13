@@ -14,6 +14,19 @@ export function clipPoint(clip, seconds, fps) {
   return Math.max(clip.start, Math.min(last, Math.max(first, Math.round(seconds * fps))) / fps);
 }
 
+// Pointer coordinates can be rounded to whole CSS pixels by the browser.
+export function clipPointerTime(clip, x, origin, zoom, fps, box) {
+  const center = clip.start + clip.duration / 2;
+  const visualCenter = box.left + box.width / 2;
+  const seconds = Math.abs(x - visualCenter) <= 1 ? center : (x - origin) / zoom;
+  return clipPoint(clip, seconds, fps);
+}
+
+export function fitTimelineZoom(width, duration) {
+  // Leave enough trailing space to keep an end-of-project playhead visible.
+  return Math.max(1, Math.min(150, (width - 14) / Math.max(1, duration)));
+}
+
 export function trimDelta(clip, left, seconds, fps, sourceEnd = Infinity) {
   const delta = Math.round(seconds * fps) / fps;
   const {start, duration, offset} = clip;

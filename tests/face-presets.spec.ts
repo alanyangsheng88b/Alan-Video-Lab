@@ -77,7 +77,10 @@ test('face palette keys real smile strength with live crop, undo and unsupported
  await expect(pronunciation).toBeInViewport({ratio:.9});
  await expect(page.locator('#faceLiveThumb')).toBeInViewport({ratio:.9});
  expect(await page.locator('#faceStudio').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
- await page.getByRole('button',{name:'工程菜单'}).click();await page.locator('#undo').click();await page.locator('#faceSelectActor').click();
+ await page.getByRole('button',{name:'工程菜单'}).click();const actor=await page.locator('#lanes .clip[aria-pressed=true]').getAttribute('data-clip-id');
+ await page.locator('#undo').click();
+ await expect(page.locator('#faceSelectActor')).toBeHidden();
+ await expect(page.locator('#lanes .clip[aria-pressed=true]')).toHaveAttribute('data-clip-id',actor!);
  await expect.poll(async()=> (await face(page)).expressionKeys?.length??0).toBe(0);
  await expect(page.locator('#lanes .clip')).toHaveCount(1);
 });
@@ -102,7 +105,10 @@ test('independent face controls use moving local GLB channels, shared keys and i
  await page.locator('#faceKeyPrev').click();await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeLessThan(.1);
  await page.locator('#faceKeyNext').click();await expect.poll(async()=>Number(await page.locator('#seek').inputValue())).toBeCloseTo(1);
  await page.locator('#faceKeyRemove').click();await expect.poll(async()=>(await face(page)).controls.jawOpen.length).toBe(1);
- await page.locator('#undo').click();await page.locator('#faceSelectActor').click();
+ const actor=await page.locator('#lanes .clip[aria-pressed=true]').getAttribute('data-clip-id');
+ await page.locator('#undo').click();
+ await expect(page.locator('#faceSelectActor')).toBeHidden();
+ await expect(page.locator('#lanes .clip[aria-pressed=true]')).toHaveAttribute('data-clip-id',actor!);
  await expect.poll(async()=>(await face(page)).controls.jawOpen.length).toBe(2);
  await page.locator('#faceStudio').screenshot({path:testInfo.outputPath('supported-expression-controls.png')});
  await page.locator('#faceTrackFile').setInputFiles({name:'track.json',mimeType:'application/json',

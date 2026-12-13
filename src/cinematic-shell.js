@@ -75,13 +75,13 @@ function installScale(icon){
  };
  const refresh=()=>{
   if(!track())return;
-  ruler.title=ruler.textContent;
+  ruler.title=ruler.dataset.summary??ruler.textContent;
   heading.textContent=clock(Number(by('seek').max))+' · '+fps()+' fps';
   heading.dataset.hint=ruler.dataset.hint??'';
   heading.title=heading.textContent;
   scale.title='点按或拖动定位 · ← → 逐帧 · Shift 加方向键跳 1 秒';
   scale.setAttribute('aria-valuemax',String(last()));
-  ruler.replaceChildren(heading,scale);updateFrame();schedule();
+  if(!ruler.contains(scale))ruler.replaceChildren(heading,scale);updateFrame();schedule();
   for(const lane of lanes.querySelectorAll('.lane')){
    const i=Number(lane.dataset.track);
    const [name,mute,lock]=lane.querySelectorAll('.tracklabel button');

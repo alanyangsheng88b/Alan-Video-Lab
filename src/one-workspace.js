@@ -52,7 +52,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
  s.append(focus,phrase,start,example,folder,properties,mark,download,tools);
  app.querySelector('.center .bar').after(s);
 
- let draft=null,exportRevision=null;
+ let draft=null,formRevision=null,exportRevision=null;
  const form=el('section','oneStartForm');form.className='one-panel';form.hidden=true;form.setAttribute('aria-labelledby','oneStartHeading');
  const title=el('h3','oneStartHeading','创建分镜');
  const topic=el('input','oneTopic');topic.maxLength=400;topic.placeholder='例如：MOSFET 为什么能控制电流？';
@@ -66,7 +66,15 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
  review.append(reviewTitle,list,apply,reject);
  const plan=button('onePlan','预览分镜草稿'),reset=button('oneBlank','创建空白工程'),close=button('oneCloseStart','关闭');
  const notice=el('p','oneStartStatus');notice.setAttribute('role','status');
- form.append(title,field(topic,'视频主题'),settings,plan,reset,close,review,notice);
+ const secondary=el('div','oneSecondary');
+ secondary.append(reset,close);
+ form.append(title,field(topic,'视频主题'),settings,plan,review,notice,secondary);
+ topic.enterKeyHint='go';
+ start.title='从主题创建分镜，预览后再加入时间轴';
+ folder.title='导入本地素材或添加场景';
+ properties.title='查看和编辑所选片段、人物或部件';
+ mark.title='在当前画面标记需要调整的区域';
+ download.title='查看导出画幅、帧率、音轨和格式';
 
  const ex=el('section','oneExportPanel');ex.className='one-panel';ex.hidden=true;ex.setAttribute('aria-labelledby','oneExportHeading');
  const format=select('oneExportFormat',[['mp4','MP4 · H.264'],['webm','WebM · VP9 或 VP8']]);
@@ -76,23 +84,58 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
  const permission=el('input','oneExportKeepVoice');permission.type='checkbox';
  const staleChoice=field(permission,'继续用原旁白导出');staleChoice.hidden=true;
  const exWarning=el('p','oneExportWarning');exWarning.setAttribute('role','status');
- ex.append(el('h3','oneExportHeading','导出当前工程'),field(format,'格式'),field(quality,'分辨率'),
-  el('small',null,'沿用工程画幅和帧率；仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
+ const outputInfo=el('small','oneExportSummary');
+ ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
+  el('small',null,'仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
  const h=left.querySelector('h3');h.after(form,ex);
- function showLeft(){right.classList.remove('drawer-open');left.classList.add('drawer-open')}
- function showStarter(){
-  if(read().blocked&&!read().playing)return;
-  pause();
-  if(form.hidden){
-   const r=read(),d=draftPlacement(r.count,r);
-   placement.value=d.placement;ratio.value=d.ratio;fps.value=String(d.fps);
-   form.hidden=false;ex.hidden=true;showLeft();form.scrollIntoView({block:'nearest'});
-  }else showLeft();
-  topic.focus({preventScroll:true});
+ // These are views of one drawer, not separate editing sessions. Hiding a
+ // view never rejects a reviewed proposal or authorizes an export.
+ function showLeft(section){
+  if(!ex.hidden&&section!==ex)authorizeExport(null);
+  ex.hidden=section!==ex;form.hidden=section!==form;
+  right.classList.remove('drawer-open');left.classList.add('drawer-open');
+  left.scrollTop=0;
+ }
+ function focusInDrawer(field,block=field){
+  // Scroll the drawer itself, not the page underneath a phone keyboard.
+  const top=left.querySelector('.drawer-toggle').getBoundingClientRect().bottom+10;
+  const bottom=left.getBoundingClientRect().bottom-12;
+  const bounds=block.getBoundingClientRect(),r=field.getBoundingClientRect();
+  if(bounds.top<top||bounds.bottom>bottom)
+   left.scrollTop+=bounds.height<=bottom-top?bounds.top-top:r.bottom>bottom?r.bottom-bottom:r.top-top;
+  field.focus({preventScroll:true});
+ }
+ function dismiss(button){
+  left.classList.remove('drawer-open');
+  button.focus({preventScroll:true});
+ }
+ function toggle(button,open){
+  if(left.classList.contains('drawer-open')&&button.getAttribute('aria-expanded')==='true'){
+   dismiss(button);return;
+  }
+  open();
  }
  function noDraft(){
   const mine=draft;draft=null;review.hidden=true;list.replaceChildren();
+  delete start.dataset.pending;setText(start.lastElementChild,'创建分镜');
   if(mine&&production.pending()?.id===mine.id)production.reject(mine.id);
+ }
+ function syncDraft(){
+  if(draft&&production.pending()?.id!==draft.id){
+   noDraft();notice.textContent='工程或建议已变化。已保留主题与时长，请重新预览。';
+  }
+ }
+ function showStarter(){
+  if(read().blocked&&!read().playing)return;
+  pause();syncDraft();
+  const revision=production.describe().revision;
+  if(formRevision!==revision){
+   const r=read(),d=draftPlacement(r.count,r);
+   placement.value=d.placement;ratio.value=d.ratio;fps.value=String(d.fps);
+   formRevision=revision;
+  }
+  showLeft(form);
+  if(draft)focusInDrawer(apply,review);else focusInDrawer(topic);
  }
  function error(err){notice.textContent=err?.message??'请重试。'}
  function makePlan(){
@@ -106,41 +149,53 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
    reviewTitle.textContent=draft.summary;
    for(const row of draft.shots)list.append(el('li',null,row.start.toFixed(1)+'–'+row.end.toFixed(1)+' 秒 · '+row.text));
    apply.firstElementChild.textContent=draft.removed?'确认替换 '+draft.removed+' 个片段':'加入时间轴';
-   review.hidden=false;notice.textContent='确认之前，时间轴没有变化。';review.scrollIntoView({block:'nearest'});apply.focus({preventScroll:true});
+   review.hidden=false;start.dataset.pending='true';setText(start.lastElementChild,'继续分镜');
+   formRevision=r.revision;
+   notice.textContent='确认后才会修改时间轴。';focusInDrawer(apply,review);
   }catch(e){error(e)}
  }
  plan.onclick=makePlan;
  form.addEventListener('input',()=>{if(draft)try{noDraft();notice.textContent='设置已更新，请重新预览草稿。'}catch(e){error(e)}});
- topic.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();makePlan()}});
- close.onclick=()=>{try{noDraft()}catch(e){error(e)}form.hidden=true;left.classList.remove('drawer-open');start.focus({preventScroll:true})};
- reject.onclick=()=>{try{noDraft();notice.textContent='已放弃，工程未修改。'}catch(e){error(e)}};
+ topic.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){e.preventDefault();makePlan()}});
+ close.onclick=()=>dismiss(start);
+ reject.onclick=()=>{try{noDraft();notice.textContent='已放弃，工程未修改。';focusInDrawer(topic)}catch(e){error(e)}};
  apply.onclick=()=>{
   try{
    if(!draft)throw Error('请先生成分镜草稿。');
    const result=production.accept(draft.id);noDraft();
    form.hidden=true;left.classList.remove('drawer-open');
-   notice.textContent='已将 '+result.shots.length+' 段分镜加入当前时间轴。';
-   $('notice').textContent=notice.textContent;refresh();
+   notice.textContent='';
+   $('notice').textContent='已将 '+result.shots.length+' 段分镜加入当前时间轴。';refresh();
   }catch(e){error(e)}
  };
- reset.onclick=()=>{if(read().blocked)return;try{noDraft();if(emptyProject()){form.hidden=true;left.classList.remove('drawer-open');refresh()}}catch(e){error(e)}};
- start.onclick=showStarter;
+ reset.onclick=()=>{if(read().blocked)return;try{if(emptyProject()){noDraft();notice.textContent='';form.hidden=true;left.classList.remove('drawer-open');refresh()}}catch(e){error(e)}};
+ start.onclick=()=>toggle(start,showStarter);
  example.onclick=()=>{
   const r=read();
   if(r.sample&&r.count){playFromStart();return}
-  showStarter();topic.value='氮化镓为什么能高速开关？';seconds.value='12';makePlan();
+  if(r.blocked&&!r.playing)return;
+  showStarter();if(draft)return;topic.value='氮化镓为什么能高速开关？';seconds.value='12';makePlan();
  };
- folder.onclick=()=>{showLeft();const b=$('import');b.focus({preventScroll:true})};
- properties.onclick=()=>{left.classList.remove('drawer-open');right.classList.add('drawer-open');right.scrollTop=0;
+ folder.onclick=()=>toggle(folder,()=>{showLeft(null);focusInDrawer($('import'))});
+ properties.onclick=()=>{
+  if(properties.getAttribute('aria-expanded')==='true'){
+   right.classList.remove('drawer-open');properties.focus({preventScroll:true});return;
+  }
+  if(app.classList.contains('cine-focus'))$('cineFocus')?.click();
+  left.classList.remove('drawer-open');right.classList.add('drawer-open');right.scrollTop=0;
   const p=right.querySelector('#contextPath')??right.querySelector('#properties');if(p){p.tabIndex=-1;p.focus({preventScroll:true})}};
  mark.onclick=()=>{if(!read().blocked){$('reviewOpen')?.click()}};
  function openExport(){
   if(read().exporting)return;
-  try{noDraft()}catch(e){error(e)}
-  form.hidden=true;ex.hidden=false;permission.checked=false;quality.value=$('quality').value;showLeft();refreshExport();ex.scrollIntoView({block:'nearest'});format.focus({preventScroll:true});
+  showLeft(ex);permission.checked=false;quality.value=$('quality').value;refreshExport();focusInDrawer(format);
  }
- download.onclick=openExport;
- exClose.onclick=()=>{authorizeExport(null);ex.hidden=true;left.classList.remove('drawer-open');download.focus({preventScroll:true})};
+ download.onclick=()=>toggle(download,openExport);
+ exClose.onclick=()=>dismiss(download);
+ new MutationObserver(()=>{
+  if(left.classList.contains('drawer-open'))return;
+  if(!ex.hidden)authorizeExport(null);
+  form.hidden=ex.hidden=true;
+ }).observe(left,{attributes:true,attributeFilter:['class']});
  exRun.onclick=()=>{
   if(!refreshExport())return;
   const id=format.value==='webm'?'exportWebM':'export';
@@ -153,6 +208,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
   const snapshot=production.describe(),stale=snapshot.counts.staleCaptions??0;
   if(exportRevision!==snapshot.revision){exportRevision=snapshot.revision;permission.checked=false}
   staleChoice.hidden=!stale;
+  setText(outputInfo,snapshot.duration.toFixed(1)+' 秒 · '+snapshot.ratio+' · '+snapshot.fps+' fps');
   const viable=snapshot.steps[2].done&&snapshot.duration<=60;
   setText(exWarning,!snapshot.steps[2].done?'先在时间轴加入画面。':snapshot.duration>60?'先将工程缩短到 60 秒内。':
    stale?stale+' 句字幕已修改，旁白仍是原版本。可先更新旁白，或明确保留原音。':'');
@@ -166,18 +222,26 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
    v.stage==='cancelled'?'已取消，没有生成文件。':v.stage==='failed'?'导出未完成：'+v.message:'等待导出。';
   setText(exState,text);exRun.disabled=v.stage==='encoding';
  });
+ let previous;
  function refresh(){
-  const r=read();const enabled=!r.blocked||r.playing;
+  const r=read();
+  // Called once per preview frame. Do not invalidate layout/attributes during
+  // steady playback just to repaint an unchanged toolbar.
+  if(previous&&r.selection===previous.selection&&r.sample===previous.sample&&r.count===previous.count&&
+    r.exporting===previous.exporting&&r.blocked===previous.blocked&&r.playing===previous.playing)return;
+  previous=r;
+  const enabled=!r.blocked||r.playing;
   setText(focus,r.selection|| (r.sample&&r.count?'示例工程':r.count?'当前工程':'空白工程'));
-  setText(phrase,r.exporting?'正在编码视频':r.selection?'在右侧编辑选中内容；在底部定位时间。':r.count?'点下方片段开始编辑。':'从主题生成草稿，确认前不会写入工程。');
-  example.hidden=r.count>0&&!r.sample;
-  setText(example.lastElementChild,r.sample&&r.count?'播放示例':'试用科普分镜');
+  focus.title=focus.textContent;
+  setText(phrase,r.exporting?'正在编码视频':r.playing?'暂停后可编辑当前画面':r.selection?'点「属性」修改，拖动片段两端裁剪。':r.count?'点下方片段开始编辑。':'输入主题，先看分镜再决定。');
+  example.hidden=r.count>0&&!r.sample;example.disabled=!enabled;
+  setText(example.lastElementChild,r.sample&&r.count?'从头播放':'试用科普分镜');
   properties.disabled=!r.selection;
   mark.disabled=!enabled||!r.count||r.playing;
   download.disabled=r.exporting||!r.count;
   start.disabled=!enabled;
  }
- const readyObserver=new MutationObserver(()=>{refresh();if(!ex.hidden)refreshExport()});
+ const readyObserver=new MutationObserver(()=>{syncDraft();refresh();if(!ex.hidden)refreshExport()});
  readyObserver.observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});
  readyObserver.observe($('lanes'),{childList:true});
  refresh();return {refresh,openStarter:showStarter,openExport};

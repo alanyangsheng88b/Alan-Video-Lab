@@ -131,6 +131,18 @@ function limitLids(values,side){
  values['eyeSquint'+side]=(1-closed)*Math.max(0,-difference);
 }
 
+// Opposite translations share one anatomical axis. Cancel antagonists on
+// local curves only; never write back an adjustment to the captured track.
+// A bilateral recording remains authoritative on both of its columns.
+function limitLateral(values,bound,explicit,left,right){
+ const l=bound.has(left)?unit(values[left]):0,r=bound.has(right)?unit(values[right]):0;
+ if(!l&&!r)return;
+ const capturedLeft=Object.hasOwn(explicit,left),capturedRight=Object.hasOwn(explicit,right);
+ const contact=bound.has('viseme_mbp')?1-unit(values.viseme_mbp):1;
+ if(!capturedLeft)values[left]=Math.max(0,l-r)*contact;
+ if(!capturedRight)values[right]=Math.max(0,r-l)*contact;
+}
+
 const oral=['mouthOpen','jawOpen','mouthSmile','mouthSmileLeft','mouthSmileRight','mouthFrownLeft','mouthFrownRight'];
 function mixMouth(values,bound,controls){
  // Use a single deformation budget on rigs with both surface visemes and
@@ -222,6 +234,8 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
  }
  for(const side of ['Left','Right'])limitLids(values,side);
  mixMouth(values,rig.bound,{...layerOral,...controls});
+ limitLateral(values,rig.bound,explicit,'jawLeft','jawRight');
+ limitLateral(values,rig.bound,explicit,'mouthLeft','mouthRight');
  // Correctives are real delta fields, not ARKit channels. Never compound
  // the two extreme oral silhouettes or override measured articulation.
  const correctionSum=Math.max(1,Object.values(correction).reduce((a,b)=>a+b,0));

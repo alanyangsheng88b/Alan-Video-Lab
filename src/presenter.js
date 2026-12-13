@@ -441,7 +441,7 @@ export function createPresenter(gltf){
  function motionFaceCues(config,time){
   const f=config.face;
   if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
-  if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,at=>f.speech?.length?sample(f.speech,at):0);
+  if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,f.speech);
   return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
  }
  const layerCache=new WeakMap();

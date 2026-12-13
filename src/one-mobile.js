@@ -41,19 +41,16 @@ function mount(app){
   [by('oneMaterials'),library],[by('oneProperties'),properties]
  ];
  let opener;
- for(const [button,panel] of actions){
-  button.setAttribute('aria-controls',panel.id);
+ const drawerMode=()=>compact.matches||app.classList.contains('simple-workspace');
+ for(const [button,panel,section] of actions){
+  button.setAttribute('aria-controls',section?.id??panel.id);
   button.addEventListener('click',()=>{
-   if(!compact.matches||!panel.classList.contains('drawer-open'))return;
-   opener=button;
-   const target=button.id==='oneProperties'?by('contextPath')||by('properties'):
-    button.id==='oneMaterials'?by('import'):button.id==='oneStart'?by('oneTopic'):by('oneExportFormat');
-   // Only the drawer should scroll. scrollIntoView can move the actual preview
-   // above the screen in iOS split view, especially with the keyboard open.
-   const sticky=panel.querySelector('.studio-inspector-nav')||panel.querySelector('.drawer-toggle');
-   if(target&&sticky)panel.scrollTop+=target.getBoundingClientRect().top-sticky.getBoundingClientRect().bottom-12;
+   if(panel.classList.contains('drawer-open')&&(panel===library||drawerMode()))opener=button;
   });
  }
+ by('oneExample').addEventListener('click',()=>{
+  if(!by('oneStartForm').hidden)opener=by('oneExample');
+ });
  // Do not anchor a resized sheet on controls belonging to a different section.
  // Preserve a scrolled or focused field if it is already visible.
  const orientation=matchMedia('(orientation:landscape)');
@@ -66,12 +63,12 @@ function mount(app){
  }));
  const sync=()=>{
   for(const [button,panel,section] of actions){
-   if(!compact.matches){button.removeAttribute('aria-expanded');continue}
+   if(panel===properties&&!drawerMode()){button.removeAttribute('aria-expanded');continue}
    button.setAttribute('aria-expanded',String(panel.classList.contains('drawer-open')&&
     (section?!section.hidden:panel!==library||by('oneStartForm').hidden&&by('oneExportPanel').hidden)));
   }
   if(opener&&!library.classList.contains('drawer-open')&&!properties.classList.contains('drawer-open')){
-   if(compact.matches&&!document.querySelector('dialog[open]')&&
+   if(!document.querySelector('dialog[open]')&&
      (document.activeElement===document.body||properties.contains(document.activeElement)||library.contains(document.activeElement)))
     opener.focus({preventScroll:true});
    opener=null;
@@ -80,6 +77,7 @@ function mount(app){
  const watch=new MutationObserver(sync);
  for(const node of [library,properties,by('oneStartForm'),by('oneExportPanel')])
   watch.observe(node,{attributes:true,attributeFilter:['class','hidden']});
+ by('workspaceMode').addEventListener('click',sync);
  compact.addEventListener('change',sync);
  sync();
 }

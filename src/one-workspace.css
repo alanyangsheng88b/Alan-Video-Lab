@@ -38,3 +38,40 @@
 .one-panel label[hidden]{display:none}
 #oneExportWarning:not(:empty){color:#ffba95;font-size:.82rem}
 #oneExportKeepVoice{width:auto;min-height:0}
+
+/* Same quick strip, one active drawer. Do not let the floating library cover
+   the buttons a user needs to switch tools on narrower desktop windows. */
+#app[data-one-workspace=true] .one-quick button[aria-expanded=true],
+#app[data-one-workspace=true] #oneExport[aria-expanded=true]{
+ color:var(--fg);border-color:var(--accent);
+ background:color-mix(in srgb,var(--accent) 16%,var(--panel));
+ box-shadow:inset 0 -2px 0 var(--accent)
+}
+#app[data-one-workspace=true] #oneStart[data-pending] svg{color:var(--accent);stroke-width:2.2}
+#app[data-one-workspace=true] .one-quick button:not(:disabled):hover{border-color:var(--accent)}
+#app[data-one-workspace=true] #oneReview:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:6px;
+ border-block-start:1px solid var(--line);padding-top:9px
+}
+#oneReview :is(strong,ol){grid-column:1/-1;margin:0}
+#oneReview button{margin:0;white-space:normal}
+#oneSecondary{display:flex;gap:6px}
+#oneSecondary button{flex:1;padding-inline:4px}
+#oneStartStatus:empty,#oneExportWarning:empty{display:none}
+#oneExportSummary,#oneReviewSummary{font-size:.82rem;font-weight:600;color:var(--accent)}
+#app[data-one-workspace=true] .one-panel label{margin:0}
+#app[data-one-workspace=true] .one-panel :is(input,select){margin:0}
+#app[data-one-workspace=true] .one-panel :is(input,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-one-workspace=true]>.library.drawer-open{top:164px;overflow-anchor:none}
+ #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=open]>.library.drawer-open{top:215px}
+ #app.cine-shell[data-one-workspace=true]>.library.drawer-open>*{flex-shrink:0}
+ #app[data-one-workspace=true] #oneQuick button{flex-shrink:0}
+ #app[data-one-workspace=true] #oneQuick #oneCurrent{min-width:0}
+ #app[data-one-workspace=true] #oneQuick :is(#oneStart,#oneExample) svg{color:var(--accent)}
+}
+@media(min-width:1025px) and (max-width:1290px) and (min-height:501px){
+ #app[data-one-workspace=true] #oneHint{display:none}
+ #app[data-one-workspace=true] #oneCurrent{flex:1;max-width:none}
+ #app[data-one-workspace=true] #oneQuick button{padding-inline:5px;gap:3px}
+}
