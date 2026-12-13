@@ -1,5 +1,5 @@
 function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab',1);q.onupgradeneeded=()=>q.result.createObjectStore('projects');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
-function writeProject(d,value){
+function writeProject(d,value,key){
  return new Promise((resolve,reject)=>{
   const t=d.transaction('projects','readwrite');
   // A successful put can still be rolled back. Wait for the transaction.
@@ -7,7 +7,7 @@ function writeProject(d,value){
   t.oncomplete=()=>resolve();
   t.onerror=e=>{failure=e.target.error??t.error};
   t.onabort=()=>reject(failure??t.error??Error('本机存储写入已中止'));
-  try{t.objectStore('projects').put(value,'current')}
+  try{t.objectStore('projects').put(value,key)}
   catch(error){failure=error;t.abort()}
  });
 }
@@ -29,23 +29,23 @@ async function binaryAssets(assets){
   return await Promise.race([Promise.all(files),timeout]);
  }finally{clearTimeout(timer)}
 }
-export async function saveProject(value){
+export async function saveProject(value,key='current'){
  const d=await db();
  try{
-  try{await writeProject(d,value)}
+  try{await writeProject(d,value,key)}
   catch(error){
    const assets=value?.assets;
    if(!/preparing Blob\/File data to be stored in object store/i.test(error?.message)||
       !Array.isArray(assets)||!assets.length||!assets.every(a=>a.file instanceof File))throw error;
-   await writeProject(d,{...value,assets:await binaryAssets(assets)});
+   await writeProject(d,{...value,assets:await binaryAssets(assets)},key);
   }
  }finally{d.close()}
 }
-export async function loadProject(){
+export async function loadProject(key='current'){
  const d=await db();
  try{
   const value=await new Promise((resolve,reject)=>{
-   const q=d.transaction('projects').objectStore('projects').get('current');
+   const q=d.transaction('projects').objectStore('projects').get(key);
    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
   });
   let total=0;
