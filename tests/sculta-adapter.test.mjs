@@ -44,7 +44,7 @@ test('the actual pinned external engine generates checked flange and assembly ex
 
 test('bounded reader refuses oversized chunked or malformed data before compilation',async()=>{
  const stream=(...buffers)=>Readable.from(buffers);
- await assert.rejects(readRequest(stream(Buffer.alloc(4096),Buffer.alloc(1))),{code:'BODY_TOO_LARGE'});
+ await assert.rejects(readRequest(stream(Buffer.alloc(16384),Buffer.alloc(1))),{code:'BODY_TOO_LARGE'});
  await assert.rejects(readRequest(stream(Buffer.from([0xff]))),{code:'INVALID_REQUEST'});
 });
 
@@ -88,7 +88,7 @@ test('real loopback API authenticates, bounds inputs and matches one-shot CLI by
   [()=>post(req,{'Sec-Fetch-Site':'cross-site'}),403],
   [()=>post(req,{'Content-Type':'text/plain'}),415],
   [()=>post(req,{},endpoint+'?command=x'),404],
-  [()=>post(' '.repeat(4097)),413],
+  [()=>post(' '.repeat(16385)),413],
   [()=>post('{'),400],
   [()=>post(JSON.stringify({...flange,source:'load("file")'})),400]
  ]){

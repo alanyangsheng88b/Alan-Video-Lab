@@ -1,3 +1,5 @@
+import {proStage,proControls,installProWorkspace} from './sculta-pro.js';
+import {previewCamera} from './sculta-viewport.js';
 import {createScultaStudio,catalog,examples} from './sculta-model.mjs';
 import {serviceOrigin,requestFor,examplePath,obtainResult,verifyBundle,saveFile,decodeFile} from './sculta-access.mjs';
 import {diagram} from './sculta-diagram.js';
@@ -33,13 +35,13 @@ const icon=name=>'<svg viewBox="0 0 24 24" width="18" height="18" stroke="curren
 const button=(id,symbol,label)=>'<button type="button" id="sculta'+id+'">'+icon(symbol)+label+'</button>';
 const strip=(list,kind)=>Object.entries(list).map(([id,label])=>'<button type="button" data-cad-'+kind+'="'+id+'">'+icon(id)+label+'</button>').join('');
 const markup=[
- '<div class="cad-head"><strong id="scultaTitle">'+icon('cad')+'科学 CAD</strong><span>SCULTA 0.4.6</span>',
+ '<div class="cad-head"><strong id="scultaTitle">'+icon('cad')+'科学 CAD</strong><span>STUDIO PRO</span><button id="scultaPro" type="button">切到专业</button>',
  ...['Undo','Redo','Close'].map((id,i)=>'<button type="button" id="sculta'+id+'" title="'+['撤销 CAD 修改','重做 CAD 修改','关闭科学 CAD'][i]+'">'+icon(id)+'</button>'),
  '</div>',
  '<div id="scultaBody" data-check-width>',
  '<div class="cad-stage" data-check-width>',
  '<div class="cad-row"><strong id="scultaName"></strong><span id="scultaSourceLabel"></span></div>',
- '<div id="scultaViewport" aria-live="off"></div>',
+ '<div id="scultaViewport" aria-live="off"></div>',proStage,
  '<div id="scultaModes" class="cad-strip" role="group" aria-label="动画模式">'+strip(modes,'mode')+'</div>',
  '<div id="scultaSeekRow"><input id="scultaSeek" aria-label="预览动画进度" type="range" min="0" max="100"><output id="scultaTime" for="scultaSeek"></output></div>',
  '<small id="scultaCaption"></small>',
@@ -51,19 +53,19 @@ const markup=[
  '<input id="scultaImport" hidden type="file" accept=".json,application/json"></div>',
  '<small>本机模式：下载参数交给 Sculta 适配器，再导入相同参数的 result.json。不要上传工程文件。</small></details>',
  '</div>',
- '<div class="cad-editor" data-check-width>',
+ '<div class="cad-editor" data-check-width>',proControls,
  '<div id="scultaPicks" role="group" aria-label="模型预设">',
  '<button type="button" id="scultaMosfet">TO-220</button><button type="button" id="scultaLong">长引脚 18 mm</button><button type="button" id="scultaFlange">五孔法兰</button></div>',
  '<div id="scultaTabs" class="cad-strip" role="group" aria-label="建模工具">'+strip(tabs,'tab')+'</div>',
  '<div id="scultaFields">',
- '<div id="scultaParams"><div class="cad-row"><strong>尺寸 · mm</strong><span>教学示意，非制造图纸</span></div>',
+ '<div id="scultaParams"><small id="scultaDescription"></small><button id="scultaEditRecipe" hidden>编辑草图与构造参数</button><div class="cad-row"><strong>尺寸 · mm</strong><span>教学示意，非制造图纸</span></div>',
  '<div id="scultaParameters"></div>',button('Propose','Params','审阅尺寸修改'),
- '<div class="cad-row"><label for="scultaPrompt">中文改尺寸</label><small>本地规则，不调用 AI</small></div>',
+ '<div id="scultaRules"><div class="cad-row"><label for="scultaPrompt">中文改尺寸</label><small>本地规则，不调用 AI</small></div>',
  '<div class="cad-query"><input id="scultaPrompt" maxlength="100" autocomplete="off">'+button('Suggest','arrow','提议')+'</div>',
- '<div id="scultaExamples"></div></div>',
+ '<div id="scultaExamples"></div></div></div>',
  '<div id="scultaParts" hidden><strong>部件与布尔运算</strong><small>选中可高亮；显隐仅影响预览，不会删除部件。</small><div id="scultaPartList"></div><div id="scultaShape"></div></div>',
  '<div id="scultaCode" hidden><label for="scultaSource">参数化源码 · mm</label>',
- '<small>仅能修改开头的数值声明。几何公式只读，不执行粘贴的代码。</small>',
+ '<small id="scultaCodeInfo">仅能修改开头的数值声明。几何公式只读，不执行粘贴的代码。</small>',
  '<textarea rows="11" id="scultaSource" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="8192"></textarea>',
  '<div class="cad-row">'+button('CheckSource','check','验证源码')+button('ResetSource','Undo','还原')+button('SaveSource','file','下载已接受源码')+'</div></div>',
  '<div id="scultaChat" hidden><label for="scultaTarget">限定修改目标</label><select id="scultaTarget"></select>',
@@ -72,8 +74,8 @@ const markup=[
  button('Copy','file','复制任务'),
  '<label for="scultaPatch">粘贴返回的 JSON</label><textarea id="scultaPatch" maxlength="12000" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>',
  button('Check','check','校验修改')+'</div></div>',
- '<section id="scultaReview" hidden aria-label="审阅 CAD 修改"><strong>接受后更新参数</strong><small id="scultaAffected"></small>',
- '<div id="scultaDiff"></div><small>这一步不修改时间轴。自定义尺寸需重新生成三维模型。</small></section>',
+ '<section id="scultaReview" hidden aria-label="审阅 CAD 修改"><strong id="scultaReviewTitle">接受后更新参数</strong><small id="scultaAffected"></small>',
+ '<div id="scultaDiff"></div><details id="scultaChanges" hidden><summary>核对构造参数</summary><pre></pre></details><small id="scultaReviewHint">这一步不修改时间轴。自定义尺寸需重新生成三维模型。</small></section>',
  '</div></div>',
  '<div class="cad-foot"><span id="scultaStatus" role="status"></span>',
  '<div class="cad-row">'+button('Cancel','Close','取消')+button('Reject','Close','拒绝')+button('Accept','check','接受修改')+button('Insert','timeline','追加到片尾')+'</div>',
@@ -91,12 +93,13 @@ export function installScultaUI({app,quick,main}){
  document.body.append(dialog);
  quick.querySelector('.studio-section-heading').insertAdjacentHTML('beforeend',button('Open','cad','科学 CAD'));
  document.getElementById('cadGLBImport').insertAdjacentHTML('beforebegin',button('LibraryOpen','cad','科学 CAD 建模'));
+ main.querySelector('.studio-preview-info').insertAdjacentHTML('afterbegin',button('Launch','cad','科学 CAD'));
  const connect=by('Connect');
  if(serviceOrigin){
   connect.hidden=false;connect.href=serviceOrigin+'/';
-  by('ServiceText').textContent='仅将模板与已接受的尺寸交给独立建模服务，不发送工程或提示词。首次使用请先在新标签页登录。';
+  by('ServiceText').textContent='仅将已接受的模型参数（含自由构造与部件 ID）交给独立建模服务，不发送工程或提示词。首次使用请先在新标签页登录。';
  }else{
-  by('ServiceText').textContent='仅向本站的 Sculta 服务发送模板与已接受的尺寸。未部署服务？使用预制示例或本机模式。';
+  by('ServiceText').textContent='仅向本站的 Sculta 服务发送已接受的模型参数。未部署服务？使用预制示例或本机模式。';
  }
  const all=selector=>[...dialog.querySelectorAll(selector)];
  const status=(message,error=false)=>{
@@ -106,16 +109,34 @@ export function installScultaUI({app,quick,main}){
  const click=(name,action)=>by(name).onclick=run(action);
  const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
  let state=studio.read(),pending=null,asset=null,display=null,sourceName='',job=null,insertBusy=false;
+ let workspace,selection=null,replacement=null;
  let mode='assembled',progress=0,highlight=null,tab='Params';
  const hidden=new Set();
  const scene=()=>window.alanScultaScene;
  const draft=()=>by('Source').value!==state.source||all('[data-cad-param]').some(el=>el.valueAsNumber!==state.model.parameters[el.dataset.cadParam]);
+ const camera=previewCamera({by,canMove:()=>!!asset&&dialog.open&&!pending&&!replacement&&!insertBusy&&!job?.loading,render:()=>render()});
  const length=()=>mode==='demo'?12:8;
  const timeLabel=()=>by('Time').textContent=(progress*length()).toFixed(1)+' / '+length()+' s';
  function sync(){
-  const reviewing=!!pending,busy=!!job||insertBusy,mesh=!!asset&&!reviewing;
+  const reviewing=!!(pending||replacement),busy=!!job||insertBusy,mesh=!!asset&&!reviewing;
+  by('Tour').hidden=app.dataset.sampleState!=='ready'||reviewing;
+  by('Orbit').hidden=!mesh;
+  by('OrbitHint').hidden=!mesh;
+  by('Viewport').classList.toggle('can-orbit',mesh);
+  by('Viewport').tabIndex=mesh?0:-1;
+  by('Viewport').title=mesh?'拖动画面或按方向键旋转，仅影响预览':'';
+  by('Selected').hidden=!selection||reviewing;
+  if(selection){
+   by('SelectedName').textContent='时间轴已选 · '+(catalog[selection.template]?.name||'自由建模');
+   by('Update').disabled=busy||!mesh||draft()||state.model.template!==selection.template;
+   by('LoadSelected').disabled=busy;
+  }
+  by('ReviewTitle').textContent=replacement?'确认更新原片段':'接受后更新参数';
+  by('ReviewHint').textContent=replacement?'这一步将更新原时间轴片段，可用工程撤销。':'这一步不修改时间轴。自定义尺寸需重新生成三维模型。';
+  by('Accept').lastChild.textContent=replacement?'确认更新':'接受修改';
+  by('StageActions').hidden=!mesh&&by('Tour').hidden;
   by('Review').hidden=!reviewing;
-  by('Fields').hidden=by('Tabs').hidden=by('Picks').hidden=reviewing;
+  workspace.sync(reviewing);
   by('Accept').hidden=by('Reject').hidden=!reviewing;
   by('Undo').disabled=reviewing||insertBusy||!state.canUndo;
   by('Redo').disabled=reviewing||insertBusy||!state.canRedo;
@@ -131,10 +152,10 @@ export function installScultaUI({app,quick,main}){
    pressed(el,el.dataset.cadMode===mode);
    el.disabled=el.dataset.cadMode==='exploded'&&state.model.parts.length<2;
   }
-  by('SourceLabel').textContent=reviewing?'提议 · 2D':mesh?sourceName:'参数示意 · 2D';
-  by('Caption').textContent=mesh?
+  by('SourceLabel').textContent=replacement?'更新预览 · 3D':reviewing?'提议 · 2D':mesh?sourceName:'参数示意 · 2D';
+  by('Caption').textContent=replacement?'更新几何，不替换原有动画与镜头':mesh?
    '近似网格 · '+modes[mode]+' '+length()+' 秒'+(hidden.size||highlight?' · 显隐和高亮仅影响预览':' · GLB 单位 m'):
-   reviewing?'仅显示提议的投影尺寸，尚未接受':'尺寸投影，不是三维结果。生成或导入模型后可追加到片尾。';
+   reviewing?'投影外包尺寸 · 虚线为布尔工具，尚未生成':'二维构造示意 · 生成或导入模型后可追加到片尾。';
   by('Seek').value=String(progress*100);timeLabel();
  }
  function partList(){
@@ -159,13 +180,17 @@ export function installScultaUI({app,quick,main}){
     shape.append(node('strong',part.name+' · 构造过程 / mm'));
     for(const p of part.primitives){
      const fmt=v=>Number(v.toFixed(3));
-     const desc=p.shape==='box'?'长方体  '+p.size.map(fmt).join(' × '):'圆柱 Ø'+fmt(p.diameter)+' × '+fmt(p.height)+' · '+p.axis.toUpperCase()+' 轴';
-     shape.append(node('div',(p.op==='cut'?'减去':'添加')+' '+desc));
+     const desc=p.shape==='box'?'长方体  '+p.size.map(fmt).join(' × '):
+      p.shape==='extrude'?'草图拉伸 · '+p.sketch.points.length+' 点 × '+fmt(p.height):
+      p.shape==='revolve'?'绕 Y 旋转 · '+p.sketch.points.length+' 点':
+      '圆柱 Ø'+fmt(p.diameter)+' × '+fmt(p.height)+' · '+p.axis.toUpperCase()+' 轴';
+     shape.append(node('div',({cut:'减去',add:'添加',intersect:'相交'})[p.op]+' '+desc));
     }
    }
   }
  }
  function showTab(name){
+  if(name==='Chat'&&state.model.template==='recipe'){workspace.choose('RecipeOpen');by('RecipeViaChat').click();return}
   tab=name;
   for(const el of all('[data-cad-tab]')){
    const current=el.dataset.cadTab===name;
@@ -177,10 +202,16 @@ export function installScultaUI({app,quick,main}){
   const {model}=state;
   by('Name').textContent=model.name;
   const path=examplePath(model,catalog);
+  const custom=model.template==='recipe',fields=catalog[model.template]?.parameters||{};
+  by('Propose').hidden=by('Rules').hidden=by('CheckSource').hidden=by('ResetSource').hidden=custom;
+  by('EditRecipe').hidden=!custom;
+  by('Description').textContent=custom?'结构化模型，尺寸随草图与构造步骤变化。':catalog[model.template].description||'教学模型，不作为器件选型或加工依据。';
+  by('CodeInfo').textContent=custom?'只读。请在「自由建模」修改草图和实体。':'仅允许修改开头的数值，不执行粘贴的代码。';
+  by('Source').readOnly=custom;
   for(const [id,file] of [['Flange','flange'],['Long','mosfet-long'],['Mosfet','mosfet']])
    pressed(by(id),path==='/sculta-examples/'+file+'.json');
   const params=by('Parameters');params.replaceChildren();
-  for(const [key,field] of Object.entries(catalog[model.template].parameters)){
+  for(const [key,field] of Object.entries(fields)){
    const label=node('label'),input=node('input');
    input.dataset.cadParam=key;input.type='number';input.inputMode='decimal';
    input.setAttribute('aria-label',field.label+'（毫米）');input.value=model.parameters[key];
@@ -189,8 +220,12 @@ export function installScultaUI({app,quick,main}){
    label.append(node('span',field.label),input,node('small',range));
    params.append(label);
   }
-  const prompts=model.template==='mosfet'?[model.parameters.leadLength===18?'把引脚长度改为 13 mm':'把引脚长度改为 18 mm',examples[2]]:[examples[1],examples[3]];
-  by('Prompt').value='';by('Prompt').placeholder=prompts[0];
+  const prompts=model.template==='mosfet'?[model.parameters.leadLength===18?'把引脚长度改为 13 mm':'把引脚长度改为 18 mm',examples[2]]:
+   model.template==='flange'?[examples[1],examples[3]]:Object.entries(fields).slice(0,2).map(([key,field])=>{
+    const value=model.parameters[key],next=Number((value+field.step<=field.max?value+field.step:value-field.step).toFixed(3));
+    return '把'+field.label+'改为 '+next+' mm';
+   });
+  by('Prompt').value='';by('Prompt').placeholder=prompts[0]||'';
   by('Examples').replaceChildren(...prompts.map(text=>{
    const el=node('button',text);el.onclick=()=>{by('Prompt').value=text;by('Prompt').focus()};return el;
   }));
@@ -198,11 +233,16 @@ export function installScultaUI({app,quick,main}){
   const target=by('Target');target.replaceChildren(new Option('整个模型',model.id));
   for(const part of model.parts){
    const option=new Option(part.name,part.id);
-   option.disabled=!Object.values(catalog[model.template].parameters).some(field=>field.targets.includes(part.id));
+   option.disabled=!Object.values(fields).some(field=>field.targets.includes(part.id));
    if(option.disabled)option.text+='（只读）';
    target.add(option);
   }
-  brief();partList();showTab(tab);
+  if(!custom)brief();
+  by('Parameters').previousElementSibling.hidden=custom;
+  if(custom){
+   for(const part of model.parts)params.append(node('small',part.id+' · '+part.primitives.length+' 个特征'));
+  }
+  workspace.refresh(state,asset);partList();showTab(tab);
  }
  function sketch(){
   const model=pending?.after||state.model;
@@ -229,7 +269,7 @@ export function installScultaUI({app,quick,main}){
   if(!asset||!display){
    sketch();by('Service').open=true;return;
   }
-  mode=display.mode;progress=display.progress;highlight=display.highlight;
+  mode=display.mode;progress=display.progress;highlight=display.highlight;camera.reset(display.camera);
   hidden.clear();for(const id of display.hidden)hidden.add(id);
   by('Viewport').replaceChildren(display.frame);partList();
  }
@@ -238,23 +278,24 @@ export function installScultaUI({app,quick,main}){
   if(!dialog.open)return;
   if(pending||(!asset&&!load)){sketch();sync();return}
   const token=new AbortController(),{signal}=token;
-  job=token;
+  job=token;token.loading=!!load;
   const timeout=setTimeout(()=>{if(job===token){stop();restoreFrame();sync();status('处理超时，可重试或导入本机结果',true)}},45000);
   sync();status(load?.example?'正在读取预制示例…':load?.file?'正在核对本机结果…':load?'正在调用建模服务…':'正在预览…');
   try{
    const next=load?await verifyBundle(await obtainResult({...load,model:state.model,signal}),state,signal):asset;
    if(signal.aborted)return;
    if(!scene())throw Error('三维适配器未就绪');
-   const frame=await scene().preview(next,{mode,progress,hidden:[...hidden],highlight,signal});
+   const view=camera.read();
+   const frame=await scene().preview(next,{mode,progress,hidden:[...hidden],highlight,signal,...view});
    if(job!==token)return;
    if(!(frame instanceof HTMLCanvasElement)||!frame.width||!frame.height)throw Error('未获取有效的三维预览');
    frame.setAttribute('role','img');frame.setAttribute('aria-label',state.model.name+' · '+modes[mode]);
    by('Viewport').replaceChildren(frame);
-   display={frame,mode,progress,hidden:[...hidden],highlight};
+   display={frame,mode,progress,hidden:[...hidden],highlight,camera:view};
    if(load){
     asset=next;
     sourceName=load.example?'预制示例 · 3D':load.file?'本机导入 · 3D':'服务生成 · 3D';
-    downloads();
+    workspace.refresh(state,asset);downloads();
    }
    status(draft()?'请先审阅输入的尺寸或源码':'可追加 '+length()+' 秒动画，不覆盖原片段');
   }catch(e){
@@ -283,28 +324,48 @@ export function installScultaUI({app,quick,main}){
   guard();
   if(!dialog.open){
    if(scene()?.pause?.()===false)throw Error('请先停止导出或录制');
+   selection=scene()?.target?.()||null;
    dialog.showModal();
-   by('Body').scrollTop=0;resume();
+   workspace.top();resume();
   }
  }
  function review(create){
   guard();
-  if(pending)throw Error('请先接受或拒绝当前提议');
+  if(pending||replacement)throw Error('请先接受或拒绝当前提议');
   if(!dialog.open)open();
   const proposal=create();
   pending=proposal;stop();
   const diff=by('Diff');diff.replaceChildren();
+  by('Changes').open=false;by('Changes').hidden=proposal.after.template!=='recipe'&&proposal.before.template!=='recipe';
+  by('Changes').querySelector('pre').textContent=by('Changes').hidden?'':JSON.stringify({before:proposal.before.parameters,after:proposal.after.parameters},null,2);
+  const show=x=>{
+   if(x==null)return '—';
+   // Summarise whole features. The accepted and proposed coordinates
+   // remain visible together in the expandable full-parameter review.
+   if(typeof x==='string'&&x.startsWith('{')){
+    let part;try{part=JSON.parse(x)}catch{return x}
+    if(part.shape&&Array.isArray(part.center)){
+     const action={add:'添加',cut:'减去',intersect:'相交'}[part.op];
+     const feature=part.shape==='box'?'长方体 '+part.size.join('×'):
+      part.shape==='cylinder'?'圆柱 Ø'+part.diameter+' × '+part.height+' · '+part.axis.toUpperCase()+' 轴':
+      (part.shape==='extrude'?'拉伸 '+part.height+' mm':'旋转')+' · '+part.sketch.points.length+' 点';
+     return action+feature+' · 中心 '+part.center.join(',');
+    }
+   }
+   return typeof x==='object'?JSON.stringify(x):x;
+  };
   const row=(label,before,after)=>{
    const line=node('div');
-   line.append(node('span',label),node('span',before??'—'),node('strong',after));
+   line.append(node('span',label),node('span',show(before)),node('strong',show(after)));
    diff.append(line);
   };
   row('修改项','原值','提议值');
   for(const change of proposal.diff)row(change.label,change.before,change.after);
   const affected=proposal.after.parts.filter(p=>proposal.affectedParts.includes(p.id)).map(p=>p.name);
-  by('Affected').textContent='联动部件：'+affected.join('、');
+  const removed=proposal.before.template===proposal.after.template?proposal.removedParts||[]:[];
+  by('Affected').textContent=[affected.length?'联动部件：'+affected.join('、'):'',removed.length?'移除：'+removed.join('、'):''].filter(Boolean).join(' · ');
   open();sketch();sync();
-  by('Body').scrollTop=0;
+  workspace.top();
   status('请核对尺寸和联动部件');
   by('Reject').focus({preventScroll:true});
   return structuredClone(proposal);
@@ -313,9 +374,11 @@ export function installScultaUI({app,quick,main}){
   guard();
   const next=change();stop();
   state=next;pending=null;asset=null;display=null;sourceName='';
-  highlight=null;hidden.clear();mode='assembled';progress=0;
+  const recipe=state.model.template==='recipe';
+  workspace.home();camera.reset();
+  highlight=null;hidden.clear();mode=recipe?'demo':'assembled';progress=recipe?0.67:0;
   if(tab==='Chat'||tab==='Code')tab='Params';
-  by('Service').open=false;by('Body').scrollTop=0;
+  by('Service').open=false;workspace.top();
   fill();downloads();sync();resume();
   return studio.read();
  }
@@ -325,12 +388,12 @@ export function installScultaUI({app,quick,main}){
   return studio.read();
  }
  function history(action){
-  if(pending)throw Error('请先接受或拒绝当前提议');
+  if(pending||replacement)throw Error('请先接受或拒绝当前提议');
   return apply(action);
  }
  async function insert(){
   guard();
-  if(!asset||job||pending||draft())throw Error('请先确认参数与三维预览');
+  if(!asset||job||pending||replacement||draft())throw Error('请先确认参数与三维预览');
   insertBusy=true;sync();status('校验并追加到片尾…');
   try{
    const result=await scene().insert(asset,{mode});
@@ -343,6 +406,8 @@ export function installScultaUI({app,quick,main}){
  }
  const api=Object.freeze({
   open,read:studio.read,revision:studio.revision,brief:studio.brief,suggest:studio.suggest,
+  recipeBrief:studio.recipeBrief,recipe:parameters=>review(()=>studio.recipe(parameters)),
+  proposeRecipe:(packet,target)=>review(()=>studio.proposeRecipe(packet,target)),
   propose:(request,target)=>review(()=>studio.propose(request,target)),
   template:(name,parameters)=>review(()=>studio.template(name,parameters)),
   editSource:(source,revision)=>review(()=>studio.editSource(source,revision)),
@@ -350,7 +415,8 @@ export function installScultaUI({app,quick,main}){
   undo:()=>history(studio.undo),redo:()=>history(studio.redo)
  });
  window.alanSculta=api;
- for(const name of ['Open','LibraryOpen']){
+ workspace=installProWorkspace({dialog,api,by,node,run,pressed,click,status,catalog});
+ for(const name of ['Open','LibraryOpen','Launch']){
   const el=by(name);el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-controls',dialog.id);
   click(name,open);
  }
@@ -360,13 +426,59 @@ export function installScultaUI({app,quick,main}){
  dialog.onclose=()=>{
   if(dialog.open)return;
   stop();
+  if(replacement){try{scene().reject(replacement.id)}catch{}replacement=null}
   if(pending){studio.reject(pending.id);pending=null;fill()}
   sync();
  };
  click('Mosfet',()=>api.template('mosfet'));
  click('Long',()=>api.template('mosfet',{leadLength:18}));
  click('Flange',()=>api.template('flange'));
- click('Accept',()=>api.accept(pending.id));click('Reject',()=>api.reject(pending.id));
+ click('EditRecipe',()=>{workspace.choose('RecipeOpen');by('BuildOpen').click()});
+ click('Tour',()=>{
+  if(app.dataset.sampleState!=='ready')return;
+  dialog.close();main.scrollIntoView({block:'start'});
+  const seek=document.getElementById('seek');seek.value='0';seek.dispatchEvent(new Event('input'));
+  const play=document.getElementById('play');play.focus({preventScroll:true});play.click();
+ });
+ click('LoadSelected',()=>{
+  const {template,parameters}=selection;
+  if(state.model.template===template&&JSON.stringify(parameters)===JSON.stringify(state.model.parameters)){
+   workspace.home();status('已是所选片段的尺寸，可直接修改');return;
+  }
+  if(template==='recipe')api.recipe(parameters);else api.template(template,parameters);
+ });
+ click('Update',async()=>{
+  guard();
+  if(!selection||!asset||job||draft()||pending||replacement)return;
+  const {clipId,revision}=selection;
+  insertBusy=true;sync();status('正在核对所选片段与部件…');
+  try{
+   replacement=await scene().propose(asset,{clipId,revision});
+   by('Affected').textContent=replacement.summary;by('Diff').replaceChildren();
+   by('Changes').hidden=!replacement.diff?.length;
+   by('Changes').open=false;
+   by('Changes').querySelector('pre').textContent=replacement.diff?.join('\n')||'';
+   workspace.top();
+   status('请核对变更，确认后更新所选片段');
+  }finally{insertBusy=false;sync()}
+ });
+ click('Accept',async()=>{
+  if(!replacement)return api.accept(pending.id);
+  const id=replacement.id;
+  insertBusy=true;sync();
+  try{
+   await scene().accept(id);replacement=null;dialog.close();main.scrollIntoView({block:'start'});
+   document.getElementById('notice').textContent='已更新选中片段，可用工程撤销';
+  }catch(e){
+   try{scene().reject(id)}catch{}
+   replacement=null;selection=null;throw e;
+  }finally{insertBusy=false;sync()}
+ });
+ click('Reject',()=>{
+  if(!replacement)return api.reject(pending.id);
+  try{scene().reject(replacement.id)}finally{replacement=null;sync()}
+  status('已放弃更新，原片段不变');
+ });
  click('Undo',api.undo);click('Redo',api.redo);
  click('Insert',insert);
  click('Cancel',()=>{

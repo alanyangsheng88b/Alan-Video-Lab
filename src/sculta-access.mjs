@@ -1,8 +1,11 @@
+import {exampleRecipe} from './sculta-recipe.mjs';
+
 // A browser only sends the two reviewed model fields. Neither the source
 // editor nor the parent project is a CLI endpoint. No user-specified URL.
+const proOrigin='https://alan-cad-pro-geometry.alanyangsheng88b.chatgpt.site';
 const approvedOrigin='https://alan-sculta-modeling-service.alanyangsheng88b.chatgpt.site';
 const configured=import.meta.env?.VITE_SCULTA_SERVICE_ORIGIN;
-export const serviceOrigin=configured===approvedOrigin?approvedOrigin:'';
+export const serviceOrigin=[approvedOrigin,proOrigin].includes(configured)?configured:'';
 export const requestFor=model=>({template:model.template,parameters:{...model.parameters}});
 const jsonLimit=16*1024*1024;
 const mime={glb:'model/gltf-binary',png:'image/png',step:'model/step',stl:'model/stl',svg:'image/svg+xml'};
@@ -10,6 +13,7 @@ const assert=(ok,message)=>{if(!ok)throw Error(message)};
 
 export function examplePath(model,catalog){
  const {template,parameters:p}=model;
+ if(template==='recipe')return JSON.stringify(p)===JSON.stringify(exampleRecipe())?'/sculta-examples/recipe.json':null;
  const fields=Object.entries(catalog[template].parameters);
  const exact=fields.every(([key,info])=>p[key]===info.default);
  if(exact)return '/sculta-examples/'+template+'.json';
@@ -44,10 +48,12 @@ export async function obtainResult({file,example,model,signal}){
  }
  if(!example)assert(!configured||serviceOrigin,'未启用此服务地址');
  const init={signal,redirect:'error',referrerPolicy:'no-referrer'};
+ const body=JSON.stringify(requestFor(model));
+ assert(new TextEncoder().encode(body).length<=16384,'模型参数超过 16 KiB，请分开建模');
  if(!example)Object.assign(init,{
   method:'POST',credentials:serviceOrigin?'include':'same-origin',
   headers:{'Content-Type':serviceOrigin?'text/plain;charset=UTF-8':'application/json'},
-  body:JSON.stringify(requestFor(model))
+  body
  });
  const offline=example?'预制示例暂不可用':serviceOrigin?'请点“连接服务”完成登录后重试，或导入本机结果':'当前站点未连接建模服务，可导入本机结果';
  let response;
@@ -64,12 +70,17 @@ export function decodeFile(file){
  const binary=atob(file.base64);
  return Uint8Array.from(binary,ch=>ch.charCodeAt(0));
 }
+// Compare against the already bounded canonical request, not object identity.
+function matches(actual,expected){
+ if(actual===expected)return true;
+ if(!expected||!actual||typeof expected!=='object'||typeof actual!=='object'||Array.isArray(expected)!==Array.isArray(actual))return false;
+ return Object.keys(expected).length===Object.keys(actual).length&&Object.keys(expected).every(k=>Object.hasOwn(actual,k)&&matches(actual[k],expected[k]));
+}
 export async function verifyBundle(bundle,{model,source},signal){
  assert(bundle?.version===1&&bundle.engine==='sculta-3d@0.4.6'&&bundle.files?.glb,'需要 Sculta 0.4.6 的完整结果 JSON，含 GLB');
  const params=bundle.model?.parameters;
  assert(bundle.model?.template===model.template&&bundle.source===source&&params&&
-   Object.keys(params).length===Object.keys(model.parameters).length&&
-   Object.entries(model.parameters).every(([k,v])=>params[k]===v),'模型与已接受的参数不符，先核对尺寸和模板');
+   matches(params,model.parameters),'模型与已接受的参数不符，先核对尺寸和模板');
  for(const [key,file] of Object.entries(bundle.files)){
   signal.throwIfAborted();
   const invalid='结果中的文件格式或校验值无效';

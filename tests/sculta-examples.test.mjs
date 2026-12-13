@@ -9,7 +9,16 @@ import {compileScultaRequest} from '../src/sculta-model.mjs';
 const samples=[
   ['mosfet', 'mosfet', {}, [10,28,4]],
   ['mosfet-long', 'mosfet', {leadLength:18}, [10,33,4]],
-  ['flange', 'flange', {}, [40,4,20]]
+  ['flange', 'flange', {}, [40,4,20], {plate:5}],
+  ['gan', 'gan', {}, [8.65,6,1.9]],
+  ['igbt', 'igbt', {}, [44,21,11], {base:2}],
+  ['diode', 'diode', {}, [23,4.36,4.36], {band:1}],
+  ['resistor', 'resistor', {}, [8.2,3.2,1.3]],
+  ['capacitor', 'capacitor', {}, [9,25.84,9]],
+  ['inductor', 'inductor', {}, [17.7,16,6.4], {body:1,turn1:1,turn2:1,turn3:1}],
+  ['ic', 'ic', {}, [9.5,6,1.8]],
+  ['pcb', 'pcb', {}, [40,26,2.1], {body:4}],
+  ['connector', 'connector', {}, [10.16,13,4.2], {body:4}]
 ];
 
 function genus({positions,indices}) {
@@ -31,14 +40,14 @@ function genus({positions,indices}) {
   return 1-(keyMap.size-edges.size+indices.length/3)/2;
 }
 
-function checkSize(actual,expected) {
+function checkSize(actual,expected,tolerance=.001) {
   assert.equal(actual.length,3);
-  actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<0.001, v+' != '+expected[i]));
+  actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<tolerance, v+' != '+expected[i]));
 }
 
 test('hosted CAD examples: regenerated metadata, hashes, GLB topology and real STEP reimport',async()=>{
   const occt=await initOcct();
-  for(const [id,template,parameters,dimensions] of samples){
+  for(const [id,template,parameters,dimensions,holesByPart={}] of samples){
     const raw=readFileSync(new URL('../public/sculta-examples/'+id+'.json',import.meta.url));
     assert.ok(raw.length < 500000);
     const result=JSON.parse(raw);
@@ -62,7 +71,7 @@ test('hosted CAD examples: regenerated metadata, hashes, GLB topology and real S
     const names=model.parts.map(p=>p.id).sort();
     assert.deepEqual(scene.objects.map(m=>m.name).sort(),names);
     for(const obj of scene.objects){
-      const holes=obj.name==='plate'?5:obj.name==='tab'?1:0;
+      const holes=holesByPart[obj.name]??(obj.name==='tab'?1:0);
       assert.equal(genus(obj.geometry),holes,id+'/'+obj.name);
     }
 
@@ -70,11 +79,13 @@ test('hosted CAD examples: regenerated metadata, hashes, GLB topology and real S
     const step=occt.ReadStepFile(new Uint8Array(bytes.step),{linearUnit:'millimeter'});
     assert.equal(step.success,true);
     assert.equal(step.meshes.length,names.length);
-    if(template==='mosfet')assert.deepEqual(step.meshes.map(m=>m.name).sort(),names);
+    if(template!=='flange')assert.deepEqual(step.meshes.map(m=>m.name).sort(),names);
     const axes=[[],[],[]];
     for(const mesh of step.meshes)mesh.attributes.position.array.forEach((v,i)=>axes[i%3].push(v));
     const [x,y,z]=dimensions;
-    checkSize(axes.map(a=>Math.max(...a)-Math.min(...a)),[x,z,y]);
+    // OCCT tessellates the diode cylinder between extremal azimuths;
+    // allow 10 µm only there, not for the GLB or the analytic STEP source.
+    checkSize(axes.map(a=>Math.max(...a)-Math.min(...a)),[x,z,y],template==='diode'?.01:.001);
     const triCount=scene.objects.reduce((sum,m)=>sum+m.geometry.indices.length/3,0);
     assert.equal(bytes.stl.readUInt32LE(80),triCount);
     assert.equal(bytes.stl.length,84+triCount*50);

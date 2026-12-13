@@ -1,5 +1,12 @@
 # Changelog
 
+## Scientific CAD Studio Pro preview 1.3.0-alpha.17.sculta.pro.1
+
+- Add an independent CAD Studio Pro workspace for bounded constructive recipes and educational electronics.
+- Review named-object geometry before applying it to an existing project, preserving unrelated edits.
+- Include an editable narrated CAD lesson with V8, an actual Sculta assembly, labeled sections, explosion and return.
+- Keep Alpha 17, first Sculta preview and production deployment unchanged.
+
 ## Sculta Scientific CAD preview 1.3.0-alpha.17.sculta.1
 - Add the separate Scientific CAD workspace, versioned dimensional proposals and a six-part MOSFET disassembly example while retaining the Alpha 17 editor and OCCT import.
 - Run Sculta 0.4.6 independently as a locked CLI/HTTP provider, a hosted owner-only edge service, and a GitHub build for synthetic fixtures.

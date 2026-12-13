@@ -6,13 +6,11 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compileScultaRequest} from '../../src/sculta-model.mjs';
-import {checkOutputs,formats} from './checks.mjs';
+import {checkOutputs,checkGeometry,checkCompilation,formats,bodyLimit,maxFile,engine} from './checks.mjs';
 
-const engine='sculta-3d@0.4.6';
 const root=fileURLToPath(new URL('./node_modules/sculta-3d',import.meta.url));
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const maxFile=1<<20;
-export const bodyLimit=4096;
+export {bodyLimit};
 export class ProviderError extends Error {
  constructor(code,message,status=500){super(message);this.code=code;this.status=status}
 }
@@ -20,7 +18,7 @@ export function failure(error){
  return error instanceof ProviderError?error:new ProviderError('GENERATION_FAILED','生成失败，未提交部分结果');
 }
 const invalid=()=>new ProviderError('INVALID_REQUEST','只接受指定模板及范围内的数值参数',400);
-const tooLarge=()=>new ProviderError('BODY_TOO_LARGE','请求超过 4096 字节',413);
+const tooLarge=()=>new ProviderError('BODY_TOO_LARGE','请求超过 16 KiB',413);
 const denied=()=>new ProviderError('ENGINE_UNAVAILABLE','请先安装锁定的 Sculta 0.4.6 服务依赖',503);
 const cancelled=()=>new ProviderError('CANCELLED','已取消生成',499);
 const timeout=()=>new ProviderError('TIMEOUT','建模超时，任务已终止',504);
@@ -38,8 +36,7 @@ export async function readRequest(stream){
 function compile(input){
  try{
   const result=compileScultaRequest(input);
-  if(result.model.engine!==engine||result.model.unit!=='mm'||result.source.length>8192||
-   /\b(load|import|read|exec|open|include|export)\s*\(/i.test(result.source))throw invalid();
+  checkCompilation(result);
   return result;
  }catch{throw invalid()}
 }
@@ -117,6 +114,7 @@ export async function generateSculta(input,{signal,timeoutMs=20000}={}){
   controller.signal.throwIfAborted();
   dir=await mkdtemp(join(await realpath(tmpdir()),'alan-sculta-'));
   const parts=await run(dir,source,'glb',controller.signal);
+  checkGeometry(model,parts);
   for(const fmt of ['stl','step'])await run(dir,source,fmt,controller.signal);
   const raw={},files={};let total=0;
   for(const [key,[name,mime]] of Object.entries(formats)){

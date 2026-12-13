@@ -1,0 +1,484 @@
+{
+  "create": {
+    "request": {
+      "request": "建三件式实验面板，单位毫米，Y 向上。青色底板 base 居中于原点，XZ 外形 34×22，四角做 3×3 倒角，八边形草图拉伸成厚 3。X、Z 同号的两角各开 Ø3 通孔，孔心距相邻外边各 5。顶面中央放独立金色 ring，绕 Y 旋转后打孔，外径 9、内径 4、高 5。顶面 X=10、Z=0 放绿色圆柱灯 lamp，直径 4、高 3。",
+      "version": 1,
+      "revision": "62579b7b-76f3-41f2-a0f8-9b334665a4eb",
+      "targetId": "mosfet",
+      "scope": "model",
+      "unit": "mm",
+      "template": "recipe",
+      "instruction": "只返回 example 同结构的 JSON。保持 revision、targetId、version、unit。提交完整模型；未列出的旧实体会被移除。 坐标采用毫米、Y 向上。不要代码、链接、文件、额外属性或重复键。第一步须 add，后续布尔体需与当前实体相交。独立实体分别命名。 example 是结构示例，可自行创作其他几何。",
+      "limits": {
+        "solids": 12,
+        "featuresPerSolid": 6,
+        "featuresPerModel": 24,
+        "decimals": 3,
+        "dimension": [
+          0.25,
+          200
+        ],
+        "center": [
+          -300,
+          300
+        ],
+        "id": "^[a-z][a-z0-9_]{0,23}$，不能用 recipe 或保留字",
+        "color": "#RRGGBB",
+        "points": [
+          3,
+          16
+        ]
+      },
+      "features": {
+        "required": [
+          "op",
+          "shape",
+          "center"
+        ],
+        "op": [
+          "add",
+          "cut",
+          "intersect"
+        ],
+        "center": "[x,y,z]",
+        "box": "size:[宽x,高y,深z]",
+        "cylinder": "axis:x|y|z，diameter、height",
+        "extrude": "height，sketch:{plane:\"xz\",points:[[x,z],...]}，不重复首点的简单多边形，沿 Y 对称拉伸",
+        "revolve": "sketch:{plane:\"ry\",points:[[半径,y],...]}，半径0.125–100，y逐点增加≥0.05，绕Y旋转并封口；打孔另用 cut"
+      },
+      "example": {
+        "revision": "62579b7b-76f3-41f2-a0f8-9b334665a4eb",
+        "targetId": "mosfet",
+        "parameters": {
+          "version": 1,
+          "unit": "mm",
+          "solids": [
+            {
+              "id": "plate",
+              "color": "#428AB5",
+              "features": [
+                {
+                  "op": "add",
+                  "shape": "extrude",
+                  "center": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "height": 4,
+                  "sketch": {
+                    "plane": "xz",
+                    "points": [
+                      [
+                        -18,
+                        -10
+                      ],
+                      [
+                        12,
+                        -10
+                      ],
+                      [
+                        18,
+                        -4
+                      ],
+                      [
+                        18,
+                        10
+                      ],
+                      [
+                        -12,
+                        10
+                      ],
+                      [
+                        -18,
+                        4
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "op": "cut",
+                  "shape": "cylinder",
+                  "center": [
+                    -11,
+                    0,
+                    0
+                  ],
+                  "axis": "y",
+                  "diameter": 3.2,
+                  "height": 6
+                },
+                {
+                  "op": "cut",
+                  "shape": "cylinder",
+                  "center": [
+                    11,
+                    0,
+                    0
+                  ],
+                  "axis": "y",
+                  "diameter": 3.2,
+                  "height": 6
+                }
+              ]
+            },
+            {
+              "id": "bushing",
+              "color": "#E5AC65",
+              "features": [
+                {
+                  "op": "add",
+                  "shape": "revolve",
+                  "center": [
+                    0,
+                    5,
+                    0
+                  ],
+                  "sketch": {
+                    "plane": "ry",
+                    "points": [
+                      [
+                        4,
+                        -3
+                      ],
+                      [
+                        5,
+                        -2
+                      ],
+                      [
+                        5,
+                        2
+                      ],
+                      [
+                        4,
+                        3
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "op": "cut",
+                  "shape": "cylinder",
+                  "center": [
+                    0,
+                    5,
+                    0
+                  ],
+                  "axis": "y",
+                  "diameter": 4,
+                  "height": 8
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "reply": {
+      "revision": "62579b7b-76f3-41f2-a0f8-9b334665a4eb",
+      "targetId": "mosfet",
+      "parameters": {
+        "version": 1,
+        "unit": "mm",
+        "solids": [
+          {
+            "id": "base",
+            "color": "#18ACC7",
+            "features": [
+              {
+                "op": "add",
+                "shape": "extrude",
+                "center": [
+                  0,
+                  0,
+                  0
+                ],
+                "height": 3,
+                "sketch": {
+                  "plane": "xz",
+                  "points": [
+                    [
+                      -14,
+                      -11
+                    ],
+                    [
+                      14,
+                      -11
+                    ],
+                    [
+                      17,
+                      -8
+                    ],
+                    [
+                      17,
+                      8
+                    ],
+                    [
+                      14,
+                      11
+                    ],
+                    [
+                      -14,
+                      11
+                    ],
+                    [
+                      -17,
+                      8
+                    ],
+                    [
+                      -17,
+                      -8
+                    ]
+                  ]
+                }
+              },
+              {
+                "op": "cut",
+                "shape": "cylinder",
+                "center": [
+                  -12,
+                  0,
+                  -6
+                ],
+                "axis": "y",
+                "diameter": 3,
+                "height": 5
+              },
+              {
+                "op": "cut",
+                "shape": "cylinder",
+                "center": [
+                  12,
+                  0,
+                  6
+                ],
+                "axis": "y",
+                "diameter": 3,
+                "height": 5
+              }
+            ]
+          },
+          {
+            "id": "ring",
+            "color": "#E4AB36",
+            "features": [
+              {
+                "op": "add",
+                "shape": "revolve",
+                "center": [
+                  0,
+                  4,
+                  0
+                ],
+                "sketch": {
+                  "plane": "ry",
+                  "points": [
+                    [
+                      4.5,
+                      -2.5
+                    ],
+                    [
+                      4.5,
+                      0
+                    ],
+                    [
+                      4.5,
+                      2.5
+                    ]
+                  ]
+                }
+              },
+              {
+                "op": "cut",
+                "shape": "cylinder",
+                "center": [
+                  0,
+                  4,
+                  0
+                ],
+                "axis": "y",
+                "diameter": 4,
+                "height": 7
+              }
+            ]
+          },
+          {
+            "id": "lamp",
+            "color": "#42D76E",
+            "features": [
+              {
+                "op": "add",
+                "shape": "cylinder",
+                "center": [
+                  10,
+                  3,
+                  0
+                ],
+                "axis": "y",
+                "diameter": 4,
+                "height": 3
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "resize": {
+    "request": {
+      "request": "只把 ring 外径加大 2 毫米，内径、高度、位置和颜色不变。不要改底板、指示灯、字幕或其他轨道。",
+      "version": 1,
+      "revision": "2654be75-4033-4eb9-b4c4-a23edf6e42a1",
+      "targetId": "ring",
+      "scope": "solid",
+      "unit": "mm",
+      "template": "recipe",
+      "instruction": "只返回 example 同结构的 JSON。保持 revision、targetId、version、unit。仅返回当前一个实体，保留其 ID，不得附带其他零件。 坐标采用毫米、Y 向上。不要代码、链接、文件、额外属性或重复键。第一步须 add，后续布尔体需与当前实体相交。独立实体分别命名。 example 是当前状态，请根据修改要求调整。",
+      "limits": {
+        "solids": 1,
+        "featuresPerSolid": 6,
+        "featuresPerModel": 24,
+        "decimals": 3,
+        "dimension": [
+          0.25,
+          200
+        ],
+        "center": [
+          -300,
+          300
+        ],
+        "id": "^[a-z][a-z0-9_]{0,23}$，不能用 recipe 或保留字",
+        "color": "#RRGGBB",
+        "points": [
+          3,
+          16
+        ]
+      },
+      "features": {
+        "required": [
+          "op",
+          "shape",
+          "center"
+        ],
+        "op": [
+          "add",
+          "cut",
+          "intersect"
+        ],
+        "center": "[x,y,z]",
+        "box": "size:[宽x,高y,深z]",
+        "cylinder": "axis:x|y|z，diameter、height",
+        "extrude": "height，sketch:{plane:\"xz\",points:[[x,z],...]}，不重复首点的简单多边形，沿 Y 对称拉伸",
+        "revolve": "sketch:{plane:\"ry\",points:[[半径,y],...]}，半径0.125–100，y逐点增加≥0.05，绕Y旋转并封口；打孔另用 cut"
+      },
+      "example": {
+        "revision": "2654be75-4033-4eb9-b4c4-a23edf6e42a1",
+        "targetId": "ring",
+        "parameters": {
+          "version": 1,
+          "unit": "mm",
+          "solids": [
+            {
+              "id": "ring",
+              "color": "#E4AB36",
+              "features": [
+                {
+                  "op": "add",
+                  "shape": "revolve",
+                  "center": [
+                    0,
+                    4,
+                    0
+                  ],
+                  "sketch": {
+                    "plane": "ry",
+                    "points": [
+                      [
+                        4.5,
+                        -2.5
+                      ],
+                      [
+                        4.5,
+                        0
+                      ],
+                      [
+                        4.5,
+                        2.5
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "op": "cut",
+                  "shape": "cylinder",
+                  "center": [
+                    0,
+                    4,
+                    0
+                  ],
+                  "axis": "y",
+                  "diameter": 4,
+                  "height": 7
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "reply": {
+      "revision": "2654be75-4033-4eb9-b4c4-a23edf6e42a1",
+      "targetId": "ring",
+      "parameters": {
+        "version": 1,
+        "unit": "mm",
+        "solids": [
+          {
+            "id": "ring",
+            "color": "#E4AB36",
+            "features": [
+              {
+                "op": "add",
+                "shape": "revolve",
+                "center": [
+                  0,
+                  4,
+                  0
+                ],
+                "sketch": {
+                  "plane": "ry",
+                  "points": [
+                    [
+                      5.5,
+                      -2.5
+                    ],
+                    [
+                      5.5,
+                      0
+                    ],
+                    [
+                      5.5,
+                      2.5
+                    ]
+                  ]
+                }
+              },
+              {
+                "op": "cut",
+                "shape": "cylinder",
+                "center": [
+                  0,
+                  4,
+                  0
+                ],
+                "axis": "y",
+                "diameter": 4,
+                "height": 7
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

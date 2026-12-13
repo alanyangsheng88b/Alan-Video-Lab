@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Standalone service glue. The frontend interacts only over HTTPS.
-const LIMIT=2048, OUTPUT_LIMIT=2*1024*1024, ENGINE='sculta-3d@0.4.6';
-const names={
- glb:['model.glb','model/gltf-binary'],
- stl:['model.stl','model/stl'],
- step:['model.step','model/step'],
- png:['preview.png','image/png'],
- svg:['blueprint.svg','image/svg+xml']
-};
+import {bodyLimit as LIMIT,maxFile,formats as names,engine as ENGINE,checkCompilation,checkGeometry,checkOutputs} from '../sculta/checks.mjs';
 
 function normalizedOrigin(url){
  const x=new URL(url);
@@ -22,35 +15,23 @@ function browserHeaders(front,origin){
  }
  return h;
 }
+class TooLarge extends Error {}
 async function readBounded(request){
- let size=0;const chunks=[];const reader=request.body?.getReader();
+ const reader=request.body?.getReader();
  if(!reader)throw Error('Missing request');
+ const bytes=new Uint8Array(LIMIT);
+ let size=0,timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Body timeout')),5000)});
  try{
   for(;;){
-   const next=await reader.read();if(next.done)break;
-   size+=next.value.byteLength;if(size>LIMIT){await reader.cancel();throw Error('Payload exceeds limit')}
-   chunks.push(next.value);
+   const next=await Promise.race([reader.read(),timeout]);
+   if(next.done)break;
+   if(size+next.value.byteLength>LIMIT)throw new TooLarge();
+   bytes.set(next.value,size);size+=next.value.byteLength;
   }
- }finally{reader.releaseLock()}
- const bytes=new Uint8Array(size);
- for(let at=0,i=0;i<chunks.length;i++){bytes.set(chunks[i],at);at+=chunks[i].byteLength}
- return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
-}
-function safeFile(format,bytes){
- if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>OUTPUT_LIMIT)throw Error('Invalid export');
- const text=new TextDecoder().decode(bytes.subarray(0,128));
- if(format==='glb'){
-  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-  if(d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==bytes.length)throw Error('Invalid GLB');
- }
- if(format==='stl'&&(bytes.length<84||new DataView(bytes.buffer,bytes.byteOffset,bytes.length).getUint32(80,true)*50+84!==bytes.length))throw Error('Invalid STL');
- if(format==='step'&&!text.startsWith('ISO-10303-21;'))throw Error('Invalid STEP');
- if(format==='png'&&!(bytes[0]===137&&text.slice(1,4)==='PNG'))throw Error('Invalid PNG');
- if(format==='svg'){
-  const svg=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replaceAll('url(#arr)','');
-  if(!svg.includes('<svg xmlns="http://www.w3.org/2000/svg"')||/<\s*(?:script|foreignObject|iframe|image|use|animate|audio|video)\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|\b(?:href|src)\s*=|javascript\s*:|url\s*\(/i.test(svg))throw Error('Unsafe SVG');
- }
- return bytes;
+ }catch(error){reader.cancel().catch(()=>{});throw error}
+ finally{clearTimeout(timer);reader.releaseLock()}
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,size)));
 }
 async function encode(format,bytes){
  const [name,mime]=names[format];
@@ -62,14 +43,15 @@ async function encode(format,bytes){
 
 export function createCadWorker({frontendOrigin,compile,loadEngine}){
  const front=normalizedOrigin(frontendOrigin);
+ let busy=false;
  return {async fetch(request){
   // Hosting MUST be owner-only. Cloudflare Sites authenticates before forwarding.
   // Do not expose this same build on a public worker: Origin is not a credential.
   const origin=request.headers.get('Origin');
-  const path=new URL(request.url).pathname;
+  const target=new URL(request.url),path=target.pathname;
   const headers=browserHeaders(front,origin);
   const json=(value,status=200)=>Response.json(value,{status,headers});
-  if(origin&&origin!==front&&origin!==new URL(request.url).origin)return json({error:'Origin not approved'},403);
+  if(origin&&origin!==front&&origin!==target.origin)return json({error:'Origin not approved'},403);
   if(request.method==='GET'&&path==='/'){
    headers.set('Content-Type','text/html; charset=utf-8');
    headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
@@ -83,35 +65,57 @@ export function createCadWorker({frontendOrigin,compile,loadEngine}){
    return new Response(null,{status:204,headers});
   }
   if(request.method!=='POST')return json({error:'POST required'},405);
-  const type=request.headers.get('content-type')?.split(';')[0].trim();
-  if(type!=='application/json'&&type!=='text/plain')return json({error:'Unsupported content type'},415);
+  if(target.search||target.hash)return json({error:'Unsupported request path'},404);
+  const type=request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if((type!=='application/json'&&type!=='text/plain')||request.headers.get('content-encoding'))
+   return json({error:'Unsupported content type'},415);
   if(Number(request.headers.get('content-length'))>LIMIT)return json({error:'Request too large'},413);
   let model,source;
   try{
    const raw=await readBounded(request);
    ({model,source}=compile(raw));
-   if(!model||typeof source!=='string'||source.length>4096)throw Error('Invalid compiler output');
-  }catch{return json({error:'Unsupported template or invalid metric parameters'},400)}
-  let session, files;
+   checkCompilation({model,source});
+  }catch(e){
+   if(e instanceof TooLarge)return json({error:'Request too large'},413);
+   return json({error:'Unsupported template or invalid metric parameters'},400);
+  }
+  if(busy)return json({error:'Modeling service busy'},429);
+  busy=true;
+  let session;
+  const start=Date.now(),signal=request.signal;
+  // Worker time may not advance during synchronous WASM. These checks avoid
+  // starting another stage; only the host can interrupt a running stage.
+  const stopped=()=>signal?.aborted||Date.now()-start>20000;
+  const guard=()=>{if(stopped())throw Error('Aborted')};
   try{
+   guard();
    const engine=await loadEngine();
+   guard();
    session=engine.createSession();
    session.setUnit('mm');
    const result=session.eval(source,{strict:true});
-   const ids=model.parts.map(part=>part.id).sort();
-   if(result?.ok!==true||ids.join(',')!==Object.keys(result.parts??{}).sort().join(',')||
-      ids.some(id=>{const p=result.parts[id];return !p.watertight||p.non_manifold_edges!==0||
-        p.non_manifold_verts!==0||p.degenerate_faces!==0||p.nan_verts!==0;}))throw Error('Strict named geometry rejected');
-   files={
-    glb:safeFile('glb',session.exportSceneBytes('glb')).slice(),
-    stl:safeFile('stl',session.exportSceneBytes('stl')).slice(),
-    step:safeFile('step',session.exportSceneBytes('step')).slice(),
-    png:safeFile('png',session.exportScenePngBytes(384,'quad')).slice(),
-    svg:safeFile('svg',new TextEncoder().encode(session.exportSceneSvg()))
-   };
-   if(Object.values(files).reduce((sum,item)=>sum+item.length,0)>OUTPUT_LIMIT)throw Error('Export exceeds cap');
-  }catch{return json({error:'Sculta strict export failed'},422)}
-  finally{try{session?.free()}catch{/* upstream module state recovery is separate */}}
-  return json({version:1,engine:ENGINE,model,source,files:Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name,bytes])=>[name,await encode(name,bytes)])))});
+   if(result?.ok!==true||result.warnings?.length)throw Error('Strict geometry rejected');
+   checkGeometry(model,result.parts);
+   const files={};let total=0;
+   for(const format of Object.keys(names)){
+    guard();
+    const data=format==='png'?session.exportScenePngBytes(384,'quad'):
+      format==='svg'?new TextEncoder().encode(session.exportSceneSvg()):session.exportSceneBytes(format);
+    if(!(data instanceof Uint8Array)||data.length>maxFile||(total+=data.length)>2*maxFile)
+     throw Error('Export exceeds cap');
+    files[format]=data.slice();
+   }
+   checkOutputs(model,result.parts,files);
+   guard();
+   const encoded=await Promise.all(Object.entries(files).map(async ([name,bytes])=>[name,await encode(name,bytes)]));
+   guard();
+   return json({version:1,engine:ENGINE,model,source,files:Object.fromEntries(encoded)});
+  }catch{
+   if(stopped())return json({error:'Modeling cancelled or timed out'},signal?.aborted?499:504);
+   return json({error:'Sculta strict export failed'},422);
+  }finally{
+   try{session?.free()}catch{/* upstream module state recovery is separate */}
+   busy=false;
+  }
  }};
 }

@@ -1,6 +1,7 @@
-import {sectionTopology,sectionContours} from './section-contours.mjs';
+import {verifyGeometry} from './sculta-geometry.mjs';
+import {createScultaUpdates} from './sculta-update.mjs';
 import {importCAD} from './cad-import.js';
-import {validateScene} from './scene-ir.mjs';
+import {validateScene,sample} from './scene-ir.mjs';
 import {compileScultaRequest} from './sculta-model.mjs';
 import {checkScultaMode} from './sculta-record.mjs';
 
@@ -50,87 +51,76 @@ function unpack(file,model){
  return bin;
 }
 
-// A tab or plate with a different bore has exactly the same outside box.
-// Check actual mid-plane contours, not only a self-reported digest or size.
-function verifyCuts(part,geometry,mm){
- const top=sectionTopology(geometry.positions,geometry.indices);
- ensure(top.ok,'Sculta 零件不是闭合的三角网格：'+part.name);
- const holes=part.primitives.filter(p=>p.op==='cut'&&p.shape==='cylinder');
- if(!holes.length)return;
- const axis='xyz'.indexOf(holes[0].axis),other=[0,1,2].filter(k=>k!==axis);
- const plane=sectionContours(top,axis,0);
- ensure(plane.ok&&plane.groups.length===1&&plane.groups[0].holes.length===holes.length,
-  'Sculta 孔位或孔数与模板不符：'+part.name);
- const remaining=plane.groups[0].holes.slice();
- for(const hole of holes){
-  const [x,y]=other.map(k=>hole.center[k]-part.primitives[0].center[k]);
-  const match=remaining.findIndex(loop=>{
-   const radii=loop.map(p=>Math.hypot(p[0]*mm-x,p[1]*mm-y));
-   // Vertices on a faceted circular profile alternate true rim points
-   // and intersections along slightly inset polygon chords.
-   return Math.abs(Math.max(...radii)*2-hole.diameter)<.0005&&Math.min(...radii)*2>hole.diameter*.975;
-  });
-  ensure(match>=0,'Sculta 孔径或孔位与参数不符：'+part.name);
-  remaining.splice(match,1);
- }
-}
-
-// Both approved recipes start with an axis-aligned solid. Cuts leave its
-// exterior bounds intact. Test actual imported vertices, not JSON min/max.
-function verifyDimensions(scene,model){
- const mm=scene.cad.mmPerUnit,bases=model.parts.map(p=>p.primitives[0]);
- const midpoint=[0,1,2].map(k=>{
-  const lo=Math.min(...bases.map(p=>p.center[k]-p.size[k]/2));
-  const hi=Math.max(...bases.map(p=>p.center[k]+p.size[k]/2));
-  ensure(Math.abs(scene.cad.dimensionsMm[k]-(hi-lo))<.002,'Sculta 总尺寸或米制单位不符');
-  return (lo+hi)/2;
- });
- return model.parts.map((part,i)=>{
-  const o=scene.objects.find(o=>o.name===part.id);
-  ensure(o,'缺少命名零件：'+part.id);
-  const p=o.geometry.positions;
-  for(let k=0;k<3;k++){
-   let lo=Infinity,hi=-Infinity;
-   for(let j=k;j<p.length;j+=3){lo=Math.min(lo,p[j]);hi=Math.max(hi,p[j])}
-   const actual=((hi+lo)/2+o.position[k])*mm+midpoint[k];
-   ensure(Math.abs(actual-bases[i].center[k])<.002&&Math.abs((hi-lo)*mm-bases[i].size[k])<.002,
-    'Sculta 零件尺寸或位置不符：'+part.name);
+// Lay out every cell in the tilted camera plane. A frontal XY grid hides
+// holes in flat XZ plates, and naive radial offsets stack coaxial solids.
+function staging(objects,aspect){
+ const sin=.55,cos=Math.sqrt(1-sin*sin);
+ const cells=objects.map(({geometry:{positions:p}})=>{
+  let x=0,y=0,z=0;
+  for(let k=0;k<p.length;k+=3){
+   x=Math.max(x,Math.abs(p[k]));
+   y=Math.max(y,Math.abs(p[k+1]*cos-p[k+2]*sin));
+   z=Math.max(z,Math.abs(p[k+1]*sin+p[k+2]*cos));
   }
-  verifyCuts(part,o.geometry,mm);
-  return {...o,id:part.id,name:part.name,color:part.color};
+  return {width:x*2+.25,height:y*2+.25,depth:z};
  });
+ const span=a=>a.reduce((x,y)=>x+y,0);
+ const at=(a,i)=>span(a.slice(0,i))+a[i]/2-span(a)/2;
+ let best=null;
+ for(let cols=1;cols<=objects.length;cols++){
+  const rows=Math.ceil(objects.length/cols),width=Array(cols).fill(0),height=Array(rows).fill(0);
+  for(const [i,c] of cells.entries()){
+   const col=i%cols,row=Math.floor(i/cols);
+   width[col]=Math.max(width[col],c.width);
+   height[row]=Math.max(height[row],c.height);
+  }
+  const extent=Math.max(span(width)/aspect,span(height));
+  if(best&&extent>=best.extent)continue;
+  const poses=objects.map((_,i)=>{
+   const y=-at(height,Math.floor(i/cols));
+   return [at(width,i%cols),y*cos,-y*sin];
+  });
+  best={extent,poses};
+ }
+ const distance=Math.min(30,Math.max(4.6,best.extent*1.84+Math.max(...cells.map(c=>c.depth))));
+ return {poses:best.poses,view:[0,distance*sin,distance*cos]};
 }
 
 function author(scene,model,record,aspect){
- const {mode}=record,mos=model.template==='mosfet',demo=mode==='demo';
+ const {mode}=record,mos=model.template==='mosfet',flange=model.template==='flange',demo=mode==='demo';
+ const primary=model.parts.find(p=>p.id==='body')??model.parts[0];
  const duration=demo?12:8,tracks=[],captions=[];
  const track=(object,property,keys)=>tracks.push({object,property,
   keys:keys.map(([time,value])=>({time,value:[...value],ease:'smooth'}))});
- const cut=mode==='section'||demo,explode=mos&&(mode==='exploded'||demo);
- const section=cut?{object:mos?'body':'plate',axis:'x',cap:true,capColor:'#db9761',
+ const cut=mode==='section'||demo,explode=model.parts.length>1&&(mode==='exploded'||demo);
+ const layout=explode&&!mos?staging(scene.objects,aspect):null;
+ const section=cut?{object:primary.id,axis:'x',cap:true,capColor:'#db9761',
   keys:(demo?[[0,0],[2,0],[3.7,.54],[4.8,.54],[5.7,0],[12,0]]:[[0,0],[1,0],[4,.54],[8,.54]])
    .map(([time,value])=>({time,value}))}:undefined;
  if(explode){
-  const spacing=Math.max(1.18,model.parameters.bodyWidth/scene.cad.mmPerUnit*1.08);
+  const spacing=mos?Math.max(1.18,model.parameters.bodyWidth/scene.cad.mmPerUnit*1.08):0;
   const delta={body:[spacing,0,.12],tab:[-spacing,-.06,-.18],die:[0,0,.52],
    gate:[-.47,-.19,.06],drain:[0,-.23,.08],source:[.47,-.19,.06]};
-  for(const o of scene.objects){
-   const p=o.position,expanded=p.map((v,k)=>v+delta[o.id][k]);
+  for(const [i,o] of scene.objects.entries()){
+   const p=o.position,expanded=layout?.poses[i]??p.map((v,k)=>v+delta[o.id][k]);
    track(o.id,'position',demo?[[0,p],[5.4,p],[8,expanded],[10,expanded],[12,p]]:
                               [[0,p],[1,p],[4,expanded],[8,expanded]]);
   }
  }
  const framing=Math.max(1,(mos?1.18:1.24)/aspect);
  const eye=v=>v.map(x=>x*framing);
- const home=eye(mos?[1.42,.74,6.85]:[1.95,4.2,3.1]);
- const view=eye(mos?[-3.1,.86,6.18]:[-2.35,4,2.9]);
- const full=eye(mos?[.58,.52,7.46]:[.6,4.5,3]);
+ const home=eye(mos?[1.42,.74,6.85]:flange?[1.95,4.2,3.1]:[2.3,2.8,5.7]);
+ const view=eye(mos?[-3.1,.86,6.18]:flange?[-2.35,4,2.9]:[-2.8,2.35,5.55]);
+ const full=layout?.view??eye(mos?[.58,.52,7.46]:flange?[.6,4.5,3]:[.78,3.7,5.4]);
  if(demo)track('@camera','position',[[0,home],[1.6,home],[3.8,view],[4.8,view],[8,full],[10,full],[12,home]]);
  else if(mode!=='assembled')track('@camera','position',[[0,home],[4,cut?view:full],[8,cut?view:full]]);
  if(demo){
   const lines=mos?['封装示意：正面观察三根引脚','沿 X 轴剖开塑封体，观察芯片与散热片',
    '拆解后从左到右：金属散热片、硅芯片、塑封体','恢复装配位置 · 引脚定义请查具体型号手册']:
-   ['五孔法兰 · 中心孔与四个安装孔','沿 X 轴观察孔壁与截面','复位，观察板厚与孔位','尺寸以毫米计 · 教学网格'];
+   flange?['五孔法兰 · 中心孔与四个安装孔','沿 X 轴观察孔壁与截面','复位，观察板厚与孔位','尺寸以毫米计 · 教学网格']:
+   [model.name+' · 教学示意','沿 X 轴剖开「'+primary.name+'」，观察截面',
+    explode?'逐件观察 · '+model.parts.length+' 个可编辑零件':'转动镜头，观察外形与厚度',
+    '回到原始装配 · 示意模型，非原厂工程图'];
   const times=[0,2,5.4,10,12];
   lines.forEach((text,i)=>captions.push({text,start:times[i],end:times[i+1]}));
  }
@@ -158,25 +148,55 @@ export async function buildScultaScene(result,{mode='demo',aspect=16/9,signal}={
  const [sourceSha256,assetSha256]=await Promise.all([digest(new TextEncoder().encode(source)),digest(bytes)]);
  signal?.throwIfAborted();
  ensure(assetSha256===sha256,'Sculta GLB 校验失败，请重新生成');
- const scene=await importCAD(bytes.buffer,name);
+ const boxes=new Map();
+ const scene=await importCAD(bytes.buffer,name,{onMeshBounds:(id,box)=>boxes.set(id,box)});
  signal?.throwIfAborted();
- scene.objects=verifyDimensions(scene,model);
+ const {objects,centersMm}=verifyGeometry(scene,model,boxes);
+ scene.objects=objects;
  const record={engine:model.engine,template:model.template,parameters:model.parameters,
-  source,sourceSha256,assetSha256,mode};
+  source,sourceSha256,assetSha256,mode,centersMm};
  return author(scene,model,record,aspect);
+}
+
+// Orbit the sampled preview camera, never the master scene or animation.
+function previewView(ir,time,yaw,pitch,zoom){
+ ensure(Number.isFinite(yaw)&&Math.abs(yaw)<=Math.PI&&Number.isFinite(pitch)&&Math.abs(pitch)<=1.3&&
+  Number.isFinite(zoom)&&zoom>=.5&&zoom<=2,'预览视角超出范围');
+ const track=ir.tracks.find(t=>t.object==='@camera'&&t.property==='position');
+ const [x,y,z]=track?sample(track.keys,time):ir.camera.position;
+ const azimuth=Math.atan2(x,z)+yaw,distance=Math.hypot(x,y,z)/zoom;
+ const elevation=Math.max(-1.52,Math.min(1.52,Math.atan2(y,Math.hypot(x,z))+pitch));
+ const d=distance*Math.cos(elevation);
+ ir.camera={...ir.camera,position:[Math.sin(azimuth)*d,Math.sin(elevation)*distance,Math.cos(azimuth)*d]};
+ ir.tracks=ir.tracks.filter(t=>t!==track);
 }
 
 // State is sampled again after asynchronous parsing. Never let an import that
 // started in project A complete in project B, or overwrite a simultaneous edit.
-export function createScultaSceneAdapter({read,pause,render,append}){
+export function createScultaSceneAdapter({read,pause,render,append,replace}){
+ // Keep just the most recent checked assembly for repeated camera gestures.
+ // Key it by all consumed input values; insertion and update always revalidate.
+ let cache;
+ async function previewScene(result,mode,signal){
+  signal?.throwIfAborted();
+  const key={version:result?.version,engine:result?.engine,source:result?.source,
+   model:result?.model,file:result?.files?.glb,mode};
+  if(!cache||!same(key,cache.key)){
+   const snapshot=structuredClone(key);
+   const ir=await buildScultaScene({...snapshot,files:{glb:snapshot.file}},{mode,signal});
+   cache={key:snapshot,ir};
+  }
+  const base=cache.ir;
+  return {...base,objects:base.objects.map(o=>({...o}))};
+ }
  const accessible=(state,insert=false)=>{
   ensure(!state.busy,'请先暂停播放并停止录制或导出');
   if(insert)ensure(!state.disabled,'请先解锁并显示 Three.js 轨道');
  };
- return Object.freeze({pause,
-  async preview(result,{mode='demo',time,progress=0,highlight,hidden=[],signal}={}){
+ return Object.freeze({pause,...createScultaUpdates({read,replace,build:buildScultaScene}),
+  async preview(result,{mode='demo',time,progress=0,highlight,hidden=[],signal,yaw=0,pitch=0,zoom=1}={}){
    accessible(read());
-   const ir=await buildScultaScene(result,{mode,signal});
+   const ir=await previewScene(result,mode,signal);
    const at=time??progress*ir.duration,ids=new Set(ir.objects.map(o=>o.id));
    ensure(Number.isFinite(at)&&at>=0&&at<=ir.duration,'预览时间超出范围');
    ensure(Array.isArray(hidden)&&hidden.length<=ids.size&&hidden.every(id=>ids.has(id))&&
@@ -185,6 +205,7 @@ export function createScultaSceneAdapter({read,pause,render,append}){
     if(hidden.includes(part.id))part.opacity=0;
     if(highlight===part.id){part.color='#45eaff';part.metalness=.15}
    }
+   if(yaw!==0||pitch!==0||zoom!==1)previewView(ir,at,yaw,pitch,zoom);
    accessible(read());
    return render(ir,at,signal);
   },

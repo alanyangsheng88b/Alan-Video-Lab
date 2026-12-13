@@ -40,6 +40,7 @@ const src=`
   wasmSha256:${quote(integrity)},
   upstreamSource:"https://github.com/wrong-nebula/sculta/tree/c2d1aa94b5be42c4445678d0114efd30eaaed51a",
   serviceSource:${quote("https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/"+appSha+"/server/sculta-edge")},
+  validationSource:${quote("https://github.com/alanyangsheng88b/Alan-Video-Lab/blob/"+appSha+"/server/sculta/checks.mjs")},
   compilerSource:${quote("https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/"+appSha+"/src")}
  };
  const COPYING=${quote(await readFile(licenseFile,'utf8'))};

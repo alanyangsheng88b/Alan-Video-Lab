@@ -28,6 +28,17 @@ printf '%s\n' '{"template":"mosfet","parameters":{"leadLength":15}}' \
 
 默认法兰为 40 × 20 × 4 mm，五个通孔；其 GLB 包围盒按 X/Y/Z 为 0.040 / 0.004 / 0.020 m。六零件 TO-220 风格模型为教学示意，不是厂家机械图，不能据此确定引脚定义、制造公差、器件性能或安全间距。
 
+## 自由实体和电子元件
+
+同一生成命令也可从仓库内置的参数函数生成自由实体。下面是两孔拉伸板与旋转轴套（含中心孔）的真实建模示例：
+
+```sh
+node --input-type=module -e "import {exampleRecipe} from './src/sculta-recipe.mjs'; console.log(JSON.stringify({template:'recipe',parameters:exampleRecipe()}))" \
+  | node server/sculta/cli.mjs generate --out ./recipe-build
+```
+
+只接受结构化尺寸，不执行传入的脚本。通用配方为 `{template:"recipe",parameters:{version:1,unit:"mm",solids:[…]}}`，具体尺寸、草图与操作由 [配方编译器](../../src/sculta-recipe.mjs) 检查。单次最多 12 个实体，每个最多 6 步，总共最多 24 步。输入及编译结果各 16 KiB，复杂旋转轮廓等需满足额外计算预算。成品按实例计不超过 6000 个顶点及 6000 个三角形。五种输出须整批通过验证，不会把丢失的格式伪装为空文件。目录模板另含 gan、igbt、diode、resistor、capacitor、inductor、ic、pcb、connector，仍为教学示意。
+
 ## 仅供本机授权代理的服务
 
 ```sh
@@ -37,7 +48,7 @@ node server/sculta/service.mjs
 
 仅监听 127.0.0.1:8787，可通过 ALAN_SCULTA_PORT 指定其他非特权端口。Ctrl+C 停止，随后执行 `unset ALAN_SCULTA_TOKEN`。令牌须为 32–128 位随机 base64url 字符。不要将真实令牌保存到仓库、客户端、请求 URL 或日志。
 
-- 仅接受 `POST /api/sculta/generate`；请求头为 `Authorization: Bearer <server-secret>` 和 `Content-Type: application/json`，请求体与 CLI 一致，最多 4096 字节。无跨站 CORS。失败返回 `{error:{code,message}}`，不返回命令或私有路径。
+- 仅接受 `POST /api/sculta/generate`；请求头为 `Authorization: Bearer <server-secret>` 和 `Content-Type: application/json`，请求体与 CLI 一致，最多 16 KiB。无跨站 CORS。失败返回 `{error:{code,message}}`，不返回命令或私有路径。
 - 在云端使用时，将代理和本服务放在相同的私有网络命名空间内。代理须先验证所有者身份、权限、请求来源及 CSRF，再去掉客户端的 Authorization 并注入服务端凭据。设置 ALAN_SCULTA_ORIGIN 为前端的精确 HTTPS 来源（不带路径或末尾斜杠）。不要直接暴露内网端口；这不是浏览器端密钥配置或公开 API。
 - 每进程至多一个活动建模任务，繁忙返回 429。断连或总时限 20 秒触发终止，失败不返回部分模型。每次子进程固定参数、空继承环境、独立临时目录；Node 权限限制文件读写，禁用额外子进程。WASM 线性内存上限 128 MiB、JS 老生代 96 MiB；单个输出 ≤1 MiB，五项总计 ≤2 MiB（Base64 前）。
 - 这些限制不是系统级沙箱或总 RSS 上限。生产部署还需非特权身份、只读应用与依赖、私有可写临时目录、禁止网络出站、CPU/内存/进程/磁盘配额及入口限速。锁定的运行路径不需要网络。服务端无法读取远端浏览器未提交的项目。
@@ -45,7 +56,7 @@ node server/sculta/service.mjs
 ## 验证
 
 ```sh
-node --test tests/sculta-adapter.test.mjs
+node --test tests/sculta-adapter.test.mjs tests/sculta-pro-provider.test.mjs
 # 同时安装过编辑器根依赖时，可运行独立 OCCT 回读测试：
 node --test tests/sculta-step.integration.mjs
 ```

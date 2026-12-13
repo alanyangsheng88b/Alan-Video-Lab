@@ -22,7 +22,7 @@ function authorize(req,secret,origin){
   (!req.headers.origin||req.headers.origin===expectedOrigin),403,'ORIGIN','不接受跨站建模');
  requireValue(/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']??'')&&
   !req.headers['content-encoding'],415,'JSON_ONLY','仅接受未压缩的 JSON');
- requireValue(Number(req.headers['content-length']??0)<=bodyLimit,413,'BODY_TOO_LARGE','请求超过 4096 字节');
+ requireValue(Number(req.headers['content-length']??0)<=bodyLimit,413,'BODY_TOO_LARGE','请求超过 16 KiB');
 }
 export function createScultaServer({token,origin}={}){
  if(typeof token!=='string'||!/^[a-zA-Z0-9_-]{32,128}$/.test(token))

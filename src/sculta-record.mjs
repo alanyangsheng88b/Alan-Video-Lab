@@ -12,7 +12,7 @@ export function checkScultaMode(mode,model){
 export function validateScultaRecord(record){
  const fields=['template','parameters','engine','source','sourceSha256','assetSha256','mode'];
  if(!record||typeof record!=='object'||!fields.every(k=>Object.hasOwn(record,k))||
-    Object.keys(record).length!==fields.length||!hash(record.sourceSha256)||!hash(record.assetSha256))
+    Object.keys(record).some(k=>k!=='centersMm'&&!fields.includes(k))||!hash(record.sourceSha256)||!hash(record.assetSha256))
   throw Error('Sculta 来源记录无效');
  const {template,parameters,engine,source,sourceSha256,assetSha256,mode}=record;
  const canonical=compileScultaRequest({template,parameters});
@@ -20,5 +20,15 @@ export function validateScultaRecord(record){
     Object.keys(parameters).length!==Object.keys(canonical.model.parameters).length)
   throw Error('Sculta 参数、来源或版本不一致');
  checkScultaMode(mode,canonical.model);
- return {template,parameters:canonical.model.parameters,engine,source,sourceSha256,assetSha256,mode};
+ // Centers are source pivots, not animated transforms. Early MOSFET /
+ // flange projects predate this field; their cuts never shrink outer bounds.
+ const validated={template,parameters:canonical.model.parameters,engine,source,sourceSha256,assetSha256,mode};
+ if(Object.hasOwn(record,'centersMm')){
+  const rows=record.centersMm;
+  if(!Array.isArray(rows)||rows.length!==canonical.model.parts.length||
+   !rows.every(p=>Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<100000)))
+   throw Error('Sculta 零件基准位置无效');
+  validated.centersMm=rows.map(row=>row.slice());
+ }
+ return validated;
 }

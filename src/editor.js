@@ -501,7 +501,10 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  if(playing&&!exporting){seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt);if(time>=duration())playing=false;for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
- if(!exporting&&!drawBusy&&(dirty||playing)&&now>=previewRetryAt&&(!playing||now-lastPreviewAt>=(mobilePreview?1000/30:1000/60)-2)){
+ // The CAD modal borrows the renderer while paused. Keep dirty set so the
+ // first frame after dismissal restores the monitor and its live hit targets.
+ const cadCovered=!playing&&!takeSession&&!generatedRuntime?.contextLost&&$('scultaDialog')?.open;
+ if(!cadCovered&&!exporting&&!drawBusy&&(dirty||playing)&&now>=previewRetryAt&&(!playing||now-lastPreviewAt>=(mobilePreview?1000/30:1000/60)-2)){
   drawBusy=true;dirty=false;lastPreviewAt=now;try{
    if(generatedRuntime?.contextLost){generatedRuntime.dispose();generatedRuntime=null;contextRecoveries++;autoScale=Math.min(autoScale,1/3);dimensions(screen)}
    if(previewBuffer.width!==screen.width||previewBuffer.height!==screen.height){previewBuffer.width=screen.width;previewBuffer.height=screen.height}
@@ -978,14 +981,17 @@ if(!localRender){
  });
  const scultaState=()=>({
   revision:[projectSequence,editEpoch,frameRate,ratio].join(':'),aspect:screen.width/screen.height,
-  busy:playing||exporting||generationBusy||!!takeSession||!!viewGesture,
+  busy:app.inert||playing||exporting||generationBusy||!!takeSession||!!viewGesture,
+  clips,selected,fps:frameRate,notes:annotations,project:projectSequence,
   disabled:locked.has(1)||muted.has(1)
  });
  window.alanScultaScene=createScultaSceneAdapter({
   read:scultaState,
+  replace:(clip,ir)=>change(()=>{clip.ir=ir}),
   pause:()=>{if(exporting||takeSession)return false;playing=false;for(const a of assetMap.values())a.el?.pause?.();return true},
   render:async(ir,at,signal)=>{
-   const until=performance.now()+3000;
+   // Allow an in-flight cold GLB/texture upload to finish on slower devices.
+   const until=performance.now()+12000;
    while(drawBusy&&performance.now()<until){
     signal?.throwIfAborted();
     await new Promise(resolve=>setTimeout(resolve,16));
@@ -1030,6 +1036,7 @@ if(!localRender){
 // Local first-party bridge. No message listener, network listener or eval.
 window.alanEditor=createEditCommands({
  getCad:()=>window.alanSculta??null,
+ getCadScene:()=>window.alanScultaScene??null,
  read:()=>({
   clips,selected,time,duration:duration(),fps:frameRate,locked,muted,epoch:editEpoch,project:projectSequence,
   notes:annotations,modelRevision:presenterAssetRevision(),

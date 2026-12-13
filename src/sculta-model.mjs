@@ -1,7 +1,9 @@
 import {mosfetParts} from './sculta-mosfet.mjs';
+import {electronicsCatalog,electronicsParts} from './sculta-electronics.mjs';
+import {compileRecipe,exampleRecipe} from './sculta-recipe.mjs';
 
 // First-party template compiler. No evaluation or loading of user code, and
-// no Sculta runtime bundled in the editor. Only two numeric data schemas.
+// no Sculta runtime bundled in the editor. Closed template and constructive data schemas.
 const verify=(ok,message)=>{if(!ok)throw Error(message)};
 const own=(v,k)=>Object.hasOwn(v,k);
 function freeze(v){
@@ -25,7 +27,8 @@ export const catalog=freeze({
   thickness:field('板厚',1,15,4,['plate']),
   holeDiameter:field('安装孔直径',2,6,3.2,['plate']),
   centerDiameter:field('中心孔直径',3,14,8,['plate'])
- }}
+ }},
+ ...electronicsCatalog
 });
 export const examples=freeze(['把引脚长度改为 15 mm','把安装孔直径改为 3.5 毫米','把塑封体宽度改为 11 mm','把中心孔直径改为 10 mm']);
 function flangeParts({width,height,thickness,holeDiameter,centerDiameter}){
@@ -45,7 +48,7 @@ function record(data,names,required=names){
  }),'请求包含缺失或未授权字段');
 }
 function parametersFor(template,parameters){
- verify(typeof template==='string'&&own(catalog,template),'请选择 MOSFET 或五孔法兰');
+ verify(typeof template==='string'&&own(catalog,template),'请选择支持的模型或自由建模');
  const fields=catalog[template].parameters;
  record(parameters,Object.keys(fields),[]);
  const result={};
@@ -74,16 +77,16 @@ function recipe(factory,parameters,parts){
  const zero=at([]),basis=names.map((_,i)=>at(names.map((_,j)=>i===j?1:0)));
  const lines=['units("mm")',...names.map(k=>k+' = '+format(parameters[k]))];
  parts.forEach((part,i)=>{
-  verify(/^[a-z]+$/.test(part.id)&&/^#[\da-f]{6}$/i.test(part.color),'零件名称或颜色无效');
+  verify(/^[a-z][a-z0-9_]{0,23}$/.test(part.id)&&/^#[\da-f]{6}$/i.test(part.color),'零件名称或颜色无效');
   part.primitives.forEach((primitive,j)=>{
    const args=coordinates(primitive).map((actual,k)=>{
     const c=zero[i][j][k];
     let expr=Number(format(c))?format(c):'',sum=c;
     names.forEach((name,n)=>{
-     const factor=Number(format(basis[n][i][j][k]-c));
+     const factor=Number((basis[n][i][j][k]-c).toFixed(10));
      if(!factor)return;
      sum+=factor*parameters[name];
-     expr+=(factor<0?'-':expr?'+':'')+(Math.abs(factor)===1?'':format(Math.abs(factor))+'*')+name;
+     expr+=(factor<0?'-':expr?'+':'')+(Math.abs(factor)===1?'':Math.abs(factor)+'*')+name;
     });
     verify(Number.isFinite(actual)&&Math.abs(actual-sum)<1e-7,'模板尺寸无法转换');
     return expr||'0';
@@ -96,21 +99,24 @@ function recipe(factory,parameters,parts){
    lines.push(j===0?part.id+' = '+shape:'  | '+primitive.op+'('+shape+')');
   });
   const rgb=part.color.slice(1).match(/../g).map(v=>format(parseInt(v,16)/255)).join(', ');
-  const metal=['body','die'].includes(part.id)?'0.04':'0.72';
+  const metal=part.metallic??(['body','die'].includes(part.id)?.04:.72);
+  verify(Number.isFinite(metal)&&metal>=0&&metal<=1,'材质金属度无效');
   lines.push('  | mat("'+part.id+'", color=('+rgb+'), metallic='+metal+', roughness=0.42)');
  });
  return lines.join('\n')+'\n';
 }
 export function compileScultaRequest(input){
  record(input,['template','parameters']);
+ if(input.template==='recipe')return compileRecipe(input.parameters);
  const template=input.template,parameters=parametersFor(template,input.parameters);
- const factory=template==='flange'?flangeParts:mosfetParts;
+ const factory=template==='flange'?flangeParts:template==='mosfet'?mosfetParts:p=>electronicsParts(template,p);
  const parts=factory(parameters),source=recipe(factory,parameters,parts);
  const model={id:template,template,name:catalog[template].name,parameters,parts,unit:'mm',engine:'sculta-3d@0.4.6'};
  return {model,source};
 }
 
 const aliases={
+ diameter:['体径','本体直径','外径','直径'],
  bodyWidth:['塑封体宽度','塑封宽度','封装宽度','主体宽度','本体宽度','外壳宽度','宽度','体宽','宽'],
  bodyHeight:['塑封体高度','塑封高度','封装高度','主体高度','本体高度','外壳高度','高度','体高','高'],
  bodyDepth:['塑封体厚度','塑封厚度','封装厚度','主体厚度','本体厚度','深度','厚度','厚'],
@@ -126,13 +132,15 @@ function normalized(text,max){
 }
 function templateId(input){
  const id=normalized(input,32);
+ if(own(catalog,id))return id;
  if(['mosfet','to-220','to220','场效应管','功率管'].includes(id))return 'mosfet';
  if(['flange','法兰','五孔法兰','五孔法兰板'].includes(id))return 'flange';
  throw Error('未识别的模板');
 }
 function parseText(text,model){
  const s=normalized(text,200).replace(/^(?:请帮我|帮我|请)?(?:将|把|设置)?/,'');
- const candidates=Object.keys(model.parameters).flatMap(k=>[...aliases[k],k.toLowerCase()].map(word=>[word,k]))
+ verify(model.template!=='recipe','自由建模请修改结构化参数');
+ const candidates=Object.keys(model.parameters).flatMap(k=>[...(aliases[k]??[]),catalog[model.template].parameters[k].label.toLowerCase(),k.toLowerCase()].map(word=>[word,k]))
   .sort((a,b)=>b[0].length-a[0].length);
  const changes={};
  for(const clause of s.split(/[,、;和]/)){
@@ -165,6 +173,27 @@ function readDeclarations(raw,active){
  return changes;
 }
 
+// Human-readable changes without accepting external paths or arbitrary text.
+function recipeChanges(previous,current){
+ const rows=[],labels={shape:'形状',op:'运算',size:'尺寸',center:'中心',axis:'轴向',height:'高度',diameter:'直径',sketch:'草图'};
+ const show=v=>typeof v==='object'&&v!==null?JSON.stringify(v):v;
+ const row=(path,label,before,after)=>rows.push({path,label,before:show(before),after:show(after)});
+ for(const old of previous)if(!current.some(s=>s.id===old.id))row(old.id,old.id+' · 移除',old.features.length+' 步','移除实体');
+ for(const s of current){
+  const old=previous.find(p=>p.id===s.id);
+  if(old?.color!==s.color)row(s.id+'.color',s.id+(old?' · 颜色':' · 新增'),old?.color??null,s.color);
+  const prior=old?.features??[];
+  for(let i=0;i<Math.max(prior.length,s.features.length);i++){
+   const a=prior[i],b=s.features[i],path=s.id+'.features['+i+']',label=s.id+' · 第'+(i+1)+'步';
+   if(!a||!b||a.shape!==b.shape)row(path,label,a??null,b??'删除');
+   else for(const key of Object.keys(b)){
+    if(JSON.stringify(a[key])!==JSON.stringify(b[key]))row(path+'.'+key,label+' · '+labels[key],a[key],b[key]);
+   }
+  }
+ }
+ return rows;
+}
+
 const id=()=>crypto.randomUUID();
 const clone=value=>structuredClone(value);
 const limit=32;
@@ -175,6 +204,7 @@ export function createScultaStudio(initial={template:'mosfet',parameters:{}}){
  const past=[],future=[];
  const read=()=>clone({...active,revision,canUndo:past.length>0,canRedo:future.length>0});
  function scope(targetId){
+  verify(active.model.template!=='recipe','自由建模请使用结构化模型提议');
   const {model}=active,fields=catalog[model.template].parameters;
   verify(targetId===model.id||model.parts.some(p=>p.id===targetId),'当前模型没有该目标');
   const allowed=Object.keys(fields).filter(k=>targetId===model.id||fields[k].targets.includes(targetId));
@@ -182,6 +212,7 @@ export function createScultaStudio(initial={template:'mosfet',parameters:{}}){
   return allowed;
  }
  function brief(targetId=active.model.id){
+  if(active.model.template==='recipe')return recipeBrief(targetId);
   const {model}=active,allowed=scope(targetId),fields=catalog[model.template].parameters;
   const key=allowed[0],f=fields[key],current=model.parameters[key];
   const value=Number((current+f.step>f.max?current-f.step:current+f.step).toFixed(3));
@@ -205,17 +236,54 @@ export function createScultaStudio(initial={template:'mosfet',parameters:{}}){
   const next=validate(packet,targetId);parametersFor(next.template,next.parameters);
   return packet;
  }
+ // The target is selected by the UI, never taken from the pasted packet.
+ function recipeBrief(targetId=active.model.id){
+  const {model}=active;
+  const whole=targetId===model.id;
+  const params=model.template==='recipe'?model.parameters:exampleRecipe();
+  const solids=whole?params.solids:params.solids.filter(s=>s.id===targetId);
+  verify(whole||model.template==='recipe'&&solids.length===1,'请选择当前自由模型中的实体');
+  return clone({
+   version:1,revision,targetId,scope:whole?'model':'solid',unit:'mm',template:'recipe',
+   instruction:'只返回 example 同结构的 JSON。保持 revision、targetId、version、unit。'+
+    (whole?'提交完整模型；未列出的旧实体会被移除。':'仅返回当前一个实体，保留其 ID，不得附带其他零件。')+
+    ' 坐标采用毫米、Y 向上。不要代码、链接、文件、额外属性或重复键。第一步须 add，后续布尔体需与当前实体相交。独立实体分别命名。'+
+    (model.template==='recipe'?' example 是当前状态，请根据修改要求调整。':' example 是结构示例，可自行创作其他几何。'),
+   limits:{solids:whole?12:1,featuresPerSolid:6,featuresPerModel:24,decimals:3,dimension:[.25,200],center:[-300,300],
+    id:'^[a-z][a-z0-9_]{0,23}$，不能用 recipe 或保留字',color:'#RRGGBB',points:[3,16]},
+   features:{required:['op','shape','center'],op:['add','cut','intersect'],center:'[x,y,z]',
+    box:'size:[宽x,高y,深z]',cylinder:'axis:x|y|z，diameter、height',
+    extrude:'height，sketch:{plane:"xz",points:[[x,z],...]}，不重复首点的简单多边形，沿 Y 对称拉伸',
+    revolve:'sketch:{plane:"ry",points:[[半径,y],...]}，半径0.125–100，y逐点增加≥0.05，绕Y旋转并封口；打孔另用 cut'},
+   example:{revision,targetId,parameters:{version:1,unit:'mm',solids}}
+  });
+ }
+ function proposeRecipe(packet,targetId=active.model.id){
+  record(packet,['revision','targetId','parameters']);
+  verify(packet.revision===revision,'版本已变化，请重新复制任务');
+  verify(packet.targetId===targetId,'不能修改其他目标，请重新选择实体');
+  const {model}=active;
+  if(targetId===model.id)return plan({template:'recipe',parameters:packet.parameters},targetId);
+  verify(model.template==='recipe'&&model.parts.some(p=>p.id===targetId),'该实体已不存在');
+  const {solids}=compileRecipe(packet.parameters).model.parameters;
+  verify(solids.length===1&&solids[0].id===targetId,'只允许修改所选实体，不能重命名或提交其他实体');
+  const parameters={...model.parameters,solids:model.parameters.solids.map(s=>s.id===targetId?solids[0]:s)};
+  return plan({template:'recipe',parameters},targetId);
+ }
  function plan(input,targetId){
   const next=compileScultaRequest(input),before=active.model,after=next.model;
   const switched=before.template!==after.template,diff=[];
   if(switched)diff.push({path:'template',label:'模型模板',before:before.name,after:after.name});
-  for(const [key,value] of Object.entries(after.parameters)){
+  if(after.template==='recipe')diff.push(...recipeChanges(switched?[]:before.parameters.solids,after.parameters.solids));
+  else for(const [key,value] of Object.entries(after.parameters)){
    if(!switched&&before.parameters[key]===value)continue;
    diff.push({path:key,label:catalog[after.template].parameters[key].label+' (mm)',before:switched?null:before.parameters[key],after:value});
   }
   verify(diff.length,'没有尺寸变化');
   const affectedParts=after.parts.filter(p=>switched||JSON.stringify(p)!==JSON.stringify(before.parts.find(b=>b.id===p.id))).map(p=>p.id);
-  const review={id:id(),revision,targetId,diff,affectedParts,before,after,source:next.source};
+  const removedParts=before.parts.filter(p=>!after.parts.some(q=>q.id===p.id)).map(p=>p.id);
+  if(!switched)affectedParts.push(...removedParts);
+  const review={id:id(),revision,targetId,diff,affectedParts,removedParts,before,after,source:next.source};
   pending={review,next};return clone(review);
  }
  function propose(packet,targetId=active.model.id){return plan(validate(packet,targetId),targetId)}
@@ -230,9 +298,11 @@ export function createScultaStudio(initial={template:'mosfet',parameters:{}}){
   to.push(active);return use(from.pop());
  }
  return Object.freeze({
-  read,brief,suggest,propose,revision:()=>revision,
+  read,brief,suggest,propose,revision:()=>revision,recipeBrief,proposeRecipe,
+  recipe(parameters){return plan({template:'recipe',parameters},active.model.id)},
   template(name,parameters={}){return plan({template:templateId(name),parameters},active.model.id)},
   editSource(raw,expectedRevision=revision){
+   verify(active.model.template!=='recipe','自由建模的生成源码只读，请修改 JSON 参数');
    return propose({revision:expectedRevision,targetId:active.model.id,changes:readDeclarations(raw,active)});
   },
   accept(key){

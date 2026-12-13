@@ -1,32 +1,44 @@
-// The fallback diagram projects trusted recipe primitives. It is deliberately
-// marked 2D: it is not a generated mesh, cannot be exported or inserted.
+import {featureBounds} from './sculta-recipe.mjs';
+
+// Dimensioned projection of approved primitives; no guess at booleans whose
+// actual profile requires the kernel. Dashed paths mark construction tools.
 export function diagram(model,highlight,hidden){
- const plate=model.template==='flange',v=plate?2:1;
+ const top=model.template==='flange'||model.template==='recipe'&&model.parts.some(part=>part.primitives[0].shape==='extrude');
+ const v=top?2:1,depth=top?1:2;
  const draw=(tag,attrs,label)=>{
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [name,value] of Object.entries(attrs))node.setAttribute(name,String(value));
   if(label)node.textContent=label;
   return node;
  };
- const solids=model.parts.flatMap(part=>part.primitives.filter(p=>p.op==='add'));
- const min=i=>Math.min(...solids.map(p=>p.center[i]-p.size[i]/2));
- const max=i=>Math.max(...solids.map(p=>p.center[i]+p.size[i]/2));
+ const solids=model.parts.flatMap(part=>part.primitives.filter(p=>p.op==='add').map(featureBounds));
+ const min=i=>Math.min(...solids.map(p=>p.min[i]));
+ const max=i=>Math.max(...solids.map(p=>p.max[i]));
  const w=max(0)-min(0),h=max(v)-min(v),scale=Math.min(365/w,197/h);
  const x=value=>232+(value-w/2-min(0))*scale;
  const y=value=>131-(value-h/2-min(v))*scale;
- const svg=draw('svg',{viewBox:'0 0 480 270',role:'img','aria-label':model.name+' · 二维参数示意图'});
- const front=p=>Math.max(...p.primitives.filter(s=>s.op==='add').map(s=>s.center[2]+s.size[2]/2));
+ const svg=draw('svg',{viewBox:'0 0 480 270',role:'img','aria-label':model.name+' · 二维构造示意图'});
+ const front=p=>featureBounds(p.primitives[0]).max[depth];
  for(const part of [...model.parts].sort((a,b)=>front(a)-front(b))){
   if(hidden.has(part.id))continue;
   const group=draw('g',{stroke:part.id===highlight?'#fbcd62':'#aaeaff','stroke-width':part.id===highlight?3:1,fill:part.color});
+  const body=featureBounds(part.primitives[0]);
   for(const p of part.primitives){
-   const cx=x(p.center[0]),cy=y(p.center[v]);
-   if(p.op==='add'){
-    const width=p.size[0]*scale,height=p.size[v]*scale;
-    group.append(draw('rect',{x:cx-width/2,y:cy-height/2,width,height,rx:1.5}));
-   }else if(p.shape==='cylinder'){
-    group.append(draw('circle',{cx,cy,r:p.diameter*scale/2,fill:'#081827'}));
-   } // Blind pockets on the hidden rear face don't change the silhouette.
+   const {min:lo,max:hi}=featureBounds(p),cx=x(p.center[0]),cy=y(p.center[v]);
+   const tool=p.op!=='add',through=lo[depth]<=body.min[depth]&&hi[depth]>=body.max[depth];
+   const style=tool?{fill:through&&p.op==='cut'?'#081827':'none','stroke-dasharray':'3 3',stroke:'#fff5b8'}:{};
+   const polygon=points=>draw('polygon',{points:points.map(([a,b])=>[cx+a*scale,cy-b*scale].join(',')).join(' '),...style});
+   if(p.shape==='cylinder'&&p.axis==='xyz'[depth]){
+    group.append(draw('circle',{cx,cy,r:p.diameter*scale/2,...style}));
+   }else if(p.shape==='extrude'&&top){
+    group.append(polygon(p.sketch.points));
+   }else if(p.shape==='revolve'){
+    const points=p.sketch.points;
+    group.append(top?draw('circle',{cx,cy,r:(hi[0]-lo[0])*scale/2,...style}):
+     polygon([...points,...points.map(([r,z])=>[-r,z]).reverse()]));
+   }else{
+    group.append(draw('rect',{x:x(lo[0]),y:y(hi[v]),width:(hi[0]-lo[0])*scale,height:(hi[v]-lo[v])*scale,...style}));
+   }
   }
   svg.append(group);
  }
