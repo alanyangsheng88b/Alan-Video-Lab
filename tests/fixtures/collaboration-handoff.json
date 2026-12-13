@@ -1,0 +1,150 @@
+{
+  "caption": {
+    "request": {
+      "version": 1,
+      "revision": "4624a3bb-4a44-41b3-bd42-6957aea92e23",
+      "noteId": "33510289-1937-424b-b13f-193b80ae3583",
+      "annotation": {
+        "id": "33510289-1937-424b-b13f-193b80ae3583",
+        "tool": "box",
+        "text": "把框中重复啰嗦的解说改成一句话，去掉英文标签，八到十二个汉字，以句号结尾。保留“栅极”和“电流”，不要动下一句。",
+        "frame": 12,
+        "startFrame": 0,
+        "endFrame": 29,
+        "fps": 30,
+        "track": 4,
+        "clipId": "subtitle-a",
+        "objectId": null,
+        "x1": 0.17999999377192283,
+        "y1": 0.8070000265731293,
+        "x2": 0.8199999750876913,
+        "y2": 0.9619999822845805
+      },
+      "target": {
+        "clipId": "subtitle-a",
+        "objectId": null,
+        "kind": "text",
+        "track": 4,
+        "start": 0,
+        "duration": 1,
+        "text": "GaN：栅极就好像一个开关一样，它控制电流的通断。"
+      },
+      "allowed": [
+        {
+          "op": "subtitle.text",
+          "label": "字幕文字",
+          "value": "1 到 180 字，纯文本"
+        },
+        {
+          "op": "clip.trimStart",
+          "label": "裁去开头",
+          "value": "整片段，正整数帧数"
+        },
+        {
+          "op": "clip.trimEnd",
+          "label": "裁去结尾",
+          "value": "整片段，正整数帧数"
+        }
+      ],
+      "example": {
+        "revision": "4624a3bb-4a44-41b3-bd42-6957aea92e23",
+        "noteId": "33510289-1937-424b-b13f-193b80ae3583",
+        "operations": [
+          {
+            "op": "subtitle.text",
+            "clipId": "subtitle-a",
+            "value": "替换为新的字幕"
+          }
+        ]
+      },
+      "instruction": "按 annotation.text 生成一个与 example 字段完全一致的 JSON 对象，只使用 allowed 中的操作。保留版本、标记和目标 ID。帧范围由标记锁定，首尾均包含。不要输出代码、链接或额外字段。"
+    },
+    "reply": {
+      "revision": "4624a3bb-4a44-41b3-bd42-6957aea92e23",
+      "noteId": "33510289-1937-424b-b13f-193b80ae3583",
+      "operations": [
+        {
+          "op": "subtitle.text",
+          "clipId": "subtitle-a",
+          "value": "栅极控制电流通断。"
+        }
+      ]
+    }
+  },
+  "object": {
+    "request": {
+      "version": 1,
+      "revision": "6b6e6eaa-6e62-441d-bfa2-2470582a1c94",
+      "noteId": "4653ea9a-88b7-4527-8c28-a138307f07f3",
+      "annotation": {
+        "id": "4653ea9a-88b7-4527-8c28-a138307f07f3",
+        "tool": "circle",
+        "text": "橙色栅极太遮挡底层了。请只在标记帧区间内把它的不透明度设为当前值与百分之二十的中间值，基底和字幕保持原样。",
+        "frame": 21,
+        "startFrame": 14,
+        "endFrame": 38,
+        "fps": 30,
+        "track": 1,
+        "clipId": "device-view",
+        "objectId": "gate",
+        "x1": 0.3650000124561543,
+        "y1": 0.325,
+        "x2": 0.6349999875438457,
+        "y2": 0.675
+      },
+      "target": {
+        "clipId": "device-view",
+        "objectId": "gate",
+        "kind": "scene",
+        "track": 1,
+        "start": 0,
+        "duration": 2,
+        "name": "橙色栅极",
+        "opacity": 0.84,
+        "position": [
+          0,
+          0,
+          0.3
+        ],
+        "color": "#f79122"
+      },
+      "allowed": [
+        {
+          "op": "object.opacity",
+          "label": "不透明度",
+          "value": "0 到 1"
+        },
+        {
+          "op": "object.position",
+          "label": "物体位置",
+          "value": "[x,y,z]，每轴 −30 到 30"
+        }
+      ],
+      "example": {
+        "revision": "6b6e6eaa-6e62-441d-bfa2-2470582a1c94",
+        "noteId": "4653ea9a-88b7-4527-8c28-a138307f07f3",
+        "operations": [
+          {
+            "op": "object.opacity",
+            "clipId": "device-view",
+            "objectId": "gate",
+            "value": 0.6
+          }
+        ]
+      },
+      "instruction": "按 annotation.text 生成一个与 example 字段完全一致的 JSON 对象，只使用 allowed 中的操作。保留版本、标记和目标 ID。帧范围由标记锁定，首尾均包含。不要输出代码、链接或额外字段。"
+    },
+    "reply": {
+      "revision": "6b6e6eaa-6e62-441d-bfa2-2470582a1c94",
+      "noteId": "4653ea9a-88b7-4527-8c28-a138307f07f3",
+      "operations": [
+        {
+          "op": "object.opacity",
+          "clipId": "device-view",
+          "objectId": "gate",
+          "value": 0.52
+        }
+      ]
+    }
+  }
+}
