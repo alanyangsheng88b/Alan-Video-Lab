@@ -83,7 +83,7 @@ function markup(count){
       <section class="fp-hero" aria-label="实时面部预览">
         <canvas id="faceProPreview" data-fp="canvas" width="540" height="540" aria-label="Alan 实时面部预览，拖动或用方向键转动，滚动或双指缩放" tabindex="0"></canvas>
         <div class="fp-badges"><span data-fp="live">实时预览</span><span data-fp="model">Alan</span></div>
-        <div class="fp-orbit">${button('zoomIn','zoomIn','拉近镜头')}${button('zoomOut','zoomOut','拉远镜头')}${button('resetView','orbit','重置视角')}</div>
+        <div class="fp-orbit">${button('zoomIn','zoomIn','拉近镜头')}${button('zoomOut','zoomOut','拉远镜头')}${button('resetView','orbit','重置视角')}<label class="fp-v9-angle"><span>视角</span><select data-fp="angle" aria-label="面部视角"><option value="auto">自由</option><option value="front">正面</option><option value="threeQuarter">45°</option><option value="profile">侧面</option></select></label></div>
         <div class="fp-draft"><strong data-fp="draftLabel"></strong><span data-fp="draftTarget"></span></div>
         <div class="fp-player">
           ${button('play','play','播放预览')}<span data-fp="clock"></span>
@@ -95,7 +95,7 @@ function markup(count){
         <div class="fp-shelf">
           <h3>${icon('star')}常用表情 <span>（${count}）</span></h3>
           ${button('compare','compare','对照修改前后','对照')}
-          ${button('advanced','tools','高级工具：面部细节与导入','高级工具')}
+          ${button('showcase','play','播放十二种表情的连续近景','演示')}${button('advanced','tools','高级工具：面部细节与导入','高级工具')}
         </div>
         <div class="fp-grid" role="group" aria-label="表情预设"></div>
       </section>
@@ -491,9 +491,11 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
     for(const other of all('.fp-top,.fp-nav,.fp-steps,.fp-catalog,.fp-adjust,.fp-shortcuts,.fp-actions,.fp-timeline'))other.inert=active;
     if(el.open)field('expand').focus({preventScroll:true});
   }
-  for(const key of ['close','motions','voice','assets','ai','keys','advanced','annotate','undo','redo','play','export','resetView','insert','createActor']){
+  for(const key of ['close','motions','voice','assets','ai','keys','advanced','annotate','undo','redo','play','export','resetView','insert','createActor','showcase']){
     field(key).onclick=()=>emit(key);
   }
+  field('angle').onchange=e=>emit('angle',{angle:e.target.value});
+  field('resetView').addEventListener('click',()=>{field('angle').value='auto'});
   field('compare').onclick=()=>{setCompare(!comparing);emit('compare',{active:comparing})};
   field('updateSegment').onclick=()=>{if(selected!=null)emit('updateSegment',{id:selected,...getState()})};
   field('removeSegment').onclick=()=>{if(selected!=null)emit('removeSegment',{id:selected})};

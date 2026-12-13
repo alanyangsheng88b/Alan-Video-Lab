@@ -1,3 +1,4 @@
+import {v9ExpressionReel} from './v9-expression-reel.mjs';
 import {mountFaceProUI} from './face-pro-ui.js';
 import {createFaceProPreview} from './face-pro-preview.js';
 import {facePresets} from './face-expressions.mjs';
@@ -18,7 +19,7 @@ const neutral=()=>{
  stage.presenter=rig.presenter;return validateScene(stage);
 };
 export function installFaceProWorkspace({host,read,commit,shift,compare,chooseActor,createActor,jump,notice,pauseMain,audio,waveform,shortcuts,modelName}){
- let ui,renderer,realCaps,cardBase,actor,chosen=null,baseline=null,settingsChanged=true,request=0,doCompare=false,withVoice=false,lastT=null;
+ let ui,renderer,realCaps,cardBase,actor,chosen=null,baseline=null,settingsChanged=true,request=0,doCompare=false,withVoice=false,lastT=null,showcase=false,reel=null;
  let rangeStart=0,rangeDuration=4,projectOffset=0,index=null;
  const direct=createFaceProCommands({read:()=>{const s=read();return {...s,caps:realCaps??s.caps}},commit,shift,compare});
  const makeSilent=()=>{cardBase??=neutral();return cardBase};
@@ -26,6 +27,13 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
  function supports(){
   const map=capabilitiesForFace(realCaps??read().caps,actor);
   ui?.setSupports?.(map);
+  const playReel=ui?.el.querySelector('[data-fp=showcase]');
+  if(playReel){
+   const caps=realCaps??read().caps,silent=capabilitiesForFace(caps,null);
+   const ready=!!caps?.reconstructedV9&&Object.values(silent).every(item=>item.enabled);
+   playReel.disabled=!ready;
+   playReel.title=ready?'播放十二种真实 V9 表情的连续近景':'此模型未识别为支持完整演示的 Alan V9';
+  }
   return map;
  }
  function refresh(){
@@ -95,14 +103,19 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
       if(!old)render({previewDraft:true,peak:true,newClip:true});
      }
     },
-    onFrame({time,playing,face}){
+    onFrame({time,playing,face,angle}){
      if(!ui?.el.open)return;
-     ui.setPlayback({time:time+projectOffset,duration:read().duration,playing});
+     if(angle==='free')ui.el.querySelector('[data-fp=angle]').value='auto';
+     ui.setPlayback({time:time+projectOffset,duration:showcase?(reel?.duration??24):read().duration,playing});
      if(withVoice){
       if(!playing&&lastT!==null){audio(false,time+projectOffset);withVoice=false;lastT=null}
       else if(playing){audio(true,time+projectOffset,lastT===null||time+1e-4<lastT);lastT=time}
      }
-     if(face&&ui.canvas.dataset)ui.canvas.dataset.faceLayers=String(face.expressionLayerCount??0);
+     if(face&&ui.canvas.dataset){
+      ui.canvas.dataset.faceLayers=String(face.expressionLayerCount??0);
+      ui.canvas.dataset.reconstructedV9=String(!!face.reconstructedV9);
+      ui.canvas.dataset.naturalPerformance=String(!!face.naturalPerformance);
+     }
     },onError:e=>ui.status('3D 预览暂不可用：'+(e?.message??String(e)))
    });
    drawCards();
@@ -112,10 +125,11 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
  function close(){
   cancelAnimationFrame(request);
   renderer?.dispose();renderer=null;realCaps=null;index=null;lastT=null;withVoice=false;audio(false,0);
-  baseline=null;ui?.close();doCompare=false;ui?.setCompare?.(false);
+  baseline=null;showcase=false;ui?.close();doCompare=false;ui?.setCompare?.(false);
  }
  function seek(t){
   if(!Number.isFinite(t))return;
+  if(showcase){renderer?.seek(t);return}
   const s=read(),a=actor?.start??0,b=a+(actor?.duration??4);
   const inRange=t>=a&&t<b;
   jump(clamp(t,0,Math.max(0,s.duration-1/s.fps)),{actor:inRange?actor:null});
@@ -143,28 +157,36 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
   try{
    if(name==='close')return close();
    if(name==='createActor'){if(createActor()){chooseActor();refresh();render({peak:true,newClip:true})}return}
-   if(name==='change'){settingsChanged=true;baseline=null;doCompare=false;ui.setCompare?.(false);render({peak:true});return}
-   if(name==='insert'||name==='updateSegment'||name==='editSegment'||name==='removeSegment')return run(({insert:'insert',updateSegment:'update',editSegment:'edit',removeSegment:'remove'})[name],value);
+   if(name==='change'){showcase=false;settingsChanged=true;baseline=null;doCompare=false;ui.setCompare?.(false);render({peak:true});return}
+   if(name==='insert'||name==='updateSegment'||name==='editSegment'||name==='removeSegment'){showcase=false;return run(({insert:'insert',updateSegment:'update',editSegment:'edit',removeSegment:'remove'})[name],value)}
    if(name==='selectSegment'){
-    refresh();
+    showcase=false;refresh();
     const existing=actor?.ir.presenter.face?.clips?.find(x=>x.id===value.id);
     if(!existing)return;
     chosen=existing.id;settingsChanged=false;
     ui.setState(spec(existing));
     jump(actor.start+existing.start-actor.offset,{actor});refresh();render({peak:true});return;
    }
+   if(name==='showcase'){
+    withVoice=false;lastT=null;audio(false,0);
+    if(showcase){showcase=false;settingsChanged=false;render({newClip:true});ui.status('已返回当前人物片段。');return}
+    showcase=true;index=null;projectOffset=0;doCompare=false;ui.setCompare?.(false);
+    reel??=v9ExpressionReel();renderer?.setClip(reel,{at:0,duration:reel.duration,autoplay:true,loop:true});
+    ui.status('正在播放十二种表情的连续近景（无配音，不修改工程）；再次点演示可返回。');return;
+   }
    if(name==='seek')return seek(value.time);
    if(name==='play'){
     if(renderer.playing){withVoice=false;lastT=null;audio(false,0);return renderer.pause()}
-    withVoice=!!actor;lastT=renderer.time;if(withVoice)audio(true,renderer.time+projectOffset,true);
+    withVoice=!!actor&&!showcase;lastT=renderer.time;if(withVoice)audio(true,renderer.time+projectOffset,true);
     return renderer.play();
    }
    if(name==='orbit')return renderer?.orbitBy(value);
    if(name==='zoom')return renderer?.zoomBy(value.delta>0?1.14:1/1.14);
    if(name==='resetView')return renderer?.resetView();
+   if(name==='angle')return renderer?.setAngle(value.angle);
    if(name==='compare'){doCompare=!!value.active;renderer?.setCompare(doCompare);return}
    if(name==='undo'||name==='redo'){
-    shift(name);chosen=null;settingsChanged=false;baseline=null;refresh();render({newClip:true});
+    showcase=false;shift(name);chosen=null;settingsChanged=false;baseline=null;refresh();render({newClip:true});
     ui.status(name==='undo'?'已撤销最近的时间轴编辑。':'已重做最近的时间轴编辑。');return;
    }
    const runShortcut=shortcuts[name];

@@ -1,7 +1,14 @@
 // The approved 1 m rest mesh has a single atlas for skin, hair, cap and
 // clothing. Read the *unposed* attribute, not world position: the finish must
 // follow the skinned surface during a turn, a hand raise and face morphs.
-// Only the known atlas + matching V7/V8 lids use the WebGL material patch.
+// Only the known atlas + matching Alan lids use the WebGL material patch.
+// GLTFLoader carries node/mesh extras on the mesh or, for a mesh split
+// into primitives, on the immediate parent. Do not infer rig version from
+// vertex count, filename, texture or declared ARKit channel count.
+const markedV9=mesh=>mesh?.userData?.alanReconstruction===9||mesh?.parent?.userData?.alanReconstruction===9;
+export function isReconstructedAlan(mesh){
+ return !!(markedV9(mesh)&&mesh.isSkinnedMesh&&mesh.material?.map&&mesh.material.name==='tripo_mat_af9a3f0f');
+}
 const varying='varying vec3 vAlanRest;\n';
 // The lip atlas can bleed dark pixels across UV-island boundaries under
 // minification, leaving black flecks outside the corners. Locate the contact
@@ -12,13 +19,16 @@ const lipFrames=new WeakMap();
 function lipFrame(mesh){
  const geometry=mesh.geometry,slot=mesh.morphTargetDictionary?.viseme_aa;
  const p=geometry.attributes.position,d=geometry.morphAttributes?.position?.[slot];
- if(!d||p.count!==12071||d.count!==p.count||!geometry.morphTargetsRelative||
+ if(!d||(p.count!==12071&&!isReconstructedAlan(mesh))||d.count!==p.count||!geometry.morphTargetsRelative||
     !Object.hasOwn(mesh.morphTargetDictionary??{},'mouthFunnel'))return null;
  if(lipFrames.has(geometry))return lipFrames.get(geometry);
- const points=new Map(),seam=[];
+ const points=new Map(),seam=[],v9=isReconstructedAlan(mesh);
  for(let i=0;i<p.count;i++){
   const dy=d.getY(i);
-  if(Math.abs(dy)<1e-6)continue;
+  if(!v9&&Math.abs(dy)<1e-6)continue;
+  // Refined lip loops can leave the upper partner stationary during "aa".
+  // Retain such pairs only in the calibrated mouth volume, not the whole rig.
+  if(v9&&(Math.abs(p.getX(i))>.09||p.getY(i)<.61||p.getY(i)>.76||p.getZ(i)<.01))continue;
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),key=x+':'+y+':'+z;
   if(!points.has(key)){points.set(key,dy);continue}
   const previous=points.get(key);
@@ -75,7 +85,9 @@ const surface=`
                             * smoothstep(.025,.16,diffuseColor.r-diffuseColor.b);
  #ifdef ALAN_LID
   alanSkin = 1.0;
-  diffuseColor.rgb *= vec3(.91,.935,.90);
+  #ifndef ALAN_RECONSTRUCTED
+   diffuseColor.rgb *= vec3(.91,.935,.90);
+  #endif
  #endif
  // Moderate the warm cast in very dark texels without desaturating the
  // chest signature, khaki shorts or leather. Separate cap and hair gloss.
@@ -95,7 +107,14 @@ const surface=`
  float chin = smoothstep(.601,.633,ap.y)*(1.0-smoothstep(.633,.677,ap.y));
  vec2 cheek = (ap.xy-vec2(.076,.711))/vec2(.046,.031);
  float blush = front * max(0.0,1.0-dot(cheek,cheek));
- vec3 tone = vec3(.72,.51,.415)*(1.0-.51*brim-.34*chin);
+ #ifdef ALAN_RECONSTRUCTED
+  // Share the same material response on the reconstructed cheeks and lids.
+  // Preserve a little ambient cavity shading without double-darkening the
+  // moving geometric shadow. Do not tint white sclerae or tooth materials.
+  vec3 tone = vec3(.82,.635,.575)*(1.0-.32*brim-.26*chin);
+ #else
+  vec3 tone = vec3(.72,.51,.415)*(1.0-.51*brim-.34*chin);
+ #endif
  tone *= vec3(1.0,1.0-.12*blush,1.0-.075*blush);
  diffuseColor.rgb *= mix(vec3(1.0),tone,alanSkin);
 `;
@@ -115,12 +134,13 @@ const scatter=`
  // Velvet-like grazing return from the lit cloth, not a constant rim light.
  reflectedLight.indirectSpecular += fabric * edge*edge * reflectedLight.indirectDiffuse * 1.25;
 `;
-function finishAtlas(material,lid,lips=null){
+function finishAtlas(material,lid,lips=null,v9=false){
  material.roughness=lid?.57:.83;
  material.metalness=0;
  material.emissive.set(0);
  material.emissiveMap=null;
- material.customProgramCacheKey=()=>lid?'alan-lid-1':lips?'alan-atlas-lips-2':'alan-atlas-1';
+ const key=lid?'alan-lid-1':lips?'alan-atlas-lips-2':'alan-atlas-1';
+ material.customProgramCacheKey=()=>v9?key+'-v9':key;
  material.onBeforeCompile=shader=>{
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vAlanRest = position;');
@@ -128,7 +148,8 @@ function finishAtlas(material,lid,lips=null){
    shader.uniforms.alanLipCenter={value:lips.center};
    shader.uniforms.alanLipCurve={value:lips.curve};
   }
-  shader.fragmentShader=varying+(lips?lipUniforms:'')+(lid?'#define ALAN_LID\n':'')+shader.fragmentShader
+  shader.fragmentShader=varying+(lips?lipUniforms:'')+(lid?'#define ALAN_LID\n':'')+
+   (v9?'#define ALAN_RECONSTRUCTED\n':'')+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(lips?lipFinish:'')+surface)
    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+scatter);
  };
@@ -138,17 +159,25 @@ export function presenterFinish(source,mesh){
  const m=source.clone();
  if(!m.isMeshStandardMaterial)return m;
  if(m.map&&mesh.isSkinnedMesh&&m.name==='tripo_mat_af9a3f0f'&&
-    [9796,12071].includes(mesh.geometry?.attributes?.position?.count)){
-  finishAtlas(m,false,lipFrame(mesh));
+    ([9796,12071].includes(mesh.geometry?.attributes?.position?.count)||isReconstructedAlan(mesh))){
+  finishAtlas(m,false,lipFrame(mesh),isReconstructedAlan(mesh));
  }else if(!m.map&&m.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
-  finishAtlas(m,true);
+  finishAtlas(m,true,null,markedV9(mesh));
  }else if(!m.map&&/^Alan_V7_/.test(m.name)){
   // Respect the wet iris, dark limbal ring and the authored catchlight
   // emissive factor. A global .65 roughness floor erases those differences.
-  if(m.name==='Alan_V7_EyeIvory')m.color.multiplyScalar(.75);
-  if(m.name==='Alan_V7_IrisChestnut')m.roughness=.27;
+  if(!markedV9(mesh)){
+   if(m.name==='Alan_V7_EyeIvory')m.color.multiplyScalar(.75);
+   if(m.name==='Alan_V7_IrisChestnut')m.roughness=.27;
+  }
  }else if(!m.map&&/^Alan_(OralInterior|UpperTeeth_Mat|LowerTeeth_Mat|Tongue_Mat)$/.test(m.name)){
   m.roughness=m.name==='Alan_Tongue_Mat'?.47:m.roughness;
+  // On a partly covered MSAA pixel a near-tangent cavity triangle can
+  // win depth outside the actual lip opening. Bias only this inner shell,
+  // not the lip mesh, teeth or tongue. Keep depth testing/writing intact.
+  if(m.name==='Alan_OralInterior'&&mesh.isSkinnedMesh&&markedV9(mesh)){
+   m.polygonOffset=true;m.polygonOffsetFactor=.4;m.polygonOffsetUnits=1;
+  }
  }else{
   // Keep the previous lighting response for other imported/legacy rigs.
   m.metalness=0;m.roughness=Math.max(.65,m.roughness);
@@ -195,7 +224,7 @@ export function preparePresenterSurface(gltf){
  gltf.scene.traverse(o=>{
   if(!o.isSkinnedMesh||o.material?.name!=='tripo_mat_af9a3f0f')return;
   const g=o.geometry,{position,normal}=g.attributes;
-  if(position?.count!==12071||normal?.count!==position.count||g.morphAttributes.normal?.length)return;
+  if(!position||(position.count!==12071&&!isReconstructedAlan(o))||normal?.count!==position.count||g.morphAttributes.normal?.length)return;
   g.setAttribute('normal',smoothFaceSeams(position,normal));
  });
  return gltf;

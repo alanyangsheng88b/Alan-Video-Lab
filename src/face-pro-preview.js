@@ -3,7 +3,13 @@ import {presenterAssetRevision} from './presenter.js';
 import {validateScene} from './scene-ir.mjs';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-const home=()=>({yaw:-.17,pitch:-.043,zoom:1});
+// Angles are relative to the actor, never a rewrite of the camera track.
+const angles=Object.freeze({front:0,threeQuarter:-Math.PI/4,profile:-Math.PI/2,auto:-.17});
+export function portraitAngle(name,zoom=1){
+ if(typeof name!=='string'||!Object.hasOwn(angles,name))return null;
+ return {yaw:angles[name],pitch:name==='auto'?-.043:0,zoom,angle:name};
+}
+const home=()=>portraitAngle('auto');
 function checked(raw){
  const ir=validateScene(raw);
  if(!ir.presenter)throw Error('请选择含 Alan 人物的片段');
@@ -27,7 +33,7 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
  let playing=false,looping=true,time=0,start=0,end=0,clock=null,lastHero=0;
  let dirty=false,refine=false,settled=0;
  const ctx=canvas.getContext('2d',{alpha:false});
- const report=()=>onFrame({time,duration:end-start,playing,face,compare});
+ const report=()=>onFrame({time,duration:end-start,playing,face,compare,angle:orbit.angle});
  function schedule(){
   if(ready&&!disposed&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
  }
@@ -48,6 +54,7 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
   const scale=Math.min(still?2:1.4,Math.max(1,devicePixelRatio),cap/Math.max(w,h));
   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
   face=paint(canvas,compare?before:clip,time,width,height,orbit,ctx);
+  canvas.dataset.angle=orbit.angle;
   canvas.dataset.compare=String(compare);
   canvas.dataset.quality=still?'preview':'edit';
   report();
@@ -136,15 +143,22 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
   seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,start,end);clock=null;refresh();report()},
   setLoop(value){looping=!!value},
   setCompare(value){compare=!!(value&&before);refresh()},
+  setAngle(name){
+   const next=portraitAngle(name,orbit.zoom);
+   if(!next||disposed)return false;
+   orbit=next;refresh();return true;
+  },
   orbitBy({dx=0,dy=0}){
    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+   if(!dx&&!dy)return;
+   orbit.angle='free';
    const a=orbit.yaw-dx*.009;
    orbit.yaw=Math.atan2(Math.sin(a),Math.cos(a));
    orbit.pitch=clamp(orbit.pitch-dy*.007,-.76,.68);refresh();
   },
   zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;orbit.zoom=clamp(orbit.zoom*factor,.7,2.5);refresh()},
   resetView(){orbit=home();refresh()},
-  get time(){return time},get playing(){return playing},
+  get time(){return time},get playing(){return playing},get angle(){return orbit.angle},
   dispose(){
    if(disposed)return;
    disposed=true;token++;stop();resize.disconnect();document.removeEventListener('visibilitychange',visibility);

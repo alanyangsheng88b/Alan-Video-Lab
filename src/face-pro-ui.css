@@ -491,3 +491,9 @@
  bottom:max(.75em,env(safe-area-inset-bottom));max-width:740px;margin:auto;
  left:max(.6em,env(safe-area-inset-left));right:max(.6em,env(safe-area-inset-right));
 }
+
+#faceProStudio .fp-v9-angle{display:flex;gap:.3em;align-items:center;padding-inline:.1em}
+#faceProStudio .fp-v9-angle span{padding-inline:.22em;color:#a6d7e9}
+#faceProStudio .fp-v9-angle select{background:#102d4a;color:#eaf8ff;border:1px solid #33708f;border-radius:7px;min-height:32px;padding-inline:.38em;font-size:13px;max-width:70px}
+@media(max-width:640px){#faceProStudio .fp-v9-angle span{display:none}#faceProStudio .fp-v9-angle select{min-height:34px}}
+@media(max-width:640px){#faceProStudio .fp-catalog .fp-shelf h3 span{display:none}}

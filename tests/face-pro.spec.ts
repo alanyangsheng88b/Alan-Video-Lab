@@ -1,4 +1,5 @@
 import {expect, test, type Locator, type Page, type Response} from '@playwright/test';
+import {createHash} from 'node:crypto';
 
 type Clip = {id: string; track: number; hasPresenter: boolean; start: number; duration: number};
 type Segment = {id: string; preset: string; start: number; duration: number; intensity: number;
@@ -47,7 +48,24 @@ async function launch(page: Page, direct: boolean) {
   await expect(hero(page)).toHaveAttribute('data-rendered', 'true', {timeout: 45000});
   const getRig = () => rigs.find(r => r.url().endsWith('/actor.glb') === owner);
   await expect.poll(() => !!getRig()).toBe(true);
-  const bytes = await getRig()!.body();
+  const rig = getRig()!;
+  // WebKit may discard a large response body while decoding the two WAVs.
+  // The real request and the editor's verified boot are both mandatory.
+  // Audit that exact content-addressed resource without relying on DevTools.
+  const url = new URL(rig.url());
+  expect(url.origin).toBe(new URL(page.url()).origin);
+  const bytes = owner ? await (async () => {
+    const manifest = await page.locator('meta[name=alan-private-sample]').evaluate((el: HTMLMetaElement) =>
+      JSON.parse(atob(el.content)).files.actor);
+    expect(url.pathname.endsWith('/sample/' + manifest.sha256 + '/actor.glb')).toBe(true);
+    const response = await page.request.get(url.href, {maxRedirects: 0});
+    expect(response.status()).toBe(200);
+    const body = await response.body();
+    expect(body.byteLength).toBe(manifest.bytes);
+    expect(createHash('sha256').update(body).digest('hex')).toBe(manifest.sha256);
+    await response.dispose();
+    return body;
+  })() : await rig.body();
   expect(bytes.toString('ascii', 0, 4)).toBe('glTF');
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
   expect(gltf.skins.some((skin: any) => skin.joints.length === 65)).toBe(true);
@@ -107,6 +125,59 @@ async function checkCards(page: Page, owner: boolean) {
   }
 }
 
+// Test the actual paused actor: changing the label without changing the lens,
+// or advancing the performance to fake an angle change, must not pass.
+async function reviewPortrait(page: Page, touch: boolean, owner: boolean) {
+  const view = hero(page), angle = control(page, 'angle'), showcase = control(page, 'showcase');
+  const still = async () => expect(view).toHaveAttribute('data-quality', 'preview', {timeout: 20000});
+  await expect(angle).toBeInViewport({ratio: .95});
+  await expect(showcase).toBeInViewport({ratio: .95});
+  await still();
+  const moment = await view.getAttribute('data-time');
+  const headings: number[][] = [];
+  for (const name of ['front', 'threeQuarter', 'profile']) {
+    await angle.selectOption(name);
+    await expect(view).toHaveAttribute('data-angle', name, {timeout: 15000});
+    await still();
+    expect(await view.getAttribute('data-time')).toBe(moment);
+    const next = await pixels(view);
+    for (const prior of headings) expect(changed(prior, next)).toBeGreaterThan(400);
+    headings.push(next);
+  }
+  await act(control(page, 'resetView'), touch);
+  await expect(view).toHaveAttribute('data-angle', 'auto');
+  await expect(angle).toHaveValue('auto');
+
+  if (!owner || (await page.locator('#app').getAttribute('data-sample-model')) !== 'V9') {
+    await expect(showcase).toBeDisabled();
+    return;
+  }
+  await expect(view).toHaveAttribute('data-reconstructed-v9', 'true');
+  await expect(view).toHaveAttribute('data-natural-performance', 'true');
+  const before = await state(page), original = await presenter(page);
+  const seek = control(page, 'seek');
+  await act(showcase, touch);
+  await expect(seek).toHaveAttribute('max', '24', {timeout: 20000});
+  await expect(control(page, 'play')).toHaveAttribute('aria-pressed', 'true');
+  await play(page, false, touch);
+  const samples: number[][] = [];
+  for (const second of [1, 7, 23]) {
+    await seek.fill(String(second));
+    await expect(view).toHaveAttribute('data-time', second.toFixed(4), {timeout: 15000});
+    await expect(view).toHaveAttribute('data-face-layers', '1');
+    await expect(view).toHaveAttribute('data-natural-performance', 'true');
+    await still();
+    const next = await pixels(view);
+    for (const prior of samples) expect(changed(prior, next)).toBeGreaterThan(24);
+    samples.push(next);
+  }
+  await act(showcase, touch);
+  await expect(seek).toHaveAttribute('max', '30', {timeout: 20000});
+  await expect(control(page, 'play')).toHaveAttribute('aria-pressed', 'false');
+  expect(await state(page)).toEqual(before);
+  expect(await presenter(page)).toEqual(original);
+}
+
 async function fits(page: Page) {
   expect(await studio(page).evaluate(el => {
     const r = el.getBoundingClientRect();
@@ -143,6 +214,7 @@ for (const touch of [false, true]) {
       if (owner) expect(original.face.speech.length).toBeGreaterThan(10);
       await fits(page);
       await checkCards(page, owner);
+      await reviewPortrait(page, touch, owner);
       if (!owner && !touch) {
         await card(page, 'wink').click();
         await expect(control(page, 'insert')).toBeDisabled();

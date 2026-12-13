@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {evaluateObjects} from './scene-ir.mjs';
+import {isReconstructedAlan} from './presenter-finish.mjs';
 import {makeStudioEnvironment} from './pbr-materials.js';
 
 // Shared lens for the review picker and the isolated portrait. Its target
@@ -9,9 +10,10 @@ export function frameFace(camera,focus,presenter,h,card=false,yaw=0,pitch=0,zoom
  const head=presenter.diagnostics.bones.find(b=>b.name==='Head').position;
  focus.fromArray(head);
  focus.x+=h*.055*Math.sin(heading);focus.z+=h*.055*Math.cos(heading);
- focus.y+=h*(card?.132:.087);
+ // Leave crown/button headroom at profile in square contact sheets too.
+ focus.y+=h*(card?.140:.087);
  camera.fov=24;
- const extent=h*(card?.443:.601)*Math.max(1,.86/camera.aspect)/zoom;
+ const extent=h*(card?.455:.601)*Math.max(1,.86/camera.aspect)/zoom;
  const radius=.5*extent/Math.tan(camera.fov*Math.PI/360);
  camera.position.setFromSphericalCoords(radius,Math.PI*.5+pitch,heading+yaw).add(focus);
  camera.lookAt(focus);camera.updateProjectionMatrix();
@@ -72,18 +74,65 @@ function faceReflections(renderer){
  try{return makeStudioEnvironment(renderer,map)}finally{map.dispose()}
 }
 
+// One tight, reusable depth pass. Brim, brows and moving eyelids cast onto
+// the actual face. A static camera orbit/zoom reuses the pose's shadow map.
+// The review light and the receiver flags never carry back into the editor.
+function portraitShadow(key){
+ const direction=key.position.clone().normalize();
+ const subjects=new WeakMap(),shadow=key.shadow,receivers=[],excluded=[];
+ let previous=null,time=-1,actor=null,height=0;
+ shadow.mapSize.set(512,512);shadow.autoUpdate=false;
+ shadow.intensity=.37;shadow.bias=-.00043;
+ function enable(presenter,ir,t){
+  if(!subjects.has(presenter)){
+   const meshes=[];
+   if(presenter.skins.some(isReconstructedAlan)){
+    presenter.root.traverse(o=>{if(o.isMesh)meshes.push(o)});
+   }
+   subjects.set(presenter,meshes);
+  }
+  const meshes=subjects.get(presenter);
+  if(!meshes.length){previous=actor=null;return false}
+  const h=ir.presenter.height;
+  if(h!==height){
+   const extent=h*.34;
+   Object.assign(shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:h*.1,far:h*2.6});
+   shadow.camera.updateProjectionMatrix();shadow.normalBias=.0018*h;
+  }
+  if(previous!==ir||time!==t||actor!==presenter||height!==h){
+   shadow.needsUpdate=true;previous=ir;actor=presenter;time=t;height=h;
+  }
+  key.position.copy(direction).multiplyScalar(1.55*h);key.castShadow=true;
+  for(const mesh of meshes){
+   if(!mesh.receiveShadow){mesh.receiveShadow=true;receivers.push(mesh)}
+   // Keep small iris, glint, tooth and eyelash surfaces out of the caster
+   // set. Their narrow coplanar layers must not shadow each other.
+   if(mesh.castShadow&&!isReconstructedAlan(mesh)&&!/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
+    mesh.castShadow=false;excluded.push(mesh);
+   }
+  }
+  return true;
+ }
+ function restore(){
+  for(const mesh of receivers)mesh.receiveShadow=false;
+  for(const mesh of excluded)mesh.castShadow=true;
+  receivers.length=excluded.length=0;key.castShadow=false;
+ }
+ return {enable,restore,dispose(){shadow.dispose();previous=null;actor=null}};
+}
+
 // A head-following portrait lens, not a replacement scene or rig. The same
 // actor, face drivers, animated IK targets and actual visemes as the editor
 // are evaluated at clip-local time. Only framing and light are isolated.
 export function createFacePass(renderer){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(24,1,.01,60);
  const viewport=new T.Vector4(),scissor=new T.Vector4(),focus=new T.Vector3();
- const wall=studioWall();
+ const wall=studioWall(),lights=new T.Group();scene.add(lights);
  function softbox(color,power,x,y,z){
   const light=new T.DirectionalLight(color,power);
-  light.position.set(x,y,z);scene.add(light,light.target);
+  light.position.set(x,y,z);lights.add(light,light.target);return light;
  }
- softbox(0xffdfd4,2.21,-1.35,1.52,2.2);
+ const shade=portraitShadow(softbox(0xffdfd4,2.21,-1.35,1.52,2.2));
  softbox(0xcddcff,.97,2.31,1.27,1.05);
  softbox(0x7bddff,2.5,1.34,1.22,-1.9);
  scene.add(new T.HemisphereLight(0xe0eeff,0x958baa,1.12));
@@ -114,14 +163,20 @@ export function createFacePass(renderer){
    scene.background=card?backdrop:wall;
    wall.offset.x=.1+Math.sin(yaw)*.16;wall.repeat.x=.83;
    renderer.setScissorTest(true);renderer.setScissor(0,0,width,height);renderer.setViewport(0,0,width,height);
-   renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.11;
+   renderer.shadowMap.enabled=shade.enable(presenter,ir,time);
+   // Follow the speaker across the stage. Keep the lights anchored to the
+   // body during a full turn, not to an orbiting inspection camera.
+   lights.position.copy(focus);
+   lights.rotation.y=scene.environmentRotation.y=renderer.shadowMap.enabled?presenter.root.rotation.y:0;
+   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.11;
    renderer.render(scene,camera);
    return {canvas,pose};
   }finally{
+   shade.restore();
    if(parent)parent.add(presenter.root);else presenter.root.removeFromParent();
    renderer.shadowMap.enabled=shadows;renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;
    renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);
   }
  }
- return {render,dispose(){env?.dispose();backdrop.dispose();wall.dispose();scene.clear()}};
+ return {render,dispose(){shade.dispose();env?.dispose();backdrop.dispose();wall.dispose();scene.clear()}};
 }

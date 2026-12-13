@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## Current track: Alan V9 Facial Reconstruction Pro
+
+Independent branch `feature/alan-v9-facial-reconstruction` from `fd22fb746d83e9ab2f4a73d617edbadc1546a328`; current version `1.3.0-alpha.17.v9.1`. See [OpenSpec](../openspec/changes/alan-v9-facial-reconstruction/tasks.md) and [reconstruction acceptance](qa/alan-v9-reconstruction.md). The build must keep earlier previews, main and production unchanged; do not publish raw private model or comparison imagery to the editor repository.
+
 ## Current track: Facial Expression Studio Pro
 
 Independent branch `feature/facial-expression-studio-pro` from `c27418c`, version `1.3.0-alpha.17.face.1`. Read [workbench/API](facial-expression-studio-pro.md) and [OpenSpec](../openspec/changes/facial-expression-studio-pro/tasks.md). Keep owner-only media out of GitHub and never mutate previous previews, main or Cloudflare production.

@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.3 Alpha 17 · Alan V9 Facial Reconstruction Pro
+
+- Improve true eye, lip and head geometry while preserving rig compatibility.
+- Review front, 45° and profile in the real skinned browser preview; add a silent 12-pose reel and deterministic micro-movements.
+- Keep the existing Chinese phoneme cues, owner-only files, and all earlier deployments intact.
+
 ## V1.3 Alpha 17 · Facial Expression Studio Pro
 
 - Add real close-up preset cards and scoped expression clips layered over authored audio and visemes.

@@ -16,13 +16,14 @@ for(const name of ARKIT_CHANNELS){
 }
 const canonical=name=>typeof name==='string'&&name.length<=64?names.get(name.toLowerCase().replace(/[ ._-]/g,'')):undefined;
 export const VISEME_CHANNELS=['viseme_aa','viseme_ee','viseme_oh','viseme_ou','viseme_mbp','viseme_fv'];
-const legacy=new Set([...VISEME_CHANNELS,'mouthSmile','mouthOpen','browRaise','browUp','blink','eyeBlink']);
+export const V9_ORAL_CORRECTIVES=Object.freeze(['mouthV9Grin','mouthV9Round']);
+const legacy=new Set([...VISEME_CHANNELS,...V9_ORAL_CORRECTIVES,'mouthSmile','mouthOpen','browRaise','browUp','blink','eyeBlink']);
 const invalid=()=>{throw Error('面部曲线无效：使用有序的 {time,value}，标准通道名和 0 到 1 的权重')};
 const object=o=>o&&typeof o==='object'&&!Array.isArray(o);
 
 export const IRIS_CONTROLS=['irisLeft','irisRight','irisUp','irisDown'];
 // Blinks and legacy smile remain in the original four-weight expression keys.
-const independent=new Set([...ARKIT_CHANNELS.filter(id=>!id.startsWith('eyeBlink')),...VISEME_CHANNELS,...IRIS_CONTROLS]);
+const independent=new Set([...ARKIT_CHANNELS.filter(id=>!id.startsWith('eyeBlink')),...VISEME_CHANNELS,...IRIS_CONTROLS,...V9_ORAL_CORRECTIVES]);
 const oralAccents=new Set(['viseme_aa','viseme_oh']);
 export function validateFaceControls(raw,duration,accentsOnly=false){
  if(!object(raw)||!Object.keys(raw).length)invalid();
@@ -192,10 +193,17 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
  }
  // Additive layer transport. Captured channels and phoneme curves are not
  // replaced by expressions; during narration the base mouth/closure wins.
+ const blockedCorrectives=!!visemes||speech>0||Object.keys(explicit).some(k=>/^(jaw|mouth|tongue)/.test(k))||
+  Object.keys(controls).some(k=>/^(jaw|viseme_)/.test(k));
+ const correction=Object.fromEntries(V9_ORAL_CORRECTIVES.map(k=>[k,blockedCorrectives?0:unit(controls[k])]));
  for(const layer of layers){
   const w=unit(layer.strength);
   for(const [name,value] of Object.entries(layer.weights)){
    if(!rig.bound.has(name)||Object.hasOwn(explicit,name))continue;
+   if(V9_ORAL_CORRECTIVES.includes(name)){
+    if(!blockedCorrectives)correction[name]+=w*(unit(value)-correction[name]);
+    continue;
+   }
    if(name.startsWith('viseme_')){
     if(!visemes&&!speech&&!Object.hasOwn(controls,name))
      controls={...controls,[name]:unit(value)*w};
@@ -209,6 +217,10 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
  }
  for(const side of ['Left','Right'])limitLids(values,side);
  mixMouth(values,rig.bound,controls);
+ // Correctives are real delta fields, not ARKit channels. Never compound
+ // the two extreme oral silhouettes or override measured articulation.
+ const correctionSum=Math.max(1,Object.values(correction).reduce((a,b)=>a+b,0));
+ for(const name of V9_ORAL_CORRECTIVES)if(rig.bound.has(name))values[name]=correction[name]/correctionSum;
  const applied={};
  for(const {weights,i,channel} of rig.bindings)applied[channel]=weights[i]=unit(values[channel]);
  return {drivenCount,applied};

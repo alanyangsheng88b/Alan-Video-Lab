@@ -1,5 +1,6 @@
+import {v9PerformanceAt} from './v9-performance.mjs';
 import * as T from 'three';
-import {presenterFinish,preparePresenterSurface} from './presenter-finish.mjs';
+import {presenterFinish,preparePresenterSurface,isReconstructedAlan} from './presenter-finish.mjs';
 import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
 import {speechAccent} from './render-profiles.mjs';
 import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
@@ -37,6 +38,8 @@ export function createPresenter(gltf){
   return Math.abs(x)<1e-8?null:x>0?'Left':'Right';
  };
  const faceRig=bindFaceChannels(faceMeshes,gazeMeshes.length>0,subjectSide),faceCapabilities=faceRig.capabilities;
+ const reconstructedV9=skins.some(isReconstructedAlan)&&faceCapabilities.arkitChannels.length>=25;
+ if(reconstructedV9)faceCapabilities.reconstructedV9=true;
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
  const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
@@ -372,11 +375,25 @@ export function createPresenter(gltf){
    const incoming=gazeWeight(diagnostics.motion,t,speech);
    const amount=gaze*(diagnostics.blendFrom?T.MathUtils.lerp(gazeWeight(diagnostics.blendFrom,t,speech),incoming,diagnostics.blendWeight):incoming);
    const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
+  const performance=motionFaceCues(config,t);
+  if(performance&&!targets.Head){
+   head.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...performance.head,'XYZ'))).normalize();
+  }
+  if(performance&&!targets.Hips){
+   const chest=bones.get('Spine2')??bones.get('Spine');
+   chest.quaternion.multiply(Q(X,performance.chest)).normalize();
+  }
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
+ }
+ function motionFaceCues(config,time){
+  const f=config.face;
+  if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
+  return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
  }
  const layerCache=new WeakMap();
  function applyFace(config,t){
-  const f=config.face??{blink:false},blink=f.blink===false?0:blinkEnvelope(t);
+  const f=config.face??{blink:false},cues=motionFaceCues(config,t);
+  const blink=f.blink===false?0:cues?.blink??blinkEnvelope(t);
   const speech=f.speech?.length?sample(f.speech,t):0;
   const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(f.speech?.length?speech:1)):null;
   const expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;
@@ -386,6 +403,8 @@ export function createPresenter(gltf){
   const gaze=f.gaze??0,aim=gaze&&diagnostics.faceTarget;
   const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
   const controls={};
+  const implicitEyeDrift=cues&&!config.targets?.Head&&!track?.channels?.some(k=>k.startsWith('eyeLook'))&&!Object.keys(f.controls??{}).some(k=>k.startsWith('iris')||k.startsWith('eyeLook'));
+  if(implicitEyeDrift&&!faceCapabilities.gazeMeshes){look.x+=cues.eyeX*.13;look.y+=cues.eyeY*.10}
   if(f.controls)for(const [id,keys] of Object.entries(f.controls))controls[id]=sample(keys,t);
   if(f.oralAccents)applyOralAccents(f,t,faceCapabilities,controls);
   let layers=[];
@@ -412,7 +431,8 @@ export function createPresenter(gltf){
     o.position.x+=local.x*.004*gaze;o.position.y+=local.y*.002*gaze;
    }
    // The local +X axis is Alan's left. Mesh gaze is not an ARKit target.
-   const dx=(controls.irisLeft??0)-(controls.irisRight??0),dy=(controls.irisUp??0)-(controls.irisDown??0);
+   const dx=(controls.irisLeft??0)-(controls.irisRight??0)+(implicitEyeDrift?cues.eyeX*.31:0);
+   const dy=(controls.irisUp??0)-(controls.irisDown??0)+(implicitEyeDrift?cues.eyeY*.22:0);
    if(dx||dy){
     o.position.x=base.x+T.MathUtils.clamp(o.position.x-base.x+dx*.004,-.004,.004);
     o.position.y=base.y+T.MathUtils.clamp(o.position.y-base.y+dy*.002,-.002,.002);
@@ -420,7 +440,7 @@ export function createPresenter(gltf){
   }
   diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
    blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls||layers.length),
-   expressionLayerCount:layers.length,
+   expressionLayerCount:layers.length,reconstructedV9,naturalPerformance:!!cues,
    expressionWeights:expression,visemeDriven:!!visemes&&faceCapabilities.mouth,visemeWeights:visemes,
    headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze||faceCapabilities.gazeMeshes&&(controls.irisLeft||controls.irisRight||controls.irisUp||controls.irisDown)),
    applied,
