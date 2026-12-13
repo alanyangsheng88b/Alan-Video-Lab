@@ -343,3 +343,31 @@ body:not(.light) #app.cine-shell{
  #app.cine-shell .timeline .lane{height:34px}
  #app.cine-shell .timeline .clip{top:3px;height:27px}
 }
+/* Keep the name and the measured waveform on separate baselines. The canvas
+   still spans the entire clip, so trim position and audio remain aligned. */
+#app.cine-shell .timeline .clip:has(.clip-waveform){
+ padding-block:0 13px;font-size:10px;line-height:12px
+}
+#app.cine-shell .timeline .clip-waveform{height:13px;bottom:0}
+#app.cine-shell .lane[data-track="5"] .clip-waveform{filter:hue-rotate(93deg)}
+/* On the narrow lesson view both side rails would obscure real labels.
+   Give the tools their own row without changing the canvas or hit mapping. */
+@media(max-width:539px) and (orientation:portrait){
+ #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+  display:grid;grid-template-columns:3fr 4fr;grid-template-rows:minmax(0,1fr) 46px;
+  height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 46px);
+  margin-inline:-3px
+ }
+ #app.cine-shell[data-sample-state=ready] .stage #screen{grid-column:1/-1;grid-row:1;min-width:0;min-height:0}
+ #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage>.studio-rail:not([hidden]){
+  position:static;transform:none;display:flex;visibility:visible;pointer-events:auto;
+  gap:0;padding:0;background:var(--surface);border:0;border-radius:0;box-shadow:none
+ }
+ #app.cine-shell[data-sample-state=ready] .stage>.studio-rail button{
+  flex:1 1 0;min-width:44px;min-height:44px
+ }
+ #app.cine-shell.studio-advanced[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+  grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46px 46px;
+  height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 92px)
+ }
+}
