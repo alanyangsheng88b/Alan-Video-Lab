@@ -40,7 +40,8 @@ import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.
 import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
 import {installExportControls} from './export-controls.js';
-import {usePresenterAsset} from './presenter.js';
+import {usePresenterAsset,presenterAssetRevision} from './presenter.js';
+import {createEditCommands} from './edit-commands.mjs';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
 import {timingTools} from './face-timing-ui.js';
@@ -63,7 +64,8 @@ const say=s=>{$('notice').textContent=s};
 const snap=()=>JSON.stringify({clips,ratio,fps:frameRate});
 function change(fn){if(exporting)return;history.push(snap());if(history.length>50)history.shift();future=[];fn();refresh();scheduleSave()}
 function restore(s){const p=JSON.parse(s);clips=p.clips;ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;selected=null;dimensions(screen);refresh();scheduleSave()}
-function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(e=>say('自动保存失败：'+e.message)),600)}
+let editEpoch=0,projectSequence=0;
+function scheduleSave(){editEpoch++;clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(e=>say('自动保存失败：'+e.message)),600)}
 let saveQueue=Promise.resolve();
 function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({clips,ratio,fps:frameRate,assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});const job=saveQueue.catch(()=>{}).then(()=>saveProject(snapshot));saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
@@ -174,7 +176,7 @@ function touchMoveClip(b,c){
  b.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId){b.style.left=c.start*zoom+'px';gesture=null}});
  b.addEventListener('click',e=>{if(ignoreClick){ignoreClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
 }
-function releaseAssets(){for(const a of assetMap.values()){a.el.pause?.();a.el.removeAttribute('src');if(a.kind!=='image')a.el.load();URL.revokeObjectURL(a.url)}assetMap.clear()}
+function releaseAssets(){projectSequence++;for(const a of assetMap.values()){a.el.pause?.();a.el.removeAttribute('src');if(a.kind!=='image')a.el.load();URL.revokeObjectURL(a.url)}assetMap.clear()}
 function selectedClip(){return clips.find(c=>c.id===selected)}
 function duration(){return endTime(clips)}
 function select(c){selected=c.id;playing=false;if(!active(c,time))seek(c.start);refresh()}
@@ -903,3 +905,20 @@ if(!localRender){
   seekKey:(actor,at)=>{playing=false;seek(actor.start+at-actor.offset)}
  });
 }
+
+// Local first-party bridge. No message listener, network listener or eval.
+window.alanEditor=createEditCommands({
+ read:()=>({
+  clips,selected,time,duration:duration(),fps:frameRate,locked,muted,epoch:editEpoch,project:projectSequence,
+  notes:window.alanReviewMarks?.list()??[],modelRevision:presenterAssetRevision(),
+  actorId:screen.dataset.actorClip||screen.dataset.sceneClip||null,
+  faceCapabilities:generatedRuntime?.presenterDiagnostics?.face,
+  blocked:playing||exporting||generationBusy||!!takeSession||!!viewGesture
+ }),
+ seekFrame:frame=>{if(exporting||takeSession)throw Error('请先停止录制或导出');playing=false;seek(frame/frameRate)},
+ commit:(next,note)=>change(()=>{
+  clips=next;selected=note.clipId;objectId=note.objectId??'';time=note.frame/note.fps;
+ }),
+ undo:()=>{if(!history.length)throw Error('没有可撤销的记录');future.push(snap());restore(history.pop())},
+ renderComparison:typeof renderEditComparison==='function'?renderEditComparison:undefined
+});
