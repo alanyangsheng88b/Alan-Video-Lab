@@ -6,7 +6,7 @@ const noteFields=['id','tool','text','frame','startFrame','endFrame','fps','trac
 const noteData=n=>Object.fromEntries(noteFields.map(k=>[k,n?.[k]??null]));
 const signature=n=>JSON.stringify(noteData(n));
 const uid=()=>crypto.randomUUID();
-const validId=s=>typeof s==='string'&&s.length>0&&s.length<=128;
+const validId=s=>typeof s==='string'&&s.length>0&&s.length<=256;
 const includes=(set,id)=>set instanceof Set?set.has(id):set?.includes(id);
 
 // The external format is a closed JSON vocabulary. Never interpret paths,
@@ -34,7 +34,7 @@ function makeOperation(note,op,value){
  return {op,clipId:note.clipId,...(note.objectId?{objectId:note.objectId}:{}),value};
 }
 function example(note,{target:t,allowed}){
- const op=allowed[0].op;
+ const op=allowed[0].op==='clip.trimStart'&&note.frame===note.startFrame?'clip.trimEnd':allowed[0].op;
  let value={
   'object.opacity':t.opacity===.6?.7:.6,'object.color':'#22d3ee','camera.fov':t.fov===42?45:42,
   'face.smile':.55,'face.blinkLeft':.8,'face.blinkRight':.8,'subtitle.text':'替换为新的字幕',
@@ -45,7 +45,12 @@ function example(note,{target:t,allowed}){
  return makeOperation(note,op,value);
 }
 function rule(note,scope){
- const s=note.text.trim().replace(/[。！!]$/,'').trim(),target=scope.target;
+ const raw=note.text.trim().replace(/^把\s*/,''),target=scope.target;
+ let s=raw.replace(/[。！!]$/,'').trim();
+ // The prefix must name the exact scoped object. Text itself is never a regex.
+ for(const name of [target.name,target.objectId]){
+  if(name&&s.startsWith(name)){s=s.slice(name.length).trim().replace(/^的\s*/,'');break}
+ }
  const make=(op,value)=>{
   assert(scope.allowed.some(a=>a.op===op),'该标记目标或帧范围不支持这项操作');
   return makeOperation(note,op,value);
@@ -63,7 +68,7 @@ function rule(note,scope){
   const index='左右'.includes(move[1])?0:1,delta=Number(move[2])*('左下'.includes(move[1])?-1:1);
   return make('object.position',target.position.map((x,i)=>i===index?x+delta:x));
  }
- const text=s.match(/^字幕(?:改成|改为|设为)[:：]?\s*(.+)$/);
+ const text=raw.match(/^字幕(?:改成|改为|设为)[:：]?\s*(.+)$/);
  if(text)return make('subtitle.text',text[1]);
  const zoom=s.match(/^镜头拉(近|远)\s*(\d+(?:\.\d+)?)\s*[%％]$/);
  if(zoom){
@@ -139,7 +144,19 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison}
   const s=now(),{note,c}=resolve(s,supplied);
   checkRequest(packet,note,token);
   const {parts,diff}=planEdits(c,note,packet.operations,s.faceCapabilities,uid);
-  const entry={id:uid(),noteId:note.id,revision:token,diff,clipId:c.id,objectId:note.objectId,
+  // Partial flat edits split a clip. The central portion keeps its id; a
+  // different live mark must not be silently left on an outer fragment.
+  const kept=parts.find(p=>p.id===c.id);
+  if(kept.start!==c.start||kept.duration!==c.duration){
+   const fits=(n,p)=>n.startFrame>=Math.ceil(p.start*n.fps-EPS)&&n.endFrame<Math.ceil((p.start+p.duration)*n.fps-EPS);
+   for(const n of s.notes){
+    if(n.id===note.id||n.fps!==s.fps||n.clipId!==c.id||n.track!==c.track||!fits(n,c))continue;
+    if(n.objectId&&!c.ir?.objects?.some(o=>o.id===n.objectId)&&
+       !(n.objectId==='@presenter'&&c.ir?.presenter)&&!(n.objectId==='@camera'&&c.ir?.camera))continue;
+    assert(fits(n,kept),'分割或裁剪会使其他批注失去目标，请先调整批注范围');
+   }
+  }
+  const entry={id:uid(),noteId:note.id,revision:token,diff,clipId:c.id,objectId:note.objectId,track:c.track,
    startFrame:note.startFrame,endFrame:note.endFrame};
   if(pending)mark(pending.entry,'stale');
   mark(entry,'pending');journal.unshift(entry);if(journal.length>32)journal.pop();
@@ -165,7 +182,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison}
  }
  function rollback(id){
   const s=now(),e=journal.find(e=>e.id===id);
-  assert(e&&canRollback(e)&&!s.blocked&&!includes(s.locked,e.track??s.clips.find(c=>c.id===e.clipId)?.track),
+  assert(e&&canRollback(e)&&!s.blocked&&!includes(s.locked,e.track),
    '仅能回退刚应用的建议；后续编辑请使用时间轴撤销');
   lastAccepted=null;undo();mark(e,'rolledBack');now();return clone(e);
  }

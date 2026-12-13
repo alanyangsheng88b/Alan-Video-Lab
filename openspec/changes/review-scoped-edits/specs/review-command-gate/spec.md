@@ -14,3 +14,7 @@ The editor SHALL validate every command against a live annotation, project revis
 #### Scenario: Non-mutating refusal
 - **WHEN** a request is rejected, invalid or out of scope
 - **THEN** no command modifies the project or its undo history
+
+#### Scenario: Splitting would detach another live mark
+- **WHEN** a flat-field edit or trim would move an existing valid mark outside its referenced clip
+- **THEN** the editor rejects the proposal, preserving all target IDs and timeline data

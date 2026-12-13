@@ -92,3 +92,42 @@ test('actor smile, camera position and timeline trim are real, scoped changes',(
  const r=t.api.propose(t.api.suggest(t.note),t.note);t.api.accept(r.id);
  assert.equal(t.state.clips[0].start,2.2);assert.equal(t.state.clips[0].offset,3.2);
 });
+
+test('independent instruction checks refuse malformed values and superseded or redirected approvals',async()=>{
+ const {note,request,op,api,state,undo}=fixture();
+ for(const bad of [op('object.opacity',NaN),op('object.opacity',-1),op('object.opacity','0.8'),op('object.position',[0,1,31]),
+   op('object.position',[0,null,1]),op('object.position',[0,1]),{...op(),path:'ir'},JSON.parse('{"op":"object.opacity","clipId":"active","objectId":"bad","value":1,"__proto__":null}')]){
+  assert.throws(()=>api.propose(request(bad),note));
+ }
+ const first=api.propose(request(),note),second=api.propose(request(op('object.opacity',.3)),note);
+ assert.throws(()=>api.accept(first.id));
+ const render=api.renderComparison(second.id);state.epoch++;
+ await assert.rejects(render);
+ assert.equal(api.history()[0].status,'stale');assert.equal(undo.length,0);
+});
+
+test('text rules preserve punctuation, data minimization and other annotations after slicing',()=>{
+ const {api,note,state,undo}=fixture({kind:'text',track:4,ir:undefined,scene:undefined,text:'编辑前',asset:'private-local-only'},
+   {objectId:null,text:'把字幕改为：完成。'});
+ const secret='DO_NOT_COPY_LOCAL_MEDIA';
+ state.clips[1].text=secret;state.clips[1].name=secret;
+ const brief=JSON.stringify(api.brief(note));assert.ok(!brief.includes(secret));assert.ok(!brief.includes('private-local-only'));
+ const packet=api.suggest(note);assert.equal(packet.operations[0].value,'完成。');
+ state.notes.push({...note,id:'neighbor',frame:125,startFrame:120,endFrame:130});
+ assert.throws(()=>api.propose(api.suggest(note),note),/其他批注/);
+ assert.equal(undo.length,0);
+ state.notes[1]={...note,id:'contained',startFrame:89,endFrame:96};
+ const plan=api.propose(api.suggest(note),note);
+ api.accept(plan.id);
+ assert.equal(state.clips.find(c=>c.id===note.clipId).text,'完成。');
+});
+
+test('named object rule and examples stay valid within current frame scope',()=>{
+ const x=fixture();
+ x.note.text='把'+x.state.clips[0].ir.objects[0].name+'的不透明度改为 45%';
+ assert.equal(x.api.suggest(x.note).operations[0].value,.45);
+ const first=fixture({},{frame:60,startFrame:60,endFrame:209,objectId:null});
+ const brief=first.api.brief(first.note);
+ assert.equal(brief.example.operations[0].op,'clip.trimEnd');
+ assert.ok(first.api.propose(brief.example,first.note).id);
+});
