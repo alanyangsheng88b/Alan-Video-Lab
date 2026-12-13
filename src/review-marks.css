@@ -77,3 +77,13 @@
 /* iOS WebKit otherwise paints a system light popup behind light labels. */
 #reviewMarks select{-webkit-appearance:none;appearance:none;padding-right:25px;background-color:#0b1829;background-image:linear-gradient(45deg,transparent 50%,#a9bed5 50%),linear-gradient(135deg,#a9bed5 50%,transparent 50%);background-position:right 13px center,right 8px center;background-size:5px 5px;background-repeat:no-repeat}
 #reviewMarks select:disabled{opacity:1;color:#9caec3;-webkit-text-fill-color:#9caec3}
+/* The mobile monitor already spans the picture width. Drop empty 16:9
+   letterbox padding rather than pushing the recording shortcuts off screen. */
+@media(max-width:539px) and (min-height:501px){
+ #app:not(.immersive-preview) .center:has(#reviewOpen) .stage{height:clamp(200px,min(calc(56.25vw - 7.875px),42dvh),540px)}
+ .studio-preview-info:has(#reviewOpen){padding-block:1px}
+}
+@media(min-width:1025px) and (min-height:501px){
+ .studio-preview-info:has(#reviewOpen){padding-block:0}
+ #reviewOpen{min-height:30px}
+}
