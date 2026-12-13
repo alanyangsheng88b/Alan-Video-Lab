@@ -148,6 +148,14 @@ function mixMouth(values,bound,controls){
  const budget=Math.max(0,remaining-manual*manualScale);
  const closed=Math.max(amount('mouthClose'),amount('viseme_mbp'));
  for(const id of ['mouthOpen','jawOpen'])values[id]=amount(id)*(1-closed);
+ // The four independent lip lifts must also honor authored m/b/p
+ // contact, including when they came from legacy advanced controls.
+ const lipContact=amount('viseme_mbp');
+ for(const side of ['Left','Right'])for(const prefix of ['mouthUpperUp','mouthLowerDown']){
+  const key=prefix+side;
+  if(bound.has(key))values[key]=amount(key)*(1-lipContact);
+ }
+
  // Left and right smiles move separate corners. Do not halve a symmetric
  // expression, but do not stack an extra legacy smile on top either.
  const left=amount('mouthSmileLeft')+amount('mouthFrownLeft');
@@ -156,7 +164,7 @@ function mixMouth(values,bound,controls){
  if(demand>budget)for(const id of oral)values[id]=amount(id)*budget/demand;
 }
 
-export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=false,visemes=null,speech=0,explicit={},controls={},lookX=0,lookY=0}){
+export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=false,visemes=null,speech=0,explicit={},controls={},layers=[],lookX=0,lookY=0}){
  const [smile,brow,left,right]=expression;
  const [aa,ee,oh,ou,mbp,fv]=visemes??[speech,0,0,0,0,0];
  const jaw=visemes?.length ? .78*aa+.23*ee+.56*oh+.26*ou+.08*fv:speech;
@@ -180,6 +188,23 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
    // A zero expression must not silence the ongoing narration.
    const spoken=/^(?:jawOpen|mouth(?:Close|Funnel|Pucker|RollLower|PressLeft|PressRight|StretchLeft|StretchRight))$/.test(name);
    values[name]=spoken?Math.max(unit(values[name]),controls[name]):controls[name];
+  }
+ }
+ // Additive layer transport. Captured channels and phoneme curves are not
+ // replaced by expressions; during narration the base mouth/closure wins.
+ for(const layer of layers){
+  const w=unit(layer.strength);
+  for(const [name,value] of Object.entries(layer.weights)){
+   if(!rig.bound.has(name)||Object.hasOwn(explicit,name))continue;
+   if(name.startsWith('viseme_')){
+    if(!visemes&&!speech&&!Object.hasOwn(controls,name))
+     controls={...controls,[name]:unit(value)*w};
+    continue;
+   }
+   if((visemes||speech)&&/^(jaw|tongue|mouth(?!Smile|Frown|Dimple))/.test(name))continue;
+   const base=unit(values[name]);
+   values[name]=base+(unit(value)-base)*w;
+   if(/^eyeBlink|^blink$/.test(name))values[name]=Math.max(unit(blink),values[name]);
   }
  }
  for(const side of ['Left','Right'])limitLids(values,side);

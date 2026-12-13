@@ -323,3 +323,31 @@ test('seam repair averages only coincident cheek normals, without welding hard e
  assert.deepEqual([...fixed.array.subarray(0,6)],[0,0,1,0,0,1]);
  assert.deepEqual(fixed.array.subarray(6),before.subarray(6));
 });
+
+test('lip finish follows measured seam geometry only; an empty named target does not enable it',async()=>{
+ const T=await import('three');
+ const {presenterFinish}=await import('../src/presenter-finish.mjs');
+ const source=new T.MeshStandardMaterial({map:new T.Texture(),name:'tripo_mat_af9a3f0f'});
+ // Synthetic pair of overlapping rows. No private mesh data in this fixture.
+ function apply(travel){
+  const count=12071,position=new T.BufferAttribute(new Float32Array(count*3),3);
+  const opening=position.clone();
+  for(let j=0;j<15;j++)for(const k of [0,1]){
+   const i=j*2+k;
+   position.setXYZ(i,(j-7)/250,0,0);
+   opening.setY(i,k?travel:-travel);
+  }
+  const geometry={attributes:{position},morphTargetsRelative:true,morphAttributes:{position:[opening]}};
+  const mat=presenterFinish(source,{isSkinnedMesh:true,geometry,morphTargetDictionary:{viseme_aa:0,mouthFunnel:1}});
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  mat.onBeforeCompile(shader);
+  return {shader,key:mat.customProgramCacheKey()};
+ }
+ const active=apply(.001),empty=apply(0);
+ assert.notEqual(active.key,empty.key);
+ assert.match(active.shader.fragmentShader,/uniform vec4 alanLipCenter/);
+ assert.ok(active.shader.uniforms.alanLipCenter.value.every(Number.isFinite));
+ assert.ok(Math.abs(active.shader.uniforms.alanLipCenter.value[3]-7/250)<1e-6);
+ assert.equal(empty.shader.uniforms.alanLipCenter,undefined);
+ assert.doesNotMatch(empty.shader.fragmentShader,/alanLipCenter/);
+});

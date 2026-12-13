@@ -9,19 +9,36 @@ const wide=value=>pair('eyeWide',value);
 const frown=value=>pair('mouthFrown',value);
 // Required groups are visual anchors. Missing details can soften a pose;
 // a single unrelated brow or smile cannot masquerade as the whole pose.
+// Keep the mouth corners, malar lift and eye aperture separate. A smile
+// stays closed; happy shows a little tooth; laugh compresses the eyelids.
+// Leave the neutral pose at the artist's true rest position.
 const recipes={
  neutral:['平静',{},[]],
- smile:['微笑',{...smile(.55)},['mouthSmile']],
- happy:['开心',{...smile(.72),...narrow(.21),...pair('cheekSquint',.32),browInnerUp:.11},['mouthSmile','eyeSquint|cheekSquint|browInnerUp']],
- laugh:['大笑',{...smile(.68),jawOpen:.52,...narrow(.63),browInnerUp:.35,...pair('cheekSquint',.55)},['mouthSmile','jawOpen']],
- excited:['兴奋',{...smile(.57),jawOpen:.28,...wide(.39),...brow(.5),browInnerUp:.25},['mouthSmile','jawOpen','eyeWide|browOuterUp']],
- smug:['得意',{mouthSmileLeft:.53,browOuterUpLeft:.42,eyeSquintRight:.27,mouthDimpleLeft:.35},['mouthSmileLeft','browOuterUpLeft|eyeSquintRight']],
- surprised:['惊讶',{jawOpen:.52,...wide(.52),...brow(.56),browInnerUp:.49,mouthFunnel:.22},['jawOpen','eyeWide|browOuterUp|browInnerUp']],
- curious:['疑惑',{browOuterUpLeft:.58,browInnerUp:.17,browDownRight:.23,eyeSquintRight:.23},['browOuterUpLeft','browInnerUp|browDownRight|eyeSquintRight']],
- sad:['难过',{...frown(.46),browInnerUp:.55,...pair('browDown',.12),mouthShrugLower:.23},['mouthFrown','browInnerUp']],
- angry:['生气',{...pair('browDown',.62),...narrow(.35),...frown(.39),...pair('noseSneer',.24)},['browDown','eyeSquint|mouthFrown']],
- taunt:['挑衅',{mouthSmileRight:.62,browOuterUpRight:.39,eyeSquintLeft:.48,noseSneerRight:.28},['mouthSmileRight','eyeSquintLeft|noseSneerRight']],
- wink:['眨眼',{eyeBlinkLeft:1},['eyeBlinkLeft']]
+ smile:['微笑',{...smile(.55),...wide(.17),...pair('cheekSquint',.16)},['mouthSmile']],
+ happy:['开心',{...smile(.96),...wide(.30),...pair('cheekSquint',.68),browInnerUp:.22,...brow(.24)},['mouthSmile','eyeSquint|cheekSquint|browInnerUp']],
+ laugh:['大笑',{...smile(.95),jawOpen:.52,...narrow(.84),browInnerUp:.53,...pair('cheekSquint',.86)},['mouthSmile','jawOpen']],
+ excited:['兴奋',{...smile(.83),jawOpen:.33,...wide(.82),...brow(.76),browInnerUp:.59,...pair('cheekSquint',.32)},['mouthSmile','jawOpen','eyeWide|browOuterUp']],
+ smug:['得意',{mouthSmileLeft:.91,browOuterUpLeft:.74,eyeWideLeft:.19,eyeSquintRight:.43,mouthDimpleLeft:.69,cheekSquintLeft:.38},['mouthSmileLeft','browOuterUpLeft|eyeSquintRight']],
+ surprised:['惊讶',{jawOpen:.74,...wide(.98),...brow(.81),browInnerUp:.93,mouthFunnel:.62},['jawOpen','eyeWide|browOuterUp|browInnerUp']],
+ curious:['疑惑',{browOuterUpLeft:.96,browInnerUp:.31,browDownRight:.53,eyeWideLeft:.45,eyeSquintRight:.48,mouthFrownRight:.29},['browOuterUpLeft','browInnerUp|browDownRight|eyeSquintRight']],
+ sad:['难过',{...frown(.88),browInnerUp:.98,...pair('browDown',.17),mouthShrugLower:.47},['mouthFrown','browInnerUp']],
+ angry:['生气',{...pair('browDown',.91),...narrow(.57),...frown(.64),...pair('noseSneer',.54)},['browDown','eyeSquint|mouthFrown']],
+ taunt:['挑衅',{mouthSmileRight:.94,browOuterUpRight:.75,browDownLeft:.47,eyeSquintLeft:.72,eyeWideRight:.24,noseSneerRight:.58},['mouthSmileRight','eyeSquintLeft|noseSneerRight']],
+ wink:['眨眼',{eyeBlinkLeft:1,eyeWideRight:.23,mouthSmileLeft:.51},['eyeBlinkLeft']]
+};
+// Additional lip fields are independent geometry, not a hidden speech track.
+// They are optional: an older rig must never acquire synthetic authoring keys.
+const lipDetail={
+ happy:{...pair('mouthUpperUp',.54),...pair('mouthLowerDown',.36)},
+ laugh:{...pair('mouthUpperUp',.94),...pair('mouthLowerDown',.77)},
+ excited:{...pair('mouthUpperUp',.67),...pair('mouthLowerDown',.56)},
+ smug:{mouthLeft:.59,mouthUpperUpLeft:.16},
+ surprised:{...pair('mouthLowerDown',.88),mouthShrugUpper:.42},
+ curious:{mouthRight:.82,mouthShrugUpper:.28},
+ sad:{mouthShrugUpper:.19},
+ angry:{mouthShrugUpper:.34},
+ taunt:{mouthRight:.58,mouthUpperUpRight:.92,mouthLowerDownRight:.4},
+ wink:{mouthLeft:.39}
 };
 export const facePresets=Object.entries(recipes).map(([id,[label]])=>({id,label}));
 const pairedLabels={
@@ -42,7 +59,7 @@ function labelOf(id){
  return (id.endsWith('Left')?'左':'右')+pairedLabels[id.replace(/(Left|Right)$/,'')];
 }
 export const faceControls=[...ARKIT_CHANNELS,'mouthSmile',...VISEME_CHANNELS,...IRIS_CONTROLS].map(id=>({id,label:labelOf(id)}));
-const poseChannels=new Set(['mouthSmile',...Object.values(recipes).flatMap(([,weights])=>Object.keys(weights))]);
+const poseChannels=new Set(['mouthSmile',...Object.values(lipDetail).flatMap(Object.keys),...Object.values(recipes).flatMap(([,weights])=>Object.keys(weights))]);
 const legacy=['mouthSmile',null,'eyeBlinkLeft','eyeBlinkRight'];
 export function supportedControls(caps,face={}){
  const ids=new Set(caps?.boundChannels??caps?.arkitChannels??[]);
@@ -68,6 +85,9 @@ export function expressionSupport(caps,id,face={}){
  if(!Object.hasOwn(recipes,id))throw Error('未知表情');
  const [,requested,required]=recipes[id],ids=new Set(supportedControls(caps,face).map(c=>c.id));
  const targets={...requested},accent=accents[id];
+ for(const [name,value] of Object.entries(lipDetail[id]??{})){
+  if(ids.has(name))targets[name]=value;
+ }
  if(accent&&ids.has('jawOpen')&&ids.has(accent[0])&&silent(face)&&
     !VISEME_CHANNELS.some(name=>face.controls?.[name]))targets[accent[0]]=accent[1];
  // A genuine symmetric legacy smile is not two independent smile targets.

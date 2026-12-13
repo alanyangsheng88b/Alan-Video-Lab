@@ -1,0 +1,154 @@
+import {makeGeneratedRuntime} from './generated-runtime.js';
+import {presenterAssetRevision} from './presenter.js';
+import {validateScene} from './scene-ir.mjs';
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+const home=()=>({yaw:-.17,pitch:-.043,zoom:1});
+function checked(raw){
+ const ir=validateScene(raw);
+ if(!ir.presenter)throw Error('请选择含 Alan 人物的片段');
+ return ir;
+}
+function stamp(canvas,pose,time){
+ const d=canvas.dataset;
+ d.frame=String((Number(d.frame)||0)+1);
+ d.time=time.toFixed(4);
+ d.bones=String(pose.bones.length);
+ d.arkit=String(pose.face.arkitCount);
+ d.rendered='true';
+}
+
+// One disposable WebGL context and one prepared skinned actor. Card pixels
+// are real poses at the requested times, drawn to the final 2D canvases once
+// per asset revision. No persisted thumbnails, animation cache or GL per tile.
+export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError=()=>{},onCapabilities=()=>{}}){
+ let runtime,revision=-1,token=0,ready=false,disposed=false,raf=0;
+ let clip,before,compare=false,orbit=home(),cards=[],face=null;
+ let playing=false,looping=true,time=0,start=0,end=0,clock=null,lastHero=0;
+ let dirty=false,refine=false,settled=0;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ const report=()=>onFrame({time,duration:end-start,playing,face,compare});
+ function schedule(){
+  if(ready&&!disposed&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
+ }
+ function stop(){cancelAnimationFrame(raf);raf=0;clock=null}
+ function refresh(){dirty=true;refine=false;schedule()}
+ function fail(err){stop();ready=false;playing=false;report();onError(err)}
+ function visibility(){if(document.hidden)stop();else refresh()}
+ function paint(view,ir,t,width,height,options,context){
+  const shot=runtime.renderFace(ir,t,width,height,options);
+  if(view.width!==width||view.height!==height){view.width=width;view.height=height}
+  context.drawImage(shot.canvas,0,shot.canvas.height-height,width,height,0,0,width,height);
+  stamp(view,shot.pose,t);
+  return shot.pose.face;
+ }
+ function drawHero(still){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const cap=still?(mobile?860:1120):(mobile?536:768);
+  const scale=Math.min(still?2:1.4,Math.max(1,devicePixelRatio),cap/Math.max(w,h));
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+  face=paint(canvas,compare?before:clip,time,width,height,orbit,ctx);
+  canvas.dataset.compare=String(compare);
+  canvas.dataset.quality=still?'preview':'edit';
+  report();
+ }
+ function tick(now){
+  raf=0;
+  if(!ready||disposed||document.hidden)return;
+  try{
+   const show=canvas.isConnected&&canvas.clientWidth>0&&canvas.clientHeight>0;
+   if(playing&&show&&clock!==null){
+    time+=Math.max(0,now-clock)/1000;
+    if(time>=end){
+     if(looping&&end>start)time=start+(time-start)%(end-start);
+     else{time=end;playing=false;dirty=true}
+    }
+   }
+   clock=playing&&show?now:null;
+   if(show&&(dirty||(playing&&now-lastHero>=(mobile?39:29)))){
+    dirty=false;refine=!playing;settled=now+145;lastHero=now;
+    drawHero(false);
+   }
+   // Render one peak pose per tick. Even collapsed mobile steps warm up
+   // without polling hidden card positions; no GPU work after the last one.
+   const next=cards.find(c=>!c.done);
+   if(next){
+    const {view,ir,at}=next,edge=180;
+    paint(view,ir,at,edge,edge,{card:true},view.getContext('2d',{alpha:false}));
+    next.done=true;
+   }else if(show&&refine&&now>=settled){
+    refine=false;drawHero(true);
+   }
+   if(cards.some(c=>!c.done)||show&&(playing||dirty||refine))schedule();
+  }catch(err){fail(err)}
+ }
+ function resetCards(){
+  for(const c of cards){c.done=false;c.view.dataset.rendered='false'}
+ }
+ function setCards(list){
+  if(disposed)return;
+  try{
+   const views=new Set(),next=[];
+   for(const {id,canvas:view,ir:source,at=0} of list){
+    if(!view||views.has(view))continue;
+    views.add(view);
+    const current=cards.find(c=>c.id===id&&c.view===view&&c.source===source&&c.at===at);
+    if(current){next.push(current);continue}
+    const ir=checked(source);
+    view.dataset.rendered='false';
+    next.push({id,view,ir,source,at:clamp(at,0,ir.duration),done:false});
+   }
+   cards=next;schedule();
+  }catch(err){onError(err)}
+ }
+ function restore(){
+  if(disposed||!clip)return;
+  resetCards();
+  setClip(clip,{before,at:time,rangeStart:start,duration:end-start,autoplay:false,loop:looping});
+ }
+ async function setClip(raw,{before:original=null,at,rangeStart=0,duration,autoplay=false,loop=true}={}){
+  if(disposed)return;
+  const epoch=++token;
+  ready=false;stop();
+  try{
+   clip=checked(raw);before=original?checked(original):null;compare=false;face=null;
+   start=clamp(rangeStart,0,clip.duration);
+   end=clamp(start+(duration??clip.duration),start,clip.duration);
+   time=clamp(at??start,start,end);playing=!!autoplay&&end>start;looping=!!loop;
+   if(!runtime)runtime=makeGeneratedRuntime({mobile,
+    onContextLost:()=>{if(!disposed)fail(Error('面部预览中断，正在等待显卡恢复'))},
+    onContextRestored:restore
+   });
+   const version=presenterAssetRevision();
+   if(version!==revision){canvas.dataset.rendered='false';resetCards()}
+   await runtime.prepare(clip);
+   if(disposed||epoch!==token)return;
+   if(version!==revision){revision=version;onCapabilities(runtime.faceCapabilities)}
+   if(disposed||epoch!==token)return;
+   ready=true;refresh();
+  }catch(err){if(epoch===token&&!disposed)fail(err)}
+ }
+ const resize=new ResizeObserver(refresh);resize.observe(canvas);
+ document.addEventListener('visibilitychange',visibility);
+ return {setClip,setCards,
+  play(){if(!clip||disposed||end<=start)return;if(time>=end)time=start;playing=true;clock=null;refresh();report()},
+  pause(){playing=false;clock=null;refresh();report()},
+  seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,start,end);clock=null;refresh();report()},
+  setLoop(value){looping=!!value},
+  setCompare(value){compare=!!(value&&before);refresh()},
+  orbitBy({dx=0,dy=0}){
+   if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+   const a=orbit.yaw-dx*.009;
+   orbit.yaw=Math.atan2(Math.sin(a),Math.cos(a));
+   orbit.pitch=clamp(orbit.pitch-dy*.007,-.76,.68);refresh();
+  },
+  zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;orbit.zoom=clamp(orbit.zoom*factor,.7,2.5);refresh()},
+  resetView(){orbit=home();refresh()},
+  get time(){return time},get playing(){return playing},
+  dispose(){
+   if(disposed)return;
+   disposed=true;token++;stop();resize.disconnect();document.removeEventListener('visibilitychange',visibility);
+   cards=[];runtime?.dispose();runtime=null;clip=null;before=null;playing=false;
+  }
+ };
+}

@@ -1,3 +1,4 @@
+import {facePresets} from './face-expressions.mjs';
 import {canGradeLights,gradeByName} from './cinematic-grades.mjs';
 import {commandScope,planEdits} from './edit-operations.mjs';
 
@@ -39,7 +40,7 @@ function example(note,{target:t,allowed}){
  let value={
   'lighting.keyGain':t.keyGain===1.15?.8:1.15,
   'object.opacity':t.opacity===.6?.7:.6,'object.color':'#22d3ee','camera.fov':t.fov===42?45:42,
-  'face.smile':.55,'face.blinkLeft':.8,'face.blinkRight':.8,'subtitle.text':'替换为新的字幕',
+  'face.expression':{preset:'smile',intensity:.55,group:'all'},'face.smile':.55,'face.blinkLeft':.8,'face.blinkRight':.8,'subtitle.text':'替换为新的字幕',
   'audio.gain':t.gain===.6?.7:.6,'science.voltage':t.voltage===12?5:12,'camera.zoom':1.1,
   'clip.trimStart':1,'clip.trimEnd':1
  }[op];
@@ -85,6 +86,12 @@ function rule(note,scope){
   if(target.aim)return make('camera.position',target.position.map((v,i)=>v+(target.aim[i]-v)*amount));
   return make('camera.zoom',target.cameraZoom*(1+amount));
  }
+ const expression=s.match(/^(?:(眉毛|眼睛|眼皮|嘴部|嘴唇|面部))?(?:表情)?(?:改成|改为|调为|设为|调整为)?\s*(平静|微笑|开心|大笑|兴奋|得意|惊讶|疑惑|难过|生气|挑衅|眨眼)(?:\s*(\d+(?:\.\d+)?)\s*[%％])?$/);
+ if(expression){
+  const [,part,label,amount]=expression;
+  const group=({眉毛:'brows',眼睛:'eyes',眼皮:'eyes',嘴部:'mouth',嘴唇:'mouth'})[part]??'all';
+  return make('face.expression',{preset:facePresets.find(x=>x.label===label).id,intensity:amount===undefined?.8:Number(amount)/100,group});
+ }
  const fov=s.match(/^(?:镜头)?视角(?:改为|改成|设为)?\s*(\d+(?:\.\d+)?)\s*(?:度|°)$/);
  if(fov)return make('camera.fov',Number(fov[1]));
  const voltage=s.match(/^(?:驱动)?电压(?:改为|改成|设为)?\s*(\d+(?:\.\d+)?)\s*(?:V|伏)$/i);
@@ -94,7 +101,7 @@ function rule(note,scope){
  throw Error('这条描述没有匹配到本地规则，可复制任务交给 AI 生成结构化建议');
 }
 
-export function createEditCommands({read,commit,undo,seekFrame,renderComparison,getCad,getCadScene,getMotionLibrary}){
+export function createEditCommands({read,commit,undo,seekFrame,renderComparison,getCad,getCadScene,getMotionLibrary,getFaceStudio}){
  let token=uid(),lastStamp=null,pending=null,lastAccepted=null,project;
  const journal=[];
  function mark(entry,status){
@@ -196,6 +203,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
   lastAccepted=null;undo();mark(e,'rolledBack');now();return clone(e);
  }
  return Object.freeze({
+  get faceStudio(){return getFaceStudio?.()??null},
   get motionLibrary(){return getMotionLibrary?.()??null},
   get cad(){return getCad?.()??null},
   get cadScene(){return getCadScene?.()??null},

@@ -3,6 +3,67 @@
 // follow the skinned surface during a turn, a hand raise and face morphs.
 // Only the known atlas + matching V7/V8 lids use the WebGL material patch.
 const varying='varying vec3 vAlanRest;\n';
+// The lip atlas can bleed dark pixels across UV-island boundaries under
+// minification, leaving black flecks outside the corners. Locate the contact
+// curve from coincident upper/lower vertices which physically part on "aa".
+// This is a material mask in REST space, not painted mouth movement. Tongue,
+// teeth, opening, cheek motion and the silhouette come from mesh geometry.
+const lipFrames=new WeakMap();
+function lipFrame(mesh){
+ const geometry=mesh.geometry,slot=mesh.morphTargetDictionary?.viseme_aa;
+ const p=geometry.attributes.position,d=geometry.morphAttributes?.position?.[slot];
+ if(!d||p.count!==12071||d.count!==p.count||!geometry.morphTargetsRelative||
+    !Object.hasOwn(mesh.morphTargetDictionary??{},'mouthFunnel'))return null;
+ if(lipFrames.has(geometry))return lipFrames.get(geometry);
+ const points=new Map(),seam=[];
+ for(let i=0;i<p.count;i++){
+  const dy=d.getY(i);
+  if(Math.abs(dy)<1e-6)continue;
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),key=x+':'+y+':'+z;
+  if(!points.has(key)){points.set(key,dy);continue}
+  const previous=points.get(key);
+  if(previous!==null&&Math.abs(previous-dy)>.0005){
+   seam.push({x,y,z});points.set(key,null);
+  }
+ }
+ seam.sort((a,b)=>a.x-b.x);
+ let frame=null;
+ if(seam.length>=12){
+  const a=seam[0],b=seam.at(-1),center=(a.x+b.x)/2,r=(b.x-a.x)/2;
+  const apex=seam.reduce((m,v)=>Math.abs(v.x-center)<Math.abs(m.x-center)?v:m);
+  if(r>.01&&r<.06&&seam.every(v=>Math.hypot(v.y-apex.y,v.z-apex.z)<r*.5)){
+   frame={center:[center,apex.y,apex.z,r],curve:[(b.y-a.y)/(2*r),((a.y+b.y)/2-apex.y)/r]};
+  }
+ }
+ lipFrames.set(geometry,frame);
+ return frame;
+}
+const lipUniforms=`
+ uniform vec4 alanLipCenter;
+ uniform vec2 alanLipCurve;
+`;
+const lipFinish=`
+ vec3 alc = (vAlanRest-alanLipCenter.xyz)/alanLipCenter.w;
+ float alcX = abs(alc.x);
+ float alcY = alc.y-alc.x*(alanLipCurve.x+alc.x*alanLipCurve.y);
+ float alcD = abs(alcY);
+ float alcGate = (1.0-smoothstep(1.19,1.64,alcX))
+               * (1.0-smoothstep(.43,.66,alcD))
+               * smoothstep(-.75,-.35,alc.z);
+ if(alcGate>0.0){
+  // Preserve texture grain outside the seam. Keep the soft lip roll separate
+  // from the occluded contact line so it still reads at thumbnail size.
+  vec3 cheek = mix(vec3(.84,.56,.33),diffuseColor.rgb,
+                   .22*smoothstep(.49,.82,diffuseColor.r));
+  float taper = 1.0-smoothstep(.57,1.08,alcX);
+  float roll = (1.0-smoothstep(.024,.155,alcD))*taper;
+  vec3 tint = mix(vec3(.74,.345,.235),vec3(.63,.27,.18),smoothstep(-.04,.04,alcY));
+  vec3 pad = mix(cheek,tint,roll);
+  float seal = (1.0-smoothstep(.010,.052,alcD))*(1.0-smoothstep(.82,1.08,alcX));
+  pad = mix(pad,vec3(.048,.013,.012),seal);
+  diffuseColor.rgb = mix(diffuseColor.rgb,pad,alcGate);
+ }
+`;
 const surface=`
  vec3 ap = vec3(abs(vAlanRest.x), vAlanRest.yz);
  // Restrict the skin gate to the face/neck, bare shoulders-to-fingers and
@@ -54,17 +115,21 @@ const scatter=`
  // Velvet-like grazing return from the lit cloth, not a constant rim light.
  reflectedLight.indirectSpecular += fabric * edge*edge * reflectedLight.indirectDiffuse * 1.25;
 `;
-function finishAtlas(material,lid){
+function finishAtlas(material,lid,lips=null){
  material.roughness=lid?.57:.83;
  material.metalness=0;
  material.emissive.set(0);
  material.emissiveMap=null;
- material.customProgramCacheKey=()=>lid?'alan-lid-1':'alan-atlas-1';
+ material.customProgramCacheKey=()=>lid?'alan-lid-1':lips?'alan-atlas-lips-2':'alan-atlas-1';
  material.onBeforeCompile=shader=>{
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vAlanRest = position;');
-  shader.fragmentShader=varying+(lid?'#define ALAN_LID\n':'')+shader.fragmentShader
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+surface)
+  if(lips){
+   shader.uniforms.alanLipCenter={value:lips.center};
+   shader.uniforms.alanLipCurve={value:lips.curve};
+  }
+  shader.fragmentShader=varying+(lips?lipUniforms:'')+(lid?'#define ALAN_LID\n':'')+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(lips?lipFinish:'')+surface)
    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+scatter);
  };
 }
@@ -74,7 +139,7 @@ export function presenterFinish(source,mesh){
  if(!m.isMeshStandardMaterial)return m;
  if(m.map&&mesh.isSkinnedMesh&&m.name==='tripo_mat_af9a3f0f'&&
     [9796,12071].includes(mesh.geometry?.attributes?.position?.count)){
-  finishAtlas(m,false);
+  finishAtlas(m,false,lipFrame(mesh));
  }else if(!m.map&&m.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
   finishAtlas(m,true);
  }else if(!m.map&&/^Alan_V7_/.test(m.name)){

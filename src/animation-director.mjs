@@ -37,6 +37,14 @@ export function extractTake(raw,from,to,channels='all'){
   if(curves)for(const id of Object.keys(curves))curves[id]=trimExpression(curves[id]);
  }
  if(p.face?.arkitTrack)p.face.arkitTrack.keys=trim(p.face.arkitTrack.keys);
+ if(p.face?.clips)p.face.clips=p.face.clips.flatMap(x=>{
+  const a=Math.max(from,x.start),b=Math.min(to,x.start+x.duration),duration=round(b-a);
+  if(duration<1/60)return [];
+  const entry=Math.max(0,x.entry-(a-x.start)),exit=Math.max(0,x.exit-(x.start+x.duration-b));
+  const proportional=entry+exit>duration?duration/(entry+exit):1;
+  return [{...x,start:round(a-from),duration,entry:entry*proportional,exit:exit*proportional}];
+ });
+
  if(p.handTracks)for(const side of Object.keys(p.handTracks))p.handTracks[side]=trim(p.handTracks[side]).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(p.grasps)p.grasps=p.grasps.filter(g=>g.start>=from&&g.end<=to).map(g=>({...g,start:round(g.start-from),end:round(g.end-from)}));if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.expressionKeys?.length)p.face.expressionKeys=trimExpression(p.face.expressionKeys).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(ir.cinema?.section)ir.cinema.section.keys=trim(ir.cinema.section.keys);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
  if(channels==='camera'){delete p.grasps;delete p.handTracks;delete p.handPose;delete p.boneTracks;delete p.targets;p.take=[{...initialMotion(),position:p.position.slice()}];ir.tracks=ir.tracks.filter(t=>t.object==='@camera')}
  if(channels==='pose'){delete p.cameraOrbit;p.take=[{...initialMotion(),position:p.position.slice()}]}

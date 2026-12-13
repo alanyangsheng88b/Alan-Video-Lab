@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## Current track: Facial Expression Studio Pro
+
+Independent branch `feature/facial-expression-studio-pro` from `c27418c`, version `1.3.0-alpha.17.face.1`. Read [workbench/API](facial-expression-studio-pro.md) and [OpenSpec](../openspec/changes/facial-expression-studio-pro/tasks.md). Keep owner-only media out of GitHub and never mutate previous previews, main or Cloudflare production.
+
 ## Current track: Scene & Motion Library UI Pro
 
 Independent development branch `feature/scene-motion-library-pro` from released Cinema Pro `f4b06260`, version `1.3.0-alpha.17.motion.1`. See [三步工作台与结构化接口](scene-motion-library-pro.md) and [OpenSpec](../openspec/changes/scene-motion-library-pro/tasks.md). Preserve all previous previews, main and Cloudflare production. A branch’s exact Actions and authenticated private Site build info are independent checks; private binaries and owner project content do not enter public GitHub.

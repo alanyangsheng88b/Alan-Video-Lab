@@ -6,7 +6,8 @@ import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
-import {applyOralAccents} from './face-expressions.mjs';
+import {applyOralAccents,expressionSupport} from './face-expressions.mjs';
+import {faceSegmentWeight,fitsFaceGroup} from './face-pro-segments.mjs';
 import {alanMouthDeltas} from './facial-rig.mjs';
 import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
@@ -373,6 +374,7 @@ export function createPresenter(gltf){
    const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
  }
+ const layerCache=new WeakMap();
  function applyFace(config,t){
   const f=config.face??{blink:false},blink=f.blink===false?0:blinkEnvelope(t);
   const speech=f.speech?.length?sample(f.speech,t):0;
@@ -386,8 +388,21 @@ export function createPresenter(gltf){
   const controls={};
   if(f.controls)for(const [id,keys] of Object.entries(f.controls))controls[id]=sample(keys,t);
   if(f.oralAccents)applyOralAccents(f,t,faceCapabilities,controls);
+  let layers=[];
+  if(f.clips?.length){
+   let prepared=layerCache.get(f);
+   if(!prepared){
+    prepared=f.clips.map(item=>{
+     const support=expressionSupport(faceCapabilities,item.preset,f);
+     const keys=Object.fromEntries(Object.entries(support.weights).filter(([name])=>fitsFaceGroup(name,item.group)));
+     return {item,keys};
+    });
+    layerCache.set(f,prepared);
+   }
+   layers=prepared.map(({item,keys})=>({strength:faceSegmentWeight(item,t),weights:keys})).filter(x=>x.strength>0);
+  }
   const {drivenCount,applied}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
-   speech,visemes,explicit,controls,lookX:look.x,lookY:look.y});
+   speech,visemes,explicit,controls,layers,lookX:look.x,lookY:look.y});
   for(const {o,base} of gazeMeshes){
    o.position.copy(base);
    if(aim&&o.parent){
@@ -404,7 +419,8 @@ export function createPresenter(gltf){
    }
   }
   diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
-   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls),
+   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls||layers.length),
+   expressionLayerCount:layers.length,
    expressionWeights:expression,visemeDriven:!!visemes&&faceCapabilities.mouth,visemeWeights:visemes,
    headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze||faceCapabilities.gazeMeshes&&(controls.irisLeft||controls.irisRight||controls.irisUp||controls.irisDown)),
    applied,

@@ -1,6 +1,8 @@
 import {sample,validateScene} from './scene-ir.mjs';
 import {canGradeSurface,canGradeLights,lighting,surface,gradeOps} from './cinematic-grades.mjs';
 import {supportedControls} from './face-expressions.mjs';
+import {addMarkedExpression} from './face-pro-commands.mjs';
+import {FACE_SEGMENT_GROUPS,FACE_SEGMENT_PRESETS} from './face-pro-segments.mjs';
 
 const requireEdit=(ok,message)=>{if(!ok)throw Error(message)};
 const EPS=1e-8;
@@ -12,6 +14,7 @@ const definitions={
  'camera.position':['镜头位置','[x,y,z]，每轴 −30 到 30'],
  'camera.fov':['镜头视角','整片段 20 到 80 度',20,80],
  'camera.zoom':['镜头缩放','0.65 到 1.4',.65,1.4],
+ 'face.expression':['五官表情','{preset,intensity,group}；group=all/eyes/brows/mouth'],
  'face.smile':['微笑','0 到 1',0,1],
  'face.blinkLeft':['左眼闭合','0 到 1',0,1],
  'face.blinkRight':['右眼闭合','0 到 1',0,1],
@@ -29,6 +32,13 @@ function valueFor(op,v){
  if(op==='subtitle.text'){
   requireEdit(typeof v==='string'&&v.trim()&&v.length<=180&&!/[\u0000-\u001f<>]/.test(v),'请使用 1 到 180 字的纯文本字幕');
   return v;
+ }
+ if(op==='face.expression'){
+  const fields=['preset','intensity','group'];
+  requireEdit(v&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).length===3&&fields.every(k=>{
+   const d=Object.getOwnPropertyDescriptor(v,k);return d?.enumerable&&Object.hasOwn(d,'value');
+  })&&FACE_SEGMENT_PRESETS.includes(v.preset)&&FACE_SEGMENT_GROUPS.includes(v.group)&&Number.isFinite(v.intensity)&&v.intensity>=0&&v.intensity<=1,'五官表情格式无效');
+  return {preset:v.preset,intensity:v.intensity,group:v.group};
  }
  if(op==='object.color'){
   requireEdit(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v),'颜色需使用 #RRGGBB');
@@ -97,6 +107,7 @@ export function commandScope(c,note,caps){
   for(const [side,i] of [['Left',2],['Right',3]])if(available.includes('eyeBlink'+side)){
    target['blink'+side]=v[i];ops.push('face.blink'+side);
   }
+  if(caps&&available.length)ops.push('face.expression');
  }else if(id){
   const obj=ir?.objects.find(o=>o.id===id);
   requireEdit(obj,'标记对象不存在，请重新绑定');
@@ -207,6 +218,8 @@ export function planEdits(source,note,ops,caps,uid){
    const [scope,key]=op.split('.');
    const item=scope==='lighting'?c.ir.cinema:c.ir.objects.find(o=>o.id===note.objectId);
    before=target[key];item[key]=value;
+  }else if(op==='face.expression'){
+   before=null;after=addMarkedExpression(c.ir,{value,window:w,caps,uid});
   }else if(op.startsWith('face.')){
    before=target[op.slice(5)];changeFace(c.ir,op,w,value,caps);
   }else{

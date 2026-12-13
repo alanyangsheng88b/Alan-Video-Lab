@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.3 Alpha 17 · Facial Expression Studio Pro
+
+- Add real close-up preset cards and scoped expression clips layered over authored audio and visemes.
+- Add shared direct and annotated/group-limited edits, with staged comparison and undo.
+- Preserve Cinematic and Scene/Motion previews, physical motions, creative shortcuts, and private asset access.
+
 ## V1.3 Alpha 17 · Scene & Motion Library UI Pro
 
 - Guide users through editable scenery, real moving Alan previews and clip settings in a three-step workbench.

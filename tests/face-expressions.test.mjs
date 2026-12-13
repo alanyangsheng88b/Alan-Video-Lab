@@ -148,3 +148,28 @@ test('silent open-mouth accents need real jaw and viseme bindings, and yield to 
  assert.equal(expressionSupport(noJaw,'laugh').enabled,false);
  face.oralAccents={jawOpen:[{time:1,value:.6}]};assert.throws(()=>validateScene(s));
 });
+
+test('expression details follow real lip bindings, preserve captured columns and release on neutral',async()=>{
+ const {expressionSupport,keyExpression,controlValue}=await engine();
+ const old=fixture(['mouthSmileLeft','mouthSmileRight','cheekSquintLeft','cheekSquintRight','browInnerUp']);
+ const legacy=expressionSupport(old.caps,'happy');
+ assert.equal(legacy.enabled,true);
+ assert.equal(legacy.weights.mouthUpperUpLeft,undefined);
+ const {caps}=fixture(ARKIT_CHANNELS);
+ const capture={channels:['mouthUpperUpRight'],keys:[{time:0,value:[.2]}]};
+ const face={arkitTrack:structuredClone(capture)};
+ keyExpression(face,0,'happy',1,caps);
+ const lift=controlValue(face,0,'mouthUpperUpLeft');
+ assert.ok(lift>0&&controlValue(face,0,'mouthLowerDownRight')>0);
+ assert.equal(face.controls.mouthUpperUpRight,undefined);
+ keyExpression(face,1,'laugh',1,caps);
+ assert.ok(controlValue(face,1,'mouthUpperUpLeft')>lift);
+ assert.ok(controlValue(face,1,'eyeSquintLeft')>controlValue(face,0,'eyeSquintLeft'));
+ keyExpression(face,2,'taunt',1,caps);
+ assert.ok(controlValue(face,2,'mouthRight')>0);
+ keyExpression(face,3,'neutral',1,caps);
+ for(const channel of ['mouthUpperUpLeft','mouthLowerDownRight','mouthRight','eyeSquintLeft']){
+  near(controlValue(face,3,channel),0);
+ }
+ assert.deepEqual(face.arkitTrack,capture);
+});

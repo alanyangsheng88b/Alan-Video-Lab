@@ -1,0 +1,4 @@
+#app.cine-shell .workspace-nav #openFacePro{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;color:#d8f6ff;background:#102944;border-color:#2e6985}
+#app.cine-shell .workspace-nav #openFacePro>svg{flex:none}
+#app.cine-shell .workspace-nav #openFacePro:where(:hover,:focus-visible){border-color:#66eaff;background:#164369}
+@media(max-width:760px){#app.cine-shell .workspace-nav #openFacePro{gap:3px;font-size:10px;padding-inline:2px}#openFacePro svg{width:16px;height:16px}}
