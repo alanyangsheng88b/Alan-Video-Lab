@@ -353,7 +353,7 @@ body:not(.light) #app.cine-shell{
 /* On the narrow lesson view both side rails would obscure real labels.
    Give the tools their own row without changing the canvas or hit mapping. */
 @media(max-width:539px) and (orientation:portrait){
- #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+ #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
   display:grid;grid-template-columns:3fr 4fr;grid-template-rows:minmax(0,1fr) 46px;
   height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 46px);
   margin-inline:-3px
@@ -366,7 +366,7 @@ body:not(.light) #app.cine-shell{
  #app.cine-shell[data-sample-state=ready] .stage>.studio-rail button{
   flex:1 1 0;min-width:44px;min-height:44px
  }
- #app.cine-shell.studio-advanced[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+ #app.cine-shell.studio-advanced[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
   grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46px 46px;
   height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 92px)
  }
