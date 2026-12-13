@@ -1,0 +1,82 @@
+/* Shared review UI. No new persistent rail occupies the monitor. */
+#workspaceMode,#reviewGuide button,.review-entry button,#editReviewDialog button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#workspaceMode[aria-pressed=true]{border-color:#269fc0}
+#workspaceMode svg,#reviewGuide svg,.review-entry svg,#editReviewDialog svg{display:block;flex:none;color:#80ddfc}
+#app #reviewGuide[hidden],#app .review-entry[hidden],#app .review-entry [hidden],#editReviewDialog [hidden]{display:none!important}
+#reviewGuide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--panel);padding:6px 8px;border-bottom:1px solid var(--line)}
+#reviewGuide button,.review-entry button,#editReviewDialog button{min-height:44px;min-width:44px;font-size:13px}
+#reviewGuide button{font-weight:600}
+#app .review-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;flex:none}
+#reviewAssistantOpen{background:#0a4561;color:#e8fbff;border-color:#277d9a}
+#reviewReceipt{grid-column:1/-1;color:var(--muted)}
+#reviewReceipt:empty,#reviewFrameStatus:empty{display:none}
+#editReviewDialog{--accent:#7ce6fc;--edge:14px;--well:#081323;--wash:#10233a;--compare:#92e7c4;--warn:#ffd092;color:var(--fg);background:var(--panel);border:1px solid #375574;box-shadow:0 28px 110px #0009;border-radius:18px;margin:auto;padding:0;width:min(740px,calc(100% - 32px));max-width:100%;max-height:min(900px,calc(100dvh - 30px));overflow:hidden;font:13px/1.55 system-ui,sans-serif}
+#editReviewDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#editReviewDialog::backdrop{background:rgb(1 6 16/.76)}
+#editReviewDialog :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#editReviewDialog button{color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:9px;line-height:1.3}
+#editReviewDialog button:is(:hover,:focus-visible):not(:disabled){border-color:var(--accent)}
+#editReviewDialog button:disabled{cursor:not-allowed;opacity:.6}
+#editReviewDialog .review-primary{background:#79e1f7;color:#062338;border-color:#83ebff;font-weight:700}
+#editReviewDialog .review-primary svg{color:currentColor}
+#editReviewDialog :is(.review-title,.review-section-title){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#editReviewDialog .review-title{padding:8px var(--edge);border-bottom:1px solid var(--line);font-size:16px}
+#editReviewDialog .review-title span{display:flex;align-items:center;gap:9px}
+#reviewClose{width:44px}
+#editReviewDialog .review-scroll{padding:var(--edge);overflow:auto;min-height:0;overscroll-behavior:contain;scroll-padding:var(--edge)}
+#editReviewDialog :is(.review-scroll,.review-bottom) *{min-width:0;overflow-wrap:anywhere}
+#editReviewDialog .review-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:14px}
+#editReviewDialog .review-context:has(#reviewStill[hidden]){display:block}
+#reviewStill{background:#030b17;border-radius:10px;border:1px solid var(--line);overflow:hidden}
+#reviewStill canvas{position:static;display:block;width:100%;height:auto;max-height:195px;object-fit:contain}
+#reviewStamp{color:var(--accent);font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#reviewNoteText{display:block;font-size:16px;line-height:1.4;margin:5px 0;white-space:pre-wrap}
+#editReviewDialog small,#reviewScope,#reviewStatus{font-size:12px;color:var(--muted)}
+#editReviewDialog #reviewAdjust{font-size:12px;border:0;color:var(--accent);padding:0 3px;background:transparent}
+#reviewChoices,#reviewFrames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+#reviewChoices button{justify-content:flex-start;text-align:left;padding:12px;line-height:1.5;background:var(--wash)}
+#reviewChoices span{font-weight:650}
+#reviewChoices small{display:block;font-weight:400}
+#reviewChoices [aria-expanded=true]{border-color:var(--accent)}
+#reviewExchange,#reviewPending,#reviewHistory .review-record{display:grid;gap:8px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#editReviewDialog label{display:block;margin:0;font-weight:650;font-size:13px;color:var(--fg)}
+#editReviewDialog textarea{resize:vertical;min-width:0;width:100%;height:auto;min-height:80px;max-height:36dvh;border-radius:9px;background:var(--well);font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+#editReviewDialog .review-change{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:6px}
+#editReviewDialog .review-change strong{grid-column:1/-1}
+#editReviewDialog .review-change>div{padding:9px 10px;border-radius:9px;background:var(--well);border:1px solid var(--line)}
+#editReviewDialog .review-change .review-after{border-color:#237974;color:var(--compare)}
+#editReviewDialog pre{font:13px/1.5 system-ui,sans-serif;white-space:pre-wrap;margin:4px 0 0;max-height:180px;overflow:auto}
+#reviewFrames{margin:0}
+#reviewFrames figure{margin:0}
+#reviewFrames img{display:block;max-height:45dvh;object-fit:contain;border-radius:8px;border:1px solid var(--line);margin-top:4px;width:100%}
+#editReviewDialog .review-bottom{padding:10px var(--edge);border-top:1px solid var(--line);background:var(--wash)}
+#editReviewDialog .review-warning{color:var(--warn)}
+#reviewActions{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:8px}
+#editReviewDialog #reviewReject svg{color:#f6909a}
+#editReviewDialog .review-record:first-child{margin:0;padding:0;border-top:none}
+.light #editReviewDialog{--accent:#075e7d;--well:#fff;--wash:#ecf4fa;--compare:#105a42;--warn:#8e4012}
+.light :is(#workspaceMode,#reviewGuide,#reviewHistoryOpen,#editReviewDialog) svg{color:#0b6586}
+@media(max-width:1260px){#workspaceMode svg{display:none}}
+@media(max-width:600px){
+ #reviewGuide button{flex-direction:column;padding:5px 1px;gap:2px;font-size:11px}
+ #editReviewDialog{--edge:12px;width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 6px);margin:auto 0 0;border-radius:16px 16px 0 0}
+ #editReviewDialog .review-bottom{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ #editReviewDialog .review-context{grid-template-columns:1fr;gap:8px}
+ #reviewStill canvas{max-height:150px}
+ #editReviewDialog #reviewChoices button{padding:8px 6px;align-items:flex-start;gap:5px}
+ #reviewChoices small{font-size:11px}
+ #editReviewDialog textarea{font-size:16px}
+ #reviewActions{gap:4px}
+ #editReviewDialog #reviewActions button{padding:5px 2px;font-size:12px;gap:3px}
+ #reviewFrames{grid-template-columns:1fr}
+}
+@media(max-width:359px){
+ #reviewActions button svg,#reviewChoices button svg{display:none}
+ #editReviewDialog .review-change{grid-template-columns:1fr}
+}
+@media(max-height:500px){
+ #editReviewDialog{max-height:98dvh}
+ #editReviewDialog .review-title{padding-block:1px}
+ #editReviewDialog .review-bottom{padding-block:5px}
+}
+@media(max-width:1024px),(max-height:500px){#app #workspaceMode{min-height:44px}}

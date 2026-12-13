@@ -259,3 +259,27 @@ test('expression palette shows twelve distinct touch-sized poses without assumin
  await page.locator('#faceAssets').click();await expect(page.locator('#facialGlb')).toBeInViewport({ratio:.95});
  await page.locator('#faceReturn').click();await expect(page.locator('#faceStudioJump')).toBeFocused();
 });
+
+// New-user guidance routes through the native drawers, playhead and mode switch.
+test('beginner guide and professional layout share the same playhead and project',async({page},testInfo)=>{
+ await page.setViewportSize({width:1440,height:900});await page.goto('/');
+ const mode=page.locator('#workspaceMode'),guide=page.locator('#reviewGuide'),seek=page.locator('#seek');
+ await expect(mode).toHaveAccessibleName('新手模式');await expect(guide).toBeHidden();
+ await page.locator('#addSubtitle').click();await seek.fill('1');await seek.dispatchEvent('input');
+ await mode.click();await expect(guide).toBeVisible();await expect(mode).toHaveAccessibleName('专业模式');
+ await expect(page.locator('.library')).toBeHidden();
+ await guide.getByRole('button',{name:'素材和场景'}).click();await expect(page.locator('.library')).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.locator('.library')).toBeHidden();
+ await guide.getByRole('button',{name:'逐帧定位'}).click();await expect(seek).toBeFocused();await expect(seek).toHaveValue('1');
+ for(const width of [1440,820,390,320]){
+  await page.setViewportSize({width,height:width===820?1180:844});
+  const size=await guide.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,
+   minimum:Math.min(...Array.from(el.querySelectorAll('button')).map(b=>Math.min(b.offsetWidth,b.offsetHeight)))}));
+  expect(size.minimum).toBeGreaterThanOrEqual(44);expect(size.overflow).toBeLessThanOrEqual(1);
+  if(width===390)await page.screenshot({path:testInfo.outputPath('beginner-review-guide.png')});
+ }
+ await page.locator('#studioMenu').click();await mode.click();await expect(guide).toBeHidden();
+ await expect(page.locator('#lanes .clip')).toHaveCount(1);await expect(seek).toHaveValue('1');
+ await page.getByRole('button',{name:'AI 创作',exact:true}).click();await expect(page.locator('#prompt')).toBeFocused();
+ await page.keyboard.press('Escape');await expect(page.locator('.assistant')).toBeHidden();
+});

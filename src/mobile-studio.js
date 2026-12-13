@@ -1,3 +1,4 @@
+import {installEditReview} from './edit-review-ui.js';
 // Responsive presentation layer; original editor elements, IDs and handlers are reused.
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
 const by=id=>document.getElementById(id);
@@ -188,7 +189,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  const setMenu=open=>{project.classList.toggle('is-open',open);menu.setAttribute('aria-expanded',String(open))};
  menu.onclick=()=>setMenu(menu.getAttribute('aria-expanded')!=='true');
  document.addEventListener('pointerdown',e=>{if(!project.contains(e.target)&&!menu.contains(e.target))setMenu(false)});
- project.addEventListener('click',e=>{if(e.target.closest('button')&&compact.matches){setMenu(false);menu.focus({preventScroll:true})}});
+ project.addEventListener('click',e=>{if(compact.matches&&e.composedPath().some(n=>n instanceof HTMLButtonElement)){setMenu(false);menu.focus({preventScroll:true})}});
  header.addEventListener('focusout',e=>{if(e.relatedTarget&&!header.contains(e.relatedTarget))setMenu(false)});
  by('ratio').setAttribute('aria-label','画面比例');
  decorate(by('undo'),'undo');decorate(by('redo'),'redo');
@@ -223,6 +224,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  }
  groupRecordingControls(motion);
  installInspector(right,drawerButtons[1]);
+ installEditReview({app,main,modes,left,libraryButton:drawerButtons[0]});
  bar.firstElementChild.replaceChildren(icon('monitor'),el('span','','监视器'));by('status').setAttribute('aria-live','off');
  const showRails=installStageRails(main,bar,compact);
  const advanced=el('button','studio-mobile-only studio-advanced-toggle','高级');advanced.id='studioAdvanced';advanced.setAttribute('aria-expanded','false');advanced.setAttribute('aria-label','高级视口工具');bar.append(advanced);
