@@ -1,3 +1,5 @@
+import {installMotionLibraryWorkspace} from './motion-library-workspace.js';
+import "./motion-library-entry.css";
 import {applyCinematicSet,cinematicSets,cinematicSetOf} from './cinematic-sets.mjs';
 import {createCinematicQuality} from './cinematic-quality.mjs';
 import {naturalPerformanceScene} from './natural-performance.mjs';
@@ -26,7 +28,7 @@ import './mobile-studio.css';
 import {installReviewMarks} from './review-marks.js';
 import {validateMarks} from './review-marks.mjs';
 import {installFaceStudio} from './face-studio.js';
-let faceStudio;
+let faceStudio,motionLibraryPro;
 import {installMobileStudio} from './mobile-studio.js';
 import {version as studioVersion} from '../package.json';
 import {tracks,active,localTime,endTime,split,clamp,template,recipe,snapTime,fadeAt} from './core';
@@ -66,7 +68,7 @@ const app=$('app');app.innerHTML=`<header><div class="brand" data-testid="studio
 let clips=[],selected=null,time=0,playing=false,exporting=false,ratio='16:9',frameRate=30,zoom=28,history=[],future=[],assetMap=new Map(),muted=new Set(),locked=new Set(),abort=null,runtime=null,drawBusy=false,saveTimer,previewError='',snapping=true,dirty=true,generatedRuntime=null,objectId='',generationBusy=false;
 let debugPass='beauty',orbit={yaw:0,pitch:0,zoom:1},lastInspector='',chatError='',viewportMode='select',cadPending=null,visibleScene=null,viewGesture=null,gizmoHit=null,ikHit=null,rehearsalPose=null;
 const screen=$('screen'),ctx=screen.getContext('2d'),id=()=>crypto.randomUUID();
-$('source').value=sceneSource;document.addEventListener('keydown',e=>{if(app.inert||exporting||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='Delete')$('delete').click();else if(e.key==='s'&&!e.ctrlKey&&!e.metaKey)$('split').click();else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}});
+$('source').value=sceneSource;document.addEventListener('keydown',e=>{if(app.inert||exporting||e.target?.closest?.('#motionLibraryPro')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='Delete')$('delete').click();else if(e.key==='s'&&!e.ctrlKey&&!e.metaKey)$('split').click();else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}});
 const say=s=>{$('notice').textContent=s};
 let annotations=[];
 const reviewData=()=>annotations.length?{annotations}:{};
@@ -732,7 +734,7 @@ function installScienceStudio(host){
    if(exporting||takeSession)throw Error('请先停止录制或导出');
    const file=face.files?.[0];if(!file)return;
    const caps=await usePresenterAsset(file);
-   faceStatus.textContent=describeFace(caps);dirty=true;say('面部模型已在当前会话载入');
+   faceStatus.textContent=describeFace(caps);app.dataset.motionDisplayModel='Alan · 本机模型';dirty=true;say('面部模型已在当前会话载入');
   }catch(e){say(e.message)}finally{face.value=''}
  };
  const faceLabel=node('label','载入本机授权面部 GLB');faceLabel.append(face);
@@ -786,7 +788,7 @@ function installDirector(host){
  panel.append(ta,source,plan,apply,info,node('small','本地规则导演，不调用外部 AI；优先匹配当前生成场景的对象名称。字幕时长为估算，生成后可编辑。'));host.append(panel)
 }
 function installMotionLibrary(host){
- const panel=node('details');panel.id='motionLibrary';panel.append(node('summary','动作素材库 · 真实大A模型'));
+ const panel=node('details');panel.id='motionLibrary';panel.append(node('summary','时间轴动作工具 · 拖拽与收藏'));
  const strip=node('div');strip.className='motion-library-strip';const controls=node('div');controls.className='motion-library-controls';
  let selectedMotion='idle',thumbRuntime=null,timer=null,epoch=0,busy=false,closeEpoch=0,borrowed=false;const cards=new Map();
  const option=(title,id,min,max,step,value)=>{const label=node('label',title),input=node('input');input.id=id;input.type='number';input.min=min;input.max=max;input.step=step;input.value=value;label.append(input);controls.append(label)};
@@ -842,7 +844,7 @@ $('motionRecord').onclick=()=>{try{
  takeSession.timer=setInterval(motionTick,MOTION_STEP*1000);
  }catch(e){say(e.message)}};
 $('motionStop').onclick=stopTake;
-document.addEventListener('keydown',e=>{if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
+document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
 document.addEventListener('keyup',e=>{if((takeSession||rehearsal)&&e.code in keyDir){e.preventDefault();e.stopImmediatePropagation();held.delete(e.code)}},true);
 window.addEventListener('blur',clearMotion);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;clearMotion();if(takeSession)stopTake();if(clips.length||assetMap.size)persist().catch(()=>{})}else{last=performance.now();dirty=true;previewRetryAt=0;previewFailures=0}});
@@ -1005,6 +1007,48 @@ if(!localRender){
  const modes=node('button','简洁模式');modes.id='workspaceMode';modes.setAttribute('aria-pressed','false');nav.after(modes);modes.onclick=()=>{const simple=app.classList.toggle('simple-workspace');modes.textContent=simple?'专业模式':'简洁模式';modes.setAttribute('aria-pressed',String(simple));if(simple){$('animationInspector').open=false;for(const p of [left,right])p.classList.remove('drawer-open')}};
  for(const panel of [left,right]){const b=node('button','关闭面板');b.className='drawer-toggle';b.onclick=()=>panel.classList.remove('drawer-open');panel.prepend(b)}
  installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf});
+ const appLaunch=node('button');appLaunch.id='openMotionLibrary';appLaunch.type='button';
+ appLaunch.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="15" cy="4" r="2"/><path d="m7 21 4-4 1-5m-7 0 4-4 4 1 4 4h4m-8-4-2 7 5 2 1 4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>场景与动作库</span>';
+ appLaunch.setAttribute('aria-haspopup','dialog');
+ appLaunch.setAttribute('aria-controls','motionLibraryPro');
+ appLaunch.onclick=()=>motionLibraryPro.open();
+ nav.insertBefore(appLaunch,nav.children[1]);
+ function jumpTo(target){
+  const el=$(target);if(!el)return;
+  const details=el.closest('details');if(details)details.open=true;
+  el.scrollIntoView({block:'center'});el.focus({preventScroll:true});
+ }
+ motionLibraryPro=installMotionLibraryWorkspace({
+  host:document.body,
+  openGuard:()=>!app.inert&&!exporting&&!takeSession&&!generationBusy&&!viewGesture,
+  pause(){playing=false;rehearsal=false;clearMotion();updateClock();for(const {el} of assetMap.values())el.pause?.()},
+  read:()=>({epoch:editEpoch,project:projectSequence,frame:Math.max(0,Math.round(time*frameRate)),
+   fps:frameRate,clips,selected,locked,muted,blocked:app.inert||playing||exporting||generationBusy||!!takeSession||!!viewGesture}),
+  insert(batch,{start}){change(()=>{clips.push(...batch);selected=batch[1].id;objectId='@presenter'});seek(start)},
+  showInsertion({start}){
+   if(timeline.classList.contains('timeline-collapsed'))$('timelineToggle').click();
+   const lanes=$('lanes'),actor=lanes.querySelector('.lane[data-track="7"] .clip.selected');
+   lanes.scrollLeft=Math.max(0,start*zoom-lanes.clientWidth*.28);
+   requestAnimationFrame(()=>actor?.scrollIntoView({block:'nearest',inline:'nearest'}));
+  },
+  notice:say,
+  modelName:()=>app.dataset.motionDisplayModel??(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:'Alan · 当前 3D 模型'),
+  shortcuts:{
+   preview:()=>$('play').click(),export:()=>$('export').click(),cad:()=>$('scultaLaunch').click(),
+   import:()=>$('file').click(),glb:()=>$('cadGLBFile').click(),step:()=>$('cadSTEPFile').click(),
+   favorites:()=>jumpTo('savedPoseSelect'),record:()=>jumpTo('motionRecord'),face:()=>$('faceStudioJump')?.click(),
+   model:()=>$('facialGlb').click(),ai:()=>nav.querySelector('[aria-label="AI 创作"]')?.click(),
+   example:()=>{const sample=$('sampleSwitch');if(app.dataset.sampleState==='local'&&sample)sample.click();else if(!packagedEditor.example)$('ganDemo').click();else seek(0)}
+  }
+ });
+ // Use the same canonical launch affordance on phones and when opening a shared preview.
+ if(new URLSearchParams(location.search).get('studio')==='motions'){
+  if(!packagedEditor.enabled)queueMicrotask(()=>motionLibraryPro.open());
+  else new MutationObserver((_,watcher)=>{
+   if(!app.inert&&['ready','local'].includes(app.dataset.sampleState)){watcher.disconnect();motionLibraryPro.open()}
+  }).observe(app,{attributes:true,attributeFilter:['data-sample-state']});
+ }
+
  installReviewMarks({
   screen,tracks,say,
   read:()=>({annotations,clips,selected,time,duration:duration(),fps:frameRate,blocked:exporting||!!takeSession,
@@ -1076,6 +1120,7 @@ if(!localRender){
 
 // Local first-party bridge. No message listener, network listener or eval.
 window.alanEditor=createEditCommands({
+ getMotionLibrary:()=>motionLibraryPro?.commands??null,
  getCad:()=>window.alanSculta??null,
  getCadScene:()=>window.alanScultaScene??null,
  read:()=>({

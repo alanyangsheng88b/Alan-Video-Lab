@@ -198,8 +198,15 @@ export function createPresenter(gltf){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
- const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t),config.take?.at(-1)?.time??10);
+ const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,clock=take?.motionTime;
+ // Library keys carry independent performance time. Their explicit in/out poses
+ // blend through solvePose instead of re-closing every gesture at the clip edge.
+ const style=naturalMotion(mode??'point',elapsed,clock===undefined?t:clock+.36,
+  take?.actionTime??(wave?t%1.9:t),clock===undefined?config.take?.at(-1)?.time??10:Infinity);
  root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
+ // The short shins of this rig tuck behind the shell of the shorts under
+ // a large swing. Keep the shoe clear of the hem on the bounded stage.
+ if(clock!==undefined&&walk)style.swingLift=style.run?.035:.024;
  const anchors={},footQ={},stanceTargets={},stepOrigins={},duty=style.run?.42:.55;
  const support=new T.Vector3();let totalLoad=0;
  const speaker=take&&['wave','point','show','explain','idle'].includes(mode)&&config.speechAccent>0&&config.face?.speech?.length
@@ -233,7 +240,9 @@ export function createPresenter(gltf){
  }
  hips.position.copy(hips.parent.worldToLocal(hip));
  const load=speaker?.load??0,nod=speaker?.nod??0;
- const lecture=speaker&&mode!=='idle'?{wave:style.gestureWeight,curl:.032+.018*Math.sin(t*3.4-.45)}:null;
+ const audition=clock!==undefined;
+ const lecturing=speaker&&mode!=='idle'||audition&&['wave','point','explain','show'].includes(mode);
+ const lecture=lecturing?{wave:style.gestureWeight,curl:.032+.018*Math.sin((clock??t)*3.4-.45)}:null;
  const breath=speaker ? .012*Math.sin(1.69*t-.9) : 0;
  // Look to the exhibit, then meet the audience as the greeting lifts.
  const attention=lecture&&wave&&!targets.Head ? 1-lecture.wave : 0;
@@ -270,9 +279,15 @@ export function createPresenter(gltf){
   // Keep the open hand visible in front of the exhibit across the
   // point-to-explain blend. Do not aim it down the lens on the return cut.
   if(!goal&&lecture&&side==='Left'&&(mode==='show'||mode==='explain')){
-   const rise=.014*Math.sin(2.31*t-.42)+.017*accent;
-   const open=mode==='show'?localOffset(.193,.024+rise,.076):localOffset(.181,-.017+rise,.078);
+   const rise=(audition?.039:.014)*Math.sin(2.31*(clock??t)-.42)+.017*accent;
+   const open=mode==='show'?localOffset(audition?.235:.193,.024+rise,.076):localOffset(.181,-.017+rise,.078);
    goal=fk.wrist.clone().lerp(shoulder.clone().add(open),style.gestureWeight);
+  }
+  if(!goal&&audition&&side==='Right'&&(mode==='show'||mode==='explain')){
+   // Give a demonstration two open hands; keep a single leading hand for a
+   // lecture. Avoid pointing both forearms straight into the portrait lens.
+   goal=mode==='show'?shoulder.clone().add(localOffset(-.22,.014-.029*Math.cos(2.15*clock),.081)):
+     world(hips).add(localOffset(-.149,.049+.016*Math.sin(2.17*clock),.11));
   }
   if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){
    const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));

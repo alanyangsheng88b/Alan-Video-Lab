@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.3 Alpha 17 · Scene & Motion Library UI Pro
+
+- Guide users through editable scenery, real moving Alan previews and clip settings in a three-step workbench.
+- Add bounded motion sequences, explicit entry/exit poses and atomic scene/actor insertion with a shared undo and redo.
+- Keep the existing editor, CAD imports and recording; place authorized V8 and narration only in the independent owner preview.
+
 ## V1.3 Alpha 17 · Cinematic Rendering & UI Pro
 
 - Add an editable Three.js teaching studio and an independent portrait editor presentation, preserving the original source mesh and review history.

@@ -2,7 +2,7 @@
 // Native primitives deliberately stay out of the CAD mesh/measurement pass.
 import {validateScene} from './scene-ir.mjs';
 
-export const cinematicSets=Object.freeze({lab:'科技实验室',studio:'专业摄影棚',solid:'纯色背景'});
+export const cinematicSets=Object.freeze({lab:'科技实验室',studio:'专业摄影棚',classroom:'教学讲堂',electronics:'芯片实验室',backdrop:'自定义背景幕',solid:'纯色背景'});
 const marker='布景 · ';
 const zero=[0,0,0];
 const round=n=>Math.round(n*10000)/10000||0;
@@ -20,7 +20,7 @@ function spill(w,h,source) {
 }
 const spot=(x,y)=>Math.exp(-x*x-y*y);
 const blue=v=>[v*.055,v*.54,v];
-function buildSet(kind) {
+function buildSet(kind,featured=false) {
  const parts=[];
  function prop(id,name,position,scale,color,metalness=.15,roughness=.48,extra={}) {
   parts.push({id:'cineSet_'+kind+'_'+id,name:marker+name,shape:'box',position,scale,
@@ -113,11 +113,170 @@ function buildSet(kind) {
    led(side+'Soft',label+'柔光布',[x+.15*Math.sin(angle),2.3,-3.8+.15*Math.cos(angle)],
     [.68,3.91,.03],s<0?'#7ba2ce':'#ccbaa2',{rotation});
   }
+ }else if(kind==='classroom'){
+  // Warm birch, a real chalkboard and desks. Keep the central aisle open
+  // for the travelling presenter, even when the camera is turned slightly.
+  prop('floor','木质地面',[0,-.24,.8],[20,.16,15],'#946342',.07,.68,
+   spill(32,28,(u,v)=>[1,.69,.29].map(c=>c*spot((u-.28)/.24,(v-.47)/.23)*108)));
+  prop('wall','教室墙面',[0,3,-5.14],[20,8.5,.18],'#c8bda8',.02,.85);
+  prop('wainscot','墙面护板',[0,.36,-5.02],[20,1.04,.11],'#825136',.07,.54);
+  prop('trim','实木边框',[0,2.24,-4.94],[6.45,2.94,.16],'#734830',.08,.52);
+  prop('board','黑板',[0,2.24,-4.84],[6.22,2.72,.09],'#113831',.1,.81,
+   spill(112,44,(u,v)=>{
+    const x=u*112,y=v*44;
+    const grid=u>.56&&u<.94&&v>.18&&v<.85;
+    const line=(x>8&&x<48&&Math.abs(y-22)<.56)||(y>7&&y<37&&Math.abs(x-10)<.52);
+    const trace=x>10&&x<48&&Math.abs(y-22+9*Math.sin((x-10)*Math.PI/12))<1.45;
+    const residual=grid&&(Math.floor(y)%4===0||Math.floor(x)%5===0);
+    const square=grid&&x<100&&Math.min(Math.abs(y-15),Math.abs(y-29))<.66;
+    const pulse=square&&((y<22)===((Math.floor((x-63)/9)%2)===0))
+     ||grid&&y>=15&&y<=29&&x<100&&Math.floor(x-63)%9===0;
+    const wash=18*spot((u-.45)/.55,(v-.12)/.38);
+    const c=(line?100:0)+(trace||pulse?142:0)+(residual?22:0)+wash;
+    return [c*.8,c,c*.93];
+   }));
+  prop('shelf','粉笔槽',[0,.84,-4.75],[6.36,.075,.32],'#cea675',.14,.46);
+  prop('eraser','黑板擦',[1.89,.962,-4.71],[.48,.16,.2],'#be7952',.02,.79);
+  prop('rail','顶灯支架',[0,3.96,-4.62],[5.89,.16,.45],'#efe8cb',.18,.41);
+  led('lamp','黑板灯',[0,3.89,-4.37],[5.7,.066,.048],'#fedfab');
+  prop('clock','时钟边框',[3.81,3.22,-4.83],[.94,.11,.94],'#563e2a',.15,.45,{shape:'cylinder',rotation:[Math.PI/2,0,0]});
+  prop('face','钟面',[3.81,3.22,-4.75],[.82,.06,.82],'#f3ecd9',.1,.69,{shape:'cylinder',rotation:[Math.PI/2,0,0]});
+  prop('minute','分针',[3.91,3.32,-4.69],[.048,.35,.026],'#221c16',.1,.54,{rotation:[0,0,-.79]});
+  prop('hour','时针',[3.71,3.26,-4.67],[.065,.24,.025],'#342617',.1,.54,{rotation:[0,0,1.15]});
+  led('window','采光窗',[-4.67,2.44,-4.9],[2.15,3.03,.08],'#9cbfd0');
+  prop('mullion','窗棂',[-4.67,2.44,-4.79],[.085,3.03,.13],'#ece5d9',.14,.57);
+  prop('railWindow','窗框',[-4.67,2.65,-4.78],[2.15,.085,.13],'#ece5d9',.14,.57);
+  prop('lectern','讲台',[-1.7,.37,-3.19],[1.4,1.06,.65],'#99502b',.09,.55);
+  prop('top','讲台桌面',[-1.7,.96,-3.19],[1.63,.14,.86],'#d3a56f',.12,.47);
+  for(const s of [-1,1]){
+   const side=s<0?'left':'right',label=s<0?'左':'右',x=3.18*s;
+   prop(side+'Desk',label+'侧课桌',[x,.74,-2.46],[1.93,.135,1.12],'#d0a366',.06,.61);
+   prop(side+'Shelf',label+'侧桌斗',[x,.535,-2.45],[1.79,.28,.88],'#976038',.16,.65);
+   for(const i of [-1,1])
+    prop(side+(i<0?'LegA':'LegB'),label+'侧课桌支架',[x+i*.72,.214,-2.45],[.09,.75,.65],'#5d6365',.64,.4);
+   prop(side+'Chair',label+'侧椅背',[x,.79,-1.59],[.89,.48,.115],'#a06239',.08,.61);
+   prop(side+'Seat',label+'侧椅面',[x,.35,-1.71],[.93,.1,.72],'#b97945',.1,.61);
+   prop(side+'Stand',label+'侧椅架',[x,.345,-1.59],[.45,.98,.09],'#585960',.67,.47);
+  }
+ }else if(kind==='electronics'){
+  // A display installation, not part of any CAD assembly. The teaching chip
+  // and PCB paths are independent native primitives, no measurement meshes.
+  prop('floor','导电地坪',[0,-.24,.8],[20,.16,15],'#090e28',.65,.34,
+   spill(32,22,(u,v)=>[95,48,195].map(c=>c*spot((u-.57)/.28,(v-.33)/.18))));
+  prop('panel','布线展示板',[0,2.18,-4.98],[19,9,.22],'#062139',.56,.55,
+   spill(80,44,(u,v)=>{
+    const x=u*96,y=v*48;
+    const cell=Math.floor(x/6)+Math.floor(y/6)*7;
+    const trace=(Math.floor(y)%6===0&&cell%3!==0)||(Math.floor(x)%6===0&&cell%2===0);
+    const halo=spot((x-55)/12,(y-24)/15);
+    const c=halo*115+(trace?22:4);
+    return [c*.3,c*(x<53?.7:.29),c];
+   }));
+  const cx=1.48,cy=2.23;
+  prop('substrate','芯片载板',[cx,cy,-4.65],[2.82,2.82,.28],'#125461',.44,.38,{material:'pcb'});
+  prop('socket','镀金插座',[cx,cy,-4.45],[2.43,2.43,.17],'#ffaf4b',.72,.33,{material:'gold'});
+  prop('package','芯片外框',[cx,cy,-4.27],[2.24,2.24,.25],'#0d132b',.48,.38);
+  prop('die','硅片展示面',[cx,cy,-4.09],[1.83,1.83,.14],'#426bac',.56,.25,
+   {material:'silicon',...spill(40,40,(u,v)=>{
+    const i=Math.floor(u*5),j=Math.floor(v*5),grid=Math.floor(u*40)%8===0||Math.floor(v*40)%8===0;
+    const c=grid?178:40+((i*3+j*7)%8)*9;
+    return [c*(.15+.7*v),c*(1-v*.6),c*1.25];
+   })});
+  for(const s of [-1,1]){
+   const side=s<0?'left':'right',hue=s<0?'#04aab8':'#6b39e7';
+   for(let row=0;row<5;row++){
+    const y=cy+(row-2)*.48;
+    const x=cx+1.5*s;
+    prop(side+'Pin'+row,'芯片引脚 '+side+' '+(row+1),[x,y,-4.54],[.49,.21,.12],'#ffbd6b',.69,.31);
+    const reach=1.4+Math.abs(row-2)*.53;
+    const points=[[0,0,0],[.42*s,0,0],[reach*s,(row-2)*.56,0],
+     [(reach+1.1)*s,(row-2)*.56,0],[6.8*s,(row-2)*.56,0]];
+    led(side+'Trace'+row,'布线 '+side+' '+(row+1),[x+.22*s,y,-4.66],[1,1,1],hue,
+     {shape:'tube',geometry:{points,radius:.026,segments:28}});
+   }
+  }
+  for(let i=0;i<5;i++)led('via'+i,'通孔灯 '+(i+1),[-2.88,cy+(i-2)*1.04,-4.6],
+   [.17,.12,.17],i%2?'#9450ed':'#13bdde',{shape:'cylinder',rotation:[Math.PI/2,0,0]});
+  led('strip','展示板灯带',[0,.094,-4.6],[17,.054,.058],'#7c42ed');
+ }else if(kind==='backdrop'){
+  prop('screen','自定义背景幕',[0,1.47,-4.65],[12,6.75,.045],'#223456',0,1);
+ }
+ if(featured&&kind==='lab'){
+  // The library camera is at waist height and much closer than the film's
+  // wides. Pull both workstations into the shot, keep the middle aisle free.
+  for(const o of parts){
+   const [x,,z]=o.position;
+   if(z>-4&&z< -2&&Math.abs(x)>3)o.position[0]-=Math.sign(x)*2.28;
+  }
+  for(const s of [-1,1]){
+   const side=s<0?'left':'right',label=s<0?'左':'右';
+   const x=2.28*s;
+   // Backlit lab readouts with a signal analyser and semiconductor section.
+   // Drawn from math into the same small, editable emissive maps used by the set.
+   prop(side+'Frame',label+'侧仪器屏边框',[x,2.84,-4.8],[3.22,1.97,.23],'#163858',.64,.32);
+   prop(side+'Display',label+'侧仪器屏',[x,2.84,-4.665],[3.07,1.82,.05],'#031025',.16,.65,
+    spill(88,52,(u,v)=>{
+     const x=u*88,y=v*52,r=Math.hypot(x-45,y-26);
+     const a=Math.atan2(y-26,x-45);
+     const grid=Math.floor(x)%8===0||Math.floor(y)%8===0;
+     const tick=(Math.floor(x)%6<3&&Math.abs(y-47)<.6)||(x<16&&Math.abs(y-4)<1);
+     const glow=spot((x-44)/36,(y-27)/23);
+     let value=14+glow*68+(grid?26:0)+(tick?135:0);
+     if(s<0){
+      const rings=[0,Math.PI/3,-Math.PI/3].some(t=>Math.abs(Math.hypot(r*Math.cos(a+t),r*2.75*Math.sin(a+t))-22)<1.3);
+      value+=125*Number(rings)+156*spot(r/5,0)+(Math.abs(r-17)<.65?55:0);
+     }else{
+      const wave=25+Math.sin(x*.155)*7+Math.sin(x*.36)*4;
+      value+=142*spot(0,(y-wave)/1.35)+86*spot(0,(y-wave)/3.2);
+      const bars=43-y>0&&43-y<4+14*spot((x-54)/7,0)+9*spot((x-33)/6,0);
+      if(bars&&Math.floor(x)%4!==0)value+=77;
+     }
+     return [value*.15,value*(.52+.41*glow),value*1.6];
+    }));
+   led(side+'Beam',label+'侧线性灯',[s*4.18,2.52,-4.48],[.05,4.72,.07],'#396db2');
+   led(side+'Skirting',label+'侧嵌灯',[s*2.25,.24,-4.6],[4.31,.045,.1],'#1f87c8');
+   led(side+'Light',label+'侧顶灯',[s*2.52,4.27,-3.2],[3.29,.066,.16],'#4ab3ff');
+  }
+  prop('centerColumn','中央设备立柱',[0,2.33,-4.95],[.42,4.98,.16],'#0e2441',.52,.46);
+  led('link','设备总线',[0,2.92,-4.82],[.045,2.11,.045],'#0879bd');
+ }
+ if(featured&&kind==='studio'){
+  const arc=(id,name,position,radius,width,color,tilt=0)=>{
+   const points=Array.from({length:29},(_,i)=>{
+    const a=i*Math.PI/14;
+    return [round(radius*Math.cos(a)),0,round(radius*Math.sin(a))];
+   });
+   led(id,name,position,[1,1,1],color,{shape:'tube',rotation:[tilt,0,0],geometry:{points,radius:width,segments:96}});
+  };
+  for(const o of parts)if(/(Hood|Soft)$/.test(o.id))o.position[0]-=Math.sign(o.position[0])*2.68;
+  // Dimensional display riser and floating concentric ceiling softboxes.
+  prop('dais','演播台底座',[0,-.09,-.1],[5.7,.13,5.7],'#344d82',.66,.25,{shape:'cylinder'});
+  arc('daisRing','圆台灯环',[0,.014,-.1],2.63,.035,'#329dda');
+  arc('keyRing','柔光环',[0,3.99,-2.54],2.22,.077,'#7ca1fa',.29);
+  arc('keyInner','内柔光环',[0,4.12,-2.54],1.7,.029,'#cb8de4',.29);
+  prop('videoWall','演播屏边框',[0,2.09,-5.21],[5.7,3.22,.14],'#111524',.32,.57);
+  prop('videoPanel','数字演播屏',[0,2.09,-5.1],[5.47,3.04,.11],'#10172c',.11,.55,
+   spill(112,62,(u,v)=>{
+    const x=u*112,y=v*62,dx=x-56,dy=y-30;
+    const r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
+    const halo=spot(dx/32,dy/27);
+    const wire=Math.abs(r-21)<.58||Math.abs(r-18)<.5||
+     (Math.abs(r-24)<1.1&&Math.cos(a*32)>.35);
+    const edge=Math.abs(x-56)>47&&Math.floor(y)%4===0;
+    const glow=halo*(85+37*Math.sin(a*3+r*.33))+(wire?84:0)+(edge?66:0);
+    return [glow*.29+10,glow*.58+18,glow*1.4+38];
+   }));
+  for(const s of [-1,1]){
+   const id=s<0?'left':'right';
+   led(id+'Rail','演播台侧灯',[4.72*s,2.36,-4.04],[.075,4.54,.08],'#543bba');
+   led(id+'Side','侧墙饰带',[4.24*s,.48,-3.8],[1.88,.035,.08],'#237ad7');
+  }
  }
  return parts;
 }
-const sets={lab:buildSet('lab'),studio:buildSet('studio'),solid:[]};
-const known=new Map(Object.entries(sets).flatMap(([kind,parts])=>parts.map(o=>[o.id,kind])));
+const sets=Object.fromEntries(Object.keys(cinematicSets).map(id=>[id,buildSet(id)]));
+const closeups={lab:buildSet('lab',true),studio:buildSet('studio',true)};
+const known=new Map(Object.entries({...sets,...closeups}).flatMap(([kind,parts])=>parts.map(o=>[o.id,kind])));
 
 export function cinematicSetOf(ir) {
  const found=ir.objects.find(o=>known.has(o.id)&&o.name.startsWith(marker));
@@ -127,11 +286,23 @@ export function cinematicSetOf(ir) {
 // A set is authored once, never regenerated at playback. Reapplying the
 // selected template leaves edited transforms and materials intact. The editor
 // owns the history transaction and can undo a full set change in one step.
-export function applyCinematicSet(ir,kind,{color}={}) {
+function setBackdrop(ir,image){
+ if(image===undefined)return ir;
+ const screen=ir.objects.find(o=>o.id==='cineSet_backdrop_screen'&&o.name.startsWith(marker));
+ if(!screen||!image||typeof image!=='object'||Array.isArray(image))throw Error('自定义背景图片无效');
+ // Embed only Scene IR-validated bytes; preserve the image aspect ratio.
+ const aspect=image.width/image.height;
+ screen.scale=[Math.min(20,6.75*aspect),Math.min(6.75,20/aspect),.045];
+ screen.color='#010101';
+ screen.maps={emissive:image};
+ return validateScene(ir);
+}
+
+export function applyCinematicSet(ir,kind,{color,image,featured=false}={}) {
  if(typeof kind!=='string'||!Object.hasOwn(cinematicSets,kind))throw Error('未知的布景模板');
  const copy=validateScene(ir);
  if(color!==undefined)copy.background=color;
- if(cinematicSetOf(copy)===kind)return validateScene(copy);
+ if(cinematicSetOf(copy)===kind)return setBackdrop(validateScene(copy),image);
  const source=copy.objects.filter(o=>!known.has(o.id)||!o.name.startsWith(marker));
  const stage=source.find(o=>o.id==='lessonStage'&&o.shape==='box');
  const floor=source.find(o=>o.id==='floor'&&o.shape==='box');
@@ -140,7 +311,8 @@ export function applyCinematicSet(ir,kind,{color}={}) {
  // not the presenter's chest. Keep the ground under the exploded assembly.
  const base=support?support.position[1]+support.scale[1]/2:
   copy.presenter?.position[1]??Math.min(0,copy.camera.target[1]-2.6);
- const added=sets[kind].filter(o=>
+ const template=featured&&Object.hasOwn(closeups,kind)?closeups[kind]:sets[kind];
+ const added=template.filter(o=>
   !(o.id.endsWith('_ring')&&!stage)&&!(/_(floor|leftLine|rightLine|leftJoint|rightJoint)$/.test(o.id)&&floor));
  if(source.length+added.length>100)throw Error('布景超出场景的 100 个对象上限，请先减少对象或选择纯色背景');
  const ids=new Set(source.map(o=>o.id));
@@ -152,5 +324,5 @@ export function applyCinematicSet(ir,kind,{color}={}) {
  }
  // Old set objects referenced by user keyframes/labels may not be silently
  // removed: Scene IR validation rejects dangling references atomically.
- return validateScene({...copy,version:added.length?2:copy.version,objects:source});
+ return setBackdrop(validateScene({...copy,version:added.length?2:copy.version,objects:source}),image);
 }

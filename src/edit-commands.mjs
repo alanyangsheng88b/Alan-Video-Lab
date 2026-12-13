@@ -94,7 +94,7 @@ function rule(note,scope){
  throw Error('这条描述没有匹配到本地规则，可复制任务交给 AI 生成结构化建议');
 }
 
-export function createEditCommands({read,commit,undo,seekFrame,renderComparison,getCad,getCadScene}){
+export function createEditCommands({read,commit,undo,seekFrame,renderComparison,getCad,getCadScene,getMotionLibrary}){
  let token=uid(),lastStamp=null,pending=null,lastAccepted=null,project;
  const journal=[];
  function mark(entry,status){
@@ -196,6 +196,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
   lastAccepted=null;undo();mark(e,'rolledBack');now();return clone(e);
  }
  return Object.freeze({
+  get motionLibrary(){return getMotionLibrary?.()??null},
   get cad(){return getCad?.()??null},
   get cadScene(){return getCadScene?.()??null},
   revision:()=>{now();return token},describe,brief:n=>prepare(n,true),suggest:n=>prepare(n,false),propose,accept,rollback,

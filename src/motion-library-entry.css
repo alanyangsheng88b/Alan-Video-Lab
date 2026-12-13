@@ -1,0 +1,7 @@
+#openMotionLibrary{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;min-height:36px;color:#e5fbff;border:1px solid #269fc6;background:linear-gradient(140deg,#0d415c,#0d2746);white-space:nowrap}
+#openMotionLibrary:hover,#openMotionLibrary:focus-visible{border-color:#58e2ff;background:#123d5e}
+#openMotionLibrary svg{flex:none}
+@media(max-width:760px){#openMotionLibrary{min-height:38px;font-size:.77rem;gap:.23rem;padding-inline:.36rem}#openMotionLibrary svg{width:15px;height:15px}}
+.motion-photo-picker[hidden]{display:none}
+#app.cine-shell .workspace-nav #openMotionLibrary{color:#d4f7ff;border-color:#2b8cae;background:#0d344d}
+@media(max-width:410px){#app.cine-shell .workspace-nav #openMotionLibrary span{white-space:normal;max-width:5.3em}}

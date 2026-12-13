@@ -1,5 +1,11 @@
 # Project state — 2026-12-13
 
+## Current track: Scene & Motion Library UI Pro
+
+Independent development branch `feature/scene-motion-library-pro` from released Cinema Pro `f4b06260`, version `1.3.0-alpha.17.motion.1`. See [三步工作台与结构化接口](scene-motion-library-pro.md) and [OpenSpec](../openspec/changes/scene-motion-library-pro/tasks.md). Preserve all previous previews, main and Cloudflare production. A branch’s exact Actions and authenticated private Site build info are independent checks; private binaries and owner project content do not enter public GitHub.
+
+
+
 ## Current track: Cinematic Rendering & UI Pro
 
 - **Editor development:** `feature/cinematic-rendering-ui-pro`, based on the verified public Hybrid source `5f9a0e86e31353a3751cbeae6196276d6f89953e`. Resolve this branch and its exact Actions head when resuming; never resume this brief on the framework rebuild branch.

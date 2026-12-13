@@ -1,0 +1,175 @@
+import {makeGeneratedRuntime} from './generated-runtime.js';
+import {presenterAssetRevision} from './presenter.js';
+import {motionLibraryIR} from './motion-library-take.mjs';
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+const initialOrbit=()=>({yaw:0,pitch:0,zoom:1});
+const visible=canvas=>{
+ if(!canvas?.isConnected||!canvas.clientWidth||!canvas.clientHeight)return false;
+ const r=canvas.getBoundingClientRect();
+ return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;
+};
+function stamp(canvas,motion,time){
+ const d=canvas.dataset;
+ d.motion=motion;d.frame=String((Number(d.frame)||0)+1);
+ d.time=time.toFixed(4);d.rendered='true';
+}
+// A recognisable contact or gesture, not frame zero of ten identical idle takes.
+const featured={wave:.89,walk:.91,run:.64,jump:.54,turn:.82,think:1.3,point:1.12,explain:1.08,show:.75};
+const cycles={wave:1.9,jump:.9,turn:3.2,run:.73,walk:1.1};
+function sampleCard(id,index,n){
+ const t=(featured[id]??.89)+index*(cycles[id]??2.5)/n;
+ // The card is sampled after the 400 ms transition, even when wrapping.
+ // A 12-pose loop would hold the 80 ms blink far longer than intended.
+ // Avoid sampling its closure on the tile. The live clip keeps real blinks.
+ return t>1.91&&t<2.16?(t<2?1.91:2.16):Math.min(4,t);
+}
+
+// This audition renderer has no access to project history or the timeline.
+// One native runtime prepares the selected GLB. It renders both the real IR
+// and a bounded, lazily warmed set of small animated card loops from that rig.
+export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=()=>{}}){
+ const count=mobile?9:12,edge=mobile?144:176;
+ const context=canvas.getContext('2d',{alpha:false});
+ let runtime,clip,cards=[],revision=-1,token=0,ready=false,disposed=false;
+ let orbit=initialOrbit(),raf=0,wake=0,cursor=0,lastHero=0,clock=null,time=0,playing=false;
+ let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0;
+ const report=()=>onFrame({time,duration:clip?.duration??0,playing});
+ function schedule(){
+  if(disposed||!ready||document.hidden||raf)return;
+  clearTimeout(wake);wake=0;raf=requestAnimationFrame(tick);
+ }
+ function stop(){
+  cancelAnimationFrame(raf);raf=0;clearTimeout(wake);wake=0;clock=null;
+ }
+ function refresh(){dirty=true;refine=false;schedule()}
+ function fail(err){
+  ready=false;playing=false;stop();report();onError(err);
+ }
+ function visibility(){if(document.hidden)stop();else refresh()}
+ function clearCard(card){
+  for(const item of card.cache){item.canvas.width=0;item.canvas.height=0}
+  card.cache=[];card.index=-1;card.view.dataset.rendered='false';
+ }
+ function film(card){
+  const index=card.cache.length,t=sampleCard(card.id,index,count);
+  const shot=runtime.renderPortrait(card.ir,t,card.id,edge);
+  const tile=document.createElement('canvas');tile.width=edge;tile.height=edge;
+  tile.getContext('2d',{alpha:false}).drawImage(shot.canvas,0,shot.canvas.height-shot.edge,
+   shot.edge,shot.edge,0,0,edge,edge);
+  card.cache.push({canvas:tile,time:t,motion:shot.motion});
+ }
+ function drawCard(card,index){
+  if(card.index===index)return;
+  const view=card.view,pose=card.cache[index];
+  if(view.width!==edge||view.height!==edge){view.width=edge;view.height=edge}
+  view.getContext('2d',{alpha:false}).drawImage(pose.canvas,0,0);
+  stamp(view,pose.motion,pose.time);card.index=index;
+ }
+ function drawHero(still){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const scale=Math.min(still?2:1.45,Math.max(1,devicePixelRatio),
+   (still?920:mobile?512:720)/Math.max(w,h));
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  runtime.setQuality(still?'preview':'edit');
+  const src=runtime.render(clip,time,width,height,'beauty',orbit);
+  context.drawImage(src,0,0,width,height);
+  const d=runtime.presenterDiagnostics;
+  stamp(canvas,d.motion,time);
+  canvas.dataset.bones=String(d.bones.length);
+  canvas.dataset.quality=still?'preview':'edit';
+  report();
+ }
+ function tick(now){
+  raf=0;
+  if(disposed||!ready||document.hidden)return;
+  try{
+   const showHero=visible(canvas),list=cards.filter(c=>visible(c.view));
+   const waitingCards=list.some(c=>!c.cache.length);
+   if(playing&&showHero&&clock!==null){
+    time+=Math.max(0,now-clock)/1000;
+    if(time>=clip.duration){
+     if(repeat)time%=clip.duration;else{time=clip.duration;playing=false;dirty=true}
+    }
+   }
+   clock=showHero&&playing?now:null;
+   if(showHero&&(dirty||(playing&&now-lastHero>=(mobile?40:29)))){
+    drawHero(false);lastHero=now;dirty=false;refine=!playing;
+   }else if(showHero&&refine&&!waitingCards&&now-lastHero>180){
+    // Refine a stopped frame only after the first visible card pass.
+    drawHero(true);refine=false;
+   }
+   if(list.length){
+    // Round-robin authoring prevents one visible tile monopolising GL time.
+    const first=list.find(c=>!c.cache.length);
+    const next=first??list[cursor++%list.length];
+    if(next.cache.length<count&&(first||!playing||now-latestCard>45)){
+     film(next);latestCard=now;
+     if(next.cache.length===1)next.start=now;
+     drawCard(next,next.cache.length-1);
+    }
+    for(const card of list)if(card.cache.length===count){
+     const index=Math.floor((now-card.start)/1000*count/(cycles[card.id]??2.5))%count;
+     drawCard(card,index);
+    }
+   }
+   if(list.length||showHero&&(playing||dirty||refine))schedule();
+   else wake=setTimeout(schedule,240);
+  }catch(err){fail(err)}
+ }
+ const resize=new ResizeObserver(refresh);
+ resize.observe(canvas);document.addEventListener('visibilitychange',visibility);
+ async function setClip(ir,{autoplay=true,loop=true}={}){
+  if(disposed)return;
+  const epoch=++token;
+  ready=false;stop();clip=ir;playing=!!autoplay;repeat=!!loop;
+  time=playing?0:Math.min(.8,clip.duration*.5);
+  canvas.dataset.rendered='false';report();
+  try{
+   if(!runtime){
+    runtime=makeGeneratedRuntime({mobile,
+     onContextLost:()=>{if(!disposed){waiting=true;fail(Error('3D 渲染暂时中断，正在等待恢复'))}},
+     onContextRestored:()=>{if(waiting&&!disposed){waiting=false;setClip(clip,{autoplay:false,loop:repeat})}}
+    });
+    runtime.setLODPreview(false);
+   }
+   const version=presenterAssetRevision();
+   if(version!==revision){cards.forEach(clearCard);revision=version}
+   await runtime.prepare(ir);
+   if(disposed||epoch!==token)return;
+   ready=true;refresh();
+  }catch(err){if(epoch===token&&!disposed)fail(err)}
+ }
+ function setCards(list){
+  if(disposed)return;
+  const next=[];
+  for(const {id,canvas:view} of list){
+   if(!view||next.some(c=>c.view===view))continue;
+   const current=cards.find(card=>card.id===id&&card.view===view);
+   if(current)next.push(current);
+   else next.push({id,view,ir:motionLibraryIR({action:id}),cache:[],index:-1});
+  }
+  for(const card of cards)if(!next.includes(card))clearCard(card);
+  cards=next;cursor=0;schedule();
+ }
+ function setOrbit({yaw=orbit.yaw,pitch=orbit.pitch,zoom=orbit.zoom}={}){
+  if(![yaw,pitch,zoom].every(Number.isFinite))return;
+  orbit={yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch:clamp(pitch,-.72,.72),zoom:clamp(zoom,.55,1.65)};
+  refresh();
+ }
+ return {setClip,setCards,
+  play(){if(!clip||disposed)return;if(time>=clip.duration)time=0;clock=null;playing=true;refresh();report()},
+  pause(){playing=false;clock=null;refresh();report()},
+  seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,0,clip.duration);clock=null;refresh();report()},
+  setLoop(value){repeat=!!value},setOrbit,resetView(){setOrbit(initialOrbit())},
+  orbitBy({dx=0,dy=0}){setOrbit({yaw:orbit.yaw-dx*.009,pitch:orbit.pitch-dy*.007})},
+  zoomBy(factor){setOrbit({zoom:orbit.zoom*factor})},
+  get time(){return time},get playing(){return playing},
+  dispose(){
+   if(disposed)return;
+   disposed=true;++token;stop();resize.disconnect();document.removeEventListener('visibilitychange',visibility);
+   cards.forEach(clearCard);cards=[];runtime?.dispose();runtime=null;clip=null;playing=false;
+  }
+ };
+}

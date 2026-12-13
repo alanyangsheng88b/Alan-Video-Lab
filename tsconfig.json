@@ -18,6 +18,7 @@
     "src/core.ts",
     "tests/core.test.ts",
     "playwright.config.ts",
-    "tests/editor.spec.ts"
+    "tests/editor.spec.ts",
+    "tests/motion-library.spec.ts"
   ]
 }

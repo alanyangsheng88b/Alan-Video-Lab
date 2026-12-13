@@ -11,3 +11,6 @@ Exact-SHA Actions evidence is required; skipped/failed/not-run tests cannot be c
 Use the outgoing limit on the original motion take, not a synthetic one-frame clip or a cache of the last rendered pose. This retains gesture and stance context and keeps random-access export deterministic. The local wrist and wave path adjustments do not change the rig or authoring schema.
 ## ADR-006 — Measured presenter face compatibility (2026-12-12)
 Bind only finite nonzero position targets. A file using the 52 ARKit names may drive a subset on a compatible model. Keep imported geometry local to the session, store validated keyed weights in Scene IR, and never equate a shape count or a caption-based estimate with an anatomical rig or audio alignment.
+
+## ADR-007 — Audition and timeline share the same Scene IR (2026-12-13)
+The three-step screen renders ordinary editable scene and actor data. Motion settings contribute to takes and curves, not to screenshot selection. A staged edit reserves both tracks, checks revision and playhead, then inserts in one transaction. Scenery and AI remain bounded; local custom images are decoded in-browser and never handed to the CAD service.
