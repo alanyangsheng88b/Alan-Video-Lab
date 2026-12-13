@@ -1,4 +1,15 @@
 # Project state — 2026-12-13
+
+## Current track: Cinematic Rendering & UI Pro
+
+- **Editor development:** `feature/cinematic-rendering-ui-pro`, based on the verified public Hybrid source `5f9a0e86e31353a3751cbeae6196276d6f89953e`. Resolve this branch and its exact Actions head when resuming; never resume this brief on the framework rebuild branch.
+- **Previous accepted Hybrid evidence:** regular [49075037407](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/49075037407) and specialized [49075037427](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/49075037427) both green. The owner-only Hybrid Site v2 served that exact public commit in its authenticated `build-info.json`; private packaging is a separate revision, not a public Git commit. Both its renderer and true non-default cloud geometry were exercised. Browser checks are not physical Apple device or owner creative acceptance.
+- **Production:** main was `c88ca5f694834c4fbacbd00b68a3d5e9e130ea37`, with no promotion requested. All earlier private preview URLs and the public production site are preserved.
+- **Framework track:** `feature/video-lab-v2.0-rebuild` remains independent; the historical notes below are not this editor's active release pointer.
+- **Next gate:** see [Cinema Pro guide](cinematic-rendering-pro.md), exact source and private built-in lesson; no automatic main merge.
+
+## Historical records
+
 Application version on the integrated preview branch: 1.3.0-alpha.17 (package.json). Framework version: 1.0 bootstrap. Production retains Alpha 11.
 Production ref: main at audit c88ca5f694834c4fbacbd00b68a3d5e9e130ea37.
 Development ref: feature/video-lab-v2.0-rebuild; originally 2aac281b249bf433d27eec37ecfd9375711f0f8d, fast-forward synchronized to main before framework work. Read actual head on resume.

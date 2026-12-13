@@ -49,7 +49,7 @@ const findIR=doc=>doc.clips.find(c=>c.id===clipId).ir;
 
 async function views(page,original){
   const seen=[];
-  for(const tier of ['edit','preview','final']){
+  for(const tier of ['edit','preview','hd','final']){
     await page.locator('#cinematicQuality').selectOption(tier);
     await expect.poll(()=>page.evaluate(()=>window.alanCinematic.quality())).toBe(tier);
     const screen=page.locator('#screen');
@@ -60,7 +60,7 @@ async function views(page,original){
     seen.push({quality,shadowMapSize,postActive,fxaa,lightingProfile});
   }
   assert.deepEqual(seen.map(s=>[s.shadowMapSize,s.postActive,s.fxaa]),
-    [[0,false,false],[1024,true,true],[2048,true,true]]);
+    [[0,false,false],[1024,true,true],[1536,true,true],[2048,true,true]]);
   await page.locator('#cinematicQuality').selectOption('preview');
   await page.locator('.clip.type-scene').click();
   let prev=original;

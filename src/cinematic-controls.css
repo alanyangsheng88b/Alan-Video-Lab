@@ -44,3 +44,11 @@
  #scultaStageActions,#scultaOrbit{gap:3px}
  #scultaDialog #scultaTour{font-size:12px;padding-inline:4px}
 }
+#cineAuto,#scultaDialog #scultaAuto{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+ padding:4px 8px;min-height:32px;min-width:44px;white-space:nowrap;
+ font-size:12px;color:var(--muted);background:var(--input);border:1px solid var(--line);border-radius:8px
+}
+#cineAuto[aria-pressed=true],#scultaDialog #scultaAuto[aria-pressed=true]{border-color:#24e1f2;background:#08415b;color:#bafaff}
+#scultaDialog #scultaAuto{min-height:44px}
+@media(max-width:1024px),(max-height:500px){#app #cineAuto{min-height:44px;padding-inline:4px}}

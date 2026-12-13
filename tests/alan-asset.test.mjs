@@ -249,3 +249,77 @@ test('lecture shifts weight without sliding either foot or snapping the hand dur
   const forward=pose(2.37);pose(.15);assert.deepEqual(pose(2.37).bones,forward.bones);
  }
 });
+
+test('studio presenter keeps authored eye gloss, no self-lit skin or material mutation',async()=>{
+ const T=await import('three');
+ const {presenterFinish}=await import('../src/presenter-finish.mjs');
+ const atlas=new T.Texture();
+ const source=new T.MeshStandardMaterial({name:'tripo_mat_af9a3f0f',map:atlas,roughness:.9});
+ const body=presenterFinish(source,{isSkinnedMesh:true,geometry:{attributes:{position:{count:12071}}}});
+ const lid=presenterFinish(new T.MeshStandardMaterial({name:'Alan_V7_SoftLid'}),{name:'Alan_LidUpper_L'});
+ const eye=presenterFinish(new T.MeshStandardMaterial({name:'Alan_V7_IrisChestnut',roughness:.32}),{name:'Alan_Iris_L'});
+ const glint=presenterFinish(new T.MeshStandardMaterial({name:'Alan_V7_Catchlight',emissive:0xa2aaff}),{name:'Alan_Pupil_L_2'});
+ assert.notEqual(source,body);assert.equal(body.map,atlas);assert.equal(source.roughness,.9);
+ assert.equal(body.emissiveMap,null);assert.equal(body.emissive.getHex(),0);
+ assert.equal(lid.emissive.getHex(),0);assert.ok(eye.roughness<lid.roughness);
+ assert.equal(glint.emissive.getHex(),0xa2aaff);
+ const keys=new Set();
+ for(const material of [body,lid]){
+  const shader={...T.ShaderLib.standard};
+  material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader,/vAlanRest\s*=\s*position/);
+  assert.match(shader.fragmentShader,/alanSkin/);
+  keys.add(material.customProgramCacheKey());
+ }
+ assert.equal(keys.size,2);
+ const other=presenterFinish(new T.MeshStandardMaterial({name:'Other',map:atlas}),{isSkinnedMesh:true});
+ assert.equal(other.customProgramCacheKey(),source.customProgramCacheKey());
+});
+
+test('accented lecture opens with a presenting palm and a grounded, asymmetric supporting arm',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const {authorLecturePerformance}=await import('../src/lecture-performance.mjs');
+ const ir=authorLecturePerformance(await syntheticLecture()).clips[1].ir;
+ const p=ir.presenter,h=p.height,aim=ir.camera.position,pose=actor.pose(p,0,aim);
+ assert.ok(pose.controls.LeftHand[0]-pose.rootPosition[0]>.25*h,'gesture toward the subject');
+ assert.ok(pose.controls.LeftHand[1]-pose.rootPosition[1]>.55*h,'wrist above the shoulder');
+ assert.ok(pose.handPose.Left.palmNormal[2]>.3,'open palm faces audience');
+ assert.ok(pose.handPose.Right.elbowBend>.65,'opposite elbow is not rigid');
+ assert.ok(pose.handPose.Right.wristAngle<.35);
+ const wrist=pose.controls.LeftHand.slice();wrist[1]-=.21;
+ const targeted=actor.pose(p,0,aim,{LeftHand:wrist});
+ assert.ok(Math.hypot(...targeted.controls.LeftHand.map((x,i)=>x-wrist[i]))<1e-6);
+ const plain=actor.pose({...p,speechAccent:0},0,aim);
+ assert.ok(plain.controls.LeftHand[1]-plain.rootPosition[1]<.4*h,'manual wave still starts at rest');
+});
+
+test('lecture follows a cutaway with an outward palm, and separates the pointing finger',async t=>{
+ const actor=await naturalPresenter();t.after(()=>actor.dispose());
+ const {authorLecturePerformance}=await import('../src/lecture-performance.mjs');
+ const {evaluateObjects}=await import('../src/scene-ir.mjs');
+ const clips=authorLecturePerformance(await syntheticLecture()).clips.filter(c=>c.ir.presenter);
+ const frame=(i,time)=>{
+  const ir=clips[i].ir,p=ir.presenter;
+  return actor.pose(p,time,evaluateObjects(ir,time).get(p.target).position)
+ };
+ for(const [idx,time] of [[2,3.1],[4,1.6]]){
+  const d=frame(idx,time),pos=name=>d.bones.find(x=>x.name==='Left'+name).position;
+  const wrist=pos('Hand'),finger=pos('HandIndex4');
+  assert.ok(finger[0]-wrist[0]>.12,'palm faces across stage, not toward lens');
+ }
+ const point=frame(3,1.7).handPose.Left;
+ assert.ok(point.fingerCurl.Index<.06);
+ assert.ok(point.fingerCurl.Middle>.84&&point.fingerCurl.Ring>.84);
+ assert.ok(point.wristAngle<.31);
+});
+
+test('seam repair averages only coincident cheek normals, without welding hard edges or touching source data',async()=>{
+ const {Float32BufferAttribute}=await import('three');
+ const {smoothFaceSeams}=await import('../src/presenter-finish.mjs');
+ const p=new Float32BufferAttribute([.04,.71,.09, .04,.71,.09, .01,.68,.09, .01,.68,.09, .04,.33,.09, .04,.33,.09],3);
+ const n=new Float32BufferAttribute([.12,0,.99, -.12,0,.99, 0,0,1, 0,1,0, .12,0,.99, -.12,0,.99],3);
+ const before=n.array.slice(),fixed=smoothFaceSeams(p,n);
+ assert.deepEqual(n.array,before);
+ assert.deepEqual([...fixed.array.subarray(0,6)],[0,0,1,0,0,1]);
+ assert.deepEqual(fixed.array.subarray(6),before.subarray(6));
+});

@@ -1,3 +1,4 @@
+import {installCinematicShell} from './cinematic-shell.js';
 import {qualityControl,clipViewControl} from './cinematic-controls.js';
 import {installScultaUI} from './sculta-ui.js';
 import {installEditReview} from './edit-review-ui.js';
@@ -5,6 +6,20 @@ import {installEditReview} from './edit-review-ui.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
 const by=id=>document.getElementById(id);
 const icons={
+ box:'M9 4H4v5m0 6v5h5m6 0h5v-5m0-6V4h-5',
+ note:'M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4v-4H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z',
+ folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',
+ environment:'M3 18h18M6 18a6 6 0 0 1 12 0M12 3v4M3 7l3 3M21 7l-3 3M5 21h14',
+ eye:'M2 12Q12-2 22 12Q12 26 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ sound:'M3 9h4l5-4v14l-5-4H3zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12',
+ quiet:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6M16 15l6-6',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+ unlock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0M12 14v3',
+ mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10a7 7 0 1 0 14 0M12 17v4m-4 0h8',
+ music:'M9 17V5l12-2v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ arrow:'M4 20 20 4M9 4h11v11',
+ compare:'M12 2v20M9 5H3v14h6M15 5h6v14h-6',
+
  person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
  cube:'M12 3 21 8v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8',
  atom:'M12 12h.01M12 3c5 0 5 18 0 18s-5-18 0-18M4.2 7.5c2.5-4.3 18.1 4.7 15.6 9s-18.1-4.7-15.6-9M4.2 16.5c-2.5-4.3 13.1-13.3 15.6-9s-13.1 13.3-15.6 9',
@@ -124,12 +139,13 @@ function installStageRails(main,bar,compact){
  };
  toggle.onclick=()=>show(toggle.getAttribute('aria-expanded')!=='true');bar.append(toggle);
  const layout=()=>{
-  if(compact.matches)viewport.prepend(options);else bar.append(options);
+  if(compact.matches){viewport.prepend(options);stage.append(rails[1])}
+  else{bar.append(options);viewport.after(rails[1])}
   for(const {button,anchor,rail,symbol,label,title} of slots){
    toolLabel(button,symbol,label,title);
-   if(compact.matches)rail.append(button);else anchor.after(button);
+   if(compact.matches||rail===rails[1])rail.append(button);else anchor.after(button);
   }
-  show(compact.matches);
+  show(compact.matches);rails[1].hidden=false;
  };
  compact.addEventListener('change',layout);layout();
  return ()=>show(true);
@@ -286,6 +302,8 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
    p.classList.remove('drawer-open');opener?.focus({preventScroll:true});
   }
  });
+ // Let the native marks, timeline and face modules finish installing their actual nodes first.
+ queueMicrotask(()=>installCinematicShell({app,main,bar,left,right,compact,quick,timeline,icon,toolLabel,drawerButtons,modes}));
  compact.addEventListener('change',()=>{
   setMenu(false);setAdvanced(false);closeTimelineMore();
   for(const p of [left,right])p.classList.remove('drawer-open');

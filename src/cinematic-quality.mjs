@@ -1,27 +1,92 @@
 import {MATERIALS} from './render-profiles.mjs';
 
-// One immutable budget per device/tier; resolution remains a separate control.
+// Rendering budgets, NOT output resolutions. Export always requests final,
+// even if the operator is editing with auto enabled or with post-FX off.
 const profiles = new Map([
- ['edit',    {shadow:0,mobileShadow:0,depthSamples:0}],
- ['preview', {shadow:1024,mobileShadow:512,depthSamples:8}],
- ['final',   {shadow:2048,mobileShadow:1024,depthSamples:16}],
+ ['edit',    {shadow:0,mobileShadow:0,depthSamples:0,msaa:0}],
+ ['preview', {shadow:1024,mobileShadow:512,depthSamples:8,msaa:0}],
+ ['hd',      {shadow:1536,mobileShadow:768,depthSamples:12,msaa:2}],
+ ['final',   {shadow:2048,mobileShadow:1024,depthSamples:16,msaa:4}],
 ]);
 for(const p of profiles.values())Object.freeze(p);
 export function qualitySettings(quality){
  const profile=profiles.get(quality);
- if(!profile)throw Error('请选择实时编辑、高质量预览或最终渲染');
+ if(!profile)throw Error('请选择性能、均衡、高清或电影级');
  return profile;
 }
-export function createCinematicQuality(mobile,onChange){
- let active=mobile?'edit':'preview';
+
+// Detect only: the custom GLSL passes, section caps and readback currently
+// use Three's WebGL2 pipeline. An available adapter is NOT a WebGPU render.
+export async function probeWebGPU(gpu=globalThis.navigator?.gpu){
+ const result=reason=>({backend:'webgl2',available:reason==='adapter-found',reason});
+ if(typeof gpu?.requestAdapter!=='function')return result('no-api');
+ try{return result(await gpu.requestAdapter()?'adapter-found':'no-adapter')}
+ catch{return result('probe-failed')}
+}
+
+// Playback cost is wall time of a completed compositor frame (not GPU time).
+// Auto is bounded to one adjacent tier, never cinematic. Avoid changing the
+// film look on desktops under load or chasing a single seek, compile or resize.
+export function createCinematicQuality(mobile,onChange=()=>{},device=globalThis.navigator){
+ const low=!!mobile&&[device?.deviceMemory,device?.hardwareConcurrency].some(v=>v>0&&v<4);
+ const floor=low?'edit':'preview',ceiling=low?'preview':'hd';
+ let active=floor,auto=true,last=null,since=null,hits=0,blockedUntil=0;
+ function reset(){
+  hits=0;since=null;last=null;
+ }
+ function update(next,automatic){
+  const changed=next!==active||automatic!==auto;
+  active=next;auto=automatic;reset();
+  if(changed)onChange(active);
+  return active;
+ }
  return Object.freeze({
-  quality:()=>active,
+  quality:()=>active,auto:()=>auto,probeWebGPU,
   setQuality(value){
    qualitySettings(value);
-   if(value!==active){active=value;onChange(value)}
+   return update(value,false);
+  },
+  setAuto(value){
+   if(typeof value!=='boolean')throw Error('自动画质开关必须是布尔值');
+   if(value!==auto){
+    blockedUntil=0;
+    update(value?floor:active,value);
+   }
+   return auto;
+  },
+  observe(ms,now){
+   if(!auto||!Number.isFinite(ms)||ms<=0||!Number.isFinite(now)||now<blockedUntil)return active;
+   if(last!==null&&(now<=last||now-last>1000))reset();
+   // Include time between completed frames: a fast CPU submission alone
+   // doesn't mean a queued GPU or a busy compositor has spare capacity.
+   const dt=last===null?ms:Math.max(now-last,ms);
+   last=now;
+   const up=active===floor,fit=up?(ms<8&&dt<25):(ms>28||dt>44);
+   if(!fit){hits=0;since=null;return active}
+   since??=now;hits++;
+   if(hits>=(up?72:16)&&now-since>=(up?4000:1500)){
+    blockedUntil=now+6000;
+    return update(up?ceiling:floor,true);
+   }
    return active;
   }
  });
+}
+
+// Use only sample counts actually supported by BOTH color and depth. Bound
+// extra multisample storage independently of the output size; if the GPU
+// cannot fit it, retain the requested resolution, FXAA, DoF, AO and shading.
+export function supportedSamples(gl,hdr){
+ try{
+  const list=format=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)??[]);
+  const depth=list(gl.DEPTH_COMPONENT24);
+  return list(hdr?gl.RGBA16F:gl.RGBA8).filter(n=>depth.includes(n)&&n>1).sort((a,b)=>b-a);
+ }catch{return []}
+}
+export function postSamples({quality,mobile,hdr,width,height,support}){
+ const count=qualitySettings(quality).msaa;
+ const allowance=(mobile?24:112)*1024*1024;
+ return support.find(n=>n<=count&&n*(hdr?12:8)*width*height<=allowance)??0;
 }
 
 // Artistic material classes, not a claim about manufacturing. Generic solids can

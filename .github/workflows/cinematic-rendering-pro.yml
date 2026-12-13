@@ -1,0 +1,43 @@
+name: Independent Cinema Pro rendering and editing verification
+on:
+  push:
+    branches: ['feature/cinematic-rendering-ui-pro']
+permissions:
+  contents: read
+jobs:
+  editor-and-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify native engine pin
+        run: node tests/sculta-release.probe.mjs --preflight
+      - name: Install only matching public dependencies
+        run: |
+          npm ci --prefix server/sculta --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-audit --no-fund
+      - name: Verify production-quality editor, timebase and genuine CAD operations
+        run: |
+          npm run typecheck
+          npm run build
+          node --test tests/hybrid*.test.mjs tests/cine*.test.mjs
+          node --test server/sculta-edge/worker.test.mjs server/sculta-edge/real-engine.test.mjs tests/sculta-recipe.test.mjs
+          node tests/sculta-release.probe.mjs --example all --out "$RUNNER_TEMP/hybrid-geometry"
+      - name: Install Chromium for native-to-editor handoff with undo
+        run: npx playwright install --with-deps chromium
+      - name: Replay a scoped generated geometry edit and verify original outputs
+        run: node tests/cad-pro-handoff.probe.mjs --replay --out "$RUNNER_TEMP/hybrid-handoff"
+      - name: Verify three appearances and exact annotated timebox in a real browser
+        run: node tests/hybrid-scope.probe.mjs --replay --out "$RUNNER_TEMP/hybrid-scope"
+      - name: Retain scoped collaboration evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: cinema-pro-scoped-browser-evidence
+          path: ${{ runner.temp }}/hybrid-scope
+          if-no-files-found: error

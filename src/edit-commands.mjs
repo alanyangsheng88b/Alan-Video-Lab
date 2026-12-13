@@ -1,3 +1,4 @@
+import {canGradeLights,gradeByName} from './cinematic-grades.mjs';
 import {commandScope,planEdits} from './edit-operations.mjs';
 
 const assert=(condition,message)=>{if(!condition)throw Error(message)};
@@ -36,6 +37,7 @@ function makeOperation(note,op,value){
 function example(note,{target:t,allowed}){
  const op=allowed[0].op==='clip.trimStart'&&note.frame===note.startFrame?'clip.trimEnd':allowed[0].op;
  let value={
+  'lighting.keyGain':t.keyGain===1.15?.8:1.15,
   'object.opacity':t.opacity===.6?.7:.6,'object.color':'#22d3ee','camera.fov':t.fov===42?45:42,
   'face.smile':.55,'face.blinkLeft':.8,'face.blinkRight':.8,'subtitle.text':'替换为新的字幕',
   'audio.gain':t.gain===.6?.7:.6,'science.voltage':t.voltage===12?5:12,'camera.zoom':1.1,
@@ -55,6 +57,12 @@ function rule(note,scope){
   assert(scope.allowed.some(a=>a.op===op),'该标记目标或帧范围不支持这项操作');
   return makeOperation(note,op,value);
  };
+ const grade=s.match(/^([一-龥]+?)(?:强度)?(?:改成|改为|调到|设为|调为)?\s*(\d+(?:\.\d+)?)\s*[%％]$/);
+ if(grade&&Object.hasOwn(gradeByName,grade[1])){
+  const op=gradeByName[grade[1]];
+  assert(scope.window.whole,'材质与调光作用于整段。请在批注里选择「整段」或先拆分片段');
+  return make(op,Number(grade[2])/100);
+ }
  const pct=s.match(/^(?:把)?(不透明度|透明度|微笑|左眼闭合|右眼闭合|音量|占空比)(?:改成|改为|调到|设为|调为)?\s*(\d+(?:\.\d+)?)\s*[%％]$/);
  if(pct){
   const op={'透明度':'object.opacity','不透明度':'object.opacity','微笑':'face.smile','左眼闭合':'face.blinkLeft',
@@ -138,7 +146,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
    clips:s.clips.map(c=>({id:c.id,track:c.track,kind:c.kind,start:c.start,duration:c.duration,
     name:['audio','video','image'].includes(c.kind)?'本地素材':String(c.name??'').slice(0,100),
     locked:includes(s.locked,c.track),muted:includes(s.muted,c.track),
-    hasPresenter:!!c.ir?.presenter,hasCamera:c.kind==='scene',objects:c.ir?.objects?.map(o=>({id:o.id,name:o.name}))??[]}))});
+    hasPresenter:!!c.ir?.presenter,hasCamera:c.kind==='scene',hasLighting:canGradeLights(c),objects:c.ir?.objects?.map(o=>({id:o.id,name:o.name}))??[]}))});
  }
  function propose(packet,supplied){
   const s=now(),{note,c}=resolve(s,supplied);
@@ -152,7 +160,8 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
    for(const n of s.notes){
     if(n.id===note.id||n.fps!==s.fps||n.clipId!==c.id||n.track!==c.track||!fits(n,c))continue;
     if(n.objectId&&!c.ir?.objects?.some(o=>o.id===n.objectId)&&
-       !(n.objectId==='@presenter'&&c.ir?.presenter)&&!(n.objectId==='@camera'&&c.kind==='scene'))continue;
+       !(n.objectId==='@presenter'&&c.ir?.presenter)&&!(n.objectId==='@camera'&&c.kind==='scene')&&
+       !(n.objectId==='@lighting'&&canGradeLights(c)))continue;
     assert(fits(n,kept),'分割或裁剪会使其他批注失去目标，请先调整批注范围');
    }
   }

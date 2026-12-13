@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {presenterFinish,preparePresenterSurface} from './presenter-finish.mjs';
 import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
 import {speechAccent} from './render-profiles.mjs';
 import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
@@ -14,18 +15,15 @@ import {naturalMotion,speakerBeat,fingerCurl,customFingerCurl,sphereCorrection,c
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;const defaultAssets=new Map();
 export const presenterAssetRevision=()=>assetRevision;
-export async function usePresenterAsset(file){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=await new GLTFLoader().parseAsync(data,'');const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;probe.dispose();assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
+export async function usePresenterAsset(file){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=preparePresenterSurface(await new GLTFLoader().parseAsync(data,''));const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;probe.dispose();assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
 export function loadAlan(quality='2048'){if(assetPromise)return assetPromise;const name=quality==='original'?'Alan_textured.glb':quality==='1024'?'Alan_preview_1024.glb':'Alan_preview_2048.glb';if(!defaultAssets.has(name))defaultAssets.set(name,new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/'+name).catch(e=>{defaultAssets.delete(name);throw Error('大A模型加载失败：'+e.message)}));return defaultAssets.get(name)}
 export function createPresenter(gltf){
  const root=new T.Group(),model=clone(gltf.scene);root.add(model);const bones=new Map(),rest=new Map(),skins=[],ownedMaterials=new Set(),ownedGeometry=new Set(),ownedSkeletons=new Set();
- model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){const fix=m=>{const n=m.clone();ownedMaterials.add(n);if(n.isMeshStandardMaterial){n.metalness=0;n.roughness=Math.max(.65,n.roughness);if(n.map){n.emissive.set(0xffffff);n.emissiveMap=n.map;n.emissiveIntensity=.28}else{n.emissive.copy(n.color);n.emissiveIntensity=.18}
-  // Legacy lid skin stored sampled sRGB as linear factors. The standard
-  // fill washes a closed lid white. Adapt only the known untextured pieces.
-  if(!n.map&&n.name==='Alan_Eyelid_Skin'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(o.name)){
-   n.color.convertSRGBToLinear().multiplyScalar(.65);n.emissive.copy(n.color);
-   n.emissiveIntensity=o.name.startsWith('Alan_LidLower') ? .38:.06;
-  }
- }o.castShadow=true;o.receiveShadow=false;return n};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)}});
+ model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){
+  const fix=m=>{const n=presenterFinish(m,o);ownedMaterials.add(n);return n};
+  o.castShadow=true;o.receiveShadow=false;
+  o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)
+ }});
  const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();ownedGeometry.add(o.geometry);o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.position&&/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
@@ -83,7 +81,7 @@ export function createPresenter(gltf){
    const actual=fingertip(side,digit);if(!actual||Math.abs(actual.point.distanceTo(goal.point)-targetGap)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>.33*weight)b.quaternion.copy(old);
   }
  }
- function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0){
+ function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0,lecture=null){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
   // When a bent running forearm swings past straight ahead, projecting
@@ -91,7 +89,24 @@ export function createPresenter(gltf){
   const lateralThumb=new T.Vector3(-1,0,0).applyAxisAngle(Y,yaw).cross(fore);
   const reference=(style==='run'||style==='wave')&&lateralThumb.lengthSq()>.01?lateralThumb:forward;
   let direction=fore.clone(),thumb=reference.clone();
-  if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
+  if(lecture&&style==='point'&&target){
+   const toward=unit(target.clone().sub(wrist),fore),angle=fore.angleTo(toward);
+   direction=unit(fore.clone().lerp(toward,Math.min(.60,.26/Math.max(.001,angle))),fore);
+   thumb=up.clone().addScaledVector(forward,.36);
+   if(thumb.clone().cross(direction).lengthSq()<.03)thumb=forward;
+  }
+  else if(lecture&&side==='Left'){
+   // The speaker starts palm-up, turns the open palm to greet the audience
+   // and recovers to the object. Keep a forward component at the zenith.
+   direction=unit(fore.clone().lerp(up,.08),fore);
+   const palm=forward.clone().addScaledVector(up,style==='wave'?.77*(1-lecture.wave):1.42);
+   thumb=palm.cross(direction);
+  }
+  else if(lecture&&side==='Right'){
+   const palm=inward.clone().addScaledVector(forward,-.83);
+   thumb=palm.cross(direction).negate();
+  }
+  else if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
   else if(style==='lift'||style==='flip'){thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?1:-1);if(style==='flip')thumb.negate();if(thumb.lengthSq()<.01)thumb=forward}
   else if(style==='show'||style==='explain'){
    direction=unit(fore.clone().lerp(forward,.10),fore);
@@ -110,7 +125,15 @@ export function createPresenter(gltf){
   const along=delta.x*fore.x+delta.y*fore.y+delta.z*fore.z,twist=2*Math.atan2(along,delta.w),shared=T.MathUtils.clamp(twist*.80,-1.55,1.55),parent=lower.parent.getWorldQuaternion(new T.Quaternion());
   lower.quaternion.premultiply(parent.clone().invert().multiply(Q(fore,shared)).multiply(parent)).normalize();
   h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
-  for(const [bone,{axis,digit,j}] of h.fingerAxes){const base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight),angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
+  for(const [bone,{axis,digit,j}] of h.fingerAxes){
+   let base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight);
+   if(lecture&&!digits){
+    const curl=style==='point'?(digit==='Index'?0:.68):side==='Right'?.70:lecture.curl;
+    base=T.MathUtils.lerp(base,fingerCurl('grip',digit,j),curl);
+   }
+   const angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;
+   bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()
+  }
   if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight,targetGap);
  }
  function graspFrame(event,profile,origin){
@@ -210,9 +233,13 @@ export function createPresenter(gltf){
  }
  hips.position.copy(hips.parent.worldToLocal(hip));
  const load=speaker?.load??0,nod=speaker?.nod??0;
+ const lecture=speaker&&mode!=='idle'?{wave:style.gestureWeight,curl:.032+.018*Math.sin(t*3.4-.45)}:null;
+ const breath=speaker ? .012*Math.sin(1.69*t-.9) : 0;
+ // Look to the exhibit, then meet the audience as the greeting lifts.
+ const attention=lecture&&wave&&!targets.Head ? 1-lecture.wave : 0;
  modelPose('Hips',Q(Y,style.hipYaw-.058*load));
- modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent)).multiply(Q(Z,-.07*load)));
- modelPose('Head',Q(Y,style.headYaw-.06*load).multiply(Q(X,-style.lean*.35+.095*nod)).multiply(Q(Z,.042*load)));
+ modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent+breath)).multiply(Q(Z,-.07*load)));
+ modelPose('Head',Q(Y,style.headYaw-.06*load+.235*attention).multiply(Q(X,-style.lean*.35+.095*nod-breath*.65-.055*attention)).multiply(Q(Z,.042*load)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
@@ -228,8 +255,25 @@ export function createPresenter(gltf){
   const baseArm=style.arms[side],arm=accent?{...baseArm,bend:baseArm.bend+.12*accent,forward:baseArm.forward+.07*accent}:baseArm,fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
   let goal=explicit?V(explicit):null;
-  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*.88)),style.gestureWeight)}
+  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*(lecture?.937:.88))),style.gestureWeight)}
   if(!goal&&mode==='think'&&side==='Right'){goal=fk.wrist.clone().lerp(world(bones.get('Head')).add(localOffset(-.045,-.035,.13)),style.gestureWeight)}
+  if(!goal&&lecture&&wave){
+   if(side==='Left'){
+    const approach=shoulder.clone().add(localOffset(.207,.061+.012*accent,.057));
+    const high=shoulder.clone().add(localOffset(.149+.019*Math.sin(take.actionTime*9),.147,.076));
+    goal=approach.lerp(high,lecture.wave);
+   }else{
+    // Bend the other elbow beside the waist instead of mirroring the beat.
+    goal=world(hips).add(localOffset(-.148,.044,.108));
+   }
+  }
+  // Keep the open hand visible in front of the exhibit across the
+  // point-to-explain blend. Do not aim it down the lens on the return cut.
+  if(!goal&&lecture&&side==='Left'&&(mode==='show'||mode==='explain')){
+   const rise=.014*Math.sin(2.31*t-.42)+.017*accent;
+   const open=mode==='show'?localOffset(.193,.024+rise,.076):localOffset(.181,-.017+rise,.078);
+   goal=fk.wrist.clone().lerp(shoulder.clone().add(open),style.gestureWeight);
+  }
   if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){
    const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));
    // Arc the hand in front of the elbow pole during lift/lower. A straight
@@ -237,9 +281,12 @@ export function createPresenter(gltf){
    const w=style.gestureWeight;
    goal=fk.wrist.clone().lerp(raised,w).addScaledVector(forward,.09*h*4*w*(1-w));
   }
-  if(goal){const pole=wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
+  if(goal){const pole=lecture&&!explicit?shoulder.clone().add(localOffset(.19*sign,-.065,.014)):wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
-  const override=config.handPose?.[side];poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,override?.weight??(explicit?1:style.gestureWeight),override?.digits,config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null);
+  const override=config.handPose?.[side],automatic=explicit||override||(!wave&&side==='Right')?null:lecture;
+  poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,
+   override?.weight??(explicit||automatic?1:style.gestureWeight),override?.digits,
+   config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null,0,automatic);
  }
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;

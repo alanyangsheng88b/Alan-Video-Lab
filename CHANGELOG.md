@@ -1,5 +1,11 @@
 # Changelog
 
+## V1.3 Alpha 17 · Cinematic Rendering & UI Pro
+
+- Add an editable Three.js teaching studio and an independent portrait editor presentation, preserving the original source mesh and review history.
+- Distinguish four explicit quality budgets and adaptive playback; retain the WebGL2 export path.
+- Preserve authorized V8 and audio in the owner-only package. Private sample data is not included in this public checkout.
+
 ## V1.3 Alpha 17 · Hybrid CAD & Cinematic Animation Pro
 
 - Independent preview from Scientific CAD Studio Pro, with explicit engineering and cinematic visual boundaries.

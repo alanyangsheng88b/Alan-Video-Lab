@@ -1,3 +1,4 @@
+import {canGradeSurface,canGradeLights,lighting,surface as materialFields} from './cinematic-grades.mjs';
 import {frameAt,lastFrame,limits,objects,timecode,inScope,validateMarks} from './review-marks.mjs';
 import './review-marks.css';
 
@@ -59,6 +60,11 @@ export function installReviewMarks({screen,read,commit,seekFrame,hit,tracks,say}
  </div>
  <label>轨道 / 片段<select id="markClip"></select></label>
  <label>目标对象<select id="markObject"></select></label>
+ <div id="markLook" role="group" aria-label="整段材质与灯光" hidden>
+  <select id="markLookField" aria-label="调整参数"></select>
+  <input id="markLookValue" type="number" inputmode="decimal" step="any" required aria-label="目标值（百分比）">
+  <span>%</span><button id="markLookFill" type="button" title="填入修改要求，仍需审阅">填入</button>
+ </div>
  <label>修改要求<textarea id="markRequest" maxlength="500" rows="3" placeholder="例如：把框内芯片的不透明度改为 60%"></textarea></label>
  <output id="markStatus" role="status"></output>
 </div>
@@ -117,7 +123,37 @@ export function installReviewMarks({screen,read,commit,seekFrame,hit,tracks,say}
   const kind=b.dataset.markTool;
   b.prepend(icon(kind));b.onclick=()=>{choose(kind);message(kind==='text'?'点按画面放置文字批注':'在画面上拖动绘制，重新绘制会替换当前标记')};
  }
+ // Only the user can widen the selection to the whole clip. This helper
+ // composes plain text; the normal proposal validator is still authoritative.
+ const look=$('markLook'),field=$('markLookField'),value=$('markLookValue');
+ const initialHint=request.placeholder;
+ function lookFields(){
+  const c=selectedClip(),id=target.value;
+  const rig=id==='@lighting'&&canGradeLights(c);
+  const obj=canGradeSurface(c)&&c.ir.objects.find(o=>o.id===id);
+  const whole=c&&start.valueAsNumber===Number(start.min)&&end.valueAsNumber===Number(end.max);
+  look.hidden=!(whole&&(rig||obj));
+  request.placeholder=rig?'点「整段」调整灯光，例如：主光改为 120%':obj?'不透明度改为 60%；点「整段」还可调节材质':initialHint;
+  if(look.hidden)return;
+  const fields=rig?lighting:materialFields,source=rig?c.ir.cinema:obj;
+  field.replaceChildren(...Object.entries(fields)
+   .filter(([key])=>key!=='metalness'||obj.material!=='glass')
+   .map(([key,[name]])=>new Option(name,key)));
+  field.onchange=()=>{
+   const [name,min,max,fallback]=fields[field.value];
+   value.min=100*min;value.max=100*max;
+   value.value=Number(((source[field.value]??fallback)*100).toFixed(4));
+   value.title=name+' · '+value.min+'% 到 '+value.max+'%';
+  };
+  field.onchange();
+ }
+ $('markLookFill').onclick=()=>{
+  if(look.hidden||!value.reportValidity())return;
+  request.value=field.selectedOptions[0].text+'改为 '+value.valueAsNumber+'%';
+  paint();message('已填入整段要求。点「交给助手」→「规则建议」对比画面，接受后才会应用。');
+ };
  function range(){
+  lookFields();
   const n=end.valueAsNumber-start.valueAsNumber+1;
   $('markLength').textContent=n>0?n+' 帧 · '+(n/read().fps).toFixed(2)+' s':'请检查范围';
  }
@@ -165,7 +201,10 @@ export function installReviewMarks({screen,read,commit,seekFrame,hit,tracks,say}
   requestAnimationFrame(ready);
  }
  clips.onchange=()=>{manual={clipId:clips.value};setTarget(selectedClip(),null)};
- target.onchange=()=>{manual={clipId:clips.value,objectId:target.value}};
+ target.onchange=()=>{
+  manual={clipId:clips.value,objectId:target.value};lookFields();
+  if(target.value==='@lighting'&&look.hidden)message('灯光会影响整个片段。点「整段」后就能调整主光、补光和轮廓光。');
+ };
  start.oninput=end.oninput=range;
  frame.onchange=()=>syncFrame(frame.valueAsNumber);
  scrub.oninput=()=>syncFrame(scrub.valueAsNumber);
@@ -181,7 +220,7 @@ export function installReviewMarks({screen,read,commit,seekFrame,hit,tracks,say}
   const tip=mark.tool==='arrow';
   const x=tip?mark.x2:(mark.x1+mark.x2)/2,y=tip?mark.y2:(mark.y1+mark.y2)/2;
   const found=hit(x,y);
-  target.value=''; // Redrawing over empty space must not retain the old hit.
+  target.value='';lookFields(); // Redrawing over empty space must not retain the old hit.
   if(!found||manual&&found.clipId!==clip.id)return;
   if(![...clips.options].some(o=>o.value===found.clipId))return;
   clips.value=found.clipId;

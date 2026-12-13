@@ -1,3 +1,4 @@
+import {applyCinematicSet,cinematicSets,cinematicSetOf} from './cinematic-sets.mjs';
 import {createCinematicQuality} from './cinematic-quality.mjs';
 import {naturalPerformanceScene} from './natural-performance.mjs';
 import {studioShowcase} from './studio-showcase.mjs';
@@ -12,6 +13,7 @@ import {importTexture,MAP_TYPES} from './texture-pro.js';
 import {MAX_TEXTURE_EDGE,SCENE_TEXTURE_BYTES,textureBytes} from './texture-budget.mjs';
 import {assemblyTracks,cameraMove} from './assembly-pro.mjs';
 import {packageShowcase} from './package-showcase.mjs';
+import {lightGains} from './cinematic-grades.mjs';
 import {importEnvironment,environmentSource} from './environment-source.js';
 import {MATERIALS,qualityStep} from './render-profiles.mjs';
 import {componentGraspScene,cadGraspScene} from './component-grasp-scene.mjs';
@@ -517,7 +519,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
   drawBusy=true;dirty=false;lastPreviewAt=now;try{
    if(generatedRuntime?.contextLost){generatedRuntime.dispose();generatedRuntime=null;contextRecoveries++;autoScale=Math.min(autoScale,1/3);dimensions(screen)}
    if(previewBuffer.width!==screen.width||previewBuffer.height!==screen.height){previewBuffer.width=screen.width;previewBuffer.height=screen.height}
-   const start=performance.now();await draw(previewBuffer,previewCtx,previewSampleTime(time));ctx.globalAlpha=1;ctx.drawImage(previewBuffer,0,0);const frameMs=performance.now()-start;renderMs+=frameMs;peakRenderMs=Math.max(peakRenderMs,frameMs);renderCount++;const elapsed=performance.now()-renderClock;
+   const start=performance.now();await draw(previewBuffer,previewCtx,previewSampleTime(time));ctx.globalAlpha=1;ctx.drawImage(previewBuffer,0,0);const frameMs=performance.now()-start;if(playing&&!takeSession&&document.visibilityState==='visible')cinematicQuality.observe?.(frameMs,performance.now());else if(!takeSession&&!localRender)document.dispatchEvent(new Event('alan:frame-painted'));renderMs+=frameMs;peakRenderMs=Math.max(peakRenderMs,frameMs);renderCount++;const elapsed=performance.now()-renderClock;
    if(elapsed>=1000){const fps=renderCount*1000/elapsed,ms=renderMs/renderCount,out=$('previewPerf');screen.dataset.previewPerf=JSON.stringify({fps:perfPlaying?fps:null,meanRenderMs:ms,peakRenderMs,sampleFrames:renderCount,playing:perfPlaying,width:screen.width,height:screen.height});if(out)out.textContent=(playing||takeSession?Math.round(fps)+' FPS':'静态')+' · '+ms.toFixed(1)+' ms · '+screen.width+'×'+screen.height;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;
     if(previewScale===null&&(playing||takeSession)){qualityState=qualityStep({...qualityState,scale:autoScale},{fps,ms,target:mobilePreview?30:60,max:mobilePreview?1/3:2/3});if(Math.abs(qualityState.scale-autoScale)>.001){autoScale=qualityState.scale;qualityChanged=true}}}
    if(qualityChanged){qualityChanged=false;dimensions(screen);ctx.drawImage(previewBuffer,0,0,screen.width,screen.height)}previewError='';previewFailures=0;previewRetryAt=0;$('status').textContent='实时预览';screen.dataset.webglRecoveries=String(contextRecoveries);if(generatedRuntime){const stats=generatedRuntime.stats;screen.dataset.renderStats=JSON.stringify(stats);const gpu=$('gpuPerf');if(gpu)gpu.textContent='GPU '+(stats.gpuFrameMs==null?({'unsupported':'不支持计时','waiting':'采样中','disjoint':'计时失效','context-lost':'上下文丢失'}[stats.gpuTimerStatus]??stats.gpuTimerStatus):stats.gpuFrameMs.toFixed(2)+' ms（最近有效样本）')+' · '+stats.drawCalls+' Draw Calls · '+stats.triangles+' 三角形 · '+(stats.importedTextureBytes/1048576).toFixed(2)+' MiB 贴图基级 · LOD '+(stats.lodActive?'高/中/低 '+[stats.lodFull,stats.lodMedium,stats.lodLow].join('/')+' · 几何减少 '+stats.lodTrianglesSaved+' 三角形':'全精度');const sd=$('sectionDiagnostic');if(sd){const message={'off':'未开启或切面处于边界','box cap':'箱体封口','mesh cap':'闭合三角网格封口','empty':'无交线'}[stats.sectionDiagnostic];sd.textContent='剖切诊断 · '+(message??('未封口：'+stats.sectionDiagnostic))}}
@@ -556,7 +558,36 @@ function renderElectricalPanel(holder,c,blocked){
 function renderCinemaPanel(holder,c,blocked){
  const box=node('details');box.append(node('summary','电影级渲染 · 光影 / 景深'));const config=c.ir.cinema??{exposure:1,shadow:true,focus:8,aperture:0,vignette:0};
  const set=(key,value)=>{const raw=structuredClone(c.ir);raw.cinema={...config,[key]:value};updateIR(c,raw)};
+ const group=node('label','场景模板');group.className='cinematic-set-field';
+ const setPicker=node('select');setPicker.id='cinematicSet';setPicker.setAttribute('aria-label','场景模板');
+ setPicker.append(new Option('选择模板…',''),...Object.entries(cinematicSets).map(([id,label])=>new Option(label,id)));
+ setPicker.value=cinematicSetOf(c.ir);setPicker.disabled=blocked;
+ setPicker.onchange=()=>{const preset=setPicker.value;if(!preset)return;try{
+  updateIR(c,applyCinematicSet(c.ir,preset));say('已应用'+cinematicSets[preset]+'，可撤销');
+ }catch(error){setPicker.value=cinematicSetOf(c.ir);say(error.message)}};
+ group.append(setPicker);if(c.track!==7)box.append(group);
+
  for(const [k,name,min,max,step] of [['exposure','曝光',.5,2,.05],['focus','焦点距离',.1,40,.1],['aperture','景深模糊',0,1,.05],['vignette','暗角',0,1,.05],['environment','环境反射',0,1,.05],['bloom','高亮光晕',0,1,.05],['grade','电影色彩',0,1,.05],['environmentRotation','环境旋转（弧度）',-6.28,6.28,.05],['ssao','屏幕空间遮蔽近似',0,1,.05]]){const l=node('label',name),v=node('input');v.type='range';v.id='cinema-'+k;v.min=min;v.max=max;v.step=step;v.value=config[k]??0;v.disabled=blocked;v.onchange=()=>set(k,Number(v.value));l.append(v);box.append(l)}
+ // Only the base clip owns lighting when the presenter is composited.
+ const source=c.ir;
+ if(c.track===1)for(const [key,[name,min,max,neutral]] of Object.entries(lightGains)){
+  const label=node('label',name),v=node('input'),value=node('output');
+  v.type='range';v.id='cinema-'+key;v.min=min;v.max=max;v.step=.01;v.value=config[key]??neutral;v.disabled=blocked;
+  label.htmlFor=v.id;value.setAttribute('for',v.id);
+  const show=()=>{value.textContent=Math.round(v.valueAsNumber*100)+'%';v.setAttribute('aria-valuetext',value.textContent)};
+  v.oninput=show;show();
+  v.onchange=()=>{
+   try{
+    if(exporting||locked.has(c.track)||c.ir!==source||selectedClip()!==c)throw Error('片段已变化，请重新选择');
+    if(v.valueAsNumber===(config[key]??neutral))return;
+    const ir=validateScene({...source,cinema:{...config,[key]:v.valueAsNumber}});
+    change(()=>{c.ir=ir});
+    const next=$(v.id);
+    if(next){next.closest('details').open=true;next.focus({preventScroll:true})}
+   }catch(e){say(e.message);renderSceneObjects()}
+  };
+  label.append(value,v);box.append(label);
+ }
  const s=node('input');s.type='checkbox';s.checked=config.shadow;s.disabled=blocked;s.onchange=()=>set('shadow',s.checked);const l=node('label','真实阴影');l.prepend(s);box.append(l);const studio=node('input');studio.type='checkbox';studio.id='cinema-studio';studio.checked=!!config.studio;studio.disabled=blocked;studio.onchange=()=>set('studio',studio.checked);const sl=node('label','电影工作室三点布光 · 接触阴影');sl.prepend(studio);box.append(sl);const fx=node('input');fx.type='checkbox';fx.checked=!!config.fxaa;fx.disabled=blocked;fx.onchange=()=>set('fxaa',fx.checked);const fl=node('label','FXAA 边缘抗锯齿');fl.prepend(fx);box.append(fl);const lut=node('select');lut.id='cinemaLut';for(const [v,n] of [['neutral','原始'],['warm','暖色'],['cool','冷色'],['film','电影对比']])lut.append(new Option(n,v));lut.value=config.lut??'neutral';lut.disabled=blocked;lut.onchange=()=>set('lut',lut.value);const ll=node('label','色彩 LUT');ll.append(lut);box.append(ll);const hdr=node('input');hdr.id='environmentHDR';hdr.type='file';hdr.accept='.hdr';hdr.disabled=blocked;hdr.onchange=async()=>{try{if(!hdr.files?.[0])return;const info=await importEnvironment(hdr.files[0]);const raw=structuredClone(c.ir);raw.cinema={...config,environmentSource:'local',environment:config.environment||.8};updateIR(c,raw);say('HDRI 已导入当前会话：'+info.name+'；重载需重新导入')}catch(e){say(e.message)}finally{hdr.value=''}};const hl=node('label','本地 HDRI（会话级，桌面高质量预览）');hl.append(hdr);box.append(hl);const reset=node('button','恢复程序化环境');reset.disabled=blocked;reset.onclick=()=>set('environmentSource','studio');box.append(reset);if(config.section){const s=node('input');s.id='sectionValue';s.type='range';s.min=0;s.max=1;s.step=.01;s.value=sample(config.section.keys,clamp(localTime(c,time),0,c.ir.duration));s.disabled=blocked;s.onchange=()=>{const at=Math.round(clamp(localTime(c,time),0,c.ir.duration)*1000)/1000,raw=structuredClone(c.ir),keys=raw.cinema.section.keys;raw.cinema.section.keys=[...keys.filter(k=>k.time!==at),{time:at,value:Number(s.value)}].sort((a,b)=>a.time-b.time);updateIR(c,raw)};const sl=node('label','动态剖切 · 当前帧');sl.append(s);box.append(sl)}if(c.ir.presenter){const f=c.ir.presenter.face??{blink:true,expression:'neutral',gaze:1},m=node('select');m.id='faceExpression';m.append(...[['neutral','自然'],['happy','愉快'],['curious','好奇'],['serious','严肃']].map(([v,n])=>new Option(n,v)));m.value=f.expression??'neutral';m.disabled=blocked;m.onchange=()=>{const raw=structuredClone(c.ir);raw.presenter.face={...f,expression:m.value};updateIR(c,raw)};box.append(node('small','面部表情仅驱动模型实际存在的 Morph'),m);const current=f.expressionKeys?.length?sample(f.expressionKeys,clamp(localTime(c,time),0,c.ir.duration)):[0,0,0,0],controls=['微笑','抬眉','左眼眨眼','右眼眨眼'].map((n,i)=>{const l=node('label',n),v=node('input');v.type='range';v.min=0;v.max=1;v.step=.05;v.value=current[i];v.disabled=blocked;l.append(v);box.append(l);return v});const k=node('button','＋ 面部表情关键帧');k.id='faceExpressionKey';k.disabled=blocked;k.onclick=()=>{try{const raw=structuredClone(c.ir),at=Math.round(clamp(localTime(c,time),0,raw.duration)*1000)/1000;raw.presenter.face??={blink:true};const keys=raw.presenter.face.expressionKeys??[];raw.presenter.face.expressionKeys=[...keys.filter(k=>k.time!==at),{time:at,value:controls.map(v=>Number(v.value))}].sort((a,b)=>a.time-b.time);updateIR(c,raw)}catch(e){say(e.message)}};box.append(k)}holder.append(box)
 }
 function renderSceneObjects(){
@@ -1056,7 +1087,12 @@ window.alanEditor=createEditCommands({
  }),
  seekFrame:frame=>{if(exporting||takeSession)throw Error('请先停止录制或导出');playing=false;seek(frame/frameRate)},
  commit:(next,note)=>change(()=>{
-  clips=next;selected=note.clipId;objectId=note.objectId??'';time=note.frame/note.fps;
+  // @lighting is an annotation target, not geometry: never give a random
+  // first mesh the selection outline when accepting a shot-wide grade.
+  if(note.objectId==='@lighting'){
+   if(selected!==note.clipId||!objectId)objectId='@camera';
+  }else objectId=note.objectId??'';
+  clips=next;selected=note.clipId;time=note.frame/note.fps;
  }),
  undo:()=>{if(!history.length)throw Error('没有可撤销的记录');future.push(snap());restore(history.pop())},
  renderComparison:typeof renderEditComparison==='function'?renderEditComparison:undefined

@@ -14,7 +14,7 @@ test('Cinematic UI: the monitor and CAD use the same quality, without changing t
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  const quality=page.locator('#cinematicQuality'),cadQuality=page.locator('#scultaQuality');
  await expect(quality).toBeVisible();
- await expect(quality.locator('option')).toHaveText(['实时编辑','高质量预览','最终渲染']);
+ await expect(quality.locator('option')).toHaveText(['性能','均衡','高清','电影级']);
  const read=()=>page.evaluate(()=>(window as any).alanCinematic.quality());
  const revision=()=>page.evaluate(()=>(window as any).alanEditor.revision());
  const before=await revision();
@@ -29,6 +29,11 @@ test('Cinematic UI: the monitor and CAD use the same quality, without changing t
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  }
+ await quality.selectOption('hd');expect(await read()).toBe('hd');
+ await expect(page.locator('#cineAuto')).toHaveAttribute('aria-pressed','false');
+ await page.locator('#cineAuto').click();
+ await expect(page.locator('#cineAuto')).toHaveAttribute('aria-pressed','true');
+ expect(await page.evaluate(()=>(window as any).alanCinematic.auto())).toBe(true);
  await quality.selectOption('edit');expect(await read()).toBe('edit');
  await page.setViewportSize({width:390,height:844});
  await expect(page.locator('.studio-rail #viewMove')).toBeVisible();

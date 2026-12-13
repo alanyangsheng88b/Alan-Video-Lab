@@ -16,12 +16,12 @@ export async function importTexture(file,max=MAX_TEXTURE_EDGE){
   return {width,height,rgba:btoa(bin)};
  }finally{URL.revokeObjectURL(url)}
 }
-export function makeTextureCache(maxEdge=MAX_TEXTURE_EDGE){
+export function makeTextureCache(maxEdge=MAX_TEXTURE_EDGE,anisotropy=1){
  const cache=new Map();let bytes=0;
  function get(src,srgb,uv,flip){
   const key=JSON.stringify([src,srgb,uv,flip]);if(cache.has(key))return cache.get(key);
   const raw=Uint8Array.from(atob(src.rgba),c=>c.charCodeAt(0)),{data,width,height}=resizeRGBA(raw,src.width,src.height,maxEdge),t=new T.DataTexture(data,width,height);bytes+=data.byteLength;
-  t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.flipY=flip;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
+  t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.anisotropy=anisotropy;t.flipY=flip;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
   t.repeat.fromArray(uv.repeat);t.offset.fromArray(uv.offset);t.center.set(.5,.5);t.rotation=uv.rotation;t.needsUpdate=true;cache.set(key,t);return t;
  }
  function apply(mat,o){

@@ -1,9 +1,11 @@
 import {sample,validateScene} from './scene-ir.mjs';
+import {canGradeSurface,canGradeLights,lighting,surface,gradeOps} from './cinematic-grades.mjs';
 import {supportedControls} from './face-expressions.mjs';
 
 const requireEdit=(ok,message)=>{if(!ok)throw Error(message)};
 const EPS=1e-8;
 const definitions={
+ ...gradeOps,
  'object.opacity':['不透明度','0 到 1',0,1],
  'object.position':['物体位置','[x,y,z]，每轴 −30 到 30'],
  'object.color':['物体颜色','整片段 #RRGGBB'],
@@ -71,7 +73,15 @@ export function commandScope(c,note,caps){
  const target={clipId:c.id,objectId:id??null,kind:c.kind,track:c.track,start:c.start,duration:c.duration};
  const ops=[];
  if(ir)requireEdit(c.offset>=0&&c.offset+c.duration<=ir.duration+EPS,'场景源时长与片段不一致');
- if(id==='@camera'){
+ if(id==='@lighting'){
+  requireEdit(canGradeLights(c),'请选择有电影级光影的彩色 3D 场景片段');
+  requireEdit(whole,'灯光与调色作用于整段。请在批注里选择「整段」或先拆分片段');
+  target.name='灯光与调色';
+  for(const [key,[,,,fallback]] of Object.entries(lighting)){
+   target[key]=ir.cinema[key]??fallback;
+   ops.push('lighting.'+key);
+  }
+ }else if(id==='@camera'){
   if(ir){
    target.position=fromTrack(ir,id,'position',ir.camera.position,at);
    target.aim=fromTrack(ir,id,'target',ir.camera.target,at);target.fov=ir.camera.fov;
@@ -97,6 +107,10 @@ export function commandScope(c,note,caps){
   if(!electrical)ops.push('object.opacity');
   if(!electrical&&!ir.operators?.some(x=>x.object===id)&&!ir.ik&&!ir.physics)ops.push('object.position');
   if(whole)ops.push('object.color');
+  if(whole&&canGradeSurface(c))for(const key of Object.keys(surface)){
+   if(key==='metalness'&&obj.material==='glass')continue;
+   target[key]=obj[key];ops.push('material.'+key);
+  }
  }else{
   if(c.kind==='text'){target.text=String(c.text??c.name??'').slice(0,180);ops.push('subtitle.text')}
   else if(c.kind==='audio'){target.gain=c.gain??1;ops.push('audio.gain')}
@@ -187,6 +201,12 @@ export function planEdits(source,note,ops,caps,uid){
    c.duration-=trim;
    requireEdit(note.frame/note.fps>=c.start-EPS&&note.frame/note.fps<c.start+c.duration-EPS,'裁剪不能移除标记所在帧');
    after={start:c.start,duration:c.duration,offset:c.offset};
+  }else if(Object.hasOwn(gradeOps,op)){
+   // op is both in the current mark's allowed set and in a closed vocabulary.
+   // Never load a new profile or remesh an object to change a scalar factor.
+   const [scope,key]=op.split('.');
+   const item=scope==='lighting'?c.ir.cinema:c.ir.objects.find(o=>o.id===note.objectId);
+   before=target[key];item[key]=value;
   }else if(op.startsWith('face.')){
    before=target[op.slice(5)];changeFace(c.ir,op,w,value,caps);
   }else{

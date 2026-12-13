@@ -1,3 +1,5 @@
+import {canGradeLights} from './cinematic-grades.mjs';
+
 // Project time is zero-based. Both endpoints are included; clip ends are exclusive.
 export const lastFrame=(duration,fps)=>Math.max(0,Math.ceil(duration*fps-1e-8)-1);
 export const frameAt=({time,duration,fps})=>Math.max(0,Math.min(lastFrame(duration,fps),Math.floor(time*fps+1e-8)));
@@ -12,6 +14,7 @@ export function objects(clip){
  return [
   ...(ir?.presenter?[{id:'@presenter',name:'Alan · 人物'}]:[]),
   {id:'@camera',name:'摄影机'},
+  ...(canGradeLights(clip)?[{id:'@lighting',name:'灯光与调色（整段）'}]:[]),
   ...(ir?.objects??[]).map(o=>({id:o.id,name:o.name}))
  ];
 }

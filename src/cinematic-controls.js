@@ -1,7 +1,7 @@
 import './cinematic-controls.css';
 
-const qualityNames={edit:'实时编辑',preview:'高质量预览',final:'最终渲染'};
-const qualityHints={edit:'优先操作流畅',preview:'检查光影与材质',final:'检查成片效果，播放可能较慢'};
+const qualityNames={edit:'性能',preview:'均衡',hd:'高清',final:'电影级'};
+const qualityHints={edit:'优先操作流畅',preview:'平衡预览细节和帧率',hd:'检查光影与材质',final:'检查成片效果，播放可能较慢'};
 export const viewNames={engineering:'CAD 工程',cinematic:'Three.js',hybrid:'融合'};
 const viewHints={
  engineering:'CAD 原网格 · 用于核对尺寸，非制造图纸',
@@ -27,8 +27,19 @@ export function qualityControl(id,host,report,redraw){
  wrap.className='cine-quality';
  wrap.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h4m10 0h4v3M3 17v3h4m10 0h4v-3M12 6l1.6 4.4L18 12l-4.4 1.6L12 18l-1.6-4.4L6 12l4.4-1.6Z"/></svg>';
  const field=select(id,'预览画质',qualityNames);
+ const auto=document.createElement('button');
+ auto.type='button';auto.id=id==='cinematicQuality'?'cineAuto':'scultaAuto';
+ auto.textContent='自动';auto.setAttribute('aria-label','设备自动适配');
+ auto.disabled=typeof api.setAuto!=='function';
+ auto.onclick=()=>{
+  try{api.setAuto(!api.auto())}
+  catch(error){report(error.message,true)}
+  finally{sync()}
+ };
  const sync=()=>{
-  const current=api.quality();
+  const current=api.quality(),automatic=!!api.auto?.();
+  auto.setAttribute('aria-pressed',String(automatic));
+  auto.title=automatic?'当前自动：'+qualityNames[current]+'。点击保持此档。':'按设备能力自动选择画质';
   field.value=current;
   wrap.title=qualityHints[current]+'。导出使用最终渲染，预览分辨率另设。';
  };
@@ -38,7 +49,7 @@ export function qualityControl(id,host,report,redraw){
   finally{sync()}
  };
  window.addEventListener('alan:quality',()=>{sync();redraw?.()});
- sync();wrap.append(field);host.append(wrap);
+ sync();wrap.append(field);host.append(wrap,auto);
 }
 
 // The existing inspector is rebuilt on selection, edits, undo and track locks.

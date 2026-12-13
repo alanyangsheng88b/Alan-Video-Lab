@@ -87,3 +87,8 @@
  .studio-preview-info:has(#reviewOpen){padding-block:0}
  #reviewOpen{min-height:30px}
 }
+
+#reviewMarks #markLook:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 72px auto auto;gap:5px;align-items:center;color:#9cdff5;min-width:0}
+#reviewMarks #markLookFill{color:#9ceafd;border-color:#257f97}
+#reviewMarks #markLookValue{font-variant-numeric:tabular-nums}
+@media(max-width:900px),(pointer:coarse){#reviewMarks #markLook :is(input,select){font-size:16px}}

@@ -1,0 +1,137 @@
+// The approved 1 m rest mesh has a single atlas for skin, hair, cap and
+// clothing. Read the *unposed* attribute, not world position: the finish must
+// follow the skinned surface during a turn, a hand raise and face morphs.
+// Only the known atlas + matching V7/V8 lids use the WebGL material patch.
+const varying='varying vec3 vAlanRest;\n';
+const surface=`
+ vec3 ap = vec3(abs(vAlanRest.x), vAlanRest.yz);
+ // Restrict the skin gate to the face/neck, bare shoulders-to-fingers and
+ // shins. A bright logo on the black shirt is not skin.
+ float alanFace = smoothstep(.61,.65,ap.y);
+ float alanBody = max(smoothstep(.535,.582,ap.y), max(smoothstep(.16,.22,ap.x),
+                     1.0-smoothstep(.20,.24,ap.y)));
+ float alanSkin = alanBody * smoothstep(.17,.49,diffuseColor.r)
+                            * smoothstep(.025,.16,diffuseColor.r-diffuseColor.b);
+ #ifdef ALAN_LID
+  alanSkin = 1.0;
+  diffuseColor.rgb *= vec3(.91,.935,.90);
+ #endif
+ // Moderate the warm cast in very dark texels without desaturating the
+ // chest signature, khaki shorts or leather. Separate cap and hair gloss.
+ float dark = 1.0-smoothstep(.026,.075,max(diffuseColor.r,diffuseColor.g));
+ float cap = smoothstep(.78,.84,ap.y);
+ float hair = alanFace * (1.0-cap) * dark;
+ float grey = dot(diffuseColor.rgb,vec3(.24,.66,.10));
+ diffuseColor.rgb = mix(diffuseColor.rgb,grey*vec3(.83,.90,1.07),dark*.83);
+ float fabric = dark * (1.0-hair);
+ roughnessFactor = mix(roughnessFactor,mix(.78,.62,cap),fabric);
+ roughnessFactor = mix(roughnessFactor,.46,hair);
+ roughnessFactor = mix(roughnessFactor,.57,alanSkin);
+ // Soft local occlusion below the brim and chin, plus a little natural
+ // warmth on each cheek. The lids and their neighbours share the same ramp.
+ float front = smoothstep(.004,.077,ap.z);
+ float brim = front * smoothstep(.747,.842,ap.y);
+ float chin = smoothstep(.601,.633,ap.y)*(1.0-smoothstep(.633,.677,ap.y));
+ vec2 cheek = (ap.xy-vec2(.076,.711))/vec2(.046,.031);
+ float blush = front * max(0.0,1.0-dot(cheek,cheek));
+ vec3 tone = vec3(.72,.51,.415)*(1.0-.51*brim-.34*chin);
+ tone *= vec3(1.0,1.0-.12*blush,1.0-.075*blush);
+ diffuseColor.rgb *= mix(vec3(1.0),tone,alanSkin);
+`;
+// Bounded single-scatter approximation. Borrow the scene's directional
+// irradiance around the terminator. No emissive atlas, additional texture,
+// per-frame CPU work or screen-space light that would move off the body.
+const scatter=`
+ float edge = 1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+ vec3 wrap = vec3(0.0);
+ #if NUM_DIR_LIGHTS > 0
+  for(int i=0;i<NUM_DIR_LIGHTS;i++){
+   float nl = dot(normal,directionalLights[i].direction);
+   wrap += directionalLights[i].color * max(0.0,(nl+.34)/1.34-max(nl,0.0));
+  }
+ #endif
+ reflectedLight.directDiffuse += alanSkin * diffuseColor.rgb * wrap * vec3(.145,.055,.027);
+ // Velvet-like grazing return from the lit cloth, not a constant rim light.
+ reflectedLight.indirectSpecular += fabric * edge*edge * reflectedLight.indirectDiffuse * 1.25;
+`;
+function finishAtlas(material,lid){
+ material.roughness=lid?.57:.83;
+ material.metalness=0;
+ material.emissive.set(0);
+ material.emissiveMap=null;
+ material.customProgramCacheKey=()=>lid?'alan-lid-1':'alan-atlas-1';
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n vAlanRest = position;');
+  shader.fragmentShader=varying+(lid?'#define ALAN_LID\n':'')+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+surface)
+   .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+scatter);
+ };
+}
+
+export function presenterFinish(source,mesh){
+ const m=source.clone();
+ if(!m.isMeshStandardMaterial)return m;
+ if(m.map&&mesh.isSkinnedMesh&&m.name==='tripo_mat_af9a3f0f'&&
+    [9796,12071].includes(mesh.geometry?.attributes?.position?.count)){
+  finishAtlas(m,false);
+ }else if(!m.map&&m.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
+  finishAtlas(m,true);
+ }else if(!m.map&&/^Alan_V7_/.test(m.name)){
+  // Respect the wet iris, dark limbal ring and the authored catchlight
+  // emissive factor. A global .65 roughness floor erases those differences.
+  if(m.name==='Alan_V7_EyeIvory')m.color.multiplyScalar(.75);
+  if(m.name==='Alan_V7_IrisChestnut')m.roughness=.27;
+ }else if(!m.map&&/^Alan_(OralInterior|UpperTeeth_Mat|LowerTeeth_Mat|Tongue_Mat)$/.test(m.name)){
+  m.roughness=m.name==='Alan_Tongue_Mat'?.47:m.roughness;
+ }else{
+  // Keep the previous lighting response for other imported/legacy rigs.
+  m.metalness=0;m.roughness=Math.max(.65,m.roughness);
+  if(m.map){m.emissive.set(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=.28}
+  else{m.emissive.copy(m.color);m.emissiveIntensity=.18}
+  if(!m.map&&m.name==='Alan_Eyelid_Skin'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
+   m.color.convertSRGBToLinear().multiplyScalar(.65);m.emissive.copy(m.color);
+   m.emissiveIntensity=mesh.name.startsWith('Alan_LidLower')?.38:.06;
+  }
+ }
+ return m;
+}
+
+// A UV island can duplicate a vertex but give each copy a different
+// smooth normal, which draws polygonal seams across the moving cheeks.
+// Weld normals only, never topology or morph deltas. Preserve hard creases.
+export function smoothFaceSeams(positions,normals){
+ const groups=new Map(),result=normals.clone();
+ for(let i=0;i<positions.count;i++){
+  const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i);
+  if(Math.abs(x)>.135||y<.61||y>.827||z<.012)continue;
+  const k=[x,y,z].map(n=>Math.round(n*1e6)).join(':');
+  const matches=groups.get(k);
+  if(matches)matches.push(i);else groups.set(k,[i]);
+ }
+ for(const group of groups.values()){
+  if(group.length<2)continue;
+  let x=0,y=0,z=0;
+  for(const i of group){
+   x+=normals.getX(i);y+=normals.getY(i);z+=normals.getZ(i);
+  }
+  const length=Math.hypot(x,y,z);
+  if(length<1e-6)continue;
+  x/=length;y/=length;z/=length;
+  if(group.some(i=>normals.getX(i)*x+normals.getY(i)*y+normals.getZ(i)*z<.95))continue;
+  for(const i of group)result.setXYZ(i,x,y,z);
+ }
+ return result;
+}
+
+// Only on parse of the matching GLB, before clones share its geometry.
+// No second full skinned mesh, duplicated morph buffers or per-frame weld.
+export function preparePresenterSurface(gltf){
+ gltf.scene.traverse(o=>{
+  if(!o.isSkinnedMesh||o.material?.name!=='tripo_mat_af9a3f0f')return;
+  const g=o.geometry,{position,normal}=g.attributes;
+  if(position?.count!==12071||normal?.count!==position.count||g.morphAttributes.normal?.length)return;
+  g.setAttribute('normal',smoothFaceSeams(position,normal));
+ });
+ return gltf;
+}

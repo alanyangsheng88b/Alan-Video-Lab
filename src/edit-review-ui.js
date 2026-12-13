@@ -192,7 +192,7 @@ export function installEditReview(options){
   by('reviewStamp').textContent=timecode(note.frame,note.fps)+' · F'+note.frame+' · '+note.fps+' fps';
   by('reviewNoteText').textContent=note.text;
   const clip=service()?.describe?.().clips.find(c=>c.id===note.clipId);
-  const target=[clip?.name||note.clipId||'未选片段',note.objectId?'对象 '+note.objectId:'',note.track!=null?'轨道 '+note.track:'','F'+note.startFrame+'–'+note.endFrame];
+  const target=[clip?.name||note.clipId||'未选片段',note.objectId==='@lighting'?'灯光与调色（整段）':note.objectId?'对象 '+note.objectId:'',note.track!=null?'轨道 '+note.track:'','F'+note.startFrame+'–'+note.endFrame];
   by('reviewScope').textContent=target.filter(Boolean).join(' · ');
   const ready=!!(service()&&clip);
   chat.disabled=by('reviewRules').disabled=!ready;
