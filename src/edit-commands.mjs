@@ -152,7 +152,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison}
    for(const n of s.notes){
     if(n.id===note.id||n.fps!==s.fps||n.clipId!==c.id||n.track!==c.track||!fits(n,c))continue;
     if(n.objectId&&!c.ir?.objects?.some(o=>o.id===n.objectId)&&
-       !(n.objectId==='@presenter'&&c.ir?.presenter)&&!(n.objectId==='@camera'&&c.ir?.camera))continue;
+       !(n.objectId==='@presenter'&&c.ir?.presenter)&&!(n.objectId==='@camera'&&c.kind==='scene'))continue;
     assert(fits(n,kept),'分割或裁剪会使其他批注失去目标，请先调整批注范围');
    }
   }

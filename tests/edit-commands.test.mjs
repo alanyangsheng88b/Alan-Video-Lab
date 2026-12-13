@@ -131,3 +131,12 @@ test('named object rule and examples stay valid within current frame scope',()=>
  assert.equal(brief.example.operations[0].op,'clip.trimEnd');
  assert.ok(first.api.propose(brief.example,first.note).id);
 });
+
+test('built-in science camera marks keep their clip when editing template values',()=>{
+ const {api,note,state,undo}=fixture({scene:'mosfet',ir:undefined,voltage:5},{objectId:null,text:'驱动电压改为 12V'});
+ // Camera controls exist in the template, even though no scene IR is attached.
+ state.notes.push({...note,id:'camera',frame:125,startFrame:120,endFrame:130,objectId:'@camera',text:'镜头拉近 10%'});
+ assert.equal(api.suggest(state.notes[1]).operations[0].op,'camera.zoom');
+ assert.throws(()=>api.propose(api.suggest(note),note),/其他批注/);
+ assert.equal(undo.length,0);
+});
