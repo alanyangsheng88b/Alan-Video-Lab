@@ -108,7 +108,8 @@ try{
   const over=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,
     document.querySelector('header').scrollWidth-document.querySelector('header').clientWidth]);
   console.log('Workspace controls',w,b,'overflow',over);
-  assert.ok(over[0]<=1);
+  assert.ok(over.every(n=>n<=1));
+  await expect(loc('#export')).toBeInViewport({ratio:.99});
   if(w<1025)await loc('#studioMenu').click();
  }
  await page.reload();await ready();await play();
