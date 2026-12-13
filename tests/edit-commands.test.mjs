@@ -140,3 +140,15 @@ test('built-in science camera marks keep their clip when editing template values
  assert.throws(()=>api.propose(api.suggest(note),note),/其他批注/);
  assert.equal(undo.length,0);
 });
+
+test('opening another saved project rotates revision despite identical marks, clip IDs and edit epoch',()=>{
+ const {api,state,note,request,undo}=fixture();
+ const packet=request(),pending=api.propose(packet,note);
+ state.project=1;
+ state.clips=structuredClone(state.clips);state.clips[0].ir.objects[0].opacity=.92;
+ assert.notEqual(api.revision(),packet.revision);
+ assert.throws(()=>api.propose(packet,note),/版本/);
+ assert.throws(()=>api.accept(pending.id));
+ assert.deepEqual(api.history(),[]);assert.equal(undo.length,0);
+ assert.equal(api.propose(request(),note).diff[0].before,.92);
+});

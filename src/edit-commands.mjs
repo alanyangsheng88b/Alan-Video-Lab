@@ -98,7 +98,7 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison}
   // isolated engine can also operate on an immutable plain-data test store.
   const stamp=JSON.stringify([s.epoch??s.clips,s.fps,s.modelRevision,[...s.locked??[]],[...s.muted??[]],
    (s.notes??[]).map(noteData)]);
-  if(project!==s.project){project=s.project;journal.length=0;lastAccepted=pending=null}
+  if(project!==s.project){project=s.project;lastStamp=null;journal.length=0;lastAccepted=pending=null}
   if(stamp!==lastStamp){
    token=uid();lastStamp=stamp;
    if(pending){mark(pending.entry,'stale');pending=null}
