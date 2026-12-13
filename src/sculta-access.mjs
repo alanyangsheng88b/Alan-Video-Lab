@@ -4,8 +4,10 @@ import {exampleRecipe} from './sculta-recipe.mjs';
 // editor nor the parent project is a CLI endpoint. No user-specified URL.
 const proOrigin='https://alan-cad-pro-geometry.alanyangsheng88b.chatgpt.site';
 const approvedOrigin='https://alan-sculta-modeling-service.alanyangsheng88b.chatgpt.site';
+const hybridOrigin='https://alan-hybrid-cinematic-geometry.alanyangsheng88b.chatgpt.site';
 const configured=import.meta.env?.VITE_SCULTA_SERVICE_ORIGIN;
-export const serviceOrigin=[approvedOrigin,proOrigin].includes(configured)?configured:'';
+export const geometryServiceOrigin=value=>[approvedOrigin,proOrigin,hybridOrigin].includes(value)?value:'';
+export const serviceOrigin=geometryServiceOrigin(configured);
 export const requestFor=model=>({template:model.template,parameters:{...model.parameters}});
 const jsonLimit=16*1024*1024;
 const mime={glb:'model/gltf-binary',png:'image/png',step:'model/step',stl:'model/stl',svg:'image/svg+xml'};
