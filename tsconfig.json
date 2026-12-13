@@ -20,6 +20,8 @@
     "playwright.config.ts",
     "tests/editor.spec.ts",
     "tests/motion-library.spec.ts",
-    "tests/face-pro.spec.ts"
+    "tests/face-pro.spec.ts",
+    "tests/production-studio.spec.ts",
+    "tests/production-export.spec.ts"
   ]
 }

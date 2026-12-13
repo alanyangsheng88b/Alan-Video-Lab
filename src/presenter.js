@@ -1,5 +1,6 @@
 import {v9PerformanceAt} from './v9-performance.mjs';
 import {v10PerformanceAt} from './v10-performance.mjs';
+import {strideAt,stageDistance,phraseGesture,pelvisBounce,gestureTransitionWeight} from './production-performance.mjs';
 import * as T from 'three';
 import {presenterFinish,preparePresenterSurface,isReconstructedAlan} from './presenter-finish.mjs';
 import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
@@ -45,7 +46,7 @@ export function createPresenter(gltf){
   isReconstructedAlan(mesh)&&(mesh.userData?.alanFacialRevision===10||mesh.parent?.userData?.alanFacialRevision===10));
  if(reconstructedV10)faceCapabilities.reconstructedV10=true;
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
- const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
+ const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
  const hands={};for(const side of sideNames){const hand=bones.get(side+'Hand'),middle=bones.get(side+'HandMiddle1'),index=bones.get(side+'HandIndex1'),pinky=bones.get(side+'HandPinky1');if(!middle||!index||!pinky)continue;
   const dir=world(middle).sub(world(hand)).normalize(),thumb=world(index).sub(world(pinky)).normalize(),basis=frame(dir,thumb),palm=dir.clone().cross(thumb).normalize().multiplyScalar(side==='Left'?1:-1),fingerAxes=new Map();
@@ -202,7 +203,16 @@ export function createPresenter(gltf){
  }
  function aim(bone,child,goal){const a=world(bone),from=world(child).sub(a).normalize(),to=goal.clone().sub(a).normalize();if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;const q=new T.Quaternion().setFromUnitVectors(from,to),parentQ=bone.parent.getWorldQuaternion(new T.Quaternion());bone.quaternion.premultiply(parentQ.clone().invert().multiply(q).multiply(parentQ)).normalize();}
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const l1=a.distanceTo(b),l2=b.distanceTo(c),minBend=.035,maxBend=leg?2.45:2.65,reach=bend=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(bend)),delta=target.clone().sub(a),requested=delta.length();if(requested<1e-8)delta.copy(world(lower).sub(a));const limited=a.clone().add(delta.setLength(T.MathUtils.clamp(requested,reach(maxBend),reach(minBend))));const sol=twoBone(a.toArray(),limited.toArray(),pole.toArray(),[l1,l2]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable&&Math.abs(requested-limited.distanceTo(a))<.001,limited:Math.abs(requested-limited.distanceTo(a))>.001,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
- function poseRaw(config,t,target,targets={}){
+ // After the first rotation, remeasure links under the non-uniform parent
+ // scales. Refine only small, reachable pin errors; never chase distant goals.
+ function solvePin(side,goal,pole,leg,height){
+  const pin=limb(side,goal,pole,leg);
+  if(!pin.reachable||pin.error<=1e-7||pin.error>=height*.001)return pin;
+  const next=limb(side,goal,pole,leg);
+  next.iterations+=pin.iterations;
+  return next;
+ }
+ function poseRaw(config,t,target,targets={},performance){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
@@ -211,7 +221,7 @@ export function createPresenter(gltf){
  // blend through solvePose instead of re-closing every gesture at the clip edge.
  const style=naturalMotion(mode??'point',elapsed,clock===undefined?t:clock+.36,
   take?.actionTime??(wave?t%1.9:t),clock===undefined?config.take?.at(-1)?.time??10:Infinity);
- root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
+ root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,stageDistance(elapsed,h,speed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
  // The short shins of this rig tuck behind the shell of the shorts under
  // a large swing. Keep the shoe clear of the hem on the bounded stage.
  if(clock!==undefined&&walk)style.swingLift=style.run?.035:.024;
@@ -238,7 +248,8 @@ export function createPresenter(gltf){
  }
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
  const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=speaker?.stroke??(!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0);
- hip.y+=h*style.bob;
+ // Replace the sharp |sin| cusp by a smooth step without lowering the peak.
+ hip.y+=h*(walk?pelvisBounce(style.bob,elapsed):style.bob);
  if(!targets.Hips&&(speaker||accent))hip.add(new T.Vector3(h*(speaker ? .025*speaker.load : .018*accent),0,0).applyAxisAngle(Y,yaw));
  if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
  if(!targets.Hips&&totalLoad>0){
@@ -250,24 +261,52 @@ export function createPresenter(gltf){
  const load=speaker?.load??0,nod=speaker?.nod??0;
  const audition=clock!==undefined;
  const lecturing=speaker&&mode!=='idle'||audition&&['wave','point','explain','show'].includes(mode);
- const lecture=lecturing?{wave:style.gestureWeight,curl:.032+.018*Math.sin((clock??t)*3.4-.45)}:null;
+ const phrase=reconstructedV10&&performance&&speaker&&(mode==='show'||mode==='explain')
+  ?phraseGesture(config.face.speech,t,config.take.at(-1).time,config.speechAccent):null;
+ const lecture=lecturing?{wave:style.gestureWeight,curl:.032+.018*Math.sin((clock??t)*3.4-.45)+(phrase?.curl??0)}:null;
  const breath=speaker ? .012*Math.sin(1.69*t-.9) : 0;
  // Look to the exhibit, then meet the audience as the greeting lifts.
  const attention=lecture&&wave&&!targets.Head ? 1-lecture.wave : 0;
  modelPose('Hips',Q(Y,style.hipYaw-.058*load));
  modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent+breath)).multiply(Q(Z,-.07*load)));
+ // Breathe *before* solving arm IK. A post-solve chest rotation moves pinned
+ // hands away from their target even during a locked, motionless gesture.
+ if(performance&&!targets.Hips){
+  const chest=bones.get('Spine2')??bones.get('Spine');
+  chest.quaternion.multiply(Q(X,performance.chest-(phrase?.lean??0))).normalize();
+ }
  modelPose('Head',Q(Y,style.headYaw-.06*load+.235*attention).multiply(Q(X,-style.lean*.35+.095*nod-breath*.65-.055*attention)).multiply(Q(Z,.042*load)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
   const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<duty;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-duty)/(1-duty)),smooth=u*u*(3-2*u);const a=stepOrigins[side],b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
+  let orientation=footQ[side];
+  if(walk&&!targets[side+'Foot']){
+   const a=stepOrigins[side],b=take?phaseAnchor(config.take,t,side==='Left'?0:.5,true):null;
+   const stride=strideAt(phase,duty,a?.yaw??yaw,b?.yaw??yaw);
+   if(a&&b){
+    const local=anchors[side].clone().sub(root.position);
+    const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(Y,f.yaw-yaw));
+    foot.copy(anchor(a).lerp(anchor(b),stride.travel));
+   }else{
+    // A free walk stops translating at the edge of the stage. Anchor to
+    // the actual bounded path; linear extrapolation slides through the floor.
+    const distance=time=>stageDistance(time,h,speed),start=elapsed-phase;
+    const step=T.MathUtils.lerp(distance(start),distance(start+1),stride.travel);
+    foot.addScaledVector(forward,step-distance(elapsed));
+    if(stance)stanceTargets[side]=foot;
+   }
+   foot.y+=style.swingLift*h*stride.lift;
+   // Hold the planted heading through root turns. Pitch about the actor's
+   // transverse axis (not the world's X), then turn on the shortest arc.
+   orientation=Q(Y,stride.heading).multiply(Q(X,-.16*stride.lift)).multiply(Q(Y,-yaw)).multiply(footQ[side]);
+  }
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
   const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
-  limbs[side+'Foot']=limb(side,footTarget,knee,true);
-  // Preserve the rest world-space foot orientation after the two-bone solve.
-  const fb=bones.get(side+'Foot'),u=clamp01((phase-duty)/(1-duty)),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();
+  limbs[side+'Foot']=targets[side+'Foot']?solvePin(side,footTarget,knee,true,h):limb(side,footTarget,knee,true);
+  const fb=bones.get(side+'Foot');
+  fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation)).normalize();
   contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
   const baseArm=style.arms[side],arm=accent?{...baseArm,bend:baseArm.bend+.12*accent,forward:baseArm.forward+.07*accent}:baseArm,fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
@@ -287,8 +326,9 @@ export function createPresenter(gltf){
   // Keep the open hand visible in front of the exhibit across the
   // point-to-explain blend. Do not aim it down the lens on the return cut.
   if(!goal&&lecture&&side==='Left'&&(mode==='show'||mode==='explain')){
-   const rise=(audition?.039:.014)*Math.sin(2.31*(clock??t)-.42)+.017*accent;
-   const open=mode==='show'?localOffset(audition?.235:.193,.024+rise,.076):localOffset(.181,-.017+rise,.078);
+   const rise=(audition ? .039 : phrase ? .007 : .014)*Math.sin(2.31*(clock??t)-.42)+.017*accent+(phrase?.rise??0);
+   const reach=phrase?.forward??0;
+   const open=mode==='show'?localOffset(audition?.235:.193,.024+rise,.076+reach):localOffset(.181,-.017+rise,.078+reach);
    goal=fk.wrist.clone().lerp(shoulder.clone().add(open),style.gestureWeight);
   }
   if(!goal&&audition&&side==='Right'&&(mode==='show'||mode==='explain')){
@@ -304,7 +344,7 @@ export function createPresenter(gltf){
    const w=style.gestureWeight;
    goal=fk.wrist.clone().lerp(raised,w).addScaledVector(forward,.09*h*4*w*(1-w));
   }
-  if(goal){const pole=lecture&&!explicit?shoulder.clone().add(localOffset(.19*sign,-.065,.014)):wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
+  if(goal){const pole=lecture&&!explicit?shoulder.clone().add(localOffset(.19*sign,-.065,.014)):wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=explicit?solvePin(side,goal,pole,false,h):limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
   const override=config.handPose?.[side],automatic=explicit||override||(!wave&&side==='Right')?null:lecture;
   poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,
@@ -315,21 +355,34 @@ export function createPresenter(gltf){
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
  diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};return diagnostics;
  }
- function solvePose(config,t,target,targets={}){
+ function solvePose(config,t,target,targets={},performance){
   const blend=motionBlend(config.take,t,config.blendDuration??.3);
-  if(!blend)return poseRaw(config,t,target,targets);
+  if(!blend)return poseRaw(config,t,target,targets,performance);
+  if(reconstructedV10&&performance&&config.speechAccent>0){
+   const speaking=['wave','point','show','explain','idle'];
+   const mode=sampleTake(config.take,t).mode;
+   if(speaking.includes(blend.from.mode)&&speaking.includes(mode))blend.weight=gestureTransitionWeight(blend.weight);
+  }
   // Reconstruct the true outgoing pose instead of a one-key clip that
   // prematurely closes its gesture envelope and loses the stance history.
-  poseRaw(config,blend.outgoingTime,target,targets);
+  poseRaw(config,blend.outgoingTime,target,targets,motionFaceCues(config,blend.outgoingTime));
   const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]));
   const plants=diagnostics.contacts;
   const oldOffsetY=root.position.y-sampleTake(config.take,blend.outgoingTime).position[1];
-  poseRaw(config,t,target,targets);
+  poseRaw(config,t,target,targets,performance);
   for(const [b,p] of old){b.quaternion.copy(p.q.clone().slerp(b.quaternion,blend.weight));b.position.copy(p.p.clone().lerp(b.position,blend.weight))}
   root.position.y=T.MathUtils.lerp(sampleTake(config.take,t).position[1]+oldOffsetY,root.position.y,blend.weight);
   for(const [name,limbData] of Object.entries(diagnostics.limbs)){
    const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
    const chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];
+   // Slerping two valid IK poses does not preserve a world-space pin. Project
+   // it back before applying user-authored IK strength and bone overrides.
+   if(targets[name]){
+    const end=bones.get(name),rotation=end.getWorldQuaternion(new T.Quaternion());
+    const solved=solvePin(side,V(targets[name]),world(bones.get(chain[1])),leg,config.height);
+    end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)).normalize();
+    Object.assign(limbData,solved);
+   }
    limbData.points=chain.map(n=>world(bones.get(n)).toArray());limbData.error=V(limbData.points[2]).distanceTo(V(limbData.target));
   }
   Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendFrom:blend.from.mode,blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
@@ -367,7 +420,8 @@ export function createPresenter(gltf){
  }
  let previousFeet=null;
  function pose(config,t,target,targets={}){
-  solvePose(config,t,target,targets);
+  const performance=motionFaceCues(config,t);
+  solvePose(config,t,target,targets,performance);
   correctHandContacts(config,t,target,targets);
   const ikWeight=config.ikWeight??1;if(ikWeight<1){for(const [bone,base] of rest){bone.quaternion.copy(base.q.clone().slerp(bone.quaternion,ikWeight));bone.position.copy(base.p.clone().lerp(bone.position,ikWeight))}}
   for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const max=/Head|Neck/.test(tr.bone)?1.35:/Spine/.test(tr.bone)?1.1:Math.PI;const v=sample(tr.keys,t).map(x=>T.MathUtils.clamp(x,-max,max));bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
@@ -379,15 +433,10 @@ export function createPresenter(gltf){
    const incoming=gazeWeight(diagnostics.motion,t,speech);
    const amount=gaze*(diagnostics.blendFrom?T.MathUtils.lerp(gazeWeight(diagnostics.blendFrom,t,speech),incoming,diagnostics.blendWeight):incoming);
    const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
-  const performance=motionFaceCues(config,t);
   if(performance&&!targets.Head){
    head.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...performance.head,'XYZ'))).normalize();
   }
-  if(performance&&!targets.Hips){
-   const chest=bones.get('Spine2')??bones.get('Spine');
-   chest.quaternion.multiply(Q(X,performance.chest)).normalize();
-  }
-  diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
+  diagnostics.faceTarget=targets.Head??target;return measurePose(config,t,performance);
  }
  function motionFaceCues(config,time){
   const f=config.face;
@@ -396,8 +445,8 @@ export function createPresenter(gltf){
   return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
  }
  const layerCache=new WeakMap();
- function applyFace(config,t){
-  const f=config.face??{blink:false},cues=motionFaceCues(config,t);
+ function applyFace(config,t,cues){
+  const f=config.face??{blink:false};
   const blink=f.blink===false?0:cues?.blink??blinkEnvelope(t);
   const speech=f.speech?.length?sample(f.speech,t):0;
   const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(f.speech?.length?speech:1)):null;
@@ -451,7 +500,7 @@ export function createPresenter(gltf){
    applied,
    trackCount:weights.length,drivenCount};
  }
- function measurePose(config,t){
+ function measurePose(config,t,performance=motionFaceCues(config,t)){
   root.updateMatrixWorld(true);
   
   for(const [name,data] of Object.entries(diagnostics.limbs)){const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot'),chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];data.points=chain.map(n=>world(bones.get(n)).toArray());data.error=V(data.points[2]).distanceTo(V(data.target))}
@@ -462,7 +511,7 @@ export function createPresenter(gltf){
    feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
    contact.error=V(actual).distanceTo(V(target));
   }
-  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
+  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t,performance);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
  }
  function capturePose(){return {root:root.position.clone(),rotation:root.quaternion.clone(),scale:root.scale.clone(),bones:new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]))}}
  function restorePose(p){root.position.copy(p.root);root.quaternion.copy(p.rotation);root.scale.copy(p.scale);for(const [b,v] of p.bones){b.quaternion.copy(v.q);b.position.copy(v.p)}}

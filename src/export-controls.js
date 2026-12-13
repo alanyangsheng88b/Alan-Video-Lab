@@ -1,4 +1,5 @@
 import './export-controls.css';
+import {exportReceipt} from './export-outcome.mjs';
 
 export function installExportControls(run){
   const mp4=document.getElementById('export'),cancel=document.getElementById('cancel');
@@ -23,8 +24,16 @@ export function installExportControls(run){
   document.getElementById('acceptWebM').onclick=()=>{dialog.close();run('webm')};
   mp4.onclick=()=>run('mp4');
   webm.onclick=()=>run('webm');
+  let outcome=Object.freeze({stage:'idle'});
+  function notify(next){
+    outcome=Object.freeze(next);
+    document.dispatchEvent(new CustomEvent('alan:export-outcome',{detail:outcome}));
+  }
   return {
-    busy(active){mp4.disabled=webm.disabled=active;cancel.hidden=!active},
+    get outcome(){return outcome},
+    busy(active){mp4.disabled=webm.disabled=active;cancel.hidden=!active;if(active)notify({stage:'encoding'})},
+    result(profile,blobBytes){notify(exportReceipt(profile,blobBytes))},
+    fail(error,cancelled){notify(cancelled?{stage:'cancelled'}:{stage:'failed',message:String(error?.message??'导出失败').slice(0,220)})},
     offer(error){
       const {video,audio}=error.alternative;
       document.getElementById('exportReason').textContent=error.message+'。本次未生成文件。';
