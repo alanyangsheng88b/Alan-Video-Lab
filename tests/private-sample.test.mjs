@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sampleDocument, verifyManifest, slotFor} from '../src/private-sample.mjs';
+import {sampleDocument, verifyManifest, slotFor,sampleReviewAssets} from '../src/private-sample.mjs';
 import {checkWav, checkGlb} from '../server/stage-private-sample.mjs';
 const digest='abcdef01'.repeat(8);
 const meta=()=>({version:1,actor:'V1',files:Object.fromEntries(['project','actor','voice','music'].map(k=>[k,{sha256:digest,bytes:100}]))});
@@ -10,6 +10,16 @@ test('private example keys cannot collide with current or another model',()=>{
  const other=meta();other.files.actor.sha256='b'.repeat(64);assert.notEqual(slotFor(other),slotFor(m));
  const bad=meta();bad.files.voice.sha256='../file';assert.throws(()=>verifyManifest(bad));
  const extra=meta();extra.files.actor.url='https://example.invalid';assert.throws(()=>verifyManifest(extra));
+});
+test('V10 review media are distinct, opt-in and only address private relative fingerprinted paths',()=>{
+ const review={comparison:{sha256:'b'.repeat(64),bytes:110},reference:{sha256:'c'.repeat(64),bytes:120}};
+ const m={...meta(),actor:'V10',review};
+ assert.equal(sampleReviewAssets(verifyManifest(meta())),null);
+ assert.deepEqual(sampleReviewAssets(verifyManifest(m)),{
+  comparisonUrl:'/sample/'+'b'.repeat(64)+'/comparison.glb',referenceUrl:'/sample/'+'c'.repeat(64)+'/reference.png'});
+ assert.throws(()=>verifyManifest({...m,actor:'V9'}));
+ assert.throws(()=>verifyManifest({...m,review:{...review,comparison:{...m.files.actor}}}));
+ assert.throws(()=>verifyManifest({...m,review:{...review,reference:{sha256:'https://external.invalid',bytes:100}}}));
 });
 test('real time-zero files are referenced by separate T5/T6 clips; user assets are not lost',()=>{
  const p={clips:[{id:'part',kind:'scene'}],ratio:'16:9',fps:30,duration:30};

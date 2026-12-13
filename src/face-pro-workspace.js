@@ -1,3 +1,4 @@
+import {connectFaceReview} from './face-pro-review.js';
 import {v9ExpressionReel} from './v9-expression-reel.mjs';
 import {mountFaceProUI} from './face-pro-ui.js';
 import {createFaceProPreview} from './face-pro-preview.js';
@@ -18,8 +19,8 @@ const neutral=()=>{
  rig.presenter.face={blink:false,gaze:0};
  stage.presenter=rig.presenter;return validateScene(stage);
 };
-export function installFaceProWorkspace({host,read,commit,shift,compare,chooseActor,createActor,jump,notice,pauseMain,audio,waveform,shortcuts,modelName}){
- let ui,renderer,realCaps,cardBase,actor,chosen=null,baseline=null,settingsChanged=true,request=0,doCompare=false,withVoice=false,lastT=null,showcase=false,reel=null;
+export function installFaceProWorkspace({host,read,commit,shift,compare,chooseActor,createActor,jump,notice,pauseMain,audio,waveform,shortcuts,modelName,reviewAssets}){
+ let ui,renderer,review,realCaps,cardBase,actor,chosen=null,baseline=null,settingsChanged=true,request=0,doCompare=false,withVoice=false,lastT=null,showcase=false,reel=null;
  let rangeStart=0,rangeDuration=4,projectOffset=0,index=null;
  const direct=createFaceProCommands({read:()=>{const s=read();return {...s,caps:realCaps??s.caps}},commit,shift,compare});
  const makeSilent=()=>{cardBase??=neutral();return cardBase};
@@ -30,9 +31,9 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
   const playReel=ui?.el.querySelector('[data-fp=showcase]');
   if(playReel){
    const caps=realCaps??read().caps,silent=capabilitiesForFace(caps,null);
-   const ready=!!caps?.reconstructedV9&&Object.values(silent).every(item=>item.enabled);
+   const ready=!!(caps?.reconstructedV10||caps?.reconstructedV9)&&Object.values(silent).every(item=>item.enabled);
    playReel.disabled=!ready;
-   playReel.title=ready?'播放十二种真实 V9 表情的连续近景':'此模型未识别为支持完整演示的 Alan V9';
+   playReel.title=ready?'播放十二种真实表情的连续近景':'当前模型不支持完整表情演示';
   }
   return map;
  }
@@ -114,16 +115,19 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
      if(face&&ui.canvas.dataset){
       ui.canvas.dataset.faceLayers=String(face.expressionLayerCount??0);
       ui.canvas.dataset.reconstructedV9=String(!!face.reconstructedV9);
+      ui.canvas.dataset.reconstructedV10=String(!!(face.reconstructedV10||realCaps?.reconstructedV10));
       ui.canvas.dataset.naturalPerformance=String(!!face.naturalPerformance);
      }
     },onError:e=>ui.status('3D 预览暂不可用：'+(e?.message??String(e)))
    });
+   review=connectFaceReview(ui,renderer,typeof reviewAssets==='function'?reviewAssets():reviewAssets);
    drawCards();
   }
   render({peak:true,newClip:true});
  }
  function close(){
   cancelAnimationFrame(request);
+  review?.dispose();review=null;
   renderer?.dispose();renderer=null;realCaps=null;index=null;lastT=null;withVoice=false;audio(false,0);
   baseline=null;showcase=false;ui?.close();doCompare=false;ui?.setCompare?.(false);
  }
@@ -184,6 +188,8 @@ export function installFaceProWorkspace({host,read,commit,shift,compare,chooseAc
    if(name==='zoom')return renderer?.zoomBy(value.delta>0?1.14:1/1.14);
    if(name==='resetView')return renderer?.resetView();
    if(name==='angle')return renderer?.setAngle(value.angle);
+   if(name==='focus')return renderer?.setFocus(value.focus);
+   if(name==='split'||name==='reference')return review?.toggle(name);
    if(name==='compare'){doCompare=!!value.active;renderer?.setCompare(doCompare);return}
    if(name==='undo'||name==='redo'){
     showcase=false;shift(name);chosen=null;settingsChanged=false;baseline=null;refresh();render({newClip:true});

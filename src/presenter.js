@@ -1,4 +1,5 @@
 import {v9PerformanceAt} from './v9-performance.mjs';
+import {v10PerformanceAt} from './v10-performance.mjs';
 import * as T from 'three';
 import {presenterFinish,preparePresenterSurface,isReconstructedAlan} from './presenter-finish.mjs';
 import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
@@ -40,6 +41,9 @@ export function createPresenter(gltf){
  const faceRig=bindFaceChannels(faceMeshes,gazeMeshes.length>0,subjectSide),faceCapabilities=faceRig.capabilities;
  const reconstructedV9=skins.some(isReconstructedAlan)&&faceCapabilities.arkitChannels.length>=25;
  if(reconstructedV9)faceCapabilities.reconstructedV9=true;
+ const reconstructedV10=reconstructedV9&&skins.some(mesh=>
+  isReconstructedAlan(mesh)&&(mesh.userData?.alanFacialRevision===10||mesh.parent?.userData?.alanFacialRevision===10));
+ if(reconstructedV10)faceCapabilities.reconstructedV10=true;
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
  const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
@@ -388,6 +392,7 @@ export function createPresenter(gltf){
  function motionFaceCues(config,time){
   const f=config.face;
   if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
+  if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,at=>f.speech?.length?sample(f.speech,at):0);
   return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
  }
  const layerCache=new WeakMap();

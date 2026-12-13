@@ -1,11 +1,39 @@
 import * as T from 'three';
 import {evaluateObjects} from './scene-ir.mjs';
 import {isReconstructedAlan} from './presenter-finish.mjs';
+import {createPortraitSurfaces} from './face-pro-surfaces.js';
 import {makeStudioEnvironment} from './pbr-materials.js';
+
+// Feature targets live in the approved 1 m Alan rest space, never screen
+// coordinates. Track the true Head transform instead of moving or scaling a
+// detached face. The paired lens uses identical spatial units and distance.
+const landmarks=Object.freeze({
+ eyes:[.758,.097,.115,.216],brows:[.782,.095,.102,.216],
+ nose:[.729,.114,.100,.112],mouth:[.684,.105,.115,.143]
+});
+export const portraitFeatures=Object.freeze(['face',...Object.keys(landmarks)]);
+const mounts=new WeakMap();
+function aimAtFeature(actor,out,h,heading,head,[y,z]){
+ if(!mounts.has(actor)){
+  let mount=null;
+  for(const skin of actor.skins??[]){
+   const sk=skin.skeleton;
+   const i=sk?.bones.findIndex(b=>b.name.replace(/^mixamorig[:_]?/,'')==='Head')??-1;
+   if(i>=0&&sk.boneInverses[i]&&skin.bindMatrix){
+    mount={head:sk.bones[i],rest:sk.boneInverses[i].clone().multiply(skin.bindMatrix)};
+    break;
+   }
+  }
+  mounts.set(actor,mount);
+ }
+ const mount=mounts.get(actor);
+ if(mount)out.set(0,y,z).applyMatrix4(mount.rest).applyMatrix4(mount.head.matrixWorld);
+ else out.set(head[0]+h*z*Math.sin(heading),head[1]+h*(y-.65),head[2]+h*z*Math.cos(heading));
+}
 
 // Shared lens for the review picker and the isolated portrait. Its target
 // follows the live Head translation without cancelling authored nods and gaze.
-export function frameFace(camera,focus,presenter,h,card=false,yaw=0,pitch=0,zoom=1){
+export function frameFace(camera,focus,presenter,h,card=false,yaw=0,pitch=0,zoom=1,feature='face'){
  const heading=presenter.root.rotation.y;
  const head=presenter.diagnostics.bones.find(b=>b.name==='Head').position;
  focus.fromArray(head);
@@ -15,7 +43,16 @@ export function frameFace(camera,focus,presenter,h,card=false,yaw=0,pitch=0,zoom
  camera.fov=24;
  const extent=h*(card?.455:.601)*Math.max(1,.86/camera.aspect)/zoom;
  const radius=.5*extent/Math.tan(camera.fov*Math.PI/360);
- camera.position.setFromSphericalCoords(radius,Math.PI*.5+pitch,heading+yaw).add(focus);
+ const detail=!card&&typeof feature==='string'&&Object.hasOwn(landmarks,feature)?landmarks[feature]:null;
+ // Crop optically instead of pushing the camera through the face in a
+ // profile/zoom combination. Narrow phone split views fit the pair of eyes.
+ const distance=detail?1.4*h:radius;
+ if(detail){
+  aimAtFeature(presenter,focus,h,heading,head,detail);
+  const crop=h*Math.max(detail[2],detail[3]/camera.aspect)/zoom;
+  camera.fov=360/Math.PI*Math.atan(.5*crop/distance);
+ }
+ camera.position.setFromSphericalCoords(distance,Math.PI*.5+pitch,heading+yaw).add(focus);
  camera.lookAt(focus);camera.updateProjectionMatrix();
 }
 
@@ -89,9 +126,9 @@ function portraitShadow(key){
    if(presenter.skins.some(isReconstructedAlan)){
     presenter.root.traverse(o=>{if(o.isMesh)meshes.push(o)});
    }
-   subjects.set(presenter,meshes);
+   subjects.set(presenter,{meshes,stamp:{}});
   }
-  const meshes=subjects.get(presenter);
+  const {meshes,stamp}=subjects.get(presenter);
   if(!meshes.length){previous=actor=null;return false}
   const h=ir.presenter.height;
   if(h!==height){
@@ -99,8 +136,8 @@ function portraitShadow(key){
    Object.assign(shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:h*.1,far:h*2.6});
    shadow.camera.updateProjectionMatrix();shadow.normalBias=.0018*h;
   }
-  if(previous!==ir||time!==t||actor!==presenter||height!==h){
-   shadow.needsUpdate=true;previous=ir;actor=presenter;time=t;height=h;
+  if(previous!==ir||time!==t||actor!==stamp||height!==h){
+   shadow.needsUpdate=true;previous=ir;actor=stamp;time=t;height=h;
   }
   key.position.copy(direction).multiplyScalar(1.55*h);key.castShadow=true;
   for(const mesh of meshes){
@@ -127,6 +164,7 @@ function portraitShadow(key){
 export function createFacePass(renderer){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(24,1,.01,60);
  const viewport=new T.Vector4(),scissor=new T.Vector4(),focus=new T.Vector3();
+ const surfaces=createPortraitSurfaces();
  const wall=studioWall(),lights=new T.Group();scene.add(lights);
  function softbox(color,power,x,y,z){
   const light=new T.DirectionalLight(color,power);
@@ -148,7 +186,7 @@ export function createFacePass(renderer){
  g.addColorStop(0,'#335e88');g.addColorStop(.52,'#1a3857');g.addColorStop(1,'#09182d');
  ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
  const backdrop=new T.CanvasTexture(bg);backdrop.colorSpace=T.SRGBColorSpace;scene.background=backdrop;
- function render(presenter,ir,time,width,height,{yaw=0,pitch=0,zoom=1,card=false}){
+ function render(presenter,ir,time,width,height,{yaw=0,pitch=0,zoom=1,card=false,focus:feature='face'}){
   const parent=presenter.root.parent,canvas=renderer.domElement;
   renderer.getViewport(viewport);renderer.getScissor(scissor);
   const test=renderer.getScissorTest(),shadows=renderer.shadowMap.enabled,
@@ -159,24 +197,33 @@ export function createFacePass(renderer){
    scene.add(presenter.root);
    const pose=presenter.pose(p,time,at(p.target),targets);
    camera.aspect=width/height;
-   frameFace(camera,focus,presenter,p.height,card,yaw,pitch,zoom);
+   frameFace(camera,focus,presenter,p.height,card,yaw,pitch,zoom,feature);
    scene.background=card?backdrop:wall;
    wall.offset.x=.1+Math.sin(yaw)*.16;wall.repeat.x=.83;
    renderer.setScissorTest(true);renderer.setScissor(0,0,width,height);renderer.setViewport(0,0,width,height);
    renderer.shadowMap.enabled=shade.enable(presenter,ir,time);
    // Follow the speaker across the stage. Keep the lights anchored to the
    // body during a full turn, not to an orbiting inspection camera.
-   lights.position.copy(focus);
+   // Keep the centre of the shadow map fixed on the original head frame
+   // when switching inspection regions without changing the pose.
+   if(!card&&feature!=='face'){
+    const heading=presenter.root.rotation.y;
+    lights.position.fromArray(pose.bones.find(b=>b.name==='Head').position);
+    lights.position.x+=p.height*.055*Math.sin(heading);
+    lights.position.z+=p.height*.055*Math.cos(heading);
+    lights.position.y+=p.height*.087;
+   }else lights.position.copy(focus);
    lights.rotation.y=scene.environmentRotation.y=renderer.shadowMap.enabled?presenter.root.rotation.y:0;
    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.11;
+   surfaces.enable(presenter);
    renderer.render(scene,camera);
    return {canvas,pose};
   }finally{
-   shade.restore();
+   surfaces.restore();shade.restore();
    if(parent)parent.add(presenter.root);else presenter.root.removeFromParent();
    renderer.shadowMap.enabled=shadows;renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;
    renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(test);
   }
  }
- return {render,dispose(){shade.dispose();env?.dispose();backdrop.dispose();wall.dispose();scene.clear()}};
+ return {render,dispose(){surfaces.dispose();shade.dispose();env?.dispose();backdrop.dispose();wall.dispose();scene.clear()}};
 }

@@ -81,9 +81,19 @@ function markup(count){
         <div class="fp-tip"><strong>${icon('info')}小提示</strong><span>选好表情，拖动预览画面查看不同角度。</span></div>
       </div>
       <section class="fp-hero" aria-label="实时面部预览">
-        <canvas id="faceProPreview" data-fp="canvas" width="540" height="540" aria-label="Alan 实时面部预览，拖动或用方向键转动，滚动或双指缩放" tabindex="0"></canvas>
-        <div class="fp-badges"><span data-fp="live">实时预览</span><span data-fp="model">Alan</span></div>
-        <div class="fp-orbit">${button('zoomIn','zoomIn','拉近镜头')}${button('zoomOut','zoomOut','拉远镜头')}${button('resetView','orbit','重置视角')}<label class="fp-v9-angle"><span>视角</span><select data-fp="angle" aria-label="面部视角"><option value="auto">自由</option><option value="front">正面</option><option value="threeQuarter">45°</option><option value="profile">侧面</option></select></label></div>
+        <div class="fp-lensbar" role="group" aria-label="视角与五官特写">
+          <label><span>视角</span><select data-fp="angle" aria-label="面部视角"><option value="auto">自由</option><option value="front">正面</option><option value="threeQuarter">45°</option><option value="profile">侧面</option></select></label>
+          <label><span>特写</span><select data-fp="focus" aria-label="五官特写"><option value="face">全脸</option><option value="eyes">眼睛</option><option value="brows">眉毛</option><option value="nose">鼻子</option><option value="mouth">嘴部</option></select></label>
+          ${button('split','compare','同步对比 V9 和当前模型','V9 对比')}
+          ${button('reference','image','查看角色设计参考图','参考图')}
+          <div>${button('zoomOut','zoomOut','拉远镜头')}${button('zoomIn','zoomIn','拉近镜头')}${button('resetView','orbit','重置视角')}</div>
+        </div>
+        <div class="fp-viewports">
+          <canvas id="faceProBaseline" hidden width="1" height="1" aria-label="Alan V9 同步三维对照，拖动可同时转动两侧人物" tabindex="0"></canvas>
+          <canvas id="faceProPreview" data-fp="canvas" width="540" height="540" aria-label="Alan 实时面部预览，拖动或用方向键转动，滚动或双指缩放" tabindex="0"></canvas>
+          <div class="fp-badges"><span data-fp="live">实时预览</span><span data-fp="model">Alan</span></div>
+          <span data-fp="splitStatus" hidden>正在加载 V9…</span>
+        </div>
         <div class="fp-draft"><strong data-fp="draftLabel"></strong><span data-fp="draftTarget"></span></div>
         <div class="fp-player">
           ${button('play','play','播放预览')}<span data-fp="clock"></span>
@@ -93,11 +103,17 @@ function markup(count){
       </section>
       <section class="fp-catalog" aria-label="选择表情">
         <div class="fp-shelf">
-          <h3>${icon('star')}常用表情 <span>（${count}）</span></h3>
+          <h3>${icon('star')}常用表情 <span>(${count})</span></h3>
           ${button('compare','compare','对照修改前后','对照')}
           ${button('showcase','play','播放十二种表情的连续近景','演示')}${button('advanced','tools','高级工具：面部细节与导入','高级工具')}
         </div>
         <div class="fp-grid" role="group" aria-label="表情预设"></div>
+        <div class="fp-reference" hidden>
+          <div><strong>角色设计参考图</strong><span>仅供对照</span>
+            ${button('enlargeReference','expand','放大参考图')}${button('closeReference','back','返回表情卡片','返回表情')}
+          </div>
+          <img id="faceProReference" alt="Alan 角色设计参考，包含视角、五官细节与十二种表情" draggable="false">
+        </div>
       </section>
       <section class="fp-adjust" aria-label="调整表情">
         <div class="fp-shelf"><h3>${icon('levels')}表情调节</h3>${button('keys','keys','组合与关键帧','组合与关键帧')}</div>
@@ -471,10 +487,39 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
     if(Number(seek.max)!==duration)seek.max=duration;
     setRange(seek,sec);timeline.setTime(sec,playing);
   }
+  function setReviewAvailability({split=false,reference=false}={}){
+    field('split').hidden=!split;field('reference').hidden=!reference;
+  }
+  function setReview(kind,mode){
+    const active=mode==='on',pending=mode==='loading',node=field(kind);
+    pressed(node,active);node.setAttribute('aria-busy',String(pending));
+    if(kind==='split'){
+      el.classList.toggle('fp-split',active||pending);
+      $('#faceProBaseline').hidden=!(active||pending);
+      field('splitStatus').hidden=!pending;
+      setCompare(comparing);
+    }else if(kind==='reference'){
+      if(active){
+        if(el.classList.contains('fp-expanded'))expand(false);
+        setStep(1);
+      }
+      const returnFocus=$('.fp-reference').contains(document.activeElement);
+      $('.fp-reference').hidden=!active;$('.fp-grid').hidden=active;
+      if(!active)enlargeReference(false);
+      if(returnFocus&&!active&&el.open)field('reference').focus({preventScroll:true});
+    }
+  }
+  function enlargeReference(active){
+    if(el.classList.contains('fp-reference-open')===active)return;
+    el.classList.toggle('fp-reference-open',active);
+    for(const section of all('.fp-top,.fp-nav,.fp-steps,.fp-hero,.fp-catalog>.fp-shelf,.fp-adjust,.fp-shortcuts,.fp-actions,.fp-timeline'))section.inert=active;
+    changeButton(field('enlargeReference'),active?'restore':'expand',active?'缩小参考图':'放大参考图',active);
+    if(el.open&&active)field('enlargeReference').focus({preventScroll:true});
+  }
   function setCompare(value){
     comparing=!!value;pressed(field('compare'),comparing);
     field('compare').querySelector('span').textContent=comparing?'看修改后':'对照';
-    field('live').textContent=comparing?'修改前':'实时预览';
+    field('live').textContent=el.classList.contains('fp-split')?(comparing?'V9 · 修改前':'Alan V9'):(comparing?'修改前':'实时预览');
     field('live').classList.toggle('fp-before',comparing);
   }
   function setStep(value){
@@ -495,7 +540,11 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
     field(key).onclick=()=>emit(key);
   }
   field('angle').onchange=e=>emit('angle',{angle:e.target.value});
-  field('resetView').addEventListener('click',()=>{field('angle').value='auto'});
+  field('focus').onchange=e=>emit('focus',{focus:e.target.value});
+  field('resetView').addEventListener('click',()=>{field('angle').value='auto';field('focus').value='face'});
+  field('split').onclick=()=>emit('split');
+  field('reference').onclick=field('closeReference').onclick=()=>emit('reference');
+  field('enlargeReference').onclick=()=>enlargeReference(!el.classList.contains('fp-reference-open'));
   field('compare').onclick=()=>{setCompare(!comparing);emit('compare',{active:comparing})};
   field('updateSegment').onclick=()=>{if(selected!=null)emit('updateSegment',{id:selected,...getState()})};
   field('removeSegment').onclick=()=>{if(selected!=null)emit('removeSegment',{id:selected})};
@@ -503,32 +552,41 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
   field('zoomOut').onclick=()=>emit('zoom',{delta:-1});
   field('expand').onclick=()=>expand(!el.classList.contains('fp-expanded'));
   seek.oninput=()=>emit('seek',{time:seek.valueAsNumber});
-  field('next').onclick=()=>setStep(step+1);
+  field('next').onclick=()=>{
+    if(!$('.fp-reference').hidden)emit('reference');
+    setStep(step+1);
+  };
   for(const node of all('[data-fp-step]'))node.onclick=()=>{
+    if(!$('.fp-reference').hidden)emit('reference');
     setStep(Number(node.dataset.fpStep));
     const target=step===1?cards.get(state.preset):step===2?field('intensity'):field(context.available?'insert':'createActor');
     target.focus({preventScroll:true});
   };
-  initCamera(canvas,emit);
+  initCamera(canvas,emit);initCamera($('#faceProBaseline'),emit);
   el.onkeydown=e=>{
     e.stopPropagation();
+    if(el.classList.contains('fp-reference-open'))return;
     if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&!e.target.closest('input')){
       e.preventDefault();emit(e.shiftKey?'redo':'undo');
     }
   };
   el.oncancel=e=>{
     e.preventDefault();
-    if(el.classList.contains('fp-expanded'))expand(false);
+    if(el.classList.contains('fp-reference-open'))enlargeReference(false);
+    else if(el.classList.contains('fp-expanded'))expand(false);
+    else if(!$('.fp-reference').hidden)emit('reference');
     else emit('close');
   };
   function open(){
     if(el.open)return;
+    field('angle').value='auto';field('focus').value='face';
     setStep(1);el.showModal();el.scrollTop=0;timeline.drawScale();
     cards.get(state.preset)?.focus({preventScroll:true});
   }
   function close(){if(el.open){el.close();expand(false)}}
   function destroy(){close();timeline.destroy();el.remove()}
   setStep(1);setState(initial);setContext();setPlayback();setCompare(false);
+  setReviewAvailability();setReview('reference','off');setReview('split','off');
   status('选择表情后，调整强度和时长，再添加到时间轴。');
-  return {el,canvas,cardCanvases,getState,setState,setTimeline,setPlayback,setContext,setDraftDestination,setDraftMode,setModel,setSupports,setCompare,status,open,close,destroy};
+  return {el,canvas,cardCanvases,getState,setState,setTimeline,setPlayback,setContext,setDraftDestination,setDraftMode,setModel,setSupports,setCompare,setReviewAvailability,setReview,status,open,close,destroy};
 }

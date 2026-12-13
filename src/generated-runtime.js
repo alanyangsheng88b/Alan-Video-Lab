@@ -49,14 +49,14 @@ export function makeGeneratedRuntime({mobile=false,assetQuality=mobile?'1024':'2
  const sections=makeSectionRuntime();let textureEdge=mobile?MOBILE_TEXTURE_EDGE:MAX_TEXTURE_EDGE,textureMaps=makeTextureCache(textureEdge,anisotropy);const passes=new Map(),geometries=new Map(),surface=makeSurfaceCache(mobile,anisotropy),builders=geometry(false);const lodEntries=new Map(),lodGeometries=new Map();let lodEnabled=false,lodProtected=null,lodStats={lodActive:false,lodFull:0,lodMedium:0,lodLow:0,lodTrianglesSaved:0,lodSwitches:0};let ink=null,cinema=null,environment=null,envKey='',envStatus='off',batches=null,focusDepth=8,sectionValue=0;let fastPreview=mobile;let postActive=false;
  let quality=mobile?'edit':'preview';
  let portraits=null,facePass=null;
- function renderFace(clip,time,width,height,view={}){
+ function renderFace(clip,time,width,height,view={},actor=presenter){
   if(disposed||lost||renderer.getContext().isContextLost()||!presenter)throw Error('面部预览尚未准备');
   // Reuse the large drawing buffer for small cards; never resize it per tile.
   if(width>canvas.width||height>canvas.height||!view.card&&(width!==canvas.width||height!==canvas.height)){
    resize(width,height);
   }
   facePass??=createFacePass(renderer);
-  return facePass.render(presenter,clip,time,width,height,view);
+  return facePass.render(actor,clip,time,width,height,view);
  }
  function renderPortrait(clip,time,id,edge=176){
   if(disposed||lost||renderer.getContext().isContextLost()||!presenter)throw Error('模型预览尚未准备');

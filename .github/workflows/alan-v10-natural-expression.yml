@@ -1,0 +1,29 @@
+name: Alan V10 natural expression verification
+on:
+  push:
+    branches: ['feature/alan-v10-natural-expression']
+permissions:
+  contents: read
+jobs:
+  v10-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Check the portable mesh-contour builder against a synthetic rig
+        run: |
+          python3 -m venv "$RUNNER_TEMP/alan-v9-python"
+          "$RUNNER_TEMP/alan-v9-python/bin/python" -m pip install --disable-pip-version-check numpy==2.3.5
+          OPENBLAS_NUM_THREADS=1 "$RUNNER_TEMP/alan-v9-python/bin/python" -B tools/alan-v9/test_contours.py
+      - run: npm run typecheck
+      - run: node --test tests/face-pro*.test.mjs tests/face-expressions.test.mjs tests/private-sample.test.mjs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e -- face-pro face-presets --reporter=list

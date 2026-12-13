@@ -2,16 +2,23 @@
 const filenames={project:'project.json',actor:'actor.glb',voice:'voice.wav',music:'music.wav'};
 const limits={project:4<<20,actor:20<<20,voice:8<<20,music:12<<20};
 const parts=Object.keys(filenames);
+const reviewParts={comparison:{name:'comparison.glb',limit:20<<20},reference:{name:'reference.png',limit:4<<20}};
 const invalid=()=>{throw Error('示例清单无效')};
+function validAsset(f,limit){
+ return !!(f&&Object.keys(f).length===2&&Number.isInteger(f.bytes)&&f.bytes>0&&f.bytes<=limit&&
+     typeof f.sha256==='string'&&/^[a-f0-9]{64}$/.test(f.sha256));
+}
 export function verifyManifest(m){
  if(m?.version!==1||!/^V[1-9]\d{0,2}$/.test(m.actor)||!m.files||Object.keys(m.files).length!==parts.length)invalid();
- for(const k of parts){
-  const f=m.files[k];
-  if(!f||Object.keys(f).length!==2||!Number.isInteger(f.bytes)||f.bytes<=0||f.bytes>limits[k]||
-     typeof f.sha256!=='string'||!/^[a-f0-9]{64}$/.test(f.sha256))invalid();
- }
+ for(const k of parts)if(!validAsset(m.files[k],limits[k]))invalid();
+ if(m.review!==undefined&&(m.actor!=='V10'||!m.review||Object.keys(m.review).length!==2||
+   !Object.entries(reviewParts).every(([k,{limit}])=>validAsset(m.review[k],limit))||
+   m.review.comparison.sha256===m.files.actor.sha256))invalid();
  return m;
 }
+export const sampleReviewAssets=m=>m?.review?Object.freeze(Object.fromEntries(
+ Object.entries(reviewParts).map(([k,{name}])=>[k+'Url','/sample/'+m.review[k].sha256+'/'+name])
+)):null;
 export const slotFor=m=>m?'sample-v1:'+parts.map(k=>m.files[k].sha256).join(':'):'current';
 export function sampleDocument(doc,tracks,saved){
  // An intentionally emptied project stays empty. Never recreate deleted clips.
@@ -50,7 +57,7 @@ export function sampleWorkspace({read,write,loadActor}){
  const local=new URL(location.href).searchParams.get('workspace')==='local';
  if(!marker)return {enabled:false,loadProject:read,saveProject:write};
  const example=!local;
- let slot='current',doc,tracks,ready=false,readOnly=false;
+ let slot='current',doc,tracks,ready=false,readOnly=false,review=null;
  const loadProject=async()=>{
   const saved=await read(slot);
   return example?sampleDocument(doc,tracks,saved):saved;
@@ -87,8 +94,10 @@ export function sampleWorkspace({read,write,loadActor}){
     doc=JSON.parse(new TextDecoder().decode(json));
     tracks=[{key:'sample-voice',file:file(voice,'普通话旁白.wav','audio/wav')},{key:'sample-music',file:file(music,'背景音乐.wav','audio/wav')}];
     const caps=await deadline(loadActor(file(actor,'actor.glb','model/gltf-binary')),30000);
-    if(caps.visemeCount!==6||!caps.blink||doc.clips.some(c=>c.ir?.presenter?.face?.arkitTrack?.channels.some(k=>!caps.arkitChannels.includes(k))))
+    if(caps.visemeCount!==6||!caps.blink||(manifest.actor==='V10'&&!caps.reconstructedV10)||
+       doc.clips.some(c=>c.ir?.presenter?.face?.arkitTrack?.channels.some(k=>!caps.arkitChannels.includes(k))))
      throw Error('示例角色与口型或表情轨不匹配');
+    review=sampleReviewAssets(manifest);
     app.dataset.sampleModel=manifest.actor;
    }
    let project;
@@ -112,7 +121,7 @@ export function sampleWorkspace({read,write,loadActor}){
    button.onclick=go;card.append(retry,button);
   }
  }
- return {enabled:true,example,start,loadProject,saveProject};
+ return {enabled:true,example,start,loadProject,saveProject,reviewAssets:()=>ready?review:null};
 }
 // Start both real audio elements in the click turn, not on a later animation frame.
 export function playFromGesture({clips,assets,muted,time,playing,onBlocked}){

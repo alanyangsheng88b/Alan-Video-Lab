@@ -1,6 +1,8 @@
 import {makeGeneratedRuntime} from './generated-runtime.js';
 import {presenterAssetRevision} from './presenter.js';
 import {validateScene} from './scene-ir.mjs';
+import {portraitFeatures} from './face-pro-pass.js';
+import {loadPortraitReference} from './face-pro-reference.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 // Angles are relative to the actor, never a rewrite of the camera track.
@@ -30,10 +32,11 @@ function stamp(canvas,pose,time){
 export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError=()=>{},onCapabilities=()=>{}}){
  let runtime,revision=-1,token=0,ready=false,disposed=false,raf=0;
  let clip,before,compare=false,orbit=home(),cards=[],face=null;
+ let feature='face',reference=null,pairToken=0;
  let playing=false,looping=true,time=0,start=0,end=0,clock=null,lastHero=0;
  let dirty=false,refine=false,settled=0;
  const ctx=canvas.getContext('2d',{alpha:false});
- const report=()=>onFrame({time,duration:end-start,playing,face,compare,angle:orbit.angle});
+ const report=()=>onFrame({time,duration:end-start,playing,face,compare,angle:orbit.angle,focus:feature,sideBySide:!!reference});
  function schedule(){
   if(ready&&!disposed&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
  }
@@ -41,8 +44,8 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
  function refresh(){dirty=true;refine=false;schedule()}
  function fail(err){stop();ready=false;playing=false;report();onError(err)}
  function visibility(){if(document.hidden)stop();else refresh()}
- function paint(view,ir,t,width,height,options,context){
-  const shot=runtime.renderFace(ir,t,width,height,options);
+ function paint(view,ir,t,width,height,options,context,actor){
+  const shot=runtime.renderFace(ir,t,width,height,options,actor);
   if(view.width!==width||view.height!==height){view.width=width;view.height=height}
   context.drawImage(shot.canvas,0,shot.canvas.height-height,width,height,0,0,width,height);
   stamp(view,shot.pose,t);
@@ -53,10 +56,19 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
   const cap=still?(mobile?860:1120):(mobile?536:768);
   const scale=Math.min(still?2:1.4,Math.max(1,devicePixelRatio),cap/Math.max(w,h));
   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
-  face=paint(canvas,compare?before:clip,time,width,height,orbit,ctx);
-  canvas.dataset.angle=orbit.angle;
-  canvas.dataset.compare=String(compare);
-  canvas.dataset.quality=still?'preview':'edit';
+  const ir=compare?before:clip,view={...orbit,focus:feature};
+  const status={angle:orbit.angle,focus:feature,compare:String(compare),
+   quality:still?'preview':'edit',sideBySide:String(!!reference)};
+  face=paint(canvas,ir,time,width,height,view,ctx);
+  Object.assign(canvas.dataset,status);
+  if(reference){
+   try{
+    // One timestamp, one camera, one drawing-buffer size. Copy each shot
+    // before drawing the next; never start a second clock or WebGL context.
+    paint(reference.canvas,ir,time,width,height,view,reference.context,reference.actor);
+    Object.assign(reference.canvas.dataset,status);
+   }catch(err){clearReference();onError(err)}
+  }
   report();
  }
  function tick(now){
@@ -108,6 +120,33 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
    cards=next;schedule();
   }catch(err){onError(err)}
  }
+ function clearReference(){
+  canvas.dataset.sideBySide='false';
+  if(!reference)return;
+  const old=reference;reference=null;
+  old.canvas.dataset.rendered='false';old.canvas.dataset.sideBySide='false';
+  old.context.clearRect(0,0,old.canvas.width,old.canvas.height);
+  old.dispose();
+ }
+ async function setSideBySide({canvas:view,enabled=false,modelFile}={}){
+  if(disposed)return false;
+  const epoch=++pairToken;
+  if(!enabled){clearReference();refresh();return true}
+  try{
+   if(!view||view===canvas)throw Error('需要独立的 V9 对照画布');
+   if(reference?.canvas===view&&reference.file===modelFile){refresh();return true}
+   const context=view.getContext('2d',{alpha:false});
+   if(!context)throw Error('无法打开 V9 对照画布');
+   const result=await loadPortraitReference(modelFile);
+   if(disposed||epoch!==pairToken){result.dispose();return false}
+   clearReference();
+   reference={...result,canvas:view,context,file:modelFile};
+   view.dataset.rendered='false';refresh();return true;
+  }catch(err){
+   if(!disposed&&epoch===pairToken){clearReference();refresh();onError(err)}
+   return false;
+  }
+ }
  function restore(){
   if(disposed||!clip)return;
   resetCards();
@@ -137,7 +176,11 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
  }
  const resize=new ResizeObserver(refresh);resize.observe(canvas);
  document.addEventListener('visibilitychange',visibility);
- return {setClip,setCards,
+ return {setClip,setCards,setSideBySide,
+  setFocus(name){
+   if(disposed||!portraitFeatures.includes(name))return false;
+   feature=name;orbit.zoom=1;refresh();return true;
+  },
   play(){if(!clip||disposed||end<=start)return;if(time>=end)time=start;playing=true;clock=null;refresh();report()},
   pause(){playing=false;clock=null;refresh();report()},
   seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,start,end);clock=null;refresh();report()},
@@ -157,12 +200,13 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
    orbit.pitch=clamp(orbit.pitch-dy*.007,-.76,.68);refresh();
   },
   zoomBy(factor){if(!Number.isFinite(factor)||factor<=0)return;orbit.zoom=clamp(orbit.zoom*factor,.7,2.5);refresh()},
-  resetView(){orbit=home();refresh()},
+  resetView(){orbit=home();feature='face';refresh()},
+  get focus(){return feature},get sideBySide(){return !!reference},
   get time(){return time},get playing(){return playing},get angle(){return orbit.angle},
   dispose(){
    if(disposed)return;
    disposed=true;token++;stop();resize.disconnect();document.removeEventListener('visibilitychange',visibility);
-   cards=[];runtime?.dispose();runtime=null;clip=null;before=null;playing=false;
+   pairToken++;clearReference();cards=[];runtime?.dispose();runtime=null;clip=null;before=null;playing=false;
   }
  };
 }

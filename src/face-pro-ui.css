@@ -104,10 +104,6 @@
  background:radial-gradient(ellipse at 65% 32%,#2b587c,transparent 70%),linear-gradient(135deg,#081629,#153955);
  margin:3px;
 }
-#faceProStudio #faceProPreview{
- position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
-}
-#faceProStudio #faceProPreview:active{cursor:grabbing}
 #faceProStudio .fp-badges{
  display:flex;position:absolute;top:.55em;left:.55em;right:.55em;justify-content:space-between;gap:.5em;pointer-events:none;
 }
@@ -118,16 +114,12 @@
 #faceProStudio [data-fp=model]{display:block;overflow:hidden;text-overflow:ellipsis}
 #faceProStudio [data-fp=live]::before{content:"";width:.72em;height:.72em;border-radius:50%;background:#24eb76;box-shadow:0 0 8px #35e5ae62}
 #faceProStudio [data-fp=live].fp-before::before{background:#ffcb52}
-#faceProStudio .fp-orbit{
- display:flex;flex-direction:column;gap:4px;position:absolute;right:.5em;top:50%;transform:translateY(-50%);
- background:#061629be;border:1px solid #3b688b90;border-radius:var(--fp-r);padding:3px;
-}
 #faceProStudio .fp-draft{display:none}
 #faceProStudio .fp-player{
  display:flex;align-items:center;gap:.75em;position:absolute;inset:auto .3em .3em;padding:.12em .45em;
  font-size:.9em;background:#041325dc;border-radius:calc(var(--fp-r) * .65);white-space:nowrap;
 }
-#faceProStudio :is(.fp-orbit,.fp-player) button{
+#faceProStudio .fp-player button{
  border:1px solid transparent;min-height:clamp(30px,4.2dvh,46px);min-width:clamp(30px,4.2dvh,46px);padding:0;background:none;
 }
 #faceProStudio .fp-player [data-fp=clock]{flex:none}
@@ -139,7 +131,8 @@
  display:flex;align-items:center;justify-content:center;gap:.4em;white-space:nowrap;border:1px solid #2eefff;
  border-radius:calc(var(--fp-r) * .85);flex:1.24;
 }
-#faceProStudio .fp-shelf h3 span{color:#ffdf81;margin-left:-.68em;margin-right:-.5em;font-weight:600}
+#faceProStudio .fp-shelf h3 span{color:#ffdf81;font-weight:600}
+#faceProStudio .fp-catalog .fp-shelf h3{flex:1.45}
 #faceProStudio .fp-grid{
  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
  gap:clamp(5px,.6vw,12px);padding:3px;
@@ -298,7 +291,6 @@
  #faceProStudio .fp-nav :is(button,h2){gap:.5em}
  #faceProStudio .fp-shelf :is(h3,button){gap:.32em}
  #faceProStudio .fp-shelf .fp-i{width:1.15em}
- #faceProStudio .fp-shelf h3 span{margin-left:-.53em}
 }
 @media(max-height:750px){
  #faceProStudio{--fp-g:8px}
@@ -307,7 +299,6 @@
  #faceProStudio .fp-params{gap:.2em}
  #faceProStudio .fp-steps>strong{margin-bottom:.2em}
  #faceProStudio .fp-steps{gap:.44em}
- #faceProStudio .fp-orbit{gap:0}
  #faceProStudio .fp-timehead{padding:0}
 }
 @media(max-height:645px),(min-aspect-ratio:19/9){
@@ -372,8 +363,6 @@
  #faceProStudio .fp-value input{font-size:16px;min-height:33px}
  #faceProStudio .fp-shelf h3{flex:1.1}
  #faceProStudio .fp-controls{gap:.38em}
- #faceProStudio .fp-orbit{gap:0}
- #faceProStudio .fp-orbit button{min-height:34px;min-width:34px}
  #faceProStudio .fp-grid{gap:7px}
  #faceProStudio [data-fp-preset] span{font-size:.91em;padding-top:.36em}
  #faceProStudio .fp-timeline{--fp-rule:24px}
@@ -420,8 +409,6 @@
  #faceProStudio[data-step="2"] .fp-board{grid-template-rows:auto minmax(150px,1fr) minmax(220px,1.2fr) 32px 40px}
  #faceProStudio[data-step="3"] .fp-board{grid-template-rows:auto minmax(160px,1.4fr) minmax(137px,1fr) 32px 40px}
  #faceProStudio .fp-draft{bottom:40px;font-size:11px;padding-block:.14em}
- #faceProStudio .fp-orbit{top:45%}
- #faceProStudio .fp-orbit button{min-height:28px;min-width:29px}
  #faceProStudio .fp-player button{min-width:29px;min-height:29px}
  #faceProStudio .fp-player{padding-block:0}
  #faceProStudio .fp-params{gap:2px}
@@ -438,8 +425,6 @@
  #faceProStudio .fp-steps button{min-height:31px}
  #faceProStudio .fp-steps{min-height:31px}
  #faceProStudio .fp-board,#faceProStudio[data-step="2"] .fp-board{grid-template-rows:31px minmax(144px,1fr) minmax(193px,1.15fr) 32px 40px}
- #faceProStudio .fp-orbit{top:50%;right:.2em;padding:1px}
- #faceProStudio .fp-orbit button{min-height:24px;min-width:24px}
  #faceProStudio .fp-badges span{font-size:10px;padding-block:.14em}
  #faceProStudio .fp-draft{max-width:calc(100% - 45px);bottom:36px}
 }
@@ -468,7 +453,7 @@
  #faceProStudio .fp-actions button{min-height:32px}
  #faceProStudio .fp-player{padding:0 .24em}
  #faceProStudio .fp-draft{bottom:36px;font-size:11px}
- #faceProStudio .fp-player button,#faceProStudio .fp-orbit button{min-height:28px;min-width:28px}
+ #faceProStudio .fp-player button{min-height:28px;min-width:28px}
 }
 @media(max-width:705px) and (orientation:landscape){
  #faceProStudio .fp-top .fp-brand strong{font-size:13px}
@@ -486,14 +471,92 @@
  position:fixed;inset:0;z-index:3;margin:0;border:0;border-radius:0;
 }
 #faceProStudio.fp-expanded .fp-badges{top:max(1em,env(safe-area-inset-top))}
-#faceProStudio.fp-expanded .fp-orbit{right:max(.55em,env(safe-area-inset-right))}
 #faceProStudio.fp-expanded .fp-player{
  bottom:max(.75em,env(safe-area-inset-bottom));max-width:740px;margin:auto;
  left:max(.6em,env(safe-area-inset-left));right:max(.6em,env(safe-area-inset-right));
 }
 
-#faceProStudio .fp-v9-angle{display:flex;gap:.3em;align-items:center;padding-inline:.1em}
-#faceProStudio .fp-v9-angle span{padding-inline:.22em;color:#a6d7e9}
-#faceProStudio .fp-v9-angle select{background:#102d4a;color:#eaf8ff;border:1px solid #33708f;border-radius:7px;min-height:32px;padding-inline:.38em;font-size:13px;max-width:70px}
-@media(max-width:640px){#faceProStudio .fp-v9-angle span{display:none}#faceProStudio .fp-v9-angle select{min-height:34px}}
-@media(max-width:640px){#faceProStudio .fp-catalog .fp-shelf h3 span{display:none}}
+/* The two live inspection panes share one clock, camera and canvas size.
+   The approved design artwork can only appear in the separate catalog pane. */
+#faceProStudio .fp-hero{display:flex;flex-direction:column;container-type:inline-size}
+#faceProStudio .fp-lensbar{
+ display:flex;align-items:center;gap:5px;padding:5px;flex:none;background:#081b30;
+ border-bottom:1px solid var(--fp-edge);font-size:clamp(12px,.84vw,15px);
+}
+#faceProStudio .fp-lensbar label{display:flex;align-items:center;gap:.42em;color:var(--fp-text);white-space:nowrap}
+#faceProStudio .fp-lensbar select{
+ min-height:32px;max-width:5.5em;border-radius:7px;background:#102d4a;color:var(--fp-white);
+ padding:0 .42em;font:inherit;border:1px solid var(--fp-edge);cursor:pointer;
+}
+#faceProStudio .fp-lensbar button{min-height:32px;padding:0 .56em;gap:.26em;border-radius:7px}
+#faceProStudio .fp-lensbar button[aria-pressed=true]{background:var(--fp-active);box-shadow:var(--fp-glow);border-color:var(--fp-accent)}
+#faceProStudio .fp-lensbar button[aria-busy=true]{color:var(--fp-accent);cursor:progress;border-style:dashed}
+#faceProStudio .fp-lensbar>div{display:flex;align-items:center;gap:1px;margin-left:auto}
+#faceProStudio .fp-lensbar>div button{padding:0;background:transparent;border-color:transparent;width:32px}
+#faceProStudio .fp-lensbar>div button:hover{color:var(--fp-accent);border-color:var(--fp-edge)}
+#faceProStudio .fp-lensbar .fp-i{width:1.26em;height:1.26em}
+#faceProStudio .fp-lensbar [hidden],#faceProStudio .fp-catalog [hidden],#faceProStudio .fp-viewports [hidden]{display:none}
+#faceProStudio .fp-viewports{display:flex;position:relative;flex:1;overflow:hidden}
+#faceProStudio .fp-viewports canvas{
+ display:block;flex:1 1 0;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+#faceProStudio .fp-viewports canvas:active{cursor:grabbing}
+#faceProStudio.fp-split .fp-viewports::after{
+ content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;
+ pointer-events:none;background:#8adcea9c;box-shadow:0 0 6px #03121d88;
+}
+#faceProStudio [data-fp=splitStatus]{
+ position:absolute;left:0;top:50%;width:50%;text-align:center;font-size:.86em;color:var(--fp-muted);pointer-events:none;
+}
+#faceProStudio.fp-split .fp-badges span{max-width:49%;padding:.26em .56em;font-size:.82em}
+#faceProStudio .fp-reference{
+ border:1px solid var(--fp-edge);border-radius:var(--fp-r);background:#091c30;
+ padding:6px;display:flex;flex-direction:column;gap:5px;
+}
+#faceProStudio .fp-reference>div{display:flex;align-items:center;gap:.55em;font-size:.9em;padding-left:.4em}
+#faceProStudio .fp-reference strong{white-space:nowrap}
+#faceProStudio .fp-reference>div>span{font-size:.9em;color:var(--fp-muted)}
+#faceProStudio .fp-reference button{min-height:32px;padding-inline:.48em}
+#faceProStudio .fp-reference [data-fp=enlargeReference]{margin-left:auto}
+#faceProStudio .fp-reference img{display:block;width:100%;height:0;flex:auto;object-fit:contain;touch-action:pinch-zoom}
+#faceProStudio.fp-reference-open .fp-reference{
+ position:fixed;inset:0;z-index:6;background:#041529fa;overflow:auto;
+ padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+}
+#faceProStudio.fp-expanded .fp-lensbar{
+ padding-top:max(5px,env(safe-area-inset-top));padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right));
+}
+#faceProStudio.fp-expanded .fp-badges{top:.5em}
+@container(max-width:560px){
+ #faceProStudio .fp-lensbar label span{display:none}
+ #faceProStudio .fp-lensbar{gap:4px}
+}
+@container(max-width:425px){
+ #faceProStudio .fp-lensbar{font-size:12px;padding:4px;gap:4px}
+ #faceProStudio .fp-lensbar>button .fp-i{display:none}
+ #faceProStudio .fp-lensbar>div button{width:30px}
+}
+@container(max-width:345px){
+ #faceProStudio .fp-lensbar{padding:3px;gap:2px}
+ #faceProStudio .fp-lensbar select{min-height:29px;padding-inline:.15em}
+ #faceProStudio .fp-lensbar button{min-height:29px;padding-inline:.35em}
+ #faceProStudio .fp-lensbar>div button{width:27px}
+}
+@media(max-width:1280px){
+ #faceProStudio .fp-catalog .fp-shelf h3 span{display:none}
+ #faceProStudio .fp-catalog .fp-shelf button{flex:auto}
+ #faceProStudio .fp-catalog .fp-shelf h3{flex:auto}
+}
+@media(max-width:1024px),(max-height:545px){
+ #faceProStudio .fp-reference>div>span{display:none}
+ #faceProStudio .fp-reference button{font-size:12px}
+ #faceProStudio .fp-reference>div{gap:.36em}
+}
+@media(max-width:375px),(max-height:545px){
+ #faceProStudio .fp-catalog .fp-shelf :is(h3,button){font-size:12px;gap:.23em;padding-inline:.24em}
+}
+@media(max-height:660px) and (orientation:portrait),(max-height:410px) and (orientation:landscape){
+ #faceProStudio:not(.fp-expanded) .fp-lensbar{padding-block:2px}
+ #faceProStudio:not(.fp-expanded) .fp-lensbar :is(select,button){min-height:26px}
+ #faceProStudio:not(.fp-expanded) .fp-draft{display:none}
+}

@@ -1161,6 +1161,7 @@ if(!localRender){
  }
  faceProStudio=installFaceProWorkspace({
   host:document.body,notice:say,modelName:()=>app.dataset.motionDisplayModel??(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:'Alan · 当前 3D 模型'),
+  reviewAssets:()=>packagedEditor.reviewAssets?.()??null,
   read:()=>({actor:activeFaceActor(),clips,epoch:editEpoch,project:projectSequence,modelRevision:presenterAssetRevision(),caps:generatedRuntime?.presenterDiagnostics?.face,
    frame:Math.max(0,Math.round(time*frameRate)),fps:frameRate,duration:duration(),locked,muted,mainPlaying:playing,blocked:app.inert||playing||exporting||generationBusy||!!takeSession||!!viewGesture}),
   pauseMain(){playing=false;rehearsal=false;clearMotion();faceAudio(false,0);for(const {el} of assetMap.values())el.pause?.()},

@@ -167,11 +167,35 @@ try {
     // Speech is evaluated using the production pose mixer, not a 30-second
     // encode or an inference from stored keys. Check every authored frame.
     let frames = 0, maxDeviation = 0, performanceFrames = 0, seededFrames = 0, blinkFrames = 0;
+    let handoffs = 0, maxBoundaryStep = 0, speechCorrective = 0;
     const active = VISEME_CHANNELS.map(() => 0);
     if (lesson) {
       const p = JSON.parse(await lesson.text());
       const actor = createPresenter(await loadAlan());
       try {
+        // Around both edges of each dissolving layer, evaluate the selected
+        // physical rig 1 ms before and after the seam. Full-blink and viseme
+        // coefficients live in [0, 1]. This catches a cut, not subtle motion.
+        if (articulation) {
+          const {v9ExpressionReel} = await import('/src/v9-expression-reel.mjs');
+          const reel = v9ExpressionReel(), cfg = reel.presenter;
+          const evaluate = time => {
+            const scene = evaluateObjects(reel, time);
+            const targets = Object.fromEntries(Object.entries(cfg.targets ?? {}).map(([n, id]) => [n, scene.get(id).position]));
+            return actor.pose(cfg, time, scene.get(cfg.target).position, targets).face.applied;
+          };
+          for (const [i, clip] of cfg.face.clips.entries()) {
+            if (!i) continue;
+            const prev = cfg.face.clips[i - 1], end = prev.start + prev.duration;
+            if (!(end > clip.start)) throw Error('Expression handoff missing');
+            for (const time of [clip.start, end]) {
+              const left = evaluate(time - .001), right = evaluate(time + .001);
+              for (const [k, v] of Object.entries(left))
+                maxBoundaryStep = Math.max(maxBoundaryStep, Math.abs(right[k] - v));
+            }
+            handoffs++;
+          }
+        }
         for (const c of p.clips.filter(c => c.track === 7)) {
           const ir = validateScene(c.ir), config = ir.presenter;
           for (let f = 0; f < c.duration * p.fps; f++) {
@@ -179,6 +203,7 @@ try {
             const position = id => scene.get(id).position;
             const targets = Object.fromEntries(Object.entries(config.targets ?? {}).map(([name, id]) => [name, position(id)]));
             const {face} = actor.pose(config, t, position(config.target), targets);
+            speechCorrective = Math.max(speechCorrective, face.applied.mouthV9Grin ?? 0, face.applied.mouthV9Round ?? 0);
             if (Number.isInteger(config.face.performanceSeed)) seededFrames++;
             if (face.naturalPerformance && face.reconstructedV9) performanceFrames++;
             if (face.applied.eyeBlinkLeft > .5 && face.applied.eyeBlinkRight > .5) blinkFrames++;
@@ -194,7 +219,8 @@ try {
         }
       } finally {actor.dispose()}
     }
-    return {poses, pictures, frames, active, maxDeviation, performanceFrames, seededFrames, blinkFrames};
+    return {poses, pictures, frames, active, maxDeviation, performanceFrames, seededFrames, blinkFrames,
+      handoffs, maxBoundaryStep, speechCorrective, reconstructedV10: !!caps.reconstructedV10};
   }, {stressCases: stress, articulation: !!opts.articulation});
   const {pictures, poses, frames, active, maxDeviation, performanceFrames, seededFrames, blinkFrames} = evidence;
   for (const [name, image] of Object.entries(pictures)) await record(name + '.png', Buffer.from(image, 'base64'));
@@ -226,6 +252,9 @@ try {
   }
   let peakArticulation;
   if (opts.articulation) {
+    assert.equal(evidence.handoffs, 11);
+    assert(evidence.maxBoundaryStep < .05, 'Expression transition cut');
+    assert.equal(evidence.speechCorrective, 0, 'Silent correction displaced authored speech');
     const matrix = poses.filter(p => p.sheet === 'articulation');
     const closed = matrix.filter(p => p.id.endsWith(':viseme_mbp'));
     assert.equal(new Set(matrix.map(p => p.id)).size, 72);
@@ -241,10 +270,12 @@ try {
   assert.deepEqual(errors, []);
   const summary = {browser: opts.browser, modelSha256: audit.sha256, projectSha256: project && sha(project),
     channels: embedded.distinctArkitFields, speechPairs: presets.speechSweep.samples,
+    measuredChannels: embedded.arkitChannels, reconstructedV10: evidence.reconstructedV10,
+    handoffs: evidence.handoffs, maxBoundaryStep: evidence.maxBoundaryStep,
     frames, active, maxDeviation, performanceFrames, blinkFrames, minPixels, peakArticulation, collisionTested: false,
     bounded: runtime.poses.map(({id, withinEnvelope, peakHeightFraction}) => ({id, withinEnvelope, peakHeightFraction})), poses};
   await record('summary.json', JSON.stringify(summary, null, 2) + '\n');
-  console.log(JSON.stringify({...summary, poses: undefined, bounded: undefined}));
+  console.log(JSON.stringify({...summary, poses: undefined, bounded: undefined, measuredChannels: undefined}));
 } finally {
   await browser?.close();
   await server.close();

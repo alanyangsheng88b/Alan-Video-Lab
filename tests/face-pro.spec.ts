@@ -148,11 +148,17 @@ async function reviewPortrait(page: Page, touch: boolean, owner: boolean) {
   await expect(view).toHaveAttribute('data-angle', 'auto');
   await expect(angle).toHaveValue('auto');
 
-  if (!owner || (await page.locator('#app').getAttribute('data-sample-model')) !== 'V9') {
+  const model = await page.locator('#app').getAttribute('data-sample-model');
+  if (model !== 'V10') {
+    for (const name of ['split','reference']) await expect(studio(page).locator('[data-fp="' + name + '"]')).toBeHidden();
+    await expect(studio(page).locator('#faceProReference')).not.toHaveAttribute('src', /.+/);
+  }
+  if (!owner || !['V9','V10'].includes(model ?? '')) {
     await expect(showcase).toBeDisabled();
     return;
   }
   await expect(view).toHaveAttribute('data-reconstructed-v9', 'true');
+  if (model === 'V10') await expect(view).toHaveAttribute('data-reconstructed-v10', 'true');
   await expect(view).toHaveAttribute('data-natural-performance', 'true');
   const before = await state(page), original = await presenter(page);
   const seek = control(page, 'seek');
@@ -208,6 +214,10 @@ for (const touch of [false, true]) {
       test.setTimeout(180000);
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
+      const reviewRequests: string[] = [];
+      page.on('request', r => {
+        if (/\/(?:comparison\.glb|reference\.png)$/.test(new URL(r.url()).pathname)) reviewRequests.push(r.url());
+      });
       const {owner, actor, before, previous} = await launch(page, touch);
       const original = await presenter(page);
       expect(original.face.visemes.length).toBeGreaterThan(10);
@@ -215,6 +225,7 @@ for (const touch of [false, true]) {
       await fits(page);
       await checkCards(page, owner);
       await reviewPortrait(page, touch, owner);
+      expect(reviewRequests).toEqual([]); // No eager request for the second rig or private artwork.
       if (!owner && !touch) {
         await card(page, 'wink').click();
         await expect(control(page, 'insert')).toBeDisabled();
@@ -403,3 +414,100 @@ test('circle → mouth-only proposal → compare, accept and revert with real sp
   await expect(studio(page)).toHaveAttribute('data-clip-id', actor.id);
   expect(await presenter(page)).toEqual(original);
 });
+
+// Explicitly opt in on the isolated V10 package. Never replace the real asset
+// URLs in CI or ask the public build to supply simulated comparison models.
+if (process.env.ALAN_FACE_EXPECT_OWNER === 'V10') for (const touch of [false, true]) {
+  test.describe(touch ? 'V10 portrait' : 'V10 desktop', () => {
+    test.use({hasTouch: touch, viewport: touch ? {width:390,height:844} : {width:1672,height:941}});
+    test('private reference and synchronized live V9/V10 cameras stay separate from program edits', async ({page}, info) => {
+      test.setTimeout(180000);
+      const errors: string[] = [], arrivals: string[] = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('response', r => {
+        if (r.ok() && /\/(comparison\.glb|reference\.png)$/.test(new URL(r.url()).pathname)) arrivals.push(r.url());
+      });
+      const {before} = await launch(page, touch);
+      const original = await presenter(page);
+      const {review,files} = await page.locator('meta[name=alan-private-sample]').evaluate((el: HTMLMetaElement) =>
+        JSON.parse(atob(el.content)));
+      const v10 = hero(page), v9 = studio(page).locator('#faceProBaseline');
+      const split = control(page, 'split'), image = studio(page).locator('#faceProReference');
+      await expect(v10).toHaveAttribute('data-reconstructed-v10','true');
+      await expect(v9).toBeHidden();
+      await expect(image).toBeHidden();
+      expect(arrivals).toEqual([]);
+      expect(review.comparison.sha256).not.toBe(files.actor.sha256);
+      const source = (file: string, digest: string) => new URL('/sample/' + digest + '/' + file, page.url()).href;
+      const art = source('reference.png', review.reference.sha256);
+      const model = source('comparison.glb', review.comparison.sha256);
+
+      await act(control(page, 'reference'), touch);
+      await expect(image).toBeVisible({timeout: 20000});
+      await expect(image).toHaveAttribute('src', /^blob:/);
+      expect(arrivals).toEqual([art]);
+      const actual = await image.evaluate(async (el: HTMLImageElement) => {
+        await el.decode();
+        const blob = await (await fetch(el.src)).arrayBuffer();
+        const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',blob));
+        return {hash:Array.from(bytes,b => b.toString(16).padStart(2,'0')).join(''),
+          length:blob.byteLength, loaded:el.naturalWidth>0 && el.naturalHeight>0};
+      });
+      expect(actual).toEqual({hash:review.reference.sha256, length:review.reference.bytes, loaded:true});
+      await fits(page);
+      await act(control(page,'closeReference'),touch);
+      await expect(image).toBeHidden();
+      expect(await image.getAttribute('src')).toBeNull();
+
+      await act(split,touch);
+      await expect(split).toHaveAttribute('aria-pressed','true',{timeout:45000});
+      await expect(v9).toHaveAttribute('data-rendered','true',{timeout:30000});
+      expect(arrivals).toEqual([art,model]);
+      await expect(v9).toBeInViewport({ratio:.9});
+      await expect(v10).toBeInViewport({ratio:.9});
+      await fits(page);
+      // Check both canvases in *one* animation task; sequential evaluations
+      // during playback can straddle two requestAnimationFrame callbacks.
+      const snapshots = () => page.evaluate(() => ['faceProBaseline','faceProPreview'].map(id => {
+        const el = document.getElementById(id) as HTMLCanvasElement;
+        const {time,focus,angle,sideBySide} = el.dataset;
+        return {time,focus,angle,sideBySide,w:el.width,h:el.height};
+      }));
+      const sync = async () => {
+        const [a,b] = await snapshots();
+        expect(a).toEqual(b);
+        expect(a.sideBySide).toBe('true');
+        expect(Math.min(a.w,a.h)).toBeGreaterThan(32);
+        return a;
+      };
+      await control(page,'angle').selectOption('front');
+      await expect(v9).toHaveAttribute('data-angle','front',{timeout:15000});
+      const initial = await sync();
+      let previous: number[] | undefined;
+      for (const focus of ['eyes','brows','nose','mouth','face']) {
+        await control(page,'focus').selectOption(focus);
+        await expect(v9).toHaveAttribute('data-focus',focus,{timeout:15000});
+        await expect(v10).toHaveAttribute('data-quality','preview',{timeout:20000});
+        expect((await sync()).time).toBe(initial.time);
+        const next = await pixels(v10);
+        if (previous) expect(changed(previous,next)).toBeGreaterThan(80);
+        if (focus === 'eyes' || focus === 'face')
+          expect(changed(await pixels(v9),next),'V9 and V10 must not be the same surface').toBeGreaterThan(15);
+        previous = next;
+      }
+      await page.screenshot({path:info.outputPath('paired-live.png')});
+      await play(page,true,touch);
+      await expect.poll(async () => (await sync()).time,{timeout:20000}).not.toBe(initial.time);
+      await play(page,false,touch);
+      await act(split,touch);
+      await expect(v9).toBeHidden();
+      await expect(v9).toHaveAttribute('data-rendered','false');
+      expect(await v9.evaluate((el: HTMLCanvasElement) => el.width*el.height)).toBe(1);
+      await expect(v10).toHaveAttribute('data-side-by-side','false');
+      await expect(v10).toHaveAttribute('data-reconstructed-v10','true');
+      expect((await story(page)).revision).toEqual(before.revision);
+      expect(await presenter(page)).toEqual(original);
+      expect(errors).toEqual([]);
+    });
+  });
+}

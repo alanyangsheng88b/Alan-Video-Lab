@@ -26,6 +26,7 @@ export function checkGlb(b){
   check(k!=='uri','请选择独立 GLB，不可引用外部资产');return v;
  });
  check(model.skins?.[0]?.joints?.length===65&&model.meshes?.length>0,'示例角色骨骼无效');
+ return model;
 }
 export function checkTimeline(bytes){
  const p=JSON.parse(bytes.toString('utf8'));
@@ -53,8 +54,9 @@ async function privateBytes(name,limit){
  return readFile(file);
 }
 export async function stage([guard,source,output,project,voice,music,model,digest,actor,...extra]){
- check(guard==='--owner-only'&&source&&output&&project&&voice&&music&&model&&/^[a-f0-9]{64}$/.test(digest)&&/^V[1-9]\d{0,2}$/.test(actor)&&!extra.length,
-  'Usage: node server/stage-private-sample.mjs --owner-only dist NEW_PRIVATE_DIR project.json voice.wav music.wav actor.glb ACTOR_SHA256 V1');
+ check(guard==='--owner-only'&&source&&output&&project&&voice&&music&&model&&/^[a-f0-9]{64}$/.test(digest)&&/^V[1-9]\d{0,2}$/.test(actor)&&
+  (actor==='V10'?extra.length===2:extra.length===0),
+  'Usage: node server/stage-private-sample.mjs --owner-only dist NEW_PRIVATE_DIR project.json voice.wav music.wav actor.glb ACTOR_SHA256 VERSION [V9_COMPARISON.glb REFERENCE.png]');
  const dist=await realpath(source),parent=await realpath(dirname(resolve(output))),out=resolve(output);
  check(parent===dirname(out)&&outside(repo,out)&&outside(dist,out),'请选择仓库和构建产物以外的新目录');
  for(const item of await readdir(dist,{recursive:true,withFileTypes:true})){
@@ -65,15 +67,27 @@ export async function stage([guard,source,output,project,voice,music,model,diges
  const bytes={project:await privateBytes(project,4<<20),actor:await privateBytes(model,20<<20),
   voice:await privateBytes(voice,8<<20),music:await privateBytes(music,12<<20)};
  check(sha(bytes.actor)===digest,'角色指纹不匹配');
- checkGlb(bytes.actor);checkTimeline(bytes.project);checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
+ const actorDoc=checkGlb(bytes.actor);
+ checkTimeline(bytes.project);checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
+ let reviewBytes={},review;
+ if(actor==='V10'){
+  const comparison=await privateBytes(extra[0],20<<20),reference=await privateBytes(extra[1],4<<20);
+  const base=checkGlb(comparison);
+  check(actorDoc.asset.extras?.alanFacialRevision===10&&base.asset.extras?.alanFacialRevision!==10&&
+    base.nodes?.some(n=>n.extras?.alanReconstruction===9),'对照模型必须是真实 V9，当前角色必须是 V10');
+  check(reference.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'参考图必须是 PNG');
+  reviewBytes={comparison,reference};
+  review=Object.fromEntries(Object.entries(reviewBytes).map(([k,b])=>[k,{bytes:b.length,sha256:sha(b)}]));
+ }
  const files=Object.fromEntries(Object.entries(bytes).map(([k,b])=>[k,{bytes:b.length,sha256:sha(b)}]));
- const manifest=verifyManifest({version:1,actor,files});
+ const manifest=verifyManifest({version:1,actor,files,...(review?{review}:{})});
  await mkdir(out,{mode:0o700});
  for(const key of await readdir(dist))await cp(join(dist,key),join(out,key),{recursive:true,force:false,errorOnExist:true});
- for(const [k,filename] of Object.entries({project:'project.json',actor:'actor.glb',voice:'voice.wav',music:'music.wav'})){
-  const folder=join(out,'sample',files[k].sha256);
+ const outputs={project:'project.json',actor:'actor.glb',voice:'voice.wav',music:'music.wav',...(review?{comparison:'comparison.glb',reference:'reference.png'}:{})};
+ for(const [k,filename] of Object.entries(outputs)){
+  const folder=join(out,'sample',(files[k]??review[k]).sha256);
   await mkdir(folder,{recursive:true,mode:0o700});
-  await writeFile(join(folder,filename),bytes[k],{mode:0o600,flag:'wx'});
+  await writeFile(join(folder,filename),bytes[k]??reviewBytes[k],{mode:0o600,flag:'wx'});
  }
  const marker='<meta name="alan-private-sample" content="'+Buffer.from(JSON.stringify(manifest)).toString('base64')+'">';
  await writeFile(join(out,'index.html'),html.replace('</head>',marker+'</head>'));

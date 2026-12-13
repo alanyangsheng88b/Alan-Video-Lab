@@ -196,6 +196,7 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
  const blockedCorrectives=!!visemes||speech>0||Object.keys(explicit).some(k=>/^(jaw|mouth|tongue)/.test(k))||
   Object.keys(controls).some(k=>/^(jaw|viseme_)/.test(k));
  const correction=Object.fromEntries(V9_ORAL_CORRECTIVES.map(k=>[k,blockedCorrectives?0:unit(controls[k])]));
+ const layerOral={};
  for(const layer of layers){
   const w=unit(layer.strength);
   for(const [name,value] of Object.entries(layer.weights)){
@@ -205,8 +206,12 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
     continue;
    }
    if(name.startsWith('viseme_')){
-    if(!visemes&&!speech&&!Object.hasOwn(controls,name))
-     controls={...controls,[name]:unit(value)*w};
+    if(!visemes&&!speech&&!Object.hasOwn(controls,name)){
+     // A fading segment must not "own" the channel until its last
+     // nonzero frame. Composite silent accents just like other targets.
+     const prior=layerOral[name]??0;
+     layerOral[name]=prior+(unit(value)-prior)*w;
+    }
     continue;
    }
    if((visemes||speech)&&/^(jaw|tongue|mouth(?!Smile|Frown|Dimple))/.test(name))continue;
@@ -216,7 +221,7 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
   }
  }
  for(const side of ['Left','Right'])limitLids(values,side);
- mixMouth(values,rig.bound,controls);
+ mixMouth(values,rig.bound,{...layerOral,...controls});
  // Correctives are real delta fields, not ARKit channels. Never compound
  // the two extreme oral silhouettes or override measured articulation.
  const correctionSum=Math.max(1,Object.values(correction).reduce((a,b)=>a+b,0));
