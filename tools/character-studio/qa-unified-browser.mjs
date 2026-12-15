@@ -562,7 +562,7 @@ async function readFit(c,tag){
  await expect(el('optimize')).toBeEnabled()
  const status=await panel.getAttribute('data-fit-status')
  const result={status,view:await panel.innerText()}
- assert.match(result.view,/不是身份相似率|不是身份|不代表身份/)
+ assert.match(result.view,/不是身份相似率|不是身份|不代表身份|不计背面[^。]*或身份识别率/)
  if(status==='unsupported'){
    await expect(el('fit-scores')).toBeHidden()
    await expect(el('fit-images')).toBeHidden()
