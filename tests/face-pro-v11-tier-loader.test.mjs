@@ -47,3 +47,36 @@ test('automatic precision reacts only to sustained active frame evidence',()=>{
  assert.equal(s(20000,60),null,'stale interval cannot jump tiers');
  assert.equal(p.current(),'low');
 });
+
+test('two verified model buffers are reused in LRU order without decoder aliasing',async()=>{
+ const requests=[],decoded=[];
+ const tiers=createCharacterTiers(manifest,{base:'https://owner.test/',digest,
+  request:async(url,opts)=>{requests.push(url.pathname.split('/')[2]);return net(url,opts)},
+  load:async(bytes,{id})=>{
+   const data=new Uint8Array(bytes);
+   assert.equal(data[0],blobs[id][0]);decoded.push(id);data.fill(0);
+  }
+ });
+ // The owner's preinstalled default is not silently cached or refetched.
+ await tiers.select('high');
+ for(const id of ['low','ultra','low','high','low','ultra'])await tiers.select(id);
+ assert.deepEqual(decoded,['low','ultra','low','high','low','ultra']);
+ assert.deepEqual(requests,['low','ultra','high','ultra'].map(id=>hash(blobs[id])));
+});
+
+test('cold starts do not claim a default; failed imports never populate the cache',async()=>{
+ let requests=0,fail=true;
+ const tiers=createCharacterTiers(manifest,{base:'https://owner.test/',digest,preloaded:false,
+  request:(url,opts)=>{requests++;return net(url,opts)},
+  load:async()=>{if(fail)throw Error('bad rig')}
+ });
+ assert.equal(tiers.current(),null);
+ await assert.rejects(tiers.select('high'),/bad rig/);
+ assert.equal(tiers.current(),null);
+ fail=false;
+ assert.equal(await tiers.select('high'),'high');
+ assert.equal(requests,2);
+ await tiers.select('low');
+ await tiers.select('high');
+ assert.equal(requests,3);
+});

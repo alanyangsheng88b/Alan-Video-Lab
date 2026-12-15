@@ -1415,12 +1415,13 @@ if(!localRender){
  });
  let approvedTiers=null;
  function characterTierModel(){
+  if(app.dataset.motionDisplayModel==='Alan · 本机模型')return null;
   if(approvedTiers)return approvedTiers;
   const manifest=packagedEditor.characterTiers?.();
   if(!manifest)return null;
   approvedTiers=createCharacterTiers(manifest,{base:location.href,async load(bytes){
    const prior=generatedRuntime?.faceCapabilities;
-   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>caps.reconstructedV11&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
+   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>caps.reconstructedV11&&caps.arkitCount>=34&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
    dirty=true;
   }});
   return approvedTiers;

@@ -21,7 +21,7 @@ export function validateCharacterTiers(raw){
  return Object.freeze({version:1,default:raw.default,rig:raw.rig,tiers:Object.freeze(rows)});
 }
 const hexBytes=bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
-export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load}={}){
+export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load,preloaded=true}={}){
  const m=validateCharacterTiers(raw);
  if(typeof request!=='function'||typeof load!=='function')fail('角色精度装载器不可用');
  const origin=new URL(base);
@@ -29,7 +29,12 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
  const entries=new Map(m.tiers.map(r=>[r.id,r]));
  // The viewer retains its current actor until the new candidate is verified and installed.
  // Serial installation prevents a stale load from replacing the user's newer choice.
- let active=m.default,busy=false,lastVerified=null;
+ // sampleWorkspace has already validated/installed m.default before exposing
+ // its manifest. Standalone consumers may pass preloaded:false for a cold start.
+ // Never alias an assumed default to unverified bytes. At most two successful
+ // installations retain bytes (max 2 × 20 MiB); the GLTF objects stay caller-owned.
+ let active=preloaded===true?m.default:null,busy=false;
+ const verified=new Map();
  return {
   choices:m.tiers.map(r=>Object.freeze({id:r.id,label:labels[r.id]})),
   current:()=>active,
@@ -40,7 +45,7 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
    busy=true;
    const row=entries.get(id),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
    try{
-    let bytes=lastVerified?.id===id?lastVerified.bytes:null;
+    let bytes=verified.get(id);
     if(!bytes){
      const url=new URL('/sample/'+row.sha256+'/actor.glb',origin);
      const res=await request(url,{mode:'same-origin',redirect:'error',credentials:'same-origin',signal:controller.signal});
@@ -63,8 +68,13 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
      if(hexBytes(await digest(bytes))!==row.sha256)fail('角色资源指纹不匹配');
     }
     // Caller owns atomic import and rig checks; the loader sees only verified bytes.
-    await load(bytes,{id,expectedRig:m.rig});
-    active=id;lastVerified={id,bytes};return active;
+    // A decoder may mutate or transfer its ArrayBuffer. Retain a private
+    // copy and only update LRU order after the rig actually installs.
+    await load(bytes.slice(0),{id,expectedRig:m.rig});
+    verified.delete(id);
+    verified.set(id,bytes);
+    if(verified.size>2)verified.delete(verified.keys().next().value);
+    active=id;return active;
    }finally{clearTimeout(timer);busy=false}
   }
  };

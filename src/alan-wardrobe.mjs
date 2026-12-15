@@ -403,8 +403,9 @@ export function createAlanWardrobe(model, actorSkins) {
     const meshes=[];
     const add=(part,name,data,m)=>meshes.push(bindChild(source,part,name,data,m));
     if (slot==='cap' && mode==='off') {
-      const density=original.attributes.position.count<11000 ? 0 :
-        original.attributes.position.count<50000 ? 1 : 2;
+      const tier=source.userData.alanLod ?? source.parent?.userData?.alanLod;
+      const density=tier==='low' ? 0 : tier==='high' ? 1 : tier==='ultra' ? 2 :
+        original.attributes.position.count<11000 ? 0 : 1;
       const hair=sculptCrown(original,partition.slots,headBone,density);
       if (hair.indices.length) add('hair','SweptLocks',hair,new T.MeshStandardMaterial({
         vertexColors:true,roughness:.56,side:T.DoubleSide

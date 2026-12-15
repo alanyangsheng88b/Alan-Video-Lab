@@ -31,7 +31,7 @@ export function connectFaceReview(ui,renderer,assets){
   const baseline=ui.el.querySelector('#faceProBaseline');
   const image=ui.el.querySelector('#faceProReference');
   let objectUrl=null,disposed=false;
-  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference,version});
+  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference,...(version==='V10'?{version}:{})});
   function off(kind){
     const job=active.get(kind);
     if(!job)return;

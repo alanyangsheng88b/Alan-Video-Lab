@@ -157,3 +157,24 @@ test('V11 wardrobe preserves real live viseme displacement and restores identica
     assert.equal(body.geometry,g);
   } finally {actor.dispose()}
 });
+
+test('skinned crown detail tracks the declared tier and preserves uncovered cut silhouettes',async()=>{
+  const scene=await fixture(), counts=[], crest=[];
+  for (const tier of ['low','high','ultra']) {
+    const model=clone(scene), body=meshOf(model), skins=[body];
+    body.userData.alanLod=tier;
+    const wardrobe=createAlanWardrobe(model,skins);
+    wardrobe.apply({cap:'off'});
+    const locks=skins.find(m=>m.userData.alanWardrobePart==='hair');
+    assert.equal(locks.skeleton,body.skeleton);
+    counts.push(locks.geometry.index.count/3);
+    locks.geometry.computeBoundingBox();
+    const box=locks.geometry.boundingBox;
+    assert.ok(box.min.z<-.188 && box.max.z>.062);
+    assert.ok(box.min.x<-.14 && box.max.x>.14);
+    crest.push(box.max.y);
+    wardrobe.dispose();
+  }
+  assert.ok(counts[0]<counts[1] && counts[1]<counts[2]);
+  assert.ok(Math.max(...crest)-Math.min(...crest)<.005);
+});
