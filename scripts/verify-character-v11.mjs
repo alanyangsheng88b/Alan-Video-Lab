@@ -1,7 +1,7 @@
 // Run against a local production build in a fresh browser context. No routing,
 // seeded project, GLB substitution, persisted credentials or mocked renderer.
 import assert from 'node:assert/strict';
-import {mkdtemp, writeFile} from 'node:fs/promises';
+import {mkdtemp, writeFile, readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -20,6 +20,7 @@ const parts = ['cap','shirt','shorts','leftShoe','rightShoe'];
 const views = ['front','threeQuarter','profile','back'];
 const report = {mode, browser:'Chromium / software WebGL, not device acceptance', checks:{}, images:{},
   unverified:['visual likeness','physical collisions','real GPU memory','iOS/macOS hardware','final video fidelity']};
+let publicMatch=false;
 const sha = b => createHash('sha256').update(b).digest('hex');
 const round = n => Math.round(n*100)/100;
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
@@ -77,6 +78,15 @@ async function sheet(name, frames, columns) {
   })));
   await sharp({create:{width:w*columns,height:h*Math.ceil(frames.length/columns),
     channels:3,background:'#0a1322'}}).composite(images).png().toFile(join(out,name+'.png'));
+  // In the isolated public Actions job only: a small review thumbnail in
+  // the log, gated by byte identity with a known local public GLB. No
+  // project metadata, HTML, user image, owner GLB or device screenshot.
+  if(publicMatch && process.env.GITHUB_ACTIONS==='true' && mode!=='owner' &&
+      ['views','tiles','wardrobe'].includes(name)){
+    const small=await sharp(join(out,name+'.png')).resize({width:800,height:520,fit:'inside',withoutEnlargement:true})
+      .jpeg({quality:74,mozjpeg:true}).toBuffer();
+    if(small.length<=32000)console.log('PUBLIC_REVIEW_JPEG:'+name+':'+small.toString('base64'));
+  }
   return {file:name+'.png',order:frames.map(f=>f.id)};
 }
 async function refresh(action) {
@@ -96,6 +106,12 @@ async function actorAudit(manifest) {
   if(expected) {
     assert.equal(sha(bytes),expected.sha256);
     assert.equal(bytes.length,expected.bytes);
+  }
+  if(!manifest && mode!=='owner'){
+    const file=new URL(r.url()).pathname.split('/').pop();
+    assert(/^(?:Alan_preview_\d+|Alan_textured)\.glb$/.test(file));
+    assert.equal(sha(bytes),sha(await readFile(new URL('../public/models/'+file,import.meta.url))));
+    publicMatch=true;
   }
   const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
   const triangles=gltf.meshes.flatMap(m=>m.primitives).reduce((n,p)=>{
@@ -167,11 +183,17 @@ async function faces(){
   const attr=baseline?'data-fp-preset':'data-cs-expression';
   for(const id of keys){
     const btn=$('['+attr+'="'+id+'"]');
-    if(!await btn.count() && mode==='public'){inactive.push(id);continue}
+    // The legacy picker intentionally leaves unsupported cards clickable
+    // for the missing-controls explanation. Verify the *audited* asset and
+    // actual unavailable badge agree, rather than treating those as poses.
+    const unsupported=report.rig?.unsupported.includes(id)===true;
+    if(!await btn.count() && mode==='public' && unsupported){inactive.push(id);continue}
     await expect(btn).toHaveCount(1);
-    if(!await btn.isEnabled()){
-      inactive.push(id);continue;
-    }
+    const unavailable=baseline ? await btn.evaluate(el=>
+      el.classList.contains('fp-unavailable') && el.querySelector('small')?.textContent==='不可用')
+      : !await btn.isEnabled();
+    assert.equal(unavailable,unsupported,'UI disagrees with measured capabilities: '+id);
+    if(unsupported){inactive.push(id);continue}
     const card=btn.locator('canvas');
     const tile=await capture('tile-'+id,card);
     tiles.push(tile);
@@ -200,6 +222,10 @@ async function wardrobe(){
   await tab('wardrobe');
   const frames=[], results={};
   const unsupported=[];
+  const lens=async name=>{
+    if(await hero.getAttribute('data-lens')!==name)await refresh(()=>$('#characterLens').click());
+    await expect(hero).toHaveAttribute('data-lens',name);
+  };
   for(const part of parts){
     if(mode==='public' && !await $('[data-cs-part="'+part+'"]').count()){unsupported.push(part);continue}
     const style = k => $('[data-cs-part="'+part+'"][data-cs-style="'+k+'"]');
@@ -207,6 +233,7 @@ async function wardrobe(){
       const btn=style(k);
       if(await btn.getAttribute('aria-pressed')!=='true')await refresh(()=>btn.click());
       await expect(btn).toHaveAttribute('aria-pressed','true');
+      await lens(part==='cap'?'face':'body');
       const sample=await capture(part+'-'+k);
       frames.push(sample);
       return sample;
@@ -214,6 +241,7 @@ async function wardrobe(){
     const a=await choose('original'), b=await choose('off'), c=await choose('studio');
     await refresh(()=>style('original').click());
     await expect(style('original')).toHaveAttribute('aria-pressed','true');
+    await lens(part==='cap'?'face':'body');
     const d=await capture(part+'-restored');
     results[part]={off:diff(a,b),studio:diff(a,c),restore:diff(a,d)};
     assert([a,b,c,d].every(f=>f.t===a.t),'Wardrobe changed animation time');

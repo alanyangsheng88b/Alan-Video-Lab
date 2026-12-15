@@ -1,3 +1,4 @@
+import {installCharacterStudio} from './character-studio.js';
 import {installOneMobile} from './one-mobile.js';
 import {editorRoute,installOneWorkspace} from './one-workspace.js';
 import {createProductionStudio} from './production-studio.mjs';
@@ -87,7 +88,7 @@ const screen=$('screen'),ctx=screen.getContext('2d'),id=()=>crypto.randomUUID();
 $('source').value=sceneSource;
 const timelineFeedback=createTimelineFeedback();
 document.addEventListener('keydown',e=>{
- if(app.inert||exporting||takeSession||viewGesture)return;
+ if(e.target?.closest?.('#characterStudio')||app.inert||exporting||takeSession||viewGesture)return;
  const action=shortcut(e);
  if(!action)return;
  e.preventDefault();
@@ -1006,7 +1007,7 @@ $('motionRecord').onclick=()=>{try{
  takeSession.timer=setInterval(motionTick,MOTION_STEP*1000);
  }catch(e){say(e.message)}};
 $('motionStop').onclick=stopTake;
-document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro,#faceProStudio,#productionStudio'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
+document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro,#faceProStudio,#productionStudio,#characterStudio'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
 document.addEventListener('keyup',e=>{if((takeSession||rehearsal)&&e.code in keyDir){e.preventDefault();e.stopImmediatePropagation();held.delete(e.code)}},true);
 window.addEventListener('blur',clearMotion);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;clearMotion();if(takeSession)stopTake();if(clips.length||assetMap.size)persist().catch(()=>{})}else{last=performance.now();dirty=true;previewRetryAt=0;previewFailures=0}});
@@ -1409,6 +1410,20 @@ if(!localRender){
     d.addEventListener('close',()=>{reviewFaceCamera=false;dirty=true},{once:true});
     $('markRequest').placeholder='例：眉毛表情改为惊讶 70%。先在画面圈出五官，再指定首末帧。';
    }
+  }
+ });
+ installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,
+  guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
+  pause(){playing=false;rehearsal=false;clearMotion();faceAudio(false,0);for(const {el} of assetMap.values())el.pause?.();updateClock()},
+  insert(ir){
+   if(exporting||playing||takeSession||generationBusy||viewGesture||locked.has(1)||muted.has(1))throw Error('请先停止录制并解锁、启用场景轨');
+   const start=clips.length?Math.ceil(duration()*frameRate-1e-8)/frameRate:0;
+   if(start+ir.duration>3600)throw Error('超过工程时长上限');
+   const scene=validateScene(ir);
+   addScene('generated',start,{track:1,ir:scene,name:scene.title,duration:scene.duration});
+   objectId='@presenter';seek(start);
+   if(document.querySelector('.timeline.timeline-collapsed'))$('timelineToggle').click();
+   $('lanes').scrollLeft=Math.max(0,start*zoom-$('lanes').clientWidth*.18);
   }
  });
  const openFaceQuery=new URLSearchParams(location.search).get('studio')==='face';

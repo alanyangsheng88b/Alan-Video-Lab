@@ -19,6 +19,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Compile and render V11 portrait shaders in WebGL
+        run: npx playwright test portrait-v11 --project=chromium
       - name: Select the integrated route or pre-integration baseline explicitly
         id: route
         run: |

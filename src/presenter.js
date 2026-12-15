@@ -1,3 +1,5 @@
+import {v11PerformanceAt,prepareV11Layers} from './v11-performance.mjs';
+import {createAlanWardrobe} from './alan-wardrobe.mjs';
 import {v9PerformanceAt} from './v9-performance.mjs';
 import {v10PerformanceAt} from './v10-performance.mjs';
 import {strideAt,stageDistance,phraseGesture,pelvisBounce,gestureTransitionWeight} from './production-performance.mjs';
@@ -32,6 +34,7 @@ export function createPresenter(gltf){
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
  model.position.y-=bounds.min.y;root.updateMatrixWorld(true);let diagnostics=null;
+ const wardrobe=createAlanWardrobe(model,skins);
  const subjectSide=mesh=>{
   const left=world(bones.get('LeftArm')),right=world(bones.get('RightArm'));
   const mid=left.clone().lerp(right,.5),axis=left.sub(right);
@@ -45,6 +48,8 @@ export function createPresenter(gltf){
  const reconstructedV10=reconstructedV9&&skins.some(mesh=>
   isReconstructedAlan(mesh)&&(mesh.userData?.alanFacialRevision===10||mesh.parent?.userData?.alanFacialRevision===10));
  if(reconstructedV10)faceCapabilities.reconstructedV10=true;
+ const reconstructedV11=reconstructedV10&&skins.some(mesh=>mesh.userData?.alanCharacterRevision===11||mesh.parent?.userData?.alanCharacterRevision===11);
+ if(reconstructedV11)faceCapabilities.reconstructedV11=true;
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
  const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
@@ -440,6 +445,7 @@ export function createPresenter(gltf){
  }
  function motionFaceCues(config,time){
   const f=config.face;
+  if(reconstructedV11)return v11PerformanceAt(time,f);
   if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
   if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,f.speech);
   return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
@@ -465,10 +471,10 @@ export function createPresenter(gltf){
   if(f.clips?.length){
    let prepared=layerCache.get(f);
    if(!prepared){
-    prepared=f.clips.map(item=>{
+    prepared=f.clips.flatMap(item=>{
      const support=expressionSupport(faceCapabilities,item.preset,f);
      const keys=Object.fromEntries(Object.entries(support.weights).filter(([name])=>fitsFaceGroup(name,item.group)));
-     return {item,keys};
+     return reconstructedV11?prepareV11Layers(item,keys):[{item,keys}];
     });
     layerCache.set(f,prepared);
    }
@@ -501,6 +507,7 @@ export function createPresenter(gltf){
    trackCount:weights.length,drivenCount};
  }
  function measurePose(config,t,performance=motionFaceCues(config,t)){
+  wardrobe.apply(config.wardrobe);diagnostics.wardrobeParts=[...wardrobe.parts];
   root.updateMatrixWorld(true);
   
   for(const [name,data] of Object.entries(diagnostics.limbs)){const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot'),chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];data.points=chain.map(n=>world(bones.get(n)).toArray());data.error=V(data.points[2]).distanceTo(V(data.target))}
@@ -535,5 +542,5 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

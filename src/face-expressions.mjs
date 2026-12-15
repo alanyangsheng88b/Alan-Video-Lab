@@ -1,3 +1,4 @@
+import {v11Refinement} from "./v11-performance.mjs";
 import {ARKIT_CHANNELS,VISEME_CHANNELS,IRIS_CONTROLS,V9_ORAL_CORRECTIVES} from './face-channels.mjs';
 import {sample} from './scene-ir.mjs';
 
@@ -93,6 +94,7 @@ export function expressionSupport(caps,id,face={}){
   if(id==='smile')Object.assign(targets,wide(0),narrow(.15),pair('cheekSquint',.34));
   if(id==='angry')Object.assign(targets,narrow(.28));
  }
+ if(caps.reconstructedV11)Object.assign(targets,v11Refinement(id));
  if(local&&ids.has(local[0])&&silent(face)&&!Object.keys(face.controls??{}).some(k=>/^(jaw|viseme_)/.test(k)))
   targets[local[0]]=local[1];
  for(const [name,value] of Object.entries(lipDetail[id]??{})){

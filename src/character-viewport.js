@@ -1,0 +1,114 @@
+import {makeGeneratedRuntime} from './generated-runtime.js';
+
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const yaws={front:0,threeQuarter:-Math.PI/4,profile:-Math.PI/2,back:Math.PI};
+const home=()=>({yaw:0,pitch:0,zoom:1,angle:'front'});
+
+// The film pass, detail lens and all thumbnails share one GL context and skin.
+// Only pixels are copied to the visible canvases; idle galleries stop ticking.
+export function createCharacterViewport({canvas,onFrame,onError,onReady}){
+ const mobile=matchMedia('(max-width:850px), (max-height:500px)').matches;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ let clip,rt,queued=[],time=.88,playing=false,ready=false,closed=false;
+ let lens='face',orbit=home(),quality=mobile?'edit':'preview';
+ let dirty=false,raf=0,clock=null,revision=0,loading=false;
+ const schedule=()=>{
+  if(!closed&&ready&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
+ };
+ const refresh=()=>{dirty=true;schedule()};
+ const report=()=>onFrame({time,playing,lens,angle:orbit.angle});
+ function halt(){
+  cancelAnimationFrame(raf);raf=0;clock=null;
+ }
+ function fail(err){
+  halt();ready=false;loading=false;playing=false;
+  canvas.dataset.rendered='false';report();onError(err);
+ }
+ function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const cap=playing?(mobile?560:800):(mobile?896:1270);
+  const zoom=Math.min(Math.max(1,devicePixelRatio),2,cap/Math.max(w,h));
+  const width=Math.max(1,Math.round(w*zoom)),height=Math.max(1,Math.round(h*zoom));
+  let source,pose;
+  if(lens==='body'){
+   rt.setQuality(quality);
+   source=rt.render(clip,time,width,height,'beauty',{
+    yaw:orbit.yaw,pitch:orbit.pitch,zoom:Math.max(1,.6*h/w)/orbit.zoom
+   });
+   pose=rt.presenterDiagnostics;
+  }else{
+   const result=rt.renderFace(clip,time,width,height,{...orbit,focus:lens});
+   source=result.canvas;pose=result.pose;
+  }
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  ctx.drawImage(source,0,source.height-height,width,height,0,0,width,height);
+  Object.assign(canvas.dataset,{rendered:'true',frame:String((+canvas.dataset.frame||0)+1),
+   angle:orbit.angle,time:time.toFixed(4),lens,bones:String(pose.bones.length),
+   arkit:String(pose.face?.arkitCount??0),layers:String(pose.face?.expressionLayerCount??0)});
+  if(loading){loading=false;onReady(rt.faceCapabilities,pose)}
+  report();
+ }
+ function card({canvas:view,scene,at,face}){
+  if(!view.isConnected)return;
+  const edge=mobile?140:180;
+  const ir=scene();
+  const shot=face?rt.renderFace(ir,at,edge,edge,{card:true}):
+   rt.renderPortrait(ir,at,'turn',edge);
+  const side=shot.edge??edge;
+  view.width=edge;view.height=edge;
+  view.getContext('2d',{alpha:false}).drawImage(shot.canvas,0,shot.canvas.height-side,side,side,0,0,edge,edge);
+  Object.assign(view.dataset,{rendered:'true',time:at.toFixed(4),frame:String((+view.dataset.frame||0)+1)});
+ }
+ function tick(now){
+  raf=0;
+  if(!ready||closed||document.hidden)return;
+  try{
+   if(playing&&clock!==null)time=(time+Math.max(0,now-clock)/1000)%clip.duration;
+   clock=playing?now:null;
+   if(dirty||playing){dirty=false;draw()}
+   // A thumbnail must never steal the first playback frame.
+   if(queued.length&&!playing)card(queued.shift());
+   if(playing||queued.length||dirty)schedule();
+  }catch(e){fail(e)}
+ }
+ async function load(scene){
+  if(closed)return;
+  const token=++revision;ready=false;loading=true;halt();clip=scene;
+  canvas.dataset.rendered='false';
+  try{
+   rt??=makeGeneratedRuntime({mobile,
+    onContextLost:()=>{if(!closed)fail(Error('3D 预览中断，等待图形设备恢复'))},
+    onContextRestored:()=>{if(!closed)load(clip)}
+   });
+   await rt.prepare(clip);
+   if(token!==revision||closed)return;
+   ready=true;refresh();
+  }catch(e){if(token===revision&&!closed)fail(e)}
+ }
+ function visibility(){halt();if(!document.hidden)refresh()}
+ const observer=new ResizeObserver(refresh);observer.observe(canvas);
+ document.addEventListener('visibilitychange',visibility);
+ return {
+  load,
+  change(scene,at=time){clip=scene;time=clamp(at,0,clip.duration);clock=null;refresh()},
+  cards(items){queued=items.slice();schedule()},
+  useLens(name){lens=name;orbit.zoom=1;refresh()},
+  setQuality(next){quality=next;refresh()},
+  setAngle(name){orbit={...home(),yaw:yaws[name],angle:name};refresh()},
+  orbit(dx,dy){
+   orbit.angle='free';orbit.yaw-=dx*.009;
+   orbit.pitch=clamp(orbit.pitch-dy*.007,-.68,.68);refresh();
+  },
+  zoom(scale){orbit.zoom=clamp(orbit.zoom*scale,.72,1.88);refresh()},
+  seek(t){time=clamp(t,0,clip.duration);clock=null;refresh()},
+  pause(){playing=false;clock=null;refresh();report()},
+  play(){if(time>=clip.duration)time=0;playing=true;clock=null;refresh();report()},
+  get time(){return time},get playing(){return playing},get ready(){return ready},
+  dispose(){
+   closed=true;ready=false;revision++;halt();observer.disconnect();
+   document.removeEventListener('visibilitychange',visibility);
+   rt?.dispose();rt=null;queued=[];
+  }
+ };
+}

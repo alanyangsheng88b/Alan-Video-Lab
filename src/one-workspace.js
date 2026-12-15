@@ -7,7 +7,7 @@ const svg={
 export function editorRoute(query,packaged=false){
  const name=new URLSearchParams(query).get('studio');
  if(name==='legacy-production')return 'legacy';
- return name==='editor'||name==='production'||(!name&&packaged)?'native':'other';
+ return name==='editor'||name==='production'||name==='character'||(!name&&packaged)?'native':'other';
 }
 export function draftPlacement(count,{ratio,fps}){
  return {placement:count>0?'append':'replace',ratio:ratio??'16:9',fps:fps??30};
