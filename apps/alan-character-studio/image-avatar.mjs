@@ -190,7 +190,7 @@ export function startImageAvatar(){
   const noEvidence=state==='unsupported';
   const words=noEvidence?(value.reason||'这张图没有足够可靠的正面轮廓。保留了当前角色；建议换正面、少遮挡的照片。'):
    state==='reverted'?'已撤回本轮自动调整，保留这份前后记录供对照。':
-   state==='improved'?'保留轮廓分最高的候选。前后模型使用相同的检查镜头；原图姿势未复刻。':
+   state==='improved'?'保留通过局部保护检查的最佳候选。前后模型使用相同的检查镜头；原图姿势未复刻。':
    '本轮没有找到可验证的改进，已保留当前角色。';
   text($('fit-scope'),value.scope||'评分只看可测的正面几何，不是身份相似率；不计背面、材质或侧脸。');
   text($('fit-message'),words+(Number.isInteger(value.bestRound)?' 最佳轮次：'+value.bestRound+'。':''));
