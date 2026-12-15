@@ -12,6 +12,8 @@ def check(path):
     read,_=parse(path)
     count=0
     maximum_separation=0
+    seal_samples=0
+    maximum_lid_seal_error=0.
     for side in ['Left','Right']:
         tag='_'+side[0]
         optical=[read('Alan_'+k+tag) for k in ('Iris','IrisRing','Pupil')]
@@ -39,13 +41,31 @@ def check(path):
         for close,amount,lift in product((0.,.35,.70,1.),(-1.,-.5,0.,.5,1.),(0.,.5,1.)):
             weights={'eyeBlink'+side:close,'eyeWide'+side:max(0.,amount)*(1.-close),
                      'eyeSquint'+side:max(0.,-amount)*(1.-close),'cheekSquint'+side:lift}
+            edges={}
             for name,(v,tri,shapes) in strips:
                 moved=v+sum(shapes[k]*w for k,w in weights.items())
+                # The first row is the authored eyelid/lash margin. Test the
+                # seal independently of curved iris/lid collision checks.
+                rows=27 if 'Lid' in name else 5
+                require(len(moved)%rows==0,'invalid eyelid strip topology')
+                edges[name]=moved[:len(moved)//rows]
                 tissue=bvh(moved,tri)
                 for h,t,tree in poses:
                     require(not tree.overlap(tissue),f'Optical clash: {name} {close},{amount},{lift} x {h},{t}')
+            for part in ('Lid','Lash'):
+                upper=edges['Alan_'+part+'Upper'+tag]
+                lower=edges['Alan_'+part+'Lower'+tag]
+                require(upper.shape==lower.shape,'unequal '+part+' margins')
+                require(np.min(upper[:,1]-lower[:,1])>=-1.e-7,
+                        f'{side} crossed {part} margins: {close},{amount},{lift}')
+                if close==1.:
+                    gap=float(np.max(abs(upper-lower)))
+                    require(gap<=1.e-7,f'{side} open {part} seal: {gap} m')
+                    maximum_lid_seal_error=max(maximum_lid_seal_error,gap)
+                    seal_samples+=1
             count+=len(poses)
-    return dict(lidGazePairs=count,maxSeamErrorMetres=maximum_separation)
+    return dict(lidGazePairs=count,maxSeamErrorMetres=maximum_separation,
+                closedLidAndLashSamples=seal_samples,maxLidSealErrorMetres=maximum_lid_seal_error)
 
 
 if __name__=='__main__':
