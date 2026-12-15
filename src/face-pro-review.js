@@ -26,11 +26,12 @@ async function verifiedFile(spec,signal){
 
 export function connectFaceReview(ui,renderer,assets){
   const paths={split:asset('split',assets?.comparisonUrl),reference:asset('reference',assets?.referenceUrl)};
+  const version=assets?.comparisonVersion==='V10'?'V10':'V9';
   const active=new Map();
   const baseline=ui.el.querySelector('#faceProBaseline');
   const image=ui.el.querySelector('#faceProReference');
   let objectUrl=null,disposed=false;
-  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference});
+  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference,version});
   function off(kind){
     const job=active.get(kind);
     if(!job)return;
@@ -56,7 +57,7 @@ export function connectFaceReview(ui,renderer,assets){
       const file=await verifiedFile(paths[kind],job.signal);
       if(job.signal.aborted)return;
       if(kind==='split'){
-        const ready=await renderer.setSideBySide({canvas:baseline,enabled:true,modelFile:file});
+        const ready=await renderer.setSideBySide({canvas:baseline,enabled:true,modelFile:file,version});
         if(!ready){offIfCurrent();return}
       }else{
         objectUrl=URL.createObjectURL(file);
@@ -67,7 +68,7 @@ export function connectFaceReview(ui,renderer,assets){
     }catch(error){
       if(job.signal.aborted)return;
       offIfCurrent();
-      ui.status('无法打开'+(kind==='split'?'V9 对比':'设计参考图')+'：'+(error?.message||'请重试'));
+      ui.status('无法打开'+(kind==='split'?version+' 对比':'设计参考图')+'：'+(error?.message||'请重试'));
     }
     function offIfCurrent(){if(active.get(kind)===job)off(kind)}
   }

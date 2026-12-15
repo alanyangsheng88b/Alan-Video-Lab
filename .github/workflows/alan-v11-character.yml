@@ -22,12 +22,12 @@ jobs:
         run: node tools/alan-v11/audit-tiers.mjs public/models/Alan_textured.glb > alan-v11-public-fixture.json
       - name: Bake and measure public-only curvature studies
         run: |
-          mkdir -p public-v11-study
-          for tier in low high ultra; do node server/alan-v11-face.mjs public/models/Alan_textured.glb public-v11-study/$tier.glb $tier; done
-          node tools/alan-v11/audit-tiers.mjs public-v11-study/low.glb public-v11-study/high.glb public-v11-study/ultra.glb > public-v11-study/geometry.json
+          mkdir -p "$RUNNER_TEMP/public-v11-study"
+          for tier in low high ultra; do node server/alan-v11-face.mjs public/models/Alan_textured.glb "$RUNNER_TEMP/public-v11-study/$tier.glb" $tier; done
+          node tools/alan-v11/audit-tiers.mjs "$RUNNER_TEMP/public-v11-study/low.glb" "$RUNNER_TEMP/public-v11-study/high.glb" "$RUNNER_TEMP/public-v11-study/ultra.glb" > "$RUNNER_TEMP/public-v11-study/geometry.json"
       - uses: actions/upload-artifact@v6
         with:
           name: alan-v11-public-fixture
           path: |
             alan-v11-public-fixture.json
-            public-v11-study
+            ${{ runner.temp }}/public-v11-study

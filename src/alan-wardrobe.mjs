@@ -155,6 +155,54 @@ function sculptCrown(geometry, slots, headBone, density) {
       for (let j=1; j<ring-1; j++) indices.push(start,start+j,start+j+1,end,end+j+1,end+j);
     }
   }
+  // Three staggered rows down the occiput and temples. Sweep from the
+  // ear towards the rear, then down, with a smaller radius at the nape.
+  // Radial samples hit the *existing* outer hair, not a spherical proxy.
+  const ringCount = density===0 ? 5 : density===1 ? 8 : 10;
+  const levels = density===0 ? 5 : density===1 ? 8 : 10;
+  for (let band=0; band<3; band++) {
+    const locks=[15,13,9][band], range=[2.10,1.93,1.22][band];
+    for (let lane=0; lane<locks; lane++) {
+      const q=2*lane/(locks-1)-1, sign=q<0?-1:1;
+      const theta0=Math.PI+q*range;
+      const sweep=(-sign*.43 + .07*Math.sin(lane*5))*(.23+Math.abs(q));
+      const top=[.901,.844,.785][band] - .018*Math.abs(q);
+      const length=[.090,.106,.105][band] - Math.abs(q)*[.012,.044,.012][band];
+      const rows=[];
+      for (let k=0; k<=levels; k++) {
+        const t=k/levels, a=theta0+sweep*t, c=Math.cos(a), s=Math.sin(a);
+        const y=top-length*t;
+        const chart={
+          getX:i=>guide.getX(i)*c-(guide.getZ(i)+.042)*s,
+          getY:i=>guide.getX(i)*s+(guide.getZ(i)+.042)*c,
+          getZ:i=>guide.getY(i)
+        };
+        const r=hairHeight(chart,hair,0,y);
+        if (r<.064) break;
+        rows.push([s,c,r,y]);
+      }
+      if (rows.length<4) continue;
+      const start=positions.length/3;
+      for (let k=0; k<rows.length; k++) {
+        const t=k/(rows.length-1), peak=Math.pow(Math.sin(Math.PI*t),.76);
+        const [s,c,r,y]=rows[k], taper=Math.max(.016,peak*(1.08-.3*t));
+        for (let m=0;m<ringCount;m++) {
+          const a=m*2*Math.PI/ringCount;
+          const w=.025*Math.cos(a)*taper;
+          const d=r-.009+.013*t+(.018-.0025*band)*peak+.012*Math.sin(a)*taper;
+          positions.push(d*s+w*c,y-w*sweep,-.042+d*c-w*s);
+          const v=.86+.13*Math.cos(lane*7+band*2)+.10*t;
+          colors.push(.054*v,.030*v,.024*v);
+          skin.push(headBone,0,0,0); weights.push(1,0,0,0);
+          if (!k) continue;
+          const b=start+k*ringCount,a0=b+m,a1=b+(m+1)%ringCount;
+          indices.push(a0-ringCount,a1,a0,a0-ringCount,a1-ringCount,a1);
+        }
+      }
+      const end=start+(rows.length-1)*ringCount;
+      for (let j=1;j<ringCount-1;j++) indices.push(start,start+j+1,start+j,end,end+j,end+j+1);
+    }
+  }
   return {positions,colors,indices,skin,weights};
 }
 

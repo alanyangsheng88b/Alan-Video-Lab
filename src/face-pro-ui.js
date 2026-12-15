@@ -487,8 +487,16 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
     if(Number(seek.max)!==duration)seek.max=duration;
     setRange(seek,sec);timeline.setTime(sec,playing);
   }
-  function setReviewAvailability({split=false,reference=false}={}){
-    field('split').hidden=!split;field('reference').hidden=!reference;
+  let comparisonVersion='V9';
+  function setReviewAvailability({split=false,reference=false,version='V9'}={}){
+    comparisonVersion=version==='V10'?'V10':'V9';
+    const control=field('split');
+    control.hidden=!split;field('reference').hidden=!reference;
+    control.querySelector('span').textContent=comparisonVersion+' 对比';
+    control.setAttribute('aria-label','同步对比 '+comparisonVersion+' 和当前模型');
+    control.title=control.getAttribute('aria-label');
+    field('splitStatus').textContent='正在加载 '+comparisonVersion+'…';
+    $('#faceProBaseline').setAttribute('aria-label','Alan '+comparisonVersion+' 同步三维对照，拖动可同时转动两侧人物');
   }
   function setReview(kind,mode){
     const active=mode==='on',pending=mode==='loading',node=field(kind);
@@ -519,7 +527,7 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
   function setCompare(value){
     comparing=!!value;pressed(field('compare'),comparing);
     field('compare').querySelector('span').textContent=comparing?'看修改后':'对照';
-    field('live').textContent=el.classList.contains('fp-split')?(comparing?'V9 · 修改前':'Alan V9'):(comparing?'修改前':'实时预览');
+    field('live').textContent=el.classList.contains('fp-split')?(comparing?comparisonVersion+' · 修改前':'Alan '+comparisonVersion):(comparing?'修改前':'实时预览');
     field('live').classList.toggle('fp-before',comparing);
   }
   function setStep(value){

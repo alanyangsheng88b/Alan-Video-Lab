@@ -128,16 +128,16 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
   old.context.clearRect(0,0,old.canvas.width,old.canvas.height);
   old.dispose();
  }
- async function setSideBySide({canvas:view,enabled=false,modelFile}={}){
+ async function setSideBySide({canvas:view,enabled=false,modelFile,version='V9'}={}){
   if(disposed)return false;
   const epoch=++pairToken;
   if(!enabled){clearReference();refresh();return true}
   try{
-   if(!view||view===canvas)throw Error('需要独立的 V9 对照画布');
+   if(!view||view===canvas)throw Error('需要独立的 '+version+' 对照画布');
    if(reference?.canvas===view&&reference.file===modelFile){refresh();return true}
    const context=view.getContext('2d',{alpha:false});
-   if(!context)throw Error('无法打开 V9 对照画布');
-   const result=await loadPortraitReference(modelFile);
+   if(!context)throw Error('无法打开 '+version+' 对照画布');
+   const result=await loadPortraitReference(modelFile,version);
    if(disposed||epoch!==pairToken){result.dispose();return false}
    clearReference();
    reference={...result,canvas:view,context,file:modelFile};

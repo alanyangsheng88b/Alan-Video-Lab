@@ -8,7 +8,11 @@
  font:14px/1.45 system-ui,-apple-system,"PingFang SC",sans-serif;text-align:left;
  box-shadow:0 24px 96px #010918aa;
 }
-#characterStudio[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33%,440px);
+/* Keep fixed drawers of the inert editor out of the page's scrollable width
+   during device rotation. Native dialog remains a sibling in the top layer. */
+body:has(> #characterStudio[open]){overflow:hidden;max-inline-size:100%}
+body:has(> #characterStudio[open]) > #app{contain:paint;overflow:clip;max-inline-size:100%}
+#characterStudio[open]{position:fixed;inset:0;box-sizing:border-box;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33%,440px);
  grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"title title" "tabs tabs" "stage panel" "footer footer"}
 #characterStudio::backdrop{background:#030a16d9}
 #characterStudio *{box-sizing:border-box;min-width:0}

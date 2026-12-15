@@ -1,3 +1,4 @@
+import {createCharacterTiers} from './character-tiers.mjs';
 import {installCharacterStudio} from './character-studio.js';
 import {installOneMobile} from './one-mobile.js';
 import {editorRoute,installOneWorkspace} from './one-workspace.js';
@@ -1412,7 +1413,20 @@ if(!localRender){
    }
   }
  });
+ let approvedTiers=null;
+ function characterTierModel(){
+  if(approvedTiers)return approvedTiers;
+  const manifest=packagedEditor.characterTiers?.();
+  if(!manifest)return null;
+  approvedTiers=createCharacterTiers(manifest,{base:location.href,async load(bytes){
+   const prior=generatedRuntime?.faceCapabilities;
+   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>caps.reconstructedV11&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
+   dirty=true;
+  }});
+  return approvedTiers;
+ }
  installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,
+  models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:id=>characterTierModel().select(id)},
   guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
   pause(){playing=false;rehearsal=false;clearMotion();faceAudio(false,0);for(const {el} of assetMap.values())el.pause?.();updateClock()},
   insert(ir){

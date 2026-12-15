@@ -5,6 +5,7 @@ import {resolve,join,relative,sep,dirname,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {validateScene} from '../src/scene-ir.mjs';
 import {verifyManifest} from '../src/private-sample.mjs';
+import {inspectModel,compareTiers} from '../tools/alan-v11/audit-tiers.mjs';
 
 const self=fileURLToPath(import.meta.url),repo=resolve(dirname(self),'..');
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -55,8 +56,8 @@ async function privateBytes(name,limit){
 }
 export async function stage([guard,source,output,project,voice,music,model,digest,actor,...extra]){
  check(guard==='--owner-only'&&source&&output&&project&&voice&&music&&model&&/^[a-f0-9]{64}$/.test(digest)&&/^V[1-9]\d{0,2}$/.test(actor)&&
-  (actor==='V10'?extra.length===2:extra.length===0),
-  'Usage: node server/stage-private-sample.mjs --owner-only dist NEW_PRIVATE_DIR project.json voice.wav music.wav actor.glb ACTOR_SHA256 VERSION [V9_COMPARISON.glb REFERENCE.png]');
+  (actor==='V11'?extra.length===4:actor==='V10'?extra.length===2:extra.length===0),
+  'Usage: node server/stage-private-sample.mjs --owner-only dist NEW_PRIVATE_DIR project.json voice.wav music.wav actor.glb ACTOR_SHA256 VERSION [COMPARISON.glb REFERENCE.png [LOW.glb ULTRA.glb]]');
  const dist=await realpath(source),parent=await realpath(dirname(resolve(output))),out=resolve(output);
  check(parent===dirname(out)&&outside(repo,out)&&outside(dist,out),'请选择仓库和构建产物以外的新目录');
  for(const item of await readdir(dist,{recursive:true,withFileTypes:true})){
@@ -69,18 +70,29 @@ export async function stage([guard,source,output,project,voice,music,model,diges
  check(sha(bytes.actor)===digest,'角色指纹不匹配');
  const actorDoc=checkGlb(bytes.actor);
  checkTimeline(bytes.project);checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
- let reviewBytes={},review;
- if(actor==='V10'){
+ let reviewBytes={},review,geometryTiers,tierBytes;
+ if(actor==='V10'||actor==='V11'){
   const comparison=await privateBytes(extra[0],20<<20),reference=await privateBytes(extra[1],4<<20);
   const base=checkGlb(comparison);
-  check(actorDoc.asset.extras?.alanFacialRevision===10&&base.asset.extras?.alanFacialRevision!==10&&
-    base.nodes?.some(n=>n.extras?.alanReconstruction===9),'对照模型必须是真实 V9，当前角色必须是 V10');
+  if(actor==='V10'){
+   check(actorDoc.asset.extras?.alanFacialRevision===10&&base.asset.extras?.alanFacialRevision!==10&&
+     base.nodes?.some(n=>n.extras?.alanReconstruction===9),'对照模型必须是真实 V9，当前角色必须是 V10');
+  }else{
+   const marker=(g,n)=>[g.asset,...g.meshes,...g.nodes].some(item=>item?.extras?.alanCharacterRevision===n);
+   check(base.asset.extras?.alanFacialRevision===10&&!marker(base,11),'V11 必须与未标成 V11 的 V10 对照');
+   tierBytes={low:await privateBytes(extra[2],20<<20),high:bytes.actor,ultra:await privateBytes(extra[3],20<<20)};
+   for(const data of Object.values(tierBytes))check(marker(checkGlb(data),11),'所有档必须使用经鉴别的 V11 角色，不能使用公开试验模型');
+   const tiers=Object.entries(tierBytes).map(([id,data])=>({id,...inspectModel(data)}));
+   const {structuralMatch,problems}=compareTiers(...tiers);
+   check(structuralMatch&&inspectModel(comparison).rig===tiers[1].rig,'角色、骨骼或精度档不合格：'+problems.join(', '));
+   geometryTiers={version:1,default:'high',rig:tiers[1].rig,tiers:tiers.map(({id,sha256,geometry,triangles,bytes})=>({id,sha256,geometry,triangles,bytes}))};
+  }
   check(reference.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'参考图必须是 PNG');
   reviewBytes={comparison,reference};
   review=Object.fromEntries(Object.entries(reviewBytes).map(([k,b])=>[k,{bytes:b.length,sha256:sha(b)}]));
  }
  const files=Object.fromEntries(Object.entries(bytes).map(([k,b])=>[k,{bytes:b.length,sha256:sha(b)}]));
- const manifest=verifyManifest({version:1,actor,files,...(review?{review}:{})});
+ const manifest=verifyManifest({version:1,actor,files,...(review?{review}:{}),...(geometryTiers?{geometryTiers}:{})});
  await mkdir(out,{mode:0o700});
  for(const key of await readdir(dist))await cp(join(dist,key),join(out,key),{recursive:true,force:false,errorOnExist:true});
  const outputs={project:'project.json',actor:'actor.glb',voice:'voice.wav',music:'music.wav',...(review?{comparison:'comparison.glb',reference:'reference.png'}:{})};
@@ -88,6 +100,10 @@ export async function stage([guard,source,output,project,voice,music,model,diges
   const folder=join(out,'sample',(files[k]??review[k]).sha256);
   await mkdir(folder,{recursive:true,mode:0o700});
   await writeFile(join(folder,filename),bytes[k]??reviewBytes[k],{mode:0o600,flag:'wx'});
+ }
+ if(tierBytes)for(const tier of geometryTiers.tiers.filter(t=>t.id!=='high')){
+  const folder=join(out,'sample',tier.sha256);await mkdir(folder,{recursive:true,mode:0o700});
+  await writeFile(join(folder,'actor.glb'),tierBytes[tier.id],{mode:0o600,flag:'wx'});
  }
  const marker='<meta name="alan-private-sample" content="'+Buffer.from(JSON.stringify(manifest)).toString('base64')+'">';
  await writeFile(join(out,'index.html'),html.replace('</head>',marker+'</head>'));

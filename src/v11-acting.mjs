@@ -126,6 +126,13 @@ function catalog(data){
 }
 const stills=catalog(studies),motions=catalog(scores);
 export const v11Poses=stills.entries,v11Actions=motions.entries;
+// Serialized JSON never preserves signed zero. Quantization on either side
+// of a stage crossing can otherwise dirty an untouched, freshly opened clip.
+const positiveZero=v=>Object.is(v,-0)?0:v;
+function normalizeKeys(p){
+ for(const k of p.take)k.position=k.position.map(positiveZero);
+ for(const tr of p.boneTracks)for(const k of tr.keys)k.value=k.value.map(positiveZero);
+}
 const rad=a=>a.map(v=>v*Math.PI/180);
 const key=(time,value)=>({time,value,ease:'smooth'});
 const unit=x=>Math.min(1,Math.max(0,x));
@@ -200,6 +207,7 @@ export function v11ActingScene({pose,action,duration=4,speed=1,loop=true}={}){
  ir.title='Alan · '+row.entry.label;
  if(still)createPose(ir,row.params);else createAction(ir,row.params);
  ir.review=['真实骨骼与可编辑曲线。器件动作是手势示意，未自动添加器件或创建接触约束。'];
+ normalizeKeys(ir.presenter);
  return validateScene(ir);
 }
 
@@ -246,5 +254,6 @@ export function mergeV11Acting(scene,settings={}){
   face.clips=q.face.clips.map(item=>({...item,start:item.start*scale,duration:item.duration*scale,
    entry:item.entry*scale,exit:item.exit*scale}));
  }else delete face.clips;
+ normalizeKeys(p);
  return validateScene(out);
 }

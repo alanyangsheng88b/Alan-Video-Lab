@@ -15,7 +15,10 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  const schedule=()=>{
   if(!closed&&ready&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
  };
- const refresh=()=>{dirty=true;schedule()};
+ const refresh=()=>{
+  if(!playing)canvas.dataset.rendered='false';
+  dirty=true;schedule();
+ };
  const report=()=>onFrame({time,playing,lens,angle:orbit.angle});
  function halt(){
   cancelAnimationFrame(raf);raf=0;clock=null;

@@ -126,3 +126,34 @@ test('real garments detach independently, keep weighted coverage, follow bones a
   assert.equal(mesh.children.filter(m=>m.isSkinnedMesh).length,0);
   assert.equal(digest(orig.index),hash);
 });
+
+import {createPresenter} from '../src/presenter.js';
+test('V11 wardrobe preserves real live viseme displacement and restores identical geometry on reset',async()=>{
+  const scene=await fixture();
+  const actor=createPresenter({scene});
+  try {
+    assert.ok(actor.wardrobe?.parts.includes('cap'));
+    const body=actor.skins.find(m=>m.material.name==='tripo_mat_af9a3f0f');
+    const g=body.geometry, morph=g.morphAttributes.position;
+    assert.ok(morph?.length>0);
+    const channel=morph.findIndex(a=>a.array.some(v=>Math.abs(v)>.00001));
+    assert.ok(channel>=0);
+    const vertex=Math.floor(morph[channel].array.findIndex(v=>Math.abs(v)>.00001)/3);
+    actor.root.updateMatrixWorld(true);
+    body.morphTargetInfluences[channel]=0;
+    const neutral=body.getVertexPosition(vertex,new T.Vector3());
+    body.morphTargetInfluences[channel]=.72;
+    const talking=body.getVertexPosition(vertex,new T.Vector3());
+    assert.ok(talking.distanceTo(neutral)>1e-6);
+    const influences=body.morphTargetInfluences, dict=body.morphTargetDictionary;
+    for (const state of [{cap:'off'},{shirt:'studio',leftShoe:'off'},{shorts:'off'},{}]) {
+      actor.wardrobe.apply(state);
+      assert.equal(body.geometry.morphAttributes.position,morph);
+      assert.equal(body.morphTargetInfluences,influences);
+      assert.equal(body.morphTargetDictionary,dict);
+      assert.equal(body.morphTargetInfluences[channel],.72);
+      assert.ok(body.getVertexPosition(vertex,new T.Vector3()).distanceTo(talking)<1e-7);
+    }
+    assert.equal(body.geometry,g);
+  } finally {actor.dispose()}
+});

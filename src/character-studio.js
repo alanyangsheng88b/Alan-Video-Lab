@@ -131,7 +131,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     const draft={...state,...next},ir=characterTake(draft);
     state=draft;seek.max=ir.duration;view.change(ir,at);
     const chosen=state.acting?.pose??state.acting?.action;
-    const body=[...v11Poses,...v11Actions].find(p=>p.id===chosen);
+    const body=(state.acting?.pose?v11Poses:v11Actions).find(p=>p.id===chosen);
     const mood=facePresets.find(p=>p.id===state.expression);
     info([body?.label??'站立',mood?.label,state.duration+' 秒'].filter(Boolean).join(' · '));
     mark();
@@ -148,7 +148,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   function resetGallery(){page=0;group='';show()}
   for(const [id,label,path] of areas){
    const b=button(label,()=>{
-    view.pause();tab=id;view.useLens(id==='face'?'face':id==='model'?framing:'body');resetGallery();
+    view.pause();tab=id;view.useLens(id==='face'||id==='wardrobe'&&parts[0]==='cap'?'face':id==='model'?framing:'body');resetGallery();
    });
    b.dataset.csTab=id;b.prepend(icon(path));b.disabled=true;
    b.setAttribute('aria-controls',panel.id);tabs.append(b);
