@@ -93,3 +93,38 @@ a rental-cost quote. CLI image timings exclude external API upload/cleanup.
   before commercial distribution. Neither the neural weights nor third-party
   images are committed by this package.
 
+
+## Optional visible reference texture experiment (not raw benchmark or live API)
+
+After retaining the **original** output and receipt, try this separate CPU
+diagnostic on a trusted matching pair from the Standard provider:
+
+```sh
+OMP_NUM_THREADS=1 .venv/bin/python bin/visible_bake.py --input illustration.png \
+  --raw mesh.glb --receipt run.json --output projected.glb
+.venv/bin/python bin/check_visible_bake.py --input illustration.png \
+  --raw mesh.glb --receipt run.json --baked projected.glb
+```
+
+Use only locally produced inputs/receipts, never a user-supplied GLB. This is
+an offline engineering tool and **not** an upload parser. Keep the projected
+texture and model private like the original image. Output must use a new name.
+The script rejects SHA mismatch and poor projected silhouette overlap. It fits
+a fixed-front orthographic scale and translation to a coarse extracted
+silhouette, checks occlusion against the nearest mesh depth, and fades the
+reference onto visible texels according to depth, facing and edge distance.
+No invisible back view or 3D facial detail is recovered by this pass. The
+normalization background is neutral grey; similarly colored clothes or
+unreliable segmentation may reduce coverage. Foreshortening and incorrect
+depth can still leave obvious texture seams, a painted-on face, or misplaced
+details. This method does not remove source lighting. The 1024 atlas size
+is a baking budget, not a detail or fidelity claim.
+
+The check independently verifies the input and raw/derived hashes, geometry
+accessor bytes, topology, GLB texture references and a synthetic depth-order
+case. The 128-pixel silhouette IoU in the derivative receipt is strictly a
+camera-registration diagnostic. Do **not** report it as an identity score,
+blind evaluation or a measurement of geometric reconstruction quality.
+In development examples d01/d02, the extra pass was kept separate from
+benchmark figures and the 10-image holdout. It does not justify rigging.
+

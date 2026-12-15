@@ -114,7 +114,7 @@ def mesh_arrays(obj):
 def imported_info():
     result={'meshObjects':[],'images':[],'materials':[],'armatures':[],'animationActions':len(bpy.data.actions)}
     verts=[]; ts=[]; offsets=0;tri_total=0
-    items=[o for o in bpy.context.scene.objects if o.type=='MESH' and not o.get('alanV3Review')]
+    items=render_meshes(bpy.context.scene)
     require(items,'Native Blender importer returned no meshes')
     for obj in sorted(items,key=lambda o:o.name):
         v,tri,uv=mesh_arrays(obj)
@@ -224,11 +224,23 @@ def reset():
     s.view_settings.look='AgX - Medium High Contrast'
     return s
 
+def render_meshes(s):
+    # The glTF importer adds hidden bone custom shapes in glTF_not_exported.
+    # Include objects present in at least one visible render collection.
+    seen=set(); result=[]
+    def collect(coll):
+        if coll.hide_render: return
+        for o in coll.objects:
+            if o.type=='MESH' and not o.hide_render and not o.get('alanV3Review') and o.name not in seen:
+                result.append(o);seen.add(o.name)
+        for c in coll.children: collect(c)
+    collect(s.collection)
+    return result
+
 def evaluated_bounds(s):
     q=[]
     graph=bpy.context.evaluated_depsgraph_get()
-    for obj in s.objects:
-        if obj.type!='MESH' or obj.get('alanV3Review'): continue
+    for obj in render_meshes(s):
         o=obj.evaluated_get(graph)
         if not o.data.vertices: continue
         xyz=np.empty(len(o.data.vertices)*3,dtype=np.float32)
@@ -320,7 +332,7 @@ def main():
     p.add_argument('--source',required=True,type=Path)
     p.add_argument('--source-sha256',required=True)
     p.add_argument('--out',required=True,type=Path)
-    p.add_argument('--provider',required=True,choices=['triposr','v25-independent-cpu','synthetic-contract-fixture'])
+    p.add_argument('--provider',required=True,choices=['triposr','triposr-plus-visible-projection','v25-independent-cpu','synthetic-contract-fixture'])
     p.add_argument('--front-turn',type=int,choices=[0,90,180,270],default=0)
     p.add_argument('--samples',type=int,default=16,choices=range(1,65))
     p.add_argument('--size',type=int,default=512,choices=[256,384,512,640,768])
@@ -335,10 +347,11 @@ def main():
        'blender':bpy.app.version_string,'environment':'Dot Cloud CPU',
        'riggingPerformed':False,'reconstructionOrLikenessCertified':False,
        'humanVisualReview':'not performed by this script','physicalDeviceTest':False,
-       'sourceImageIncluded':False,'realWorldDimensionsCertified':False}
+       'sourceImageIncluded':False,'realWorldDimensionsCertified':False,
+       'visibleSourcePixelsProjectedIntoTexture':a.provider=='triposr-plus-visible-projection'}
     try:
         r['glb']=parse_glb(a.input,a.expected_sha256)
-        if a.provider=='triposr':
+        if a.provider.startswith('triposr'):
             require(not r['glb']['skins'] and not r['glb']['animations'] and not any(x['morphs'] for x in r['glb']['primitives']),
                     'Claimed raw TripoSR glb unexpectedly declares rigs/animations; verify provenance')
         s=reset()
@@ -357,7 +370,7 @@ def main():
               set(x['sha256'] for x in r['glb']['embeddedImages'])),
           'hasVertexColors':any(x['colorLayers'] for x in r['blenderImport']['meshObjects']),
           'constantActiveImageNames':[x['name'] for x in r['blenderImport']['images'] if max(x['channelStdev'][:3])<.002]}
-        master=a.out/'Raw-neural-review.blend' if a.provider=='triposr' else a.out/'Comparison-source-review.blend'
+        master=a.out/('Raw-neural-review.blend' if a.provider=='triposr' else 'Texture-projection-diagnostic.blend' if a.provider=='triposr-plus-visible-projection' else 'Comparison-source-review.blend')
         s['Review provider as declared, not proven by file bytes']=a.provider
         s['Review source GLB SHA-256']=a.expected_sha256
         require('FINISHED' in bpy.ops.wm.save_as_mainfile(filepath=str(master),compress=True),'Save native scene failed')

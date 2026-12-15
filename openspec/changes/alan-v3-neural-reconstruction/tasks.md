@@ -1,8 +1,8 @@
 ## Stage A · source and fidelity
 - [x] Download official pinned weights, run the CPU engine, measure resources, verify mesh and UV texture
-- [ ] Compare against the exact V2.5 input on matched cameras and include observations/unknowns
+- [x] Compare against the exact V2.5 input on matched cameras and include observations/unknowns
 - [x] Record alternate providers' actual access requirements; benchmark only models that ran
-- [ ] Validate untouched holdouts; report counts by independent category
+- [x] Validate untouched holdouts; report counts by independent category
 - [x] Verify actual Blender ingest, with original mesh retained
 
 ## Stage B · service

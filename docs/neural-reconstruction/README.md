@@ -25,3 +25,5 @@ V2.5 基线：`5262e05a37696dd8e9e4233f5370d200f4d44c40`。这是单视图、有
 ## 复验
 
 按 [Worker 使用说明](../../server/character-reconstruction/README.md)和 [评价方案](evaluation-protocol.md)复验。普通 CI 不下载模型和私有测试输入；证明学习模型有效的数据由真实 Dot CPU 运行产生，不是 stub 队列测试。
+
+已复验的完整 20 张开发插画＋10 张冻结后独立插画、另 2 张匿名授权成人照片见[测量数据](cohort-report.json)。原图与盲测资产未纳入公开仓库。所有 30 份插画 GLB 都经过独立结构校验；输入结构与纹理通过不等于身份通过。参见[两组姿势不同的同图对照与是否发版的判定](visual-gate.md)、[盲测摘要](holdout-summary.json)、[盲测人工抽查](review-aggregate-safe.md)和[Blender 审核](blender-review.md)。

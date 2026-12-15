@@ -49,6 +49,14 @@ try {
   if (!r.ok) throw new Error('Report unavailable')
   const report = await r.json()
   status.textContent = report.summary
+  if (report.batch) {
+    const source = document.querySelector('#report-link')
+    const a = node('a','下载分组推理及失败记录（JSON）')
+    a.href = urlFor(report.batch)
+    a.download = 'alan-v3-inference-report.json'
+    source.append(a)
+    source.hidden = false
+  }
   for (const row of report.cases) {
     const article = node('article')
     article.className = 'case'

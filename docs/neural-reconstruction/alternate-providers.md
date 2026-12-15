@@ -19,9 +19,9 @@
 
 [SF3D 协议](https://github.com/Stability-AI/stable-fast-3d/blob/ff21fc491b4dc5314bf6734c7c0dabd86b5f5bb2/LICENSE.md) 和 [SPAR3D 协议](https://github.com/Stability-AI/stable-point-aware-3d/blob/fdc311b16809e6a8adc2f5a3407ebb3db1a95bd1/LICENSE.md) 均为 Stability AI Community License，不能按 MIT 批量分发。上线前需由授权主体核实适用范围、商用注册、关联方合计年度收入门槛（涉及 100 万美元）与分发署名等条款；各模型卡边界表述不完全一致，不能只凭简表判断。访问需授权主体自行在对应模型页同意相关条件和信息共享。若日后获得权限，密钥只交给服务器受控存储，不进入前端、仓库或归档。先锁定模型修订、完整下载并核验文件，确认数据处理和运行限额后再对同一批盲测输入测试，不计未运行引擎的虚构分数。
 
-[原始记录](stability-access.json) 由本次四个匿名响应、官方目录元数据与下载的六个上游源码文件摘要整理；模型修订与 GitHub 源码修订独立记录。访问受限时 Hugging Face 将对象的 LFS 摘要遮蔽，公开的指针 Git ID 不等于文件 SHA-256，故校验字段保持空值。TripoSR 项仅为另一条独立 HEAD 记录，完整推理以其实际运行报告为准。
+[原始记录](../../tools/character-studio/neural/stability-access.json) 由本次四个匿名响应、官方目录元数据与下载的六个上游源码文件摘要整理；模型修订与 GitHub 源码修订独立记录。访问受限时 Hugging Face 将对象的 LFS 摘要遮蔽，公开的指针 Git ID 不等于文件 SHA-256，故校验字段保持空值。TripoSR 项仅为另一条独立 HEAD 记录，完整推理以其实际运行报告为准。
 
-复测 Stability 路径：在此目录用 Python 3.9+ 和 curl 运行 `python3 probe_stability.py > fresh-access.json`。仅读取公开元数据与文件开头的授权响应，不追踪签名重定向。不读取本地账户或样图。遇网络问题时 `transportCode`、空 HTTP 状态或 `metadataError` 单独记录，不能解释为授权失败；多次复核中有连接超时。脚本报告不是推理结果，不自动将选项启用。
+复测 Stability 路径：在此目录用 Python 3.9+ 和 curl 运行 `python3 tools/character-studio/neural/probe_stability.py > fresh-access.json`。仅读取公开元数据与文件开头的授权响应，不追踪签名重定向。不读取本地账户或样图。遇网络问题时 `transportCode`、空 HTTP 状态或 `metadataError` 单独记录，不能解释为授权失败；多次复核中有连接超时。脚本报告不是推理结果，不自动将选项启用。
 
 ## 前景分割模型的独立核查
 

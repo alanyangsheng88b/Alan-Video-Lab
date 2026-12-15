@@ -35,6 +35,18 @@ if a.baseline:
     same_fields=('fixedWorld','orthographicSize','resolution','samples','denoise','sourceUpAfterGlbImport','displayRecipe')
     assert all(rr['views'][k]==bb['views'][k] for k in same_fields),f'Unmatched rendering parameters: {same_fields}'
     assert [v['azimuthDegrees'] for v in rr['views']['captures']]==[v['azimuthDegrees'] for v in bb['views']['captures']]
+    def box(path,r):
+        a=r['views']['mask']
+        f=path.parent/a['file']
+        assert as_sha(f)==a['sha256']
+        i=Image.open(f).convert('RGBA').getchannel('A').point(lambda x: 255 if x>=128 else 0)
+        return i.getbbox()
+    bneural=box(a.neural,rr);bold=box(a.baseline,bb)
+    assert bneural and bold,'Invalid actual alpha'
+    both_heights=[bneural[3]-bneural[1],bold[3]-bold[1]]
+    assert abs(both_heights[0]-both_heights[1])<=max(both_heights)*.025, ('True pixel height mismatch',both_heights)
+    assert abs(bneural[3]-bold[3])<=9, ('Not consistent visible floor height',bneural,bold)
+
 else:
     bb,bi=None,None
 size=340
@@ -71,6 +83,8 @@ out={
  'format':'PNG from four decoded native Blender renders per inspected asset',
  'matchingScope':'Original input SHA, fixed ortho angles/light/height normalization; NOT pose and NOT calibration.',
  'neuralCapture':rr['views'],'neuralMetrics':rr['blenderImport']['topologyAfterDiagnosticWeld'],
+ 'verifiedActualFrontHeightsPixels':both_heights if bb else None,
+ 'verifiedActualFrontBboxes':{'TripoSR':bneural,'V2.5':bold} if bb else None,
  'baselineSha256':bb['glb']['sha256'] if bb else None,'baselineCapture':bb['views'] if bb else None,
  'notClaimed':['actual hidden surfaces','identity-perfect','topology clean','rig/motion at V3','physical dimensions'],
  'visualPlate':{'file':dest.name,'sha256':as_sha(dest),'dimensions':[width,height]}
