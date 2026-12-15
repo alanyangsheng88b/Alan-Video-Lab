@@ -82,7 +82,7 @@ async function sheet(name, frames, columns) {
   // the log, gated by byte identity with a known local public GLB. No
   // project metadata, HTML, user image, owner GLB or device screenshot.
   if(publicMatch && process.env.GITHUB_ACTIONS==='true' && mode!=='owner' &&
-      ['views','tiles','wardrobe'].includes(name)){
+      ['views','body','tiles','wardrobe','gestures'].includes(name)){
     const small=await sharp(join(out,name+'.png')).resize({width:800,height:520,fit:'inside',withoutEnlargement:true})
       .jpeg({quality:74,mozjpeg:true}).toBuffer();
     if(small.length<=32000)console.log('PUBLIC_REVIEW_JPEG:'+name+':'+small.toString('base64'));
@@ -93,8 +93,15 @@ async function refresh(action) {
   const old = await hero.getAttribute('data-frame');
   await action();
   await expect.poll(() => hero.getAttribute('data-frame'),{timeout:45000}).not.toEqual(old);
+  // An in-flight gallery frame can advance while Playwright scrolls a card
+  // into view. Flush the queued redraw, not just the prior frame counter.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
 }
-const tab = key => $('[data-cs-tab="'+key+'"]').click();
+const tab = async key => {
+  const btn=$('[data-cs-tab="'+key+'"]');
+  await refresh(()=>btn.click());
+  await expect(btn).toHaveAttribute('aria-pressed','true');
+};
 async function actorAudit(manifest) {
   const expected=manifest?.files.actor;
   const find = () => actors.find(r => expected
@@ -169,6 +176,21 @@ async function angles() {
     await expect(hero).toHaveAttribute('data-angle','front');
   }
   const proof=await sheet('views',frames,4);
+  if(mode!=='baseline'){
+    await refresh(()=>$('[data-cs-lens=body]').click());
+    const full=[];
+    for(const name of views){
+      await refresh(()=>$('[data-cs-angle="'+name+'"]').click());
+      await expect(hero).toHaveAttribute('data-angle',name);
+      await expect(hero).toHaveAttribute('data-lens','body');
+      const f=await capture('body-'+name);
+      assert.equal(f.t,frames[0].t,'Body orbit changed frame time');
+      for(const prior of full)assert(diff(f,prior)>120,'Duplicated body view '+name);
+      full.push(f);
+    }
+    proof.body=await sheet('body',full,4);
+    await refresh(()=>$('[data-cs-angle=front]').click());
+  }
   assert(frames[0].skin>150, 'No visible warm skin on front');
   for(const [i,f] of frames.entries()){
     assert.equal(f.t,frames[0].t,'Moving time cannot prove camera orbit');
@@ -221,17 +243,13 @@ async function faces(){
 async function wardrobe(){
   await tab('wardrobe');
   const frames=[], results={};
-  const unsupported=[];
-  const lens=async name=>{
-    if(await hero.getAttribute('data-lens')!==name)await refresh(()=>$('#characterLens').click());
-    await expect(hero).toHaveAttribute('data-lens',name);
-  };
+  const lens=name=>expect(hero).toHaveAttribute('data-lens',name);
   for(const part of parts){
-    if(mode==='public' && !await $('[data-cs-part="'+part+'"]').count()){unsupported.push(part);continue}
+    await expect($('[data-cs-part="'+part+'"]')).toHaveCount(3);
     const style = k => $('[data-cs-part="'+part+'"][data-cs-style="'+k+'"]');
     const choose=async k=>{
       const btn=style(k);
-      if(await btn.getAttribute('aria-pressed')!=='true')await refresh(()=>btn.click());
+      await refresh(()=>btn.click());
       await expect(btn).toHaveAttribute('aria-pressed','true');
       await lens(part==='cap'?'face':'body');
       const sample=await capture(part+'-'+k);
@@ -246,19 +264,34 @@ async function wardrobe(){
     results[part]={off:diff(a,b),studio:diff(a,c),restore:diff(a,d)};
     assert([a,b,c,d].every(f=>f.t===a.t),'Wardrobe changed animation time');
     assert(results[part].off>5 && results[part].studio>5 && diff(b,c)>5,'No visible change: '+part);
-    assert(results[part].restore<Math.min(results[part].off,results[part].studio),
+    assert(results[part].restore<.10*Math.min(results[part].off,results[part].studio),
       'Cannot restore original: '+part);
   }
-  return {results,unsupported,sheet:frames.length?await sheet('wardrobe',frames,3):null};
+  return {results,sheet:await sheet('wardrobe',frames,3)};
 }
 async function playback(){
+  await tab('face');
+  await refresh(()=>$('[data-cs-expression=smile]').click());
+  await tab('pose');
+  const samples=[];
+  for(const id of ['present','welcome','consider']) {
+    const btn=$('[data-cs-pose="'+id+'"]');
+    await expect(btn.locator('canvas')).toHaveAttribute('data-rendered','true',{timeout:45000});
+    await refresh(()=>btn.click());
+    await expect(btn).toHaveAttribute('aria-pressed','true');
+    const sample=await capture('gesture-'+id);
+    for(const prior of samples)assert(diff(prior,sample)>20,'Duplicate held pose '+id);
+    samples.push(sample);
+  }
+  await sheet('gestures',samples,3);
   await tab('motion');
   const toggle=$('#characterPlay');
   const canvasTime=async()=>hero.getAttribute('data-time');
   if(await toggle.getAttribute('aria-pressed')==='true')await toggle.click();
   const start=await canvasTime();
-  await toggle.click();
-  await expect.poll(canvasTime).not.toBe(start);
+  await $('[data-cs-motion=greet]').click();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await expect.poll(canvasTime,{timeout:15000}).not.toBe(start);
   // Count distinct frames the application actually delivers, not screen refreshes.
   const measurement=await hero.evaluate(canvas=>new Promise(resolve=>{
     const times=[], t0=performance.now();
@@ -279,6 +312,8 @@ async function playback(){
 }
 async function history(before){
   assert.deepEqual((await getStory()).clips,before.clips,'Audition changed original project');
+  await tab('render');
+  await refresh(()=>$('#characterDuration').fill('1'));
   await $('#characterApply').click();
   await expect.poll(async()=>(await getStory()).clips.length).toBe(before.clips.length+1);
   const next=await getStory();
@@ -296,6 +331,61 @@ async function history(before){
   await expect(hero).toHaveAttribute('data-rendered','true',{timeout:100000});
   await expect.poll(async()=>(await getStory()).clips).toEqual(next.clips);
   return {oldClips:before.clips.length,newClips:next.clips.length,restored:true};
+}
+
+// Encode the one-second public take restored from IndexedDB, then ask the
+// browser's video decoder, not the editor canvas, to reveal two moving frames.
+async function publicExport(){
+  assert(publicMatch && mode==='public');
+  const story=await getStory();
+  assert.equal(story.clips.length,1);
+  assert(story.clips[0].hasPresenter && story.fps===30 && story.duration===1,
+    'Expected the saved one-second 30 fps presenter take');
+  await page.setViewportSize({width:1500,height:920});
+  await $('#characterClose').click();
+  await $('#quality').selectOption('720');
+  const [download]=await Promise.all([
+    page.waitForEvent('download',{timeout:180000}),$('#exportWebM').click()
+  ]);
+  assert.match(download.suggestedFilename(),/\.webm$/);
+  const data=await readFile(await download.path());
+  assert.equal(data.readUInt32BE(0),0x1a45dfa3,'Not a WebM envelope');
+  const decoded=await page.evaluate(async payload=>{
+    const b=Uint8Array.from(atob(payload),s=>s.charCodeAt(0));
+    const video=document.createElement('video');
+    const src=URL.createObjectURL(new Blob([b],{type:'video/webm'}));
+    const wait=type=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error(type+' timeout')),15000);
+      video.addEventListener(type,()=>{clearTimeout(timer);resolve()},{once:true});
+      video.addEventListener('error',()=>{clearTimeout(timer);reject(Error('video decode failed'))},{once:true});
+    });
+    try{
+      const ready=wait('loadeddata');
+      video.preload='auto'; video.muted=true; video.src=src;await ready;
+      const small=document.createElement('canvas');small.width=256;small.height=144;
+      const ctx=small.getContext('2d',{willReadFrequently:true});
+      const frame=async t=>{
+        const done=wait('seeked');video.currentTime=t;await done;
+        ctx.drawImage(video,0,0,256,144);
+        return ctx.getImageData(0,0,256,144).data;
+      };
+      const a=await frame(.17),b2=await frame(.79);
+      let warm=0,moved=0;
+      for(let i=0;i<a.length;i+=4){
+        if(a[i]>125&&a[i+1]>60&&a[i]>a[i+2]+15)warm++;
+        if(Math.abs(a[i]-b2[i])+Math.abs(a[i+1]-b2[i+1])+Math.abs(a[i+2]-b2[i+2])>42)moved++;
+      }
+      return {width:video.videoWidth,height:video.videoHeight,seconds:video.duration,warm,moved};
+    }finally{
+      video.removeAttribute('src');video.load();URL.revokeObjectURL(src);
+    }
+  },data.toString('base64'));
+  report.webm={...decoded,bytes:data.length,sha256:sha(data)};
+  assert.equal(decoded.width,1280);
+  assert.equal(decoded.height,720);
+  assert(Math.abs(decoded.seconds-1)<.05,'Unexpected encoded duration');
+  assert(decoded.warm>40 && decoded.moved>12,'Missing or static presenter in decoded output');
+  return report.webm;
 }
 async function confirmContext() {
   // Observe calls after delegating to the native implementation. No pixel,
@@ -347,15 +437,23 @@ try{
         await expect(hero).toBeVisible();
         for(const id of ['model','wardrobe','face','pose','motion','render']){
           await tab(id);
-          await expect.poll(()=>page.evaluate(()=>{
+          const measure=()=>page.evaluate(()=>{
             const el=document.querySelector('#characterStudio'),r=el.getBoundingClientRect();
-            return Math.max(document.documentElement.scrollWidth-innerWidth,r.right-innerWidth,-r.left,r.bottom-innerHeight,-r.top);
-          })).toBeLessThanOrEqual(2);
+            return {scroll:document.documentElement.scrollWidth,w:innerWidth,h:innerHeight,
+              x:r.x,y:r.y,width:r.width,height:r.height,
+              overflow:Math.max(document.documentElement.scrollWidth-innerWidth,r.right-innerWidth,-r.left,r.bottom-innerHeight,-r.top)};
+          });
+          try{
+            await expect.poll(async()=>(await measure()).overflow).toBeLessThanOrEqual(2);
+          }catch(e){
+            throw Error('Layout '+width+'x'+height+' '+id+' '+JSON.stringify(await measure())+' '+e.message);
+          }
         }
         dimensions.push({width,height});
       }
       return dimensions;
     });
+    if(mode==='public')await check('webmDecode',publicExport);
   }
   assert.deepEqual(errors,[],'Page exceptions');
 } catch(e) {
@@ -366,5 +464,5 @@ try{
   report.pageErrors=errors.map(e=>e.slice(0,300));
   await writeFile(join(out,'summary.json'),JSON.stringify(report,null,2));
   await browser.close();
-  console.log(JSON.stringify({mode,out,checks:report.checks,rig:report.rig,webgl:report.webgl}));
+  console.log(JSON.stringify({mode,out,firstPaintObservedMs:report.firstPaintObservedMs,checks:report.checks,rig:report.rig,webgl:report.webgl}));
 }

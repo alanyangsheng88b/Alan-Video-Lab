@@ -18,15 +18,43 @@ export function readGlb(data){
 }
 const widths={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
 const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
+function sliceView(g,bin,index,offset,size){
+ const v=g.bufferViews?.[index],start=v?.byteOffset??0;
+ valid(v&&v.buffer===0&&n(start,0,bin.length)&&n(v.byteLength,1,g.buffers[0].byteLength-start)&&
+    n(offset,0,v.byteLength)&&n(size,1,v.byteLength-offset),'Accessor out of range');
+ return bin.subarray(start+offset,start+offset+size);
+}
 function packed(g,bin,index){
- const a=g.accessors?.[index],v=g.bufferViews?.[a?.bufferView];
- valid(a&&!a.sparse&&v&&v.buffer===0&&widths[a.componentType]&&components[a.type]&&n(a.count,1,2e7),'Unsupported accessor in qualification audit');
- const width=widths[a.componentType]*components[a.type],stride=v.byteStride??width,viewAt=v.byteOffset??0,offset=a.byteOffset??0;
- valid(n(viewAt,0,bin.length)&&n(offset,0,v.byteLength)&&n(stride,width,252)&&n(v.byteLength,1,g.buffers[0].byteLength-viewAt)&&offset+(a.count-1)*stride+width<=v.byteLength,'Accessor out of range');
- const start=viewAt+offset;
- if(stride===width)return bin.subarray(start,start+a.count*width);
- const out=Buffer.alloc(a.count*width);
- for(let i=0;i<a.count;i++)bin.copy(out,i*width,start+i*stride,start+i*stride+width);
+ const a=g.accessors?.[index];
+ valid(a&&widths[a.componentType]&&components[a.type]&&n(a.count,1,2e7),'Unsupported accessor in qualification audit');
+ const width=widths[a.componentType]*components[a.type],count=a.count;
+ valid(width*count<=128*1024*1024,'Accessor exceeds audit memory budget');
+ let out;
+ if(a.bufferView!==undefined){
+  const stride=g.bufferViews?.[a.bufferView]?.byteStride??width;
+  valid(n(stride,width,252),'Accessor stride out of range');
+  const src=sliceView(g,bin,a.bufferView,a.byteOffset??0,(count-1)*stride+width);
+  if(!a.sparse&&stride===width)return src;
+  out=Buffer.alloc(count*width);
+  if(stride===width)src.copy(out);
+  else for(let i=0;i<count;i++)src.copy(out,i*width,i*stride,i*stride+width);
+ }else{
+  valid(!!a.sparse&&!(a.byteOffset??0),'Unsupported accessor in qualification audit');
+  out=Buffer.alloc(count*width);
+ }
+ if(a.sparse){
+  const {count:m,indices,values}=a.sparse,iw=widths[indices?.componentType];
+  valid(n(m,1,count)&&[5121,5123,5125].includes(indices?.componentType)&&values&&
+    !g.bufferViews?.[indices.bufferView]?.byteStride&&!g.bufferViews?.[values.bufferView]?.byteStride,'Malformed sparse accessor');
+  const i=sliceView(g,bin,indices.bufferView,indices.byteOffset??0,m*iw);
+  const v=sliceView(g,bin,values.bufferView,values.byteOffset??0,m*width);
+  let last=-1;
+  for(let j=0;j<m;j++){
+   const index=i.readUIntLE(j*iw,iw);
+   valid(index>last&&index<count,'Malformed sparse index order');last=index;
+   v.copy(out,index*width,j*width,(j+1)*width);
+  }
+ }
  return out;
 }
 export function inspectModel(bytes){
