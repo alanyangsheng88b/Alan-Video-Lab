@@ -481,4 +481,6 @@ async function boot(){
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
  window.addEventListener('pagehide',e=>{persist();if(!e.persisted){captureStudio.dispose();disposeVoice();stage.dispose()}})
 }
-boot().catch(failure)
+if(new URLSearchParams(location.search).get('studio')==='cloth'){
+ import('./cloth-workbench.mjs').then(({startCloth})=>startCloth()).catch(failure)
+}else boot().catch(failure)

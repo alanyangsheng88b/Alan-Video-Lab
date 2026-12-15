@@ -15,6 +15,16 @@ const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const count=x=>Object.keys(x??{}).length;
 const partKeys=['all','body','leftHand','rightHand','hands','gaze','face','speech'];
 const sides=['left','right'];
+const evidence=()=>Object.fromEntries(sides.map(s=>[s,{observed:0,interpolated:0,inferred:0,missing:0}]));
+const fingers=['Thumb','Index','Middle','Ring','Pinky'];
+// Wrist IK comes from Pose; articulated fingers come from Hand Landmarker.
+// A measured palm does not imply five observed fingers. Preserve both
+// denominators and classify each recovered digit only once.
+function fingerSource(data,digit){
+  if(!data.bends?.[digit])return 'missing';
+  if(data.interpolatedDigits?.includes(digit))return 'interpolated';
+  return data.source;
+}
 const round=x=>Math.round(x*1e6)/1e6||0;
 const digits=xs=>Object.fromEntries(Object.entries(xs??{}).map(([name,v])=>[name,clampRotation(name,v.map(round))]));
 const nonempty=value=>count(value?.targets)||count(value?.bones);
@@ -129,14 +139,18 @@ function solve(frames,opt,parts){
   const hands=handsEnabled?solveHands(source,{mode,mirrored,aspect,bodyYaw:body.poses.map(p=>p?.yaw??0),strength:strengths.hands??.85,maxGap:.18}):[];
   const face=faceEnabled?retargetFaces(source,{mode,neutral:opt.neutral,mirror:mirrored,strength:strengths.face??1}):[];
   const wristCoverage={left:0,right:0},coverage={body:0,leftHand:0,rightHand:0,face:0},lowConfidence=[];
+  const handEvidence=handsEnabled?evidence():null,fingerEvidence=handsEnabled?evidence():null;
+  const wristEvidence=bodyEnabled||handsEnabled?evidence():null;
   const result=source.map((frame,i)=>{
     const {t}=frame,b=body.poses[i],h=hands[i],f=face[i],weak=[];
     if(bodyEnabled){
-      if(b&&frames[i].pose)coverage.body++;
+      if(b&&frames[i].pose&&![11,12].some(j=>frame.quality.interpolated.includes(j)))coverage.body++;
       if(!b||frame.pose.confidence<.5||frame.quality.interpolated.length)weak.push('body');
       if(!opt.upperBody&&frame.quality.occluded.some(j=>j>=23))weak.push('feet');
     }
     if(handsEnabled)for(const side of sides){
+      handEvidence[side][h[side].source]++;
+      for(const digit of fingers)fingerEvidence[side][fingerSource(h[side],digit)]++;
       if(h[side].source==='observed')coverage[side+'Hand']++;
       if(h[side].confidence<.55)weak.push(side+'Hand');
     }
@@ -146,15 +160,25 @@ function solve(frames,opt,parts){
     }
     if(weak.length)lowConfidence.push({t,parts:weak});
     const hand={bones:digits(h?.bones),targets:b?.handTargets??{}};
-    for(const side of ['Left','Right'])if(hand.targets[side+'Hand'])wristCoverage[side.toLowerCase()]++;
+    const wristStatus={};
+    if(wristEvidence)for(const [j,name] of ['Left','Right'].entries()){
+      const side=sides[j],offset=j^(mirrored?1:0);
+      const patched=[11,13,15].some(k=>frame.quality.interpolated.includes(k+offset));
+      const status=!hand.targets[name+'Hand']?'missing':patched?'interpolated':'observed';
+      wristEvidence[side][status]++;
+      wristStatus[side]=status;
+      if(status==='observed')wristCoverage[side]++;
+    }
     const gaze=f?compensateGaze(f,bodyEnabled?b:null):bodyEnabled?b?.gaze:null;
     return {t,body:bodyEnabled?b?.body??null:null,hands:nonempty(hand)?hand:null,face:f?.face??null,
       speech:f?.speech??null,gaze:gaze??null,contacts:frame.contacts,controls:f?.controls??null,
+      wristStatus,handConfidence:h?{left:h.left.confidence,right:h.right.confidence}:null,
       handsStatus:h?{left:h.left.source,right:h.right.source}:null};
   });
   for(const k in coverage)coverage[k]/=source.length;
   for(const k in wristCoverage)wristCoverage[k]/=source.length;
   const report={samples:source.length,coverage,wristCoverage,lowConfidence,mode,warnings:[],
+    handEvidence,fingerEvidence,wristEvidence,retarget:bodyEnabled?body.report.retarget:null,
     limited:body.report.limited,footLock:bodyEnabled?body.report.footLock??null:null,
     body:bodyEnabled?cleaned.report:null,
     faceCalibration:faceEnabled?calibrateFace(source,{neutral:opt.neutral??false,mirror:mirrored}):null,
@@ -165,6 +189,8 @@ function solve(frames,opt,parts){
     report.warnings.push('缺少可用的肩、肘、腕定位；仅生成可观察到的手部局部旋转。');
   if(handsEnabled&&!coverage.leftHand&&!coverage.rightHand&&(wristCoverage.left||wristCoverage.right))
     report.warnings.push('仅检测到手腕轨迹，未检测到可用的手指动作。');
+  if(handEvidence&&sides.some(s=>handEvidence[s].inferred))report.warnings.push('短暂遮挡时按已观测手腕与历史姿态推算手指，最长 0.10 秒，不计入检测覆盖率。');
+  if(body.report.retarget?.lockLimited)report.warnings.push('部分脚底锁定超出腿长可达范围，请复核支撑脚。');
   if(body.report.limited)report.warnings.push('已限制部分关节目标到角色可达范围。');
   if(faceEnabled&&coverage.face)report.warnings.push('口型来自画面中的唇颌变化，并非语音音素对齐。');
   return {frames:result,report};

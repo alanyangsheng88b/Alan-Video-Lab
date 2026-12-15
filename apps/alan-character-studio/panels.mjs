@@ -197,6 +197,7 @@ export function panels(ui){
    btn('预览动作',()=>selectTab('motion'),'motion','wide'))
  }
  if(tab==='wardrobe'){
+  L.append(link('服装物理 · 试穿当前工程','?studio=cloth&take=draft'))
   L.append(note('点眼睛显示或隐藏单件，切换原色和工作室材质。'))
   for(const {id,label} of SLOTS){
    const n=div('garment'),value=s.wardrobe[id],show=value!==false

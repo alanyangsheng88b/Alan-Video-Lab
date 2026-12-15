@@ -144,3 +144,23 @@ test('one clearly visible wrist wins over an erroneous hand label when the oppos
   // An actual right hand distant from the left wrist must still be usable.
   assert.equal(solveHands([input(0,[hand('Right',.28)],.7)])[0].right.source,'observed');
 });
+
+test('only a stable, actually observed wrist supports a bounded finger estimate after a lost hand',()=>{
+  const frame=t=>input(t,[hand('Left',.69,{bends:{0:curl}})],.69,.24);
+  const gap=t=>input(t,[],.69,.24);
+  const frames=[frame(0),frame(.04),gap(.08),gap(.14),gap(.149),gap(.18)];
+  const out=solveHands(frames,{mode:'natural'});
+  assert.equal(out[2].left.source,'inferred');
+  assert.ok(out[2].left.confidence<.35&&out[2].left.curls.Index>.6);
+  assert.ok(out[3].left.confidence<out[2].left.confidence);
+  assert.equal(out[3].left.source,'inferred');
+  assert.equal(out[4].left.source,'missing');
+  assert.equal(out[5].left.source,'missing');
+  assert.ok(out.every(row=>row.right.source==='missing'));
+  assert.equal(solveHands(frames,{mode:'faithful'})[2].left.source,'missing');
+  frames[2].quality={interpolated:[15]};
+  assert.equal(solveHands(frames)[2].left.source,'missing');
+  assert.equal(solveHands(frames)[3].left.source,'missing');
+  assert.equal(solveHands([frame(0),input(.05,[],.69,.685)])[1].left.source,'missing');
+  assert.equal(solveHands([frame(0),input(.05,[],.1,.24)])[1].left.source,'missing');
+});

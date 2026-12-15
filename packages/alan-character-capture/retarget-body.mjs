@@ -1,9 +1,10 @@
 // V11.3 G4 geometry measured in the one-metre SDK actor frame with the neutral
 // "attention" posture. Coordinates are *not* claimed to be the source person's
-// measurements. Only limb directions cross from estimated monocular 3-D.
+// measurements. Transfer unit directions and dimensionless contact ratios.
 import {Vector3, Euler, Quaternion} from 'three';
 import {clampRotation} from '../alan-character-rig/index.mjs';
 import {faceBones} from './face.mjs';
+import {calibrate,supportFit,torsoFK,wristFit} from './retarget-proportions.mjs';
 import {lockFootTargets} from './cleanup.mjs';
 
 const Y=new Vector3(0,1,0), V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
@@ -19,6 +20,8 @@ const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const wrap=(v,lim)=>clamp(Math.atan2(Math.sin(v),Math.cos(v)),-lim,lim);
 const Q=(v)=>new Quaternion().setFromEuler(new Euler(...v,'XYZ'));
 const binding={
+  Spine:[0,-Math.SQRT1_2,0,Math.SQRT1_2],
+  Spine1:[0,-Math.SQRT1_2,0,Math.SQRT1_2],
   Spine2:[-.0387,-.6684,.0349,.742],
   Neck:[.0575,-.7646,-.0689,.6382],
   Head:[.0571,-.7602,-.0693,.6434]
@@ -64,7 +67,9 @@ function points(f,{aspect=1,mirrored=false}){
     const p=img?.[j+i];
     return p?.visibility>=.65&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
   }));
-  return {t:f.t,torsoSupport,visibleArm,contacts:mirrored?{left:f.contacts?.right,right:f.contacts?.left}:f.contacts,chain,hips,shoulder,torso,ankle};
+  const observed=(...ids)=>ids.every(j=>img?.[j]?.visibility>=.5&&
+    !f.quality?.interpolated?.includes(mirrored?reverse(j):j));
+  return {t:f.t,torsoSupport,visibleArm,observed,contacts:mirrored?{left:f.contacts?.right,right:f.contacts?.left}:f.contacts,chain,hips,shoulder,torso,ankle};
 }
 function heading(left,right){
   if(!left||!right)return null;
@@ -84,6 +89,10 @@ export function solveBody(frames,options){
   const rows=frames.map(f=>points(f,options));
   const profile={limited:0,estimatedDepth:true,space:'G4 actor metres; root motion is a monocular estimate'};
   const {upperBody=false,mode='natural',strengths={}}=options;
+  const adapt=options.adaptiveRetarget!==false&&!options.wristOnly;
+  const report=profile.retarget={
+    profile:adapt?calibrate(rows):null,adaptiveFrames:0,groundedFrames:0,crossingFrames:0,lockLimited:0
+  };
   const first=rows.find(a=>a.hips&&a.shoulder);
   const torso=quant(rows.map(p=>p.torso).filter(t=>t>.035),.5,.25);
   const scale=clamp(.235/torso,.15,3);
@@ -124,10 +133,12 @@ export function solveBody(frames,options){
     const [a,b,c,d]=chain(11,12,23,24);
     const top=mean(a,b),bottom=mean(c,d);
     const tilted=top&&bottom?top.sub(bottom).applyAxisAngle(Y,-yaw):null;
-    const pitch=tilted?clamp(gain*Math.atan2(tilted.z,Math.max(.01,tilted.y))*.75,-.38,.51):0;
-    const roll=tilted?clamp(-gain*Math.atan2(tilted.x,Math.max(.01,tilted.y))*.8,-.38,.38):0;
+    const adaptive=!!(adapt&&tilted&&report.profile.samples&&row.torsoSupport&&tilted.length()>.035&&tilted.y>.01);
+    if(adaptive)report.adaptiveFrames++;
+    const pitch=tilted?clamp(gain*Math.atan2(tilted.z,Math.max(.01,tilted.y))*(adaptive?1:.75),-.38,.51):0;
+    const roll=tilted?clamp(-gain*Math.atan2(tilted.x,Math.max(.01,tilted.y))*(adaptive?1:.8),-.38,.38):0;
     const twist=sh==null?0:clamp(delta(sh,yaw)*gain,-.46,.46);
-    const spine=[pitch,twist,roll];
+    let spine=[pitch,twist,roll];
     const body={position,rotation:[0,(options.rotation?.[1]??0)+yaw,0],motion:null,pose:'attention',bones:{Spine2:bindOffset('Spine2',spine)},targets:{}};
     body.rotation[1]=clamp(body.rotation[1],-2*Math.PI,2*Math.PI);
     const handTargets={}, feet={};
@@ -142,7 +153,7 @@ export function solveBody(frames,options){
           const lift=clamp((row.ankle[i]-ground)*localScale*.73-.003,0,.155);
           const locked=row.contacts?.[side.toLowerCase()]?.locked;
           const height=FLOOR+(locked?0:lift);
-          feet[side]={upper,offset,height,sign};
+          feet[side]={upper,offset,height,sign,locked};
         }
       }
     }
@@ -155,9 +166,15 @@ export function solveBody(frames,options){
       const drift=centre-clamp(centre,-.024,.024);
       const extension=Math.max(...legs.map(({height,offset})=>height-FLOOR-offset.y));
       hip.y+=clamp((extension-.252)*gain,-.109,.007);
+      const fit=adaptive?supportFit(row,yaw,report.profile,legs,gain):null;
+      if(fit){
+        hip.y+=(fit.hipHeight-hip.y)*fit.confidence;
+        if(fit.planted)report.groundedFrames++;
+      }
       for(const leg of legs){
         const {offset,height,sign}=leg;
-        const x=clamp((offset.x-drift)*gain,-.083,.083);
+        const lateral=clamp((offset.x-drift)*gain,-.083,.083);
+        const x=fit?fit.x(sign,lateral):lateral;
         const z=clamp(offset.z*gain,-.155,.155);
         const startX=BASE.x+sign*.05859;
         const point=leg.point=V(startX+x,height,BASE.z+z);
@@ -167,6 +184,10 @@ export function solveBody(frames,options){
       }
     }
     body.targets.Hips=arr(hip);
+    const fk=adaptive?torsoFK(hip,spine,bindOffset):null;
+    if(fk){body.bones=fk.bones;spine=fk.angles}
+    const fitHands=fk?wristFit(row,yaw,report.profile,hip,fk):null;
+    if(fitHands?.crossed)report.crossingFrames++;
     for(const [i,side] of sideKeys.entries()){
       const sign=i?-1:1;
       if(feet[side]){
@@ -177,7 +198,8 @@ export function solveBody(frames,options){
       const [arm,elbow,wrist]=chain(11+i,13+i,15+i);
       const u=unit(arm,elbow),v=unit(elbow,wrist);
       if(u&&v&&(!options.wristOnly||row.visibleArm[i])){
-        const origin=hip.clone().add(V(0,.14844,0)).add(V(sign*.09375,.05469,0).applyQuaternion(Q(spine)));
+        const origin=fk?fk.top.clone().add(V(sign*.09375).applyQuaternion(fk.rotation)):
+          hip.clone().add(V(0,.14844,0)).add(V(sign*.09375,.05469,0).applyQuaternion(Q(spine)));
         const upper=u.applyAxisAngle(Y,-yaw).multiplyScalar(.12508);
         const fore=v.applyAxisAngle(Y,-yaw).multiplyScalar(.1056);
         const end=origin.clone().add(upper).add(fore);
@@ -185,6 +207,7 @@ export function solveBody(frames,options){
           const power=.07*clamp(strengths[i?'rightArm':'leftArm']??1,0,1);
           end.x+=(end.x-sign*.145)*power;end.y+=(end.y-.334)*power;end.z+=Math.max(end.z,0)*power;
         }
+        fitHands?.apply(i,end);
         // Do not put the wrist inside the abdomen when occluded depth is poor.
         if(end.y<.56&&end.y>.28&&Math.abs(end.x)<.117&&end.z>.002)end.z=Math.max(.071,end.z);
         compensateReach(end,origin,.058,.218,profile);
@@ -198,13 +221,13 @@ export function solveBody(frames,options){
     if(ears&&nose){
       const direction=nose.clone().sub(ears).applyAxisAngle(Y,-yaw);
       if(direction.lengthSq()>1e-8){
-        const ang=[clamp(-Math.atan2(direction.y,Math.hypot(direction.x,direction.z))-.09-pitch,-.48,.48),
-          clamp(Math.atan2(direction.x,direction.z)-twist,-.76,.76),-roll*.5];
+        const ang=[clamp(-Math.atan2(direction.y,Math.hypot(direction.x,direction.z))-.09-spine[0],-.48,.48),
+          clamp(Math.atan2(direction.x,direction.z)-twist,-.76,.76),-spine[2]*.5];
         gaze={bones:{Head:bindOffset('Head',ang.map(v=>v*.75)),Neck:bindOffset('Neck',ang.map(v=>v*.25))}};
       }
     }
     if(upperBody){delete body.targets.Hips;delete body.position;delete body.rotation;delete body.motion;delete body.pose}
-    const result={t:row.t,yaw,spine,body,handTargets,gaze};
+    const result={t:row.t,yaw,spine,body,handTargets,gaze,adaptive};
     previous=result;return result;
   });
   const locked=lockFootTargets(rows.map((row,i)=>{
@@ -222,6 +245,26 @@ export function solveBody(frames,options){
     const local=V(...f).sub(V(...body.position)).applyAxisAngle(Y,-body.rotation[1]);
     local.y=Math.max(FLOOR,local.y);
     body.targets[side+'Foot']=arr(local);
+  }
+  // The world-space ankle lock can lengthen one leg. Restore reach by
+  // lowering the pelvis, not by moving the foot or scaling a G4 bone.
+  for(const solved of poses){
+    if(!solved?.adaptive||upperBody)continue;
+    const t=solved.body.targets,h=t.Hips;
+    let y=h[1];
+    for(const [i,side] of sideKeys.entries()){
+      const f=t[side+'Foot'];
+      if(!f)continue;
+      const d=Math.hypot(f[0]-h[0]-(i?-1:1)*.05859,f[2]-h[2]);
+      if(d>.2595){report.lockLimited++;continue}
+      y=Math.min(y,f[1]+.03125+Math.sqrt(.2595**2-d*d));
+    }
+    const correction=Math.max(y-h[1],-.04,.187-h[1]);
+    if(correction<0){
+      if(h[1]+correction>y+.00001)report.lockLimited++;
+      for(const xyz of [h,t.LeftLegPole,t.RightLegPole,...Object.values(solved.handTargets)])
+        if(xyz)xyz[1]=Math.round((xyz[1]+correction)*1e6)/1e6;
+    }
   }
   return {poses,report:{...profile,footLock:locked.report}};
 }

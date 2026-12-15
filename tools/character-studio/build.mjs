@@ -13,7 +13,7 @@ await rm(dir+'/apps',{recursive:true});
 await copyFile('node_modules/pinyin-pro/LICENSE',dir+'/LICENSE-pinyin-pro.txt');
 const commit=process.env.GITHUB_SHA;
 if(commit && !/^[0-9a-f]{40}$/.test(commit)) throw new Error('Invalid build provenance');
-await writeFile(dir+'/build-info.json',JSON.stringify({studio:'alan-character-studio',version:'1.3.0',character:'11.3.0-g4',commit:commit??null})+'\n');
+await writeFile(dir+'/build-info.json',JSON.stringify({studio:'alan-character-studio',version:'1.4.0-beta.1',character:'11.3.0-g4',commit:commit??null})+'\n');
 await writeFile(dir+'/_headers',`/private/*
   Cache-Control: private, no-store
   X-Content-Type-Options: nosniff

@@ -10,10 +10,27 @@ const parts={body:'身体',feet:'脚部',leftHand:'左手',rightHand:'右手',fa
 const fmt=t=>t.toFixed(2)
 const percent=n=>Math.round(Math.max(0,Math.min(1,n))*100)+'%'
 
-export function sourceClock(time,frame,tracking){
+const provenance={observed:'检出',interpolated:'插值',inferred:'推算',missing:'未恢复'}
+const hands=[['left','左'],['right','右']]
+const counts=r=>Object.keys(provenance).map(k=>provenance[k]+' '+r[k]).join(' · ')
+export function evidenceAt(row){
+ if(!row?.handsStatus)return ''
+ return hands.map(([k,label])=>{
+  const state=row.handsStatus[k],confidence=row.handConfidence?.[k]
+  const score=state!=='missing'&&Number.isFinite(confidence)?' '+percent(confidence):''
+  return label+'手'+provenance[state]+score+'／腕'+provenance[row.wristStatus[k]]
+ }).join('　')
+}
+
+export function sourceClock(time,frame,tracking,row){
  const label=document.querySelector('#capture-source .capture-source-badge')
  if(!label||!Number.isFinite(time))return
  const fresh=tracking&&Number.isFinite(frame?.t)&&Math.abs(frame.t-time)<=.22
+ const handLabel=document.getElementById('capture-hand-now')
+ if(handLabel){
+  const value=fresh&&row?'样本 '+fmt(frame.t)+' s · '+evidenceAt(row):'当前时间无可用手部样本'
+  if(handLabel.textContent!==value)handLabel.textContent=value
+ }
  const weak=fresh&&Number.isFinite(frame?.pose?.confidence)&&frame.pose.confidence<.5
  const clock='原片 '+fmt(time)+' s'
  if(label.textContent!==clock)label.textContent=clock
@@ -65,6 +82,31 @@ export function showCaptureEvidence(report,{part='all',canSeek=false,onSeek}={})
   dl.append(item)
  }
  if(dl.childElementCount)view.append(title,dl)
+ if(report.handEvidence){
+  const live=node('p','','capture-muted')
+  live.id='capture-hand-now'
+  const details=node('details')
+  details.append(node('summary','手部遮挡与恢复明细'))
+  for(const [k,label] of hands){
+   details.append(node('h3',label+'手 · 按源样本统计'),
+    node('p','手掌：'+counts(report.handEvidence[k]),'capture-muted'),
+    node('p','腕链：'+counts(report.wristEvidence[k]),'capture-muted'),
+    node('p','五指：'+counts(report.fingerEvidence[k]),'capture-muted'))
+  }
+  details.append(node('p','手掌检出不代表五指可见。每帧每手统计 5 指。插值依赖前后帧；推算仅在腕肘清晰时短时延续指势，最长 0.10 秒。两者都不计入检出。百分比为跟踪置信度，不是准确率。','capture-muted'))
+  view.append(live,details)
+ }
+ const match=report.retarget,shape=match?.profile
+ if(shape?.samples&&match.adaptiveFrames){
+  const info=node('details')
+  info.append(node('summary','体型匹配 · '+match.adaptiveFrames+' 帧'),
+   node('p',[['肩宽',shape.shouldersToTorso],['胯宽',shape.hipsToTorso],['臂长',shape.armToTorso],['腿长',shape.legToTorso]].filter(([,v])=>Number.isFinite(v)).map(([label,v])=>label+' '+fmt(v)).join(' · '),'capture-muted'),
+   node('p','以躯干长度为 1 的单目估计。宽站双脚支撑 '+match.groundedFrames+' 帧，双腕交叠估计 '+match.crossingFrames+' 帧。','capture-muted'))
+  const lock=report.footLock
+  if(lock?.lockedSamples)info.append(node('p','锁定前后最大目标滑移 '+fmt(lock.maxDriftBefore*1000)+' → '+fmt(lock.maxDriftAfter*1000)+' mm。仅为脚踝目标，不是鞋底实测。','capture-muted'))
+  if(match.lockLimited)info.append(node('p',match.lockLimited+' 次锁定受腿长限制，请检查支撑脚。','capture-caution'))
+  view.append(info)
+ }
  if(report.budgetLimited)view.append(node('p','已优先保留动作峰值。需要更密的帧，请缩短片段。','capture-caution'))
  if(flags.length){
   const heading=node('h3','请核对 '+flags.length+' 段遮挡或弱信号')

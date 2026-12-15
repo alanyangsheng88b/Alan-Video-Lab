@@ -1,0 +1,116 @@
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#68eee2" d="M2 35 18 4h6L9 35Z"/><path fill="#429fce" d="m23 12 15 23h-9l-8-17Z"/><path fill="#acfff8" d="m17 25-4 8h12l-4-8Z"/></svg><strong>Alan<span> 3D</span></strong><i></i><b>服装物理</b></div>
+  <nav>
+    <a href="?studio=capture" data-glyph="captureStudio">动作捕捉</a>
+    <a href="?studio=wardrobe" data-glyph="wardrobe">角色工作室</a>
+    <a href="/blender-evidence/" data-glyph="assets">Blender <span>实渲染</span> ↗</a>
+  </nav>
+</header>
+<section id="cloth-layout" inert>
+  <div id="cloth-scene">
+    <div id="cloth-stage">
+      <canvas id="cloth-model" aria-label="拖动旋转、滚轮或双指缩放、右键拖动或双指平移"></canvas>
+      <div class="cloth-chip" id="cloth-status"><span></span><b id="cloth-label"></b></div>
+      <div class="cloth-chip" id="cloth-zoom" aria-label="取景">
+        <button data-set-zoom="body" data-glyph="pose" title="全身" aria-label="全身"></button>
+        <button data-set-zoom="waist" data-glyph="shorts" title="腰部特写" aria-label="腰部特写"></button>
+        <button data-set-zoom="face" data-glyph="face" title="面部特写" aria-label="面部特写"></button>
+        <button id="cloth-photo" data-glyph="capture" title="截图 PNG" aria-label="截图 PNG"></button>
+      </div>
+      <div class="cloth-chip" id="cloth-angles" aria-label="视角">
+        <button data-set-view="front">正面</button><button data-set-view="quarter">45°</button><button data-set-view="side">侧面</button><button data-set-view="back">背面</button>
+      </div>
+      <div id="cloth-note" hidden role="status"></div>
+      <aside id="cloth-startup" role="status">
+        <div class="spinning"></div><span>正在校验 G4 私有模型…</span>
+        <button hidden>重新加载</button>
+      </aside>
+    </div>
+    <div id="cloth-controls">
+      <div class="cloth-row">
+        <button id="cloth-prev" data-glyph="prev" title="上一帧" aria-label="上一帧"></button>
+        <button id="cloth-play" class="primary" aria-label="播放"></button>
+        <button id="cloth-next" data-glyph="next" title="下一帧" aria-label="下一帧"></button>
+        <output id="cloth-clock"></output>
+        <select id="cloth-speed" aria-label="播放速度"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+        <button id="cloth-repeat" data-glyph="loop" title="设置局部循环" aria-label="设置局部循环"></button>
+        <output id="cloth-rate"></output>
+      </div>
+      <div id="cloth-window" hidden>
+        <button id="cloth-in">设起点</button><button id="cloth-out">设终点</button>
+        <output id="cloth-range"></output><button id="cloth-clear">清除</button>
+      </div>
+      <div id="cloth-track">
+        <div id="cloth-loop-range"></div><div id="cloth-issues"></div>
+        <input id="cloth-scrub" type="range" min="0" step="1" max="95" value="0" aria-label="逐帧定位">
+      </div>
+      <div id="cloth-tracker"><span>0 s</span><span>橙色标记：已测帧腕部穿入 &gt; 2 mm</span><span id="cloth-duration"></span></div>
+    </div>
+  </div>
+  <aside id="cloth-panel" aria-label="服装设置">
+    <div id="cloth-choose">
+      <label class="cloth-row" for="cloth-take"><b>动作</b>
+        <select id="cloth-take">
+          <option value="press">屈膝按压 · 合成样例</option>
+          <option value="walk">行走 · 预设</option>
+          <option value="pivot">踏步转身 · 预设</option>
+          <option value="explain">站立讲解 · 预设</option>
+          <option value="draft" disabled>本机工程 · 只读</option>
+        </select>
+      </label>
+      <div class="cloth-row" id="cloth-modes">
+        <button data-set-mode="a"><b>A</b>关闭物理</button>
+        <button data-set-mode="b"><b>B</b>简单投影</button>
+        <button data-set-mode="c"><b>C</b>布料仿真</button>
+      </div>
+      <p id="cloth-instruction"></p>
+      <button id="cloth-press" data-glyph="inspect">查看按压特写 · 第 48 帧</button>
+      <p id="cloth-slow" hidden>高精度适合逐帧检查，复算较慢。流畅预览请切回标准或轻量。</p>
+    </div>
+    <div id="cloth-report">
+      <div class="cloth-row"><b>腕部穿入</b><span id="cloth-grade"></span></div>
+      <div id="cloth-gauges">
+        <label>原始蒙皮<div><i id="cloth-a-bar"></i></div><output id="cloth-before"></output></label>
+        <label>当前结果<div><i id="cloth-c-bar"></i></div><output id="cloth-after"></output></label>
+      </div>
+      <div class="cloth-data">
+        <span>布料最大位移<output id="cloth-deflect"></output></span>
+        <span>接触粒子<output id="cloth-points"></output></span>
+        <span>最大应变<output id="cloth-strain"></output></span>
+        <span>本帧计算<output id="cloth-ms"></output></span>
+      </div>
+      <p>腕部球体（半径 18 mm）与衣片三角面的最大相交深度，不代表全身穿模，也不能直接与上轮 9 mm 对比。</p>
+      <div id="cloth-layers" class="seg" aria-label="诊断图层">
+        <button data-set-overlay="off">外观</button><button data-set-overlay="mesh">网格</button>
+        <button data-set-overlay="contacts">接触</button><button data-set-overlay="depth">深度</button><button data-set-overlay="strain">应变</button>
+      </div>
+      <p id="cloth-legend" hidden></p>
+    </div>
+    <details>
+      <summary>精度与骨骼检查</summary>
+      <label class="line">G4 模型<select id="cloth-quality"><option value="low">低档</option><option value="medium">标准</option><option value="closeup">特写候选</option></select></label>
+      <label class="line">物理精度<select id="cloth-physics"><option value="low">轻量</option><option value="medium">标准</option><option value="high">高精度 · 逐帧检查</option></select></label>
+      <label class="line">渲染分辨率<select id="cloth-render"><option value="auto">自适应</option><option value="economy">节能</option><option value="detail">精细</option></select></label>
+      <label class="line">显示骨骼<input id="cloth-skeleton" type="checkbox"></label>
+      <p id="cloth-info"></p>
+    </details>
+    <details>
+      <summary>织物参数与 PBR 外观</summary>
+      <label class="line">物理材质<select id="cloth-part"><option value="shorts">短裤</option><option value="shirt">T 恤</option></select></label>
+      <div id="cloth-sliders"></div>
+      <button id="cloth-default" data-glyph="reset">恢复本件参数</button>
+      <p>物理参数只影响布料仿真。以下是外观参数，不改变求解。</p>
+      <label class="slider">全身粗糙度倍率<output id="cloth-gloss"></output><input aria-label="全身粗糙度倍率" id="cloth-roughness" type="range" min=".1" max="2" step=".05"></label>
+    </details>
+    <details>
+      <summary>保存与复查</summary>
+      <p>保存当前帧、动作数据、模型校验值和布料设置。只读检查，不覆盖原工程，也不将物理计算写入 GLB。</p>
+      <div class="cloth-row">
+        <button class="primary" id="cloth-save" data-glyph="save">保存检查</button>
+        <button id="cloth-open" data-glyph="assets">载入检查</button>
+        <input id="cloth-filename" type="file" accept=".json" hidden>
+      </div>
+      <button id="cloth-log" data-glyph="download">导出已测帧数据</button>
+    </details>
+  </aside>
+</section>

@@ -1,0 +1,5 @@
+- [ ] Run pinned Blender CPU reference and approved asset topology audit.
+- [ ] Verify independent garment geometry and physical compliance in browser.
+- [ ] Compare off, reach-only and fabric solve using explicit contact fixture.
+- [ ] Verify older editor/capture and owner-only releases.
+- [ ] Rebuild sculpted face/body Ultra master and run same-source, full-fabric character acceptance (not implied by the engineering preview).

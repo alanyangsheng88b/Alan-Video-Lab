@@ -1,0 +1,24 @@
+# Alan Character Studio · Hybrid engineering preview
+
+This branch starts at `130e90c9b76c324d1d24cd8d04686cd6b691f324`, the published V1.3 motion capture build. V1.3.1 had local results but no published Git ref; this branch recreates and tests a bounded proportion/occlusion path rather than treating unpublished work as an installed dependency. Earlier Sites, the production site and main are unaffected.
+
+## Run and observe
+1. The existing Studio remains the default. Open the **服装物理** route using `?studio=cloth`.
+2. Select a clearly labeled scripted take. For a comparison, pause or select the same frame in A/B/C. Verify the geometry and the trace before interpreting a residual as a whole-character result.
+3. Inspect heavy controls and independent fabric / PBR settings without altering the underlying project. The authorized G4 GLBs remain the compatibility clients. Cloth is a separate runtime preview; a normal animated GLB is not a Blender cache.
+4. The owner-only **Blender evidence** page links the native renders, engineering measurements and a hash-indexed manifest. No raw private source video, landmarks, GLB source, images, or tokens are written to this source branch.
+
+### Cloud runtime and toolchain
+Test target: Dot cloud, Debian 13 x86-64, Intel Xeon Platinum 8573C (9 visible CPUs), approximately 9.7 GiB displayed RAM, 4.9 GiB temporary volume, no visible `/dev/dri` GPU. Shell CPU limit reported unlimited; host wall and lifetime caps are unspecified, so scripts use bounded time and chunked writes. Native `/usr/bin/blender` 4.3.2 was already installed; no privilege escalation, Mac, or external rendering host was used. CPU Cycles does not require a visible GPU; This build lacked the optional OpenImageDenoise runtime. Rendering parameters, wall time and per-file digests are in the generated receipts, not device marketing data.
+
+External references: [Blender Python documentation](https://docs.blender.org/api/current/), [Blender manual](https://docs.blender.org/manual/en/latest/), [XPBD paper](https://mmacklin.com/xpbd.pdf). The project pins the MIT [Blender Skills / Director and QA workflow](https://github.com/arjun988/blender-skills/tree/7b6c2b12b00c9774d4e504f785db32ce9761f250) as a read-only production reference: reference/shot intent first, edit/preserve original asset next, compare actual renderer outputs and verify exported contracts last. No external installer, tool server, MCP process or hidden network dependency is used at runtime. Blender production uses native `bpy` instead of GUI automation.
+
+### Evidence boundaries
+- Baseline G4 Low/Medium/Close-up are existing 91,858 / 158,320 / 248,722 triangle tiers. The independent binary audit tests actual nonzero POSITION deltas for every one of the 52 named channels and checks 65 joint identifiers, exact source hashes and embedded textures; this cannot certify semantic expression quality or naturalness.
+- Cloth swatch is an analytic 20 cm, 121-vertex pinned assembly with a fixed-radius moving probe. Both Blender Cloth and browser XPBD use its same geometry, trajectory and sample times. Metrics count sampled vertex depth/gap against a sphere, **not** full skinned garment penetration. `compare-cloth-reference.mjs` computes mean/P95/max, frames above a 2 mm threshold, strain and signed center displacement. `render-cloth-comparison.py` renders video frames in actual CPU Cycles from both caches; XPBD is the data source for the right-hand track, not that track's image renderer.
+- The G4 workbench uses unchanged actor animation, independent simulated garment vertices and a limited collision representation. No inferred visibility is added to measured camera coverage. G4 scene metrics are separate from the swatch. Neither the swatch result nor a per-face/capsule diagnostic is a universal textile-surface or hand-triangle collision proof.
+- A photographed or captured sequence requires rights-cleared reference footage. User-provided evidence here was a screenshot only. No claim of running that original take, true 3D capture ground truth, or mechanical contact calibration.
+- No claim of a newly sculpted Ultra master, four-component outfit physics, skinning rewrite, full lip/eyelid reconstruction, WebGPU/shipping hardware performance, complete scene-to-video cloth capture, or all-motion <2 mm qualification. Use the original G4 when these gaps matter. True new facial/skin topology, articulated shoes/caps and package-level cloth/video export remain separate acceptance work.
+
+### Agents actually used
+Native Blender and script/asset review: GPT‑6.3 Astra Persistent. Solver, G4 garment extraction/bridge, browser workbench, independent numerical/render review: GPT‑6.3 Astra Ultra. Cross-proportion and capture provenance integration: GPT‑6.3 Astra Persistent. These are separate enabled profiles, not simultaneous double modes.

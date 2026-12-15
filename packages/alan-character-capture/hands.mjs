@@ -198,6 +198,53 @@ function interpolate(a,b,u) {
     rotation:a.rotation&&b.rotation?xyz(quat(a.rotation).slerp(quat(b.rotation),u)):null};
 }
 
+// A bracketed dropout uses real evidence from both endpoints above. At an
+// unbracketed edge, permit a *kinematic estimate*, never a new observation.
+// Both elbow and pose wrist must remain independently observed on every
+// intervening sample. No extrapolating through wrist swaps, large jumps,
+// rejected hand candidates or a prior inferred/interpolated endpoint.
+function inferTail(rows,frames,side,settings,maxGap){
+  const {mode,mirrored,aspect,strength}=settings;
+  if(mode==='faithful'||!strength||!maxGap)return;
+  const k=side==='Left'?0:1,id=15+(k^(mirrored?1:0)),name=side.toLowerCase(),horizon=Math.min(.1,maxGap);
+  const point=(frame,j)=>{
+    const p=frame.pose?.landmarks?.[j];
+    return onImage(p)&&Math.min(p.visibility??0,p.presence??1)>=.68&&
+      !frame.quality?.interpolated?.includes(j)&&!frame.pose?.occluded?.includes(j)?image(p,aspect):null;
+  };
+  let last=null,prior=null;
+  for(const [i,row] of rows.entries()){
+    const f=frames[i],w=point(f,id),elbow=point(f,id-2),opposite=point(f,id===15?16:15);
+    const data=row[name],dt=f.t-last?.t;
+    if(!w||!elbow||w.distanceTo(elbow)<.012||(opposite&&w.distanceTo(opposite)<.04)){
+      last=prior=null;continue;
+    }
+    if(data){
+      if(data.source==='observed'&&data.confidence>=.55&&!data.occluded.length){
+        prior=dt<=.14?last:null;last={t:f.t,w,elbow,data};
+      }else last=prior=null;
+      continue;
+    }
+    if(!last)continue;
+    const support=last.w.distanceTo(last.elbow);
+    const ambiguous=(f.hands??[]).some(h=>onImage(h?.landmarks?.[0])&&
+      w.distanceTo(image(h.landmarks[0],aspect))<Math.max(.045,support*.5));
+    if(ambiguous||dt>horizon+1e-8||w.distanceTo(last.w)>.015+dt*1.15||
+        Math.abs(w.distanceTo(elbow)-support)>.34*support||
+        delta(w,elbow).angleTo(delta(last.w,last.elbow))>.5){
+      last=prior=null;continue;
+    }
+    const a=last.data,b=prior?.data,bends={};
+    for(const digit of digits)bends[digit]=a.bends[digit].map((value,j)=>{
+      const v=b?clamp((value-b.bends[digit][j])/(last.t-prior.t),-3,3):0;
+      return clamp(value+v*.04*(1-Math.exp(-dt/.04)));
+    });
+    row[name]={source:'inferred',method:'damped-kinematics',handIndex:null,occluded:digits.slice(),
+      confidence:Math.min(.31,a.confidence)*Math.exp(-dt/.08),bends,splay:{...a.splay},
+      coordinates:'estimated',opposition:a.opposition,rotation:a.rotation?.slice()??null};
+  }
+}
+
 function toBones(side,data,settings) {
   const bones={},curls={};
   const gain=settings.mode==='cartoon'?1+.11*settings.strength:1;
@@ -273,6 +320,7 @@ export function solveHands(frames,options={}) {
         left=i;
       }
     }
+    inferTail(rows,frames,side,settings,maxGap);
     let last=null;
     for(const row of rows){
       const data=row[name],label=chinese(side);
@@ -280,7 +328,8 @@ export function solveHands(frames,options={}) {
         row[name]={source:'missing',confidence:0,handIndex:null,occluded:digits.slice(),curls:{},opposition:null};
         row.warnings.push(label+'未检出或身份不确定，未生成指关节');last=null;continue;
       }
-      if(data.source==='interpolated')row.warnings.push(label+'短暂丢失，低置信插值');
+      if(data.source==='inferred')row.warnings.push(label+'短暂遮挡，指关节按腕部轨迹和历史姿态推算，不是实测');
+      else if(data.source==='interpolated')row.warnings.push(label+'短暂丢失，低置信插值');
       else if(data.interpolatedDigits)row.warnings.push(label+'局部手指短暂遮挡，低置信插值');
       else if(data.occluded.length)row.warnings.push(label+'部分手指不可见或角度异常，需复核');
       else if(data.confidence<.55)row.warnings.push(label+'身份或单目深度不确定，需复核');

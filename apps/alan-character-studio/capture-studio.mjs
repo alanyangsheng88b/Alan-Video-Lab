@@ -16,6 +16,7 @@ const MAX_SECONDS=30, MAX_SOURCES=4
 export function createCapture(ui){
  const {actor,session,stage}=ui,L=$('library'),R=$('inspector')
  const display=$('capture-reference'),canvas=$('capture-points'),input=$('capture-input')
+ let adaptive=true,observations=new Map()
  let sources=[],selected=0,samples=[],range=[0,0],mode='natural',part='all',fps=12,mirror=false,cali=false,over=true,
    rate=1,angle='front',raw=null,origin=null,applied=null,report=null,job=null,phase='',percent=0,error='',position=NaN,
    focusPart='rightHand',focusStart=0,focusEnd=0,repairText='',strength=1,loading=false,sound=false,subject=null,selecting=false,drag=null
@@ -34,7 +35,7 @@ export function createCapture(ui){
  function setSource(i){
   if(job||review()||i<0||i>=sources.length)return
   display.pause();selected=i;const s=active();display.src=String(s.previewURL);display.load();$('capture-empty').hidden=true;
-  range=[0,Math.min(s.duration,10)];subject=null;selecting=false;drag=null;raw=origin=applied=report=null;error='';position=NaN;paint();render()
+  range=[0,Math.min(s.duration,10)];subject=null;selecting=false;drag=null;raw=origin=applied=report=null;observations.clear();error='';position=NaN;paint();render()
  }
  async function addFiles(list){
   if(job||review()||loading)return
@@ -55,7 +56,7 @@ export function createCapture(ui){
   if(job||review()||!active())return
   const [v]=sources.splice(selected,1);v.source.dispose();URL.revokeObjectURL(v.previewURL)
   if(sources.length)setSource(Math.min(selected,sources.length-1))
-  else{display.removeAttribute('src');display.load();$('capture-empty').hidden=false;selected=0;raw=origin=applied=report=null;range=[0,0];paint();render()}
+  else{display.removeAttribute('src');display.load();$('capture-empty').hidden=false;selected=0;raw=origin=applied=report=null;observations.clear();range=[0,0];paint();render()}
  }
  async function addSample(s){
   if(job||review()||loading)return
@@ -103,14 +104,15 @@ export function createCapture(ui){
  }
  function paint(){
   if(!ui.current()||!canvas||!display.videoWidth)return
-  sourceClock(display.currentTime,closest(display.currentTime),!!raw?.length)
+  const nearest=closest(display.currentTime)
+  sourceClock(display.currentTime,nearest,!!raw?.length,observations.get(nearest?.t))
   const w=display.clientWidth,h=display.clientHeight;if(!w||!h)return
   const d=Math.min(devicePixelRatio||1,2)
   if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
   }
   const g=canvas.getContext('2d');if(!g)return;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h)
-  const fr=closest(display.currentTime),{pw,ph,l,t}=fit(w,h)
+  const fr=nearest,{pw,ph,l,t}=fit(w,h)
   const boxNow=drag?box(...drag):subject
   if(boxNow){g.strokeStyle='#fae185';g.lineWidth=2;g.setLineDash([5,4]);g.strokeRect(l+boxNow.x*pw,t+boxNow.y*ph,boxNow.width*pw,boxNow.height*ph);g.setLineDash([])}
   if(!over||!fr||Math.abs(fr.t-display.currentTime)>.22)return
@@ -208,18 +210,21 @@ export function createCapture(ui){
      phase='检测逐帧关键点… 已处理 '+frames.length+' 帧 · '+fmt(f.time)+' 秒';status()
     }
     if(frames.length<2)throw Error('未取得足够的可解码帧。')
-    raw=frames;origin=segment
+    raw=frames;origin=segment;observations.clear();report=null
    }
    phase='重定向骨骼，生成待审阅的分轨…';percent=.94;status()
    const {retargetCapture}=await import('../../packages/alan-character-capture/retarget.mjs')
    const out=await retargetCapture(raw,{state:ctx.state,mode,parts:part==='all'?['body','hands','face']:part==='upper'?['body']:[part],
-    start:segment[0],end:segment[1],aspect:files.width/files.height,mirrored:mirror,neutral:cali?{t0:segment[0],t1:segment[0]+.4}:false,
+    adaptiveRetarget:adaptive,start:segment[0],end:segment[1],aspect:files.width/files.height,mirrored:mirror,neutral:cali?{t0:segment[0],t1:segment[0]+.4}:false,
     strengths:{face:strength,hands:strength,body:strength},upperBody:part==='upper',angle,...local&&{range:[focusStart,focusEnd],part:focusPart}})
    if(j.signal.aborted||!ui.current())return
    if(ui.stale()||session.document.version!==ctx.version||session.document.hash!==ctx.hash)throw Error('工程已变化，建议未应用。请基于新版本重试。')
    if(!out.commands?.length)throw Error('没有有效的捕捉关键帧。请检查目标人物、光照和置信度。')
    const previewTime=local?focusStart:0
    const plan={source:'capture',commands:out.commands,summary:'视频捕捉 · '+(local?'仅重算 '+focusPart:labels[part]),previewTime}
+   // Keep tracking labels transient. Never persist raw landmarks or inferred
+   // digit samples in the editor's strict project/asset provenance schema.
+   observations=new Map(out.frames.map(({t,handsStatus,handConfidence,wristStatus})=>[t,{handsStatus,handConfidence,wristStatus}]))
    report={...out.report,sampleCount:raw.length,elapsedMs:Math.round(performance.now()-started),mode,sourceRange:segment.slice(),referenceAngle:angle}
    const comparison=session.begin(plan,{...ctx,scope:out.scope},before)
    comparison.take={schema:1,version:'1.3.0',id:files.id,mode,part:local?focusPart:part,angle,timing:files.timing,sourceRange:segment.slice(),
@@ -276,7 +281,7 @@ export function createCapture(ui){
    pickPerson.disabled=disable;clearPerson.disabled=disable||!subject
    const target=el('div',undefined,'capture-inline');target.append(pickPerson,clearPerson)
    L.append(target,row('显示关键点',check('capture-overlay',over,v=>{over=v;paint()})),row('参考视频声音',check('capture-audio',sound,v=>{sound=v;display.muted=!v})),row('预览倍速',sel('capture-speed',{'0.5':'0.5×',1:'1×','1.5':'1.5×'},rate,v=>{rate=+v;if(!review()&&!applied)display.playbackRate=rate})),row('参考拍摄角度',sel('capture-angle',{front:'正面',quarter:'45°',side:'侧面',back:'背面'},angle,v=>{angle=v})))
-   const details=more('高级输入',row('源视频左右翻转',check('capture-mirror',mirror,v=>mirror=v)),row('开头 0.4 秒为中性表情',check('capture-neutral',cali,v=>cali=v)),row('分析采样率',sel('capture-rate',{8:'8 fps · 快速',12:'12 fps · 标准',20:'20 fps · 细节'},fps,v=>fps=+v)))
+   const details=more('高级输入',row('按体型匹配姿势',check('capture-adaptive',adaptive,v=>adaptive=v)),row('源视频左右翻转',check('capture-mirror',mirror,v=>mirror=v)),row('开头 0.4 秒为中性表情',check('capture-neutral',cali,v=>cali=v)),row('分析采样率',sel('capture-rate',{8:'8 fps · 快速',12:'12 fps · 标准',20:'20 fps · 细节'},fps,v=>fps=+v)))
    if(disable)details.inert=true;L.append(details)
   }
   R.replaceChildren(tag('capture-next',r?'审阅捕捉结果':'分析与重定向'),el('p','相对深度与接触为估计值，不是测量。低置信和长期遮挡请逐段检查。','capture-muted'))

@@ -52,7 +52,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
  const center=new T.Vector3(),follow=new T.Vector3(),offset=new T.Vector3(),world=new T.Vector3()
  let angle='front',portrait=false,light=defaultLight(),focusBone='',skeleton,helperModel,rig=false
  let frame=0,prev=0,disposed=false,suspended=false,auto=false,adjusting=false,needsSize=true
- let lastWidth=0,lastHeight=0,paused=false
+ let lastWidth=0,lastHeight=0,paused=false,resolution='auto'
  const schedule=()=>{if(!disposed&&!frame&&!suspended&&!document.hidden)frame=requestAnimationFrame(tick)}
  const fixtures=createInteraction(scene,actor)
  const raycaster=new T.Raycaster(),pickPoint=new T.Vector2()
@@ -95,10 +95,11 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
  }
  const focus=(name=angle,face=portrait)=>{
   adjusting=true;angle=Object.hasOwn(angles,name)?name:'front';portrait=face
-  const a=angles[angle],pad=Math.max(1,(face?.94:.65)/camera.aspect)
-  const distance=(face?.55:1.245)*pad/(2*Math.tan(camera.fov*Math.PI/360))
+  const waist=face==='waist'
+  const a=angles[angle],pad=Math.max(1,(waist?1.32:face?.94:.65)/camera.aspect)
+  const distance=(waist ? .47 : face ? .55 : 1.245)*pad/(2*Math.tan(camera.fov*Math.PI/360))
   actor.rigRoot.getWorldPosition(follow);follow.y=0
-  orbit.target.copy(follow);orbit.target.y=face?.747:.495
+  orbit.target.copy(follow);orbit.target.y=waist ? .313 : face ? .747 : .495
   camera.position.copy(orbit.target).add(new T.Vector3(Math.sin(a)*distance,face?.013:.19,Math.cos(a)*distance))
   orbit.update();adjusting=false;onAngle(angle,portrait);schedule()
  }
@@ -108,7 +109,9 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
    lastWidth=w;lastHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix()
    if(angle)focus()
   }
-  const dpr=Math.min(devicePixelRatio||1,paused?2.5:1.65,Math.sqrt((paused?1900000:1100000)/(w*h)))
+  const dpr=resolution==='economy'?Math.min(1,Math.sqrt(520000/(w*h))):
+   resolution==='detail'?Math.min(Math.max(1.5,devicePixelRatio||1),2.5,Math.sqrt(2400000/(w*h))):
+   Math.min(devicePixelRatio||1,paused?2.5:1.65,Math.sqrt((paused?1900000:1100000)/(w*h)))
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false)
   needsSize=false
  }
@@ -174,6 +177,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
  lightSetup(light);resize();focus()
  return {
   schedule,focus,suspend,lightSetup,
+  setResolution(value){resolution=value;needsSize=true;schedule()},
   useRig(v,name){rig=!!v;focusBone=name;schedule()},
   setOrbit(v){auto=v;schedule()},
   portrait:()=>portrait,
