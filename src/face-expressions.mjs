@@ -72,6 +72,7 @@ export function supportedControls(caps,face={}){
 // Extra articulation for silent poses only. Never infer a jaw binding from
 // surface vowels, or add a vowel to speech, even during a measured pause.
 const corrective={happy:['mouthV9Grin',.52],laugh:['mouthV9Grin',1],excited:['mouthV9Grin',.8],surprised:['mouthV9Round',1],curious:['mouthV9Round',.32]};
+const sculptCorrective={...corrective,happy:['mouthV9Grin',.68],excited:['mouthV9Grin',.84]};
 const accents={laugh:['viseme_aa',.6],excited:['viseme_aa',.31],surprised:['viseme_oh',.55]};
 const silent=face=>!face.visemes?.length&&!face.speech?.length&&
  !face.arkitTrack?.channels?.some(id=>/^(jaw|mouth)/.test(id));
@@ -87,14 +88,14 @@ export function applyOralAccents(face,time,caps,controls){
 export function expressionSupport(caps,id,face={}){
  if(!Object.hasOwn(recipes,id))throw Error('未知表情');
  const [,requested,required]=recipes[id],ids=new Set(supportedControls(caps,face).map(c=>c.id));
- const targets={...requested},accent=accents[id],local=corrective[id];
+ const targets={...requested},accent=accents[id],local=(caps.reconstructedV113?sculptCorrective:corrective)[id];
  if(caps.reconstructedV9){
   if(id==='laugh')Object.assign(targets,narrow(1));
   if(id==='happy')Object.assign(targets,wide(0),narrow(.085),pair('cheekSquint',.65));
   if(id==='smile')Object.assign(targets,wide(0),narrow(.15),pair('cheekSquint',.34));
   if(id==='angry')Object.assign(targets,narrow(.28));
  }
- if(caps.reconstructedV11)Object.assign(targets,v11Refinement(id));
+ if(caps.reconstructedV11)Object.assign(targets,v11Refinement(id,caps.reconstructedV113));
  if(local&&ids.has(local[0])&&silent(face)&&!Object.keys(face.controls??{}).some(k=>/^(jaw|viseme_)/.test(k)))
   targets[local[0]]=local[1];
  for(const [name,value] of Object.entries(lipDetail[id]??{})){

@@ -1,0 +1,14 @@
+## 1. Evidence
+- [x] Render the owner V11.2 baseline from the native character lens; identify repeated plastic points, bare temples and missing hairline coverage.
+- [x] Validate the live cap and shared skin change without regenerating or disposing a shared GLB. The public-rig accessory double failed before the wardrobe hook and passed after; original wardrobe tests unchanged.
+- [x] Bake the layered scalp and animated brow geometry for all three private tiers; audit dimensions, deltas, bindings and size.
+- [x] Compare uncovered face, profile, back, crown, cap and brow close-ups at a fixed playhead. Confirm directional movement numerically on all three tiers.
+- [ ] Owner approval of likeness, moving brow close-ups and real-device rendering. Inspect the slight residual scalloping at the frontal roots, bends in isolated rear tips and the original open underside of the scalp. Do not classify as an accepted Ultra sculpt.
+
+## 2. Independent groom-only observations
+
+- The baseline's thick disconnected crests and dark gap above the forehead were visible from the native character review lens. Rejected G1 for isolated spikes and G2 for a radial fan; G3 moved the part off-centre and wrapped an undercoat over the rear. G4 softened the hairline and filled the part beneath the crest.
+- The author command is `python3 -B tools/alan-v11/sculpt_brows.py SOURCE.glb NEW.glb --sha256 EXACT_SOURCE_SHA`. Require an owner-approved 65-joint V11 source outside this checkout. Run after facial sculpting and before any final private manifest is sealed. Python 3.10+, NumPy, SciPy, Pillow.
+- The groom is embedded, not a runtime decoration: indexed tapered lofts, tangent-aligned anisotropic material, a procedurally sculpted directional relief baked to a normal map and sparse interpolated eyebrow channels. Its separate wardrobe compression shape is **not** a facial channel. Low, medium and higher-candidate sampling share the same scalp guides; no claim of a DCC high-poly sculpt or a photogrammetric bake.
+- Confirm `tools/alan-v11/audit-tiers.mjs` and `tools/alan-v11/check-wardrobe.mjs` against the three private files and run `tools/alan-v11/check_rank.py` with a verified digest for each. G4 isolated outputs from the unmodified V11.2 tiers were 8,004,168 / 11,755,740 / 16,199,004 bytes before the independent face/garment passes. Structural match and facial rank 52 on all three. Outer brow raise and downward movements of each fibre field left the opposite side at zero displacement.
+- Browser evidence: private medium GLB via the real presenter loader, character take and face pass on cloud Chromium/SwiftShader. Matched light and time across candidates; widths varied for constrained memory. One draft capture crashed while several cloud jobs were running; the 412-pixel G4 retry completed all seven views. This is neither an iPhone benchmark nor a substitute for checking the final integrated build.

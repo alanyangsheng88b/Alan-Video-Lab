@@ -1,5 +1,6 @@
 // Authored acting studies for the original 65-joint Alan rig. These templates
 // compile into existing SceneIR curves (no new transport or opaque clip type).
+import {authorAlanWalk} from './v11-gait.mjs';
 import {motionLibraryIR} from './motion-library-take.mjs';
 import {validateScene,sample} from './scene-ir.mjs';
 import {handChannel} from './natural-motion.mjs';
@@ -218,6 +219,14 @@ function createAction(ir,params,loop){
  }
  // No synthetic speech or constantly open jaw in a silent movement.
  p.face={blink:true,gaze:profile==='direct'?.35:.12,performanceSeed:1107};
+ if(sequence.length===1&&sequence[0]==='walk'){
+  // Meet the viewer mid-stride; selecting a different card still replaces
+  // this ordinary editable expression, not the gait or explicit speech.
+  p.face.gaze=0;
+  p.face.clips=[{id:'v11-acting',preset:'smile',start:.24*d,duration:.63*d,
+   intensity:.70,entry:Math.min(.62,.21*d),exit:Math.min(.69,.23*d),group:'all'}];
+  for(const tr of p.boneTracks)tr.keys.at(-1).value=tr.keys[0].value.slice();
+ }
  if(emotion){
   const start=profile==='start'?.4*d:0,end=profile==='start'?.92*d:d;
   p.face.clips=[{id:'v11-acting',preset:emotion,start,duration:end-start,intensity:profile==='laugh'?.92:.78,
@@ -225,13 +234,14 @@ function createAction(ir,params,loop){
  }
 }
 
-export function v11ActingScene({pose,action,duration=4,speed=1,loop=true}={}){
+export function v11ActingScene({pose,action,duration=4,speed=1,loop=true,stride=1}={}){
  if((pose===undefined)===(action===undefined))throw Error('请单独选择一个姿势或动作');
  const still=pose!==undefined;
  const row=(still?stills:motions).items.get(still?pose:action);
  if(!row)throw Error('未识别的角色表演');
  const sequence=still?[]:row.params[0];
  const ir=motionLibraryIR({action:sequence[0]??'idle',sequence,duration,speed,loop});
+ if(sequence[0]==='walk')authorAlanWalk(ir,{speed,stride,loop});
  ir.title='Alan · '+row.entry.label;
  if(still)createPose(ir,row.params);else createAction(ir,row.params,loop);
  ir.review=['真实骨骼与可编辑曲线。器件动作是手势示意，未自动添加器件或创建接触约束。'];
@@ -278,7 +288,8 @@ export function mergeV11Acting(scene,settings={}){
  const face=p.face??=q.face;
  const prior=(face.clips??[]).filter(c=>c.id!=='v11-held'&&c.id!=='v11-acting');
  if(prior.length)face.clips=prior;
- else if(q.face.clips&&!face.arkitTrack&&!face.expressionKeys&&!face.controls){
+ else if(q.face.clips&&!face.arkitTrack&&!face.expressionKeys&&!face.controls&&
+         !(settings.action==='walk'&&(face.speech||face.visemes))){
   face.clips=q.face.clips.map(item=>({...item,start:item.start*scale,duration:item.duration*scale,
    entry:item.entry*scale,exit:item.exit*scale}));
  }else delete face.clips;

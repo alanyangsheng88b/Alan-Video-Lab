@@ -8,6 +8,7 @@ assert(glb.length<=20*1024*1024&&glb.toString('ascii',0,4)==='glTF');
 const json=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const bound=new Set(json.meshes.flatMap(m=>m.extras?.targetNames??[]));
 const capabilities={arkitChannels:ARKIT_CHANNELS.filter(k=>bound.has(k)),boundChannels:[...bound],reconstructedV9:true,reconstructedV10:true,reconstructedV11:true};
+if(json.asset.extras?.alanSculptRevision===113)capabilities.reconstructedV113=true;
 const rig={bound,capabilities,bindings:[...bound].map(channel=>({channel,i:0,weights:[0]}))};
 const cases=[];
 function run(name,layers,visemes=null,explicit={}) {

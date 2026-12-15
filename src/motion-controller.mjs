@@ -24,11 +24,12 @@ export function validateTake(raw,duration){
  let last=-1,phase=-1;
  const finite=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b;
  return raw.map((f,i)=>{
- if(!f||typeof f!=='object'||Array.isArray(f)||Object.keys(f).some(k=>!['time','position','yaw','phase','mode','actionTime','motionTime'].includes(k)))fail();
+ if(!f||typeof f!=='object'||Array.isArray(f)||Object.keys(f).some(k=>!['time','position','yaw','phase','mode','actionTime','motionTime','gait'].includes(k)))fail();
  if(!finite(f.time,0,duration)||f.time<=last||(i===0&&f.time!==0)||!Array.isArray(f.position)||f.position.length!==3||!f.position.every(x=>finite(x,-30,30))||!finite(f.yaw,-Math.PI,Math.PI)||!finite(f.phase,0,200)||f.phase<phase||!modes.includes(f.mode)||!finite(f.actionTime,0,2))fail();
+ if(f.gait!==undefined&&(f.gait!=='alan-v113'||f.mode!=='walk'))fail();
  if(f.motionTime!==undefined&&!finite(f.motionTime,0,120))fail();
  last=f.time;phase=f.phase;
- return {time:f.time,position:[...f.position],yaw:f.yaw,phase:f.phase,mode:f.mode,actionTime:f.actionTime,...(f.motionTime!==undefined?{motionTime:f.motionTime}:{})};
+ return {time:f.time,position:[...f.position],yaw:f.yaw,phase:f.phase,mode:f.mode,actionTime:f.actionTime,...(f.gait?{gait:f.gait}:{}),...(f.motionTime!==undefined?{motionTime:f.motionTime}:{})};
  });
 }
 function sampleActionTime(a,b,u){
@@ -48,7 +49,7 @@ export function sampleTake(frames,t){
  let lo=0,hi=frames.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(frames[m].time<=t)lo=m;else hi=m;}
  const a=frames[lo],b=frames[hi],u=(t-a.time)/(b.time-a.time);
  return {time:t,position:a.position.map((x,i)=>mix(x,b.position[i],u)),yaw:a.yaw+angle(a.yaw,b.yaw)*u,phase:mix(a.phase,b.phase,u),mode:a.mode,actionTime:sampleActionTime(a,b,u),
-  ...(a.motionTime!==undefined?{motionTime:a.mode===b.mode&&b.motionTime!==undefined?mix(a.motionTime,b.motionTime,u):a.motionTime}:{})};
+  ...(a.gait?{gait:a.gait}:{}),...(a.motionTime!==undefined?{motionTime:a.mode===b.mode&&b.motionTime!==undefined?mix(a.motionTime,b.motionTime,u):a.motionTime}:{})};
 }
 
 // Authored motion clips are deterministic sampled controller data, not video assets.

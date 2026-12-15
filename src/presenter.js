@@ -1,5 +1,6 @@
+import {alanGait} from './v11-gait.mjs';
 import {v11PerformanceAt,prepareV11Layers} from './v11-performance.mjs';
-import {createAlanWardrobe} from './alan-wardrobe.mjs';
+import {createAlanWardrobe,partitionAlanWardrobe} from './alan-wardrobe.mjs';
 import {v9PerformanceAt} from './v9-performance.mjs';
 import {v10PerformanceAt} from './v10-performance.mjs';
 import {strideAt,stageDistance,phraseGesture,pelvisBounce,gestureTransitionWeight} from './production-performance.mjs';
@@ -35,6 +36,26 @@ export function createPresenter(gltf){
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
  model.position.y-=bounds.min.y;root.updateMatrixWorld(true);let diagnostics=null;
  const wardrobe=createAlanWardrobe(model,skins);
+ // Use the lowest heel/toe edge of the fitted boot shell, not the angled
+ // ToeBase bone. All measurements are normalized by the actual asset height.
+ const bootProfile={};
+ const boot=skins.find(o=>o.material?.name==='tripo_mat_af9a3f0f');
+ const soles=boot&&partitionAlanWardrobe(boot.geometry)?.slots;
+ for(const side of ['Left','Right']){
+  const ankle=world(bones.get(side+'Foot'));
+  let heel=Infinity,toe=-Infinity;
+  if(soles){
+   const edge=new T.Vector3(),p=boot.geometry.attributes.position;
+   for(const i of soles[side.toLowerCase()+'Shoe'][0]){
+    if(p.getY(i)>.0001)continue;
+    edge.fromBufferAttribute(p,i).applyMatrix4(boot.matrixWorld);
+    heel=Math.min(heel,edge.z);toe=Math.max(toe,edge.z);
+   }
+  }
+  bootProfile[side]=Number.isFinite(heel)&&toe>heel?
+   {heel:(heel-ankle.z)/height,toe:(toe-ankle.z)/height,depth:ankle.y/height}:
+   {heel:-.062,toe:.126,depth:ankle.y/height};
+ }
  const subjectSide=mesh=>{
   const left=world(bones.get('LeftArm')),right=world(bones.get('RightArm'));
   const mid=left.clone().lerp(right,.5),axis=left.sub(right);
@@ -51,6 +72,9 @@ export function createPresenter(gltf){
  const reconstructedV11=reconstructedV10&&skins.some(mesh=>mesh.userData?.alanCharacterRevision===11||mesh.parent?.userData?.alanCharacterRevision===11);
  if(reconstructedV11){
   faceCapabilities.reconstructedV11=true;
+  // Mesh children of a two-primitive glTF may inherit extras from their node.
+  if(skins.some(mesh=>mesh.userData?.alanSculptRevision===113||mesh.parent?.userData?.alanSculptRevision===113))
+   faceCapabilities.reconstructedV113=true;
   for(const eye of gazeMeshes)eye.axes=v11GazeAxes(faceRig,eye.o);
  }
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
@@ -233,6 +257,7 @@ export function createPresenter(gltf){
  // The short shins of this rig tuck behind the shell of the shorts under
  // a large swing. Keep the shoe clear of the hem on the bounded stage.
  if(clock!==undefined&&walk)style.swingLift=style.run?.035:.024;
+ const gait=alanGait(config.take,take,style),step={};
  const anchors={},footQ={},stanceTargets={},stepOrigins={},duty=style.run?.42:.55;
  const support=new T.Vector3();let totalLoad=0;
  const speaker=take&&['wave','point','show','explain','idle'].includes(mode)&&config.speechAccent>0&&config.face?.speech?.length
@@ -242,6 +267,10 @@ export function createPresenter(gltf){
   anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());
   if(speaker&&config.footLock>0&&!targets[side+'Foot'])stanceTargets[side]=anchors[side];
   if(!walk||!take)continue;
+  if(gait){
+   step[side]=gait.sampleFoot(side==='Left',bootProfile[side]);
+   continue;
+  }
   const origin=stepOrigins[side]=phaseAnchor(config.take,t,sidePhase);
   if(!origin)continue;
   const phase=(elapsed+sidePhase)%1;
@@ -257,7 +286,10 @@ export function createPresenter(gltf){
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
  const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=speaker?.stroke??(!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0);
  // Replace the sharp |sin| cusp by a smooth step without lowering the peak.
- hip.y+=h*(walk?pelvisBounce(style.bob,elapsed):style.bob);
+ if(gait){
+  hip.y=world(hips).y-gait.sink*h;
+  hip.add(new T.Vector3(gait.sway*h,0,0).applyAxisAngle(Y,yaw));
+ }else hip.y+=h*(walk?pelvisBounce(style.bob,elapsed):style.bob);
  if(!targets.Hips&&(speaker||accent))hip.add(new T.Vector3(h*(speaker ? .025*speaker.load : .018*accent),0,0).applyAxisAngle(Y,yaw));
  if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
  if(!targets.Hips&&totalLoad>0){
@@ -275,8 +307,8 @@ export function createPresenter(gltf){
  const breath=speaker ? .012*Math.sin(1.69*t-.9) : 0;
  // Look to the exhibit, then meet the audience as the greeting lifts.
  const attention=lecture&&wave&&!targets.Head ? 1-lecture.wave : 0;
- modelPose('Hips',Q(Y,style.hipYaw-.058*load));
- modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent+breath)).multiply(Q(Z,-.07*load)));
+ modelPose('Hips',Q(Y,style.hipYaw-.058*load).multiply(Q(Z,gait?.roll??0)));
+ modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent+breath)).multiply(Q(Z,-.07*load-(gait?.roll??0)*1.2)));
  // Breathe *before* solving arm IK. A post-solve chest rotation moves pinned
  // hands away from their target even during a locked, motionless gesture.
  if(performance&&!targets.Hips){
@@ -290,7 +322,16 @@ export function createPresenter(gltf){
   const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<duty;
   const foot=anchors[side].clone();
   let orientation=footQ[side];
-  if(walk&&!targets[side+'Foot']){
+  const rocker=targets[side+'Foot']?null:step[side];
+  if(rocker){
+   const {from,to,heading,pitch,dy,dz,travel}=rocker;
+   const local=anchors[side].clone().sub(root.position);
+   const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(Y,f.yaw-yaw));
+   foot.copy(anchor(from).lerp(anchor(to),travel));
+   foot.add(new T.Vector3(0,dy*h,dz*h).applyAxisAngle(Y,heading));
+   orientation=Q(Y,heading).multiply(Q(X,pitch)).multiply(Q(Y,-yaw)).multiply(footQ[side]);
+   if(rocker.planted)stanceTargets[side]=foot;
+  }else if(walk&&!targets[side+'Foot']){
    const a=stepOrigins[side],b=take?phaseAnchor(config.take,t,side==='Left'?0:.5,true):null;
    const stride=strideAt(phase,duty,a?.yaw??yaw,b?.yaw??yaw);
    if(a&&b){
@@ -311,11 +352,12 @@ export function createPresenter(gltf){
    orientation=Q(Y,stride.heading).multiply(Q(X,-.16*stride.lift)).multiply(Q(Y,-yaw)).multiply(footQ[side]);
   }
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
-  const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
+  const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*(rocker?.014:.03),-.08,.40));
   limbs[side+'Foot']=targets[side+'Foot']?solvePin(side,footTarget,knee,true,h):limb(side,footTarget,knee,true);
   const fb=bones.get(side+'Foot');
   fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation)).normalize();
-  contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
+  contacts[side]={...(rocker?{phase:rocker.contact,pitch:rocker.pitch}:{}),
+   planned:!targets[side+'Foot']&&!jump&&(!walk||(rocker?rocker.planted:stance)),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
   const baseArm=style.arms[side],arm=accent?{...baseArm,bend:baseArm.bend+.12*accent,forward:baseArm.forward+.07*accent}:baseArm,fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
   let goal=explicit?V(explicit):null;
@@ -356,7 +398,7 @@ export function createPresenter(gltf){
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
   const override=config.handPose?.[side],automatic=explicit||override||(!wave&&side==='Right')?null:lecture;
   poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,
-   override?.weight??(explicit||automatic?1:style.gestureWeight),override?.digits,
+   override?.weight??(explicit||automatic?1:style.gestureWeight),override?.digits??(!override&&!explicit?arm.digits:undefined),
    config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null,0,automatic);
  }
  if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
@@ -448,7 +490,7 @@ export function createPresenter(gltf){
  }
  function motionFaceCues(config,time){
   const f=config.face;
-  if(reconstructedV11)return v11PerformanceAt(time,f);
+  if(reconstructedV11)return v11PerformanceAt(time,f,faceCapabilities.reconstructedV113);
   if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
   if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,f.speech);
   return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
@@ -522,8 +564,11 @@ export function createPresenter(gltf){
   Object.assign(diagnostics,diagnostics.limbs.LeftHand,{pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
   const feet={};for(const side of ['Left','Right']){const contact=diagnostics.contacts[side],actual=world(bones.get(side+'Foot')).toArray(),target=contact.target,prev=previousFeet?.feet[side],dt=t-(previousFeet?.time??t);
-   const same=previousFeet?.config===config&&dt>0&&dt<=.25&&prev?.locked&&contact.locked&&Math.hypot(...target.map((v,i)=>v-prev.target[i]))<.001;
-   feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
+   // A rocker pins the heel or toe while the ankle moves. Only two flat
+   // samples measure ankle slip; whole-sole contact is checked on the skin.
+   const flat=contact.phase===undefined||contact.phase==='flat';
+   const same=flat&&prev?.flat&&previousFeet?.config===config&&dt>0&&dt<=.25&&prev?.locked&&contact.locked&&Math.hypot(...target.map((v,i)=>v-prev.target[i]))<.001;
+   feet[side]={actual,target,flat,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
    contact.error=V(actual).distanceTo(V(target));
   }
   previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t,performance);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;

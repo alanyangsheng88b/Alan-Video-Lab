@@ -35,8 +35,14 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
   // while paused. Playback never inherits the still-shot raster budget.
   const cap=playing?(mobile?560:800):inspection?(mobile?1280:1680):(mobile?896:1270);
   const pixelLimit=inspection?(mobile?1050000:1850000):(mobile?780000:1500000);
-  const zoom=Math.min(Math.max(1,devicePixelRatio),inspection?2.5:2,cap/Math.max(w,h),Math.sqrt(pixelLimit/(w*h)));
+  // Mobile contexts omit MSAA. For final portrait stills only, use native
+  // 3x when it fits and resolve two subpixel views into the same canvas.
+  const resolve=mobile&&inspection&&quality==='final'&&lens!=='body';
+  const zoom=Math.min(Math.max(1,devicePixelRatio),resolve?3:inspection?2.5:2,cap/Math.max(w,h),Math.sqrt(pixelLimit/(w*h)));
   const width=Math.max(1,Math.round(w*zoom)),height=Math.max(1,Math.round(h*zoom));
+  const portrait=offset=>rt.renderFace(clip,time,width,height,{...orbit,focus:lens,
+   panX:orbit.panX+offset/width,panY:orbit.panY+offset/height,matchedLighting:!!reference},
+   isBaseline?reference.actor:undefined);
   let source,pose;
   if(lens==='body'&&!isBaseline){
    rt.setQuality(quality);
@@ -45,12 +51,17 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
    });
    pose=rt.presenterDiagnostics;
   }else{
-   const result=rt.renderFace(clip,time,width,height,{...orbit,focus:lens,matchedLighting:!!reference},
-    isBaseline?reference.actor:undefined);
+   const result=portrait(resolve?-.25:0);
    source=result.canvas;pose=result.pose;
   }
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
-  ctx.drawImage(source,0,source.height-height,width,height,0,0,width,height);
+  const copy=image=>ctx.drawImage(image,0,image.height-height,width,height,0,0,width,height);
+  copy(source);
+  if(resolve){
+   const other=portrait(.25);
+   ctx.save();
+   try{ctx.globalAlpha=.5;copy(other.canvas)}finally{ctx.restore()}
+  }
   Object.assign(canvas.dataset,{rendered:'true',frame:String((+canvas.dataset.frame||0)+1),
    angle:orbit.angle,time:time.toFixed(4),lens,bones:String(pose.bones.length),
    panX:orbit.panX.toFixed(3),panY:orbit.panY.toFixed(3),model:isBaseline?reference.version??'V10':'current',

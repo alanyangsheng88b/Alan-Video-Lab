@@ -46,7 +46,7 @@ function slider(id,title,min,max,step,active,format,change){
 const set=(node,txt)=>{if(node.textContent!==txt)node.textContent=txt};
 const isPhone=()=>matchMedia('(max-width:850px), (max-height:500px)').matches;
 
-export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,notice,models,reviewAssets}){
+export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,notice,models,reviewAssets,leasePreview}){
  const launch=button('角色工作室',open);launch.id='openCharacterStudio';
  launch.prepend(icon(areas[0][2]));launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-controls','characterStudio');
  nav.insertBefore(launch,nav.querySelector('#openMotionLibrary'));
@@ -113,7 +113,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   const reference=button('角色设定图',toggleReference);reference.id='characterReference';reference.hidden=!refit||!review.referenceUrl;
   reference.setAttribute('aria-pressed','false');
   const comparisons=el('div','cs-compare');comparisons.hidden=compare.hidden&&reference.hidden;comparisons.append(compare,reference);
-  const design=el('img','cs-reference');design.alt='原始角色设定图（视觉参考，不是模型画面）';design.hidden=true;
+  const design=el('img','cs-reference');design.id='characterDesignImage';reference.setAttribute('aria-controls',design.id);design.alt='原始角色设定图（视觉参考，不是模型画面）';design.hidden=true;
   picture.append(canvas,design,zoom,comparisons);stage.append(bar,picture,controls);
   const panel=el('div','cs-panel');panel.id='characterPanel';
   const foot=el('div','cs-foot'),status=el('div','','正在准备 Alan…');status.id='characterStatus';status.setAttribute('role','status');
@@ -164,9 +164,13 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    compare.setAttribute('aria-pressed',String(view.comparing));
    if(!compare.disabled)set(compare,view.comparing?'返回 '+currentVersion:'查看 '+baselineVersion);
   }
+  function closeReference(){design.hidden=true;reference.setAttribute('aria-pressed','false')}
+  for(const type of ['click','input','change'])dialog.addEventListener(type,e=>{
+   if(!design.hidden&&e.target!==reference&&e.target.closest?.('button,input,select,img'))closeReference();
+  },{capture:true,signal:lifecycle.signal});
   async function toggleReference(){
    if(reference.hidden||reference.disabled)return;
-   if(!design.hidden){design.hidden=true;reference.setAttribute('aria-pressed','false');return}
+   if(!design.hidden){closeReference();return}
    view.pause();
    reference.disabled=true;
    try{
@@ -183,7 +187,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   async function toggleComparison(){
    if(!review?.comparisonUrl||!view.ready||pending)return;
    view.pause();
-   if(!design.hidden){design.hidden=true;reference.setAttribute('aria-pressed','false')}
+   if(!design.hidden)closeReference()
    if(view.comparing){view.compare(baseline,false);syncCompare();return}
    compare.disabled=true;set(compare,'正在加载 '+baselineVersion+'…');
    try{
@@ -210,7 +214,12 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     mark();
    }catch(e){fail(e)}
   }
+  function showStride(){
+   const row=panel.querySelector('#characterStride')?.parentElement;
+   if(row)row.style.display=['walk','approach','pause'].includes(state.acting?.action)?'':'none';
+  }
   function mark(){
+   showStride();
    for(const b of panel.querySelectorAll('.cs-card')){
     const d=b.dataset;
     const active=d.csPart?(state.wardrobe[d.csPart]??'original')===d.csStyle:
@@ -324,7 +333,9 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      panel.append(check);
     }
     if(moving){
-     panel.append(slider('characterSpeed','动作速度',.25,2,.05,state.speed,x=>x.toFixed(2)+'×',speed=>refresh({speed})));
+     panel.append(slider('characterSpeed','动作速度',.25,2,.05,state.speed,x=>x.toFixed(2)+'×',speed=>refresh({speed})),
+      slider('characterStride','行走步幅',.65,1.2,.05,state.stride??1,x=>Math.round(x*100)+'%',stride=>refresh({stride})));
+     showStride();
     }
     const groups=[...new Set(list.map(p=>p.group).filter(Boolean))];
     if(groups.length>1)panel.append(select('characterGroup','分类',[{id:'',label:'全部 · '+list.length},...groups.map(id=>({id,label:id}))],
@@ -363,6 +374,9 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    }
    mark();view.cards(queue);
   }
-  dialog.showModal();view.load(characterTake(state));
+  dialog.showModal();
+  Promise.resolve(leasePreview?.(lifecycle.signal)).then(()=>{
+   if(dialog.open&&!lifecycle.signal.aborted)return view.load(characterTake(state));
+  }).catch(fail);
  }
 }

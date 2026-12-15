@@ -1,5 +1,5 @@
 import {applyV11Material,v11Body,v11Eye} from './v11-portrait-material.mjs';
-import {isReconstructedAlan} from './presenter-finish.mjs';
+import {isReconstructedAlan,isSculpt113} from './presenter-finish.mjs';
 
 // The workbench owns these cloned material variants. The author's geometry,
 // maps, V9 reference, physical catchlight meshes and export scene stay intact.
@@ -8,17 +8,26 @@ const complexion=`
  #ifdef ALAN_RECONSTRUCTED
   float studioFace = alanSkin * alanFace * front;
   float bridge = 1.0-smoothstep(.007,.024,length((ap.xy-vec2(.0,.722))*vec2(1.,.75)));
+  #ifndef ALAN_SCULPT_113
   float flush = clamp(.7*blush+.32*bridge,.0,1.);
   diffuseColor.rgb *= mix(vec3(1.),vec3(1.018,1.003,1.012)
     *mix(vec3(1.),vec3(1.05,.93,.92),flush),studioFace);
   roughnessFactor = mix(roughnessFactor,.565-.058*bridge+.025*blush,studioFace);
+  #endif
   #ifndef ALAN_LID
    // A crossed weave on the cap only. Fade each axis before it aliases in
    // thumbnails or in a grazing view. The signature and eyes are not cloth.
    float twillMask = fabric * smoothstep(.817,.861,ap.y);
    vec2 weave = vec2(vAlanRest.x+.36*vAlanRest.z,vAlanRest.y-.62*vAlanRest.z)*vec2(164.,152.);
+   #ifdef ALAN_SCULPT_113
+    // Fine twill: reject either unresolved thread before it can alias.
+    weave *= vec2(2.71,3.19);
+   #endif
    vec2 resolved = 1.0-smoothstep(vec2(.16),vec2(.46),fwidth(weave));
    float fiber = dot(resolved,sin(6.2831853*weave))*.5;
+   #ifdef ALAN_SCULPT_113
+    fiber *= .45;
+   #endif
    diffuseColor.rgb += twillMask * (vec3(.0028,.0034,.0052)+diffuseColor.rgb*.115*fiber);
    roughnessFactor = mix(roughnessFactor,.705+.054*fiber,twillMask);
   #endif
@@ -26,7 +35,7 @@ const complexion=`
 `;
 // Bounded soft return from the existing direct light, not volumetric SSS.
 const softReturn=`
- #ifdef ALAN_RECONSTRUCTED
+ #if defined(ALAN_RECONSTRUCTED) && !defined(ALAN_SCULPT_113)
   outgoingLight += studioFace * diffuseColor.rgb * wrap * vec3(.082,.036,.018);
  #endif
 `;
@@ -40,18 +49,22 @@ const eyeResponse=`
  reflectedLight.indirectSpecular *= balance;
 `;
 
-function variant(mesh,v11,bareHead){
+function variant(mesh,v11,bareHead,sculpt){
  const base=mesh.material;
  if(!base?.isMeshStandardMaterial)return;
  const skin=isReconstructedAlan(mesh)||base.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name);
  const cavity=v11&&mesh.isSkinnedMesh&&base.name==='Alan_OralInterior';
  if(!skin&&!cavity&&!(v11?v11Eye(base.name):/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil)$/.test(base.name)))return;
  const local=base.clone();
- const key=base.customProgramCacheKey()+(skin?'-v10-weave':'-v10-eye');
+ const calibrated=skin&&sculpt;
+ const key=base.customProgramCacheKey()+(calibrated?'-v113-skin':skin?'-v10-weave':'-v10-eye');
  local.customProgramCacheKey=()=>key;
  local.onBeforeCompile=(shader,renderer)=>{
   base.onBeforeCompile(shader,renderer);
   if(skin){
+   // The four moving lids are separate primitives, not atlas children.
+   if(calibrated&&!shader.fragmentShader.includes('#define ALAN_SCULPT_113\n'))
+    shader.fragmentShader='#define ALAN_SCULPT_113\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <metalnessmap_fragment>',complexion+'\n#include <metalnessmap_fragment>')
     .replace('#include <opaque_fragment>',softReturn+'\n#include <opaque_fragment>');
@@ -60,7 +73,7 @@ function variant(mesh,v11,bareHead){
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+eyeResponse);
   }
  };
- if(v11)applyV11Material(local,skin,bareHead);
+ if(v11)applyV11Material(local,skin,bareHead,sculpt);
  return {mesh,base,local};
 }
 
@@ -83,8 +96,9 @@ export function createPortraitSurfaces(){
     isReconstructedAlan(o)&&(o.userData.alanFacialRevision===10||o.parent?.userData?.alanFacialRevision===10)))return;
   if(subject!==actor){
    dispose();subject=actor;body=v11Body(actor);
+   const sculpt=!!body&&isSculpt113(body);
    actor.root.traverse(o=>{
-    const entry=o.isMesh&&variant(o,!!body,bareHead);
+    const entry=o.isMesh&&variant(o,!!body,bareHead,sculpt);
     if(entry)materials.push(entry);
    });
   }

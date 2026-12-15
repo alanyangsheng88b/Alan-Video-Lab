@@ -1,5 +1,12 @@
 # Changelog
 
+## Alan V11.3 character review (development)
+
+- Refines the same skinned character with embedded, tiered short-hair and eyebrow detail, locally corrected skin, more readable core expressions and covered-cap seam geometry.
+- Reworks skinned shoe binding and rolling, grounded preview/timeline gait rather than changing the number of actions.
+- Compares real V11.2/V11.3 with one shared native view and preserves the old private release, the original sheet and the old autosave slot.
+- Keeps the highest preview asset labeled a close-up candidate; physical device and formal Ultra acceptance remain separate.
+
 ## Alan V11 owner review (not a release)
 
 - Added the native Character Studio, reversible wardrobe, pose and motion studies, and V11-gated rendering/face paths on an independent branch.

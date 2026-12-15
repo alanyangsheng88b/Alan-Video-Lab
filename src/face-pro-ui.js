@@ -489,7 +489,7 @@ export function mountFaceProUI({host=document.body,presets,initial={},onAction})
   }
   let comparisonVersion='V9';
   function setReviewAvailability({split=false,reference=false,version='V9'}={}){
-    comparisonVersion=version==='V10'?'V10':'V9';
+    comparisonVersion=['V10','V11.2'].includes(version)?version:'V9';
     const control=field('split');
     control.hidden=!split;field('reference').hidden=!reference;
     control.querySelector('span').textContent=comparisonVersion+' 对比';

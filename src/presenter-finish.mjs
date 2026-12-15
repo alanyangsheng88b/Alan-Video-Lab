@@ -11,6 +11,11 @@ const markedV9=mesh=>mesh?.userData?.alanReconstruction===9||mesh?.parent?.userD
 export function isReconstructedAlan(mesh){
  return !!(markedV9(mesh)&&mesh.isSkinnedMesh&&mesh.material?.map&&mesh.material.name==='tripo_mat_af9a3f0f');
 }
+// The atlas is shared with historical rigs. Never key a new material by
+// filename, tier, triangle count or just an unverified revision on a prop.
+const marked=(mesh,key,n)=>mesh?.userData?.[key]===n||mesh?.parent?.userData?.[key]===n;
+export const isSculpt113=mesh=>isReconstructedAlan(mesh)&&marked(mesh,'alanFacialRevision',10)&&
+ marked(mesh,'alanCharacterRevision',11)&&marked(mesh,'alanSculptRevision',113);
 const varying='varying vec3 vAlanRest;\n';
 // The lip atlas can bleed dark pixels across UV-island boundaries under
 // minification, leaving black flecks outside the corners. Locate the contact
@@ -67,6 +72,13 @@ const lipFinish=`
   // from the occluded contact line so it still reads at thumbnail size.
   vec3 cheek = mix(vec3(.84,.56,.33),diffuseColor.rgb,
                    .22*smoothstep(.49,.82,diffuseColor.r));
+  #ifdef ALAN_SCULPT_113
+   // Do not repaint the entire rectangular UV chart. Keep its good texels
+   // except on the lip roll itself or where the dark pad bleeds in.
+   float damage = 1.-smoothstep(.32,.73,diffuseColor.r);
+   float bank = 1.-smoothstep(.08,.34,alcD);
+   cheek = mix(diffuseColor.rgb,cheek,max(bank,damage));
+  #endif
   float taper = 1.0-smoothstep(.57,1.08,alcX);
   float roll = (1.0-smoothstep(.024,.155,alcD))*taper;
   vec3 tint = mix(vec3(.74,.345,.235),vec3(.63,.27,.18),smoothstep(-.04,.04,alcY));
@@ -107,6 +119,15 @@ const surface=`
  float front = smoothstep(.004,.077,ap.z);
  float brim = front * smoothstep(.747,.842,ap.y);
  float chin = smoothstep(.601,.633,ap.y)*(1.0-smoothstep(.633,.677,ap.y));
+ #ifdef ALAN_SCULPT_113
+  // A single, soft capillary response. The old atlas, studio and portrait
+  // layers independently tinted the same two disks under each eye.
+  vec2 malar = (ap.xy-vec2(.078,.716))/vec2(.044,.029);
+  float blush = front * exp2(-1.5*dot(malar,malar));
+  vec3 tone = vec3(1.083,.737,.695)*(1.-.32*brim-.19*chin);
+  tone *= mix(vec3(1.),vec3(1.012,.988,.986),blush);
+  roughnessFactor = mix(roughnessFactor,.607,alanSkin*alanFace);
+ #else
  vec2 cheek = (ap.xy-vec2(.076,.711))/vec2(.046,.031);
  float blush = front * max(0.0,1.0-dot(cheek,cheek));
  #ifdef ALAN_RECONSTRUCTED
@@ -118,6 +139,7 @@ const surface=`
   vec3 tone = vec3(.72,.51,.415)*(1.0-.51*brim-.34*chin);
  #endif
  tone *= vec3(1.0,1.0-.12*blush,1.0-.075*blush);
+ #endif
  diffuseColor.rgb *= mix(vec3(1.0),tone,alanSkin);
 `;
 // Bounded single-scatter approximation. Borrow the scene's directional
@@ -129,20 +151,30 @@ const scatter=`
  #if NUM_DIR_LIGHTS > 0
   for(int i=0;i<NUM_DIR_LIGHTS;i++){
    float nl = dot(normal,directionalLights[i].direction);
+   #ifdef ALAN_SCULPT_113
+    // A rounded diffuse terminator under the finite key. Its residual is
+    // zero at |N·L| = 1. This is a wrap approximation, not volume SSS.
+    wrap += directionalLights[i].color * max(0.,.5*(sqrt(nl*nl+.1664)-abs(nl))-.04);
+   #else
    wrap += directionalLights[i].color * max(0.0,(nl+.34)/1.34-max(nl,0.0));
+   #endif
   }
  #endif
- reflectedLight.directDiffuse += alanSkin * diffuseColor.rgb * wrap * vec3(.145,.055,.027);
+ #ifdef ALAN_SCULPT_113
+  reflectedLight.directDiffuse += alanSkin * diffuseColor.rgb * wrap * vec3(.304,.217,.174);
+ #else
+  reflectedLight.directDiffuse += alanSkin * diffuseColor.rgb * wrap * vec3(.145,.055,.027);
+ #endif
  // Velvet-like grazing return from the lit cloth, not a constant rim light.
  reflectedLight.indirectSpecular += fabric * edge*edge * reflectedLight.indirectDiffuse * 1.25;
 `;
-function finishAtlas(material,lid,lips=null,v9=false){
+function finishAtlas(material,lid,lips=null,v9=false,sculpt=false){
  material.roughness=lid?.57:.83;
  material.metalness=0;
  material.emissive.set(0);
  material.emissiveMap=null;
  const key=lid?'alan-lid-1':lips?'alan-atlas-lips-2':'alan-atlas-1';
- material.customProgramCacheKey=()=>v9?key+'-v9':key;
+ material.customProgramCacheKey=()=>sculpt?key+'-v113':v9?key+'-v9':key;
  material.onBeforeCompile=shader=>{
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vAlanRest = position;');
@@ -150,7 +182,7 @@ function finishAtlas(material,lid,lips=null,v9=false){
    shader.uniforms.alanLipCenter={value:lips.center};
    shader.uniforms.alanLipCurve={value:lips.curve};
   }
-  shader.fragmentShader=varying+(lips?lipUniforms:'')+(lid?'#define ALAN_LID\n':'')+
+  shader.fragmentShader=(sculpt?'#define ALAN_SCULPT_113\n':'')+varying+(lips?lipUniforms:'')+(lid?'#define ALAN_LID\n':'')+
    (v9?'#define ALAN_RECONSTRUCTED\n':'')+shader.fragmentShader
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(lips?lipFinish:'')+surface)
    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+scatter);
@@ -175,11 +207,16 @@ function legacyContourAtlas(mesh){
 export function presenterFinish(source,mesh){
  const m=source.clone();
  if(!m.isMeshStandardMaterial)return m;
+ // Keep the authored brass response and the low-sheen raised crown seams.
+ if(mesh?.userData?.alanCapDetail===113&&/^Alan_Cap(Brass|Stitch)$/.test(m.name))return m;
+ // The authored hat-off locks and brow fibres already carry their physical
+ // response; the generic imported-mesh fallback would add self illumination.
+ if(mesh.isSkinnedMesh&&mesh.userData?.alanSculptRevision===113&&m.name==='Alan_V113_CocoaGroom')return m;
  if(m.map&&mesh.isSkinnedMesh&&m.name==='tripo_mat_af9a3f0f'&&
     ([9796,12071].includes(mesh.geometry?.attributes?.position?.count)||isReconstructedAlan(mesh)||legacyContourAtlas(mesh))){
-  finishAtlas(m,false,lipFrame(mesh),isReconstructedAlan(mesh));
+  finishAtlas(m,false,lipFrame(mesh),isReconstructedAlan(mesh),isSculpt113(mesh));
  }else if(!m.map&&m.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
-  finishAtlas(m,true,null,markedV9(mesh));
+  finishAtlas(m,true,null,markedV9(mesh),markedV9(mesh)&&marked(mesh,'alanSculptRevision',113));
  }else if(!m.map&&/^Alan_V7_/.test(m.name)){
   // Respect the wet iris, dark limbal ring and the authored catchlight
   // emissive factor. A global .65 roughness floor erases those differences.
@@ -240,6 +277,47 @@ export function smoothFaceSeams(positions,normals){
  return result;
 }
 
+// The legacy cheeks were authored at much lower density than the lip banks.
+// The lower cheek normals have an abrupt change of direction at the join.
+// A single 8 mm grid makes the normal estimate independent of how many
+// triangles each tier puts into the lips. The solver never moves points,
+// crosses the lip seam, or filters the nose, eye sockets or the silhouette.
+export function softenMalarNormals(p,n){
+ const grid=new Map(),points=[],step=.008,r2=.034**2;
+ const s=(x,a,b)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ax=Math.abs(x);
+  if(ax>.124||y<.61||y>.743||z<.032||ax<.018&&y>.715)continue;
+  const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
+  if(nz<.31)continue;
+  const oral=s(ax,.019,.045)+(1-s(ax,.019,.045))*s(Math.abs(y-.687),.007,.028);
+  const w=s(y,.633,.659)*(1-s(y,.704,.736))*s(z,.042,.068)*(1-s(ax,.084,.116))*oral;
+  if(w>0)points.push({i,x,y,z,nx,ny,nz,w});
+  if(oral<.08)continue;
+  const key=Math.round(x/step)+64*Math.round(y/step);
+  let cell=grid.get(key);
+  if(!cell){cell={x:0,y:0,z:0,nx:0,ny:0,nz:0,count:0};grid.set(key,cell)}
+  cell.x+=x;cell.y+=y;cell.z+=z;cell.nx+=nx;cell.ny+=ny;cell.nz+=nz;cell.count++;
+ }
+ const support=Array.from(grid.values());
+ for(const c of support)for(const k of ['x','y','z','nx','ny','nz'])c[k]/=c.count;
+ for(const {i,x,y,z,nx,ny,nz,w} of points){
+  let X=0,Y=0,Z=0,total=0;
+  for(const c of support){
+   const d=(c.x-x)**2+(c.y-y)**2+(c.z-z)**2;
+   if(d>r2||nx*c.nx+ny*c.ny+nz*c.nz<.8)continue;
+   const k=(1-d/r2)**2;
+   X+=k*c.nx;Y+=k*c.ny;Z+=k*c.nz;total+=k;
+  }
+  if(!total)continue;
+  const a=.92*w/total,b=1-.92*w;
+  X=a*X+b*nx;Y=a*Y+b*ny;Z=a*Z+b*nz;
+  const length=Math.hypot(X,Y,Z);
+  n.setXYZ(i,X/length,Y/length,Z/length);
+ }
+ return n;
+}
+
 // Only on parse of the matching GLB, before clones share its geometry.
 // No second full skinned mesh, duplicated morph buffers or per-frame weld.
 export function preparePresenterSurface(gltf){
@@ -247,7 +325,8 @@ export function preparePresenterSurface(gltf){
   if(!o.isSkinnedMesh||o.material?.name!=='tripo_mat_af9a3f0f')return;
   const g=o.geometry,{position,normal}=g.attributes;
   if(!position||(position.count!==12071&&!isReconstructedAlan(o))||normal?.count!==position.count||g.morphAttributes.normal?.length)return;
-  g.setAttribute('normal',smoothFaceSeams(position,normal));
+  const normals=smoothFaceSeams(position,normal);
+  g.setAttribute('normal',isSculpt113(o)?softenMalarNormals(position,normals):normals);
  });
  return gltf;
 }

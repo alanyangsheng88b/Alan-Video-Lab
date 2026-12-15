@@ -4,8 +4,8 @@ import {validateScene} from './scene-ir.mjs';
 
 // Author a *new* take, never a partial replacement of a voiced presenter.
 // Inspection orbits and render buffer sizes must not leak into the output.
-export function characterTake({acting,duration,speed,expression,intensity,wardrobe,light,shot,jaw}){
- const ir=acting?v11ActingScene({...acting,duration,speed,loop:true}):
+export function characterTake({acting,duration,speed,stride,expression,intensity,wardrobe,light,shot,jaw}){
+ const ir=acting?v11ActingScene({...acting,duration,speed,stride,loop:true}):
   motionLibraryIR({action:'idle',duration,speed,loop:true});
  if(Object.keys(wardrobe).length)ir.presenter.wardrobe={...wardrobe};
  if(!acting||expression){

@@ -454,6 +454,7 @@ function configureQuality(runtime,strict){
  runtime.setLODPreview(tier!=='final'&&lodMode==='auto',!playing?objectId:null);
 }
 function dimensions(canvas,full=false){const [w,h]=ratio==='9:16'?[1080,1920]:ratio==='1:1'?[1080,1080]:ratio==='4:3'?[1440,1080]:[1920,1080];const scale=full?Number($('quality').value)/1080:previewScale??autoScale;const width=Math.round(w*scale/2)*2,height=Math.round(h*scale/2)*2;if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}dirty=true}
+let characterRendererLease=false;
 function mainRuntime(){if(!generatedRuntime){generatedRuntime=makeGeneratedRuntime({mobile:mobilePreview,assetQuality:localRender?'original':mobilePreview?'1024':'2048',onContextLost:()=>{playing=false;previewRetryAt=performance.now()+1200;dirty=true;$('status').textContent='WebGL 恢复中';say('GPU 上下文丢失，已暂停预览并保留工程')},onContextRestored:()=>{contextRecoveries++;previewFailures=0;previewRetryAt=0;dirty=true}})}return generatedRuntime}
 function seek(t){const next=clamp(t,0,duration());if(time===next)return;time=next;dirty=true;updateClock()}
 async function seekMedia(el,t){if(el.readyState<2)await new Promise((r,j)=>{const timer=setTimeout(()=>{clean();j(Error('素材读取超时'))},5000);const clean=()=>{clearTimeout(timer);el.removeEventListener('loadeddata',ok);el.removeEventListener('error',bad)};const ok=()=>{clean();r()};const bad=()=>{clean();j(Error('素材无法解码'))};el.addEventListener('loadeddata',ok);el.addEventListener('error',bad)});
@@ -673,7 +674,7 @@ function previewSampleTime(t){
 }
 const previewBuffer=node('canvas'),previewCtx=previewBuffer.getContext('2d',{alpha:false});let last=performance.now(),lastPreviewAt=0;
 async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
- if(document.hidden){requestAnimationFrame(loop);return}
+ if(document.hidden||characterRendererLease){requestAnimationFrame(loop);return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  if(playing&&!exporting){seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt);if(time>=duration())playing=false;for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
@@ -1421,7 +1422,7 @@ if(!localRender){
   if(!manifest)return null;
   approvedTiers=createCharacterTiers(manifest,{base:location.href,revision:presenterAssetRevision,async load(bytes,{canInstall}){
    const prior=generatedRuntime?.faceCapabilities;
-   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>canInstall()&&caps.reconstructedV11&&(app.dataset.sampleModel!=='V11.3'||caps.reconstructedV113)&&caps.arkitCount>=34&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
+   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>canInstall()&&caps.reconstructedV11&&(app.dataset.sampleModel!=='V11.3'||caps.reconstructedV113&&caps.arkitCount===52)&&caps.arkitCount>=34&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
    dirty=true;
   }});
   return approvedTiers;
@@ -1429,6 +1430,17 @@ if(!localRender){
  installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,reviewAssets:()=>packagedEditor.reviewAssets?.(),
   models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:(id,session)=>characterTierModel().select(id,session)},
   guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
+  async leasePreview(signal){
+   if(app.dataset.sampleModel!=='V11.3')return;
+   characterRendererLease=true;
+   signal.addEventListener('abort',()=>{characterRendererLease=false;dirty=true},{once:true});
+   // Leave the last 2D monitor pixels in place. Wait for a pending draw,
+   // then release its GL skin and shadow textures while the dialog owns
+   // the actor. The immutable loader and the project are not reset.
+   while(drawBusy&&!signal.aborted)await new Promise(ok=>setTimeout(ok,10));
+   if(signal.aborted)return;
+   generatedRuntime?.dispose();generatedRuntime=null;
+  },
   pause(){playing=false;rehearsal=false;clearMotion();faceAudio(false,0);for(const {el} of assetMap.values())el.pause?.();updateClock()},
   insert(ir){
    if(exporting||playing||takeSession||generationBusy||viewGesture||locked.has(1)||muted.has(1))throw Error('请先停止录制并解锁、启用场景轨');

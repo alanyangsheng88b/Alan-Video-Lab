@@ -48,11 +48,20 @@ const complexion=`
               * (1.-smoothstep(.027,.048,abs(ap.y-.712)));
   float v11Neck = smoothstep(.50,.55,ap.y) * (1.-smoothstep(.565,.66,ap.y)) * (1.-smoothstep(.043,.104,ap.x));
   diffuseColor.rgb *= 1.-.24*v11Neck*alanSkin;
+  #ifdef ALAN_SCULPT_113
+   // The base surface already owns the cheeks. Reserve the accent and
+   // sharper specular lobe for the tip/ala and the thin rim of the ear.
+   float v113Tip = bridge*front*(1.-smoothstep(.73,.754,ap.y));
+   float v11Warmth = clamp(.75*v113Tip+.61*v11Ear,.0,1.) * alanSkin;
+   diffuseColor.rgb *= mix(vec3(1.),vec3(1.065,.853,.857),v11Warmth);
+   roughnessFactor = mix(roughnessFactor,.525,alanSkin*v113Tip);
+  #else
   float v11Warmth = clamp(.48*blush+.34*bridge*front+.62*v11Ear,.0,1.) * alanSkin;
   diffuseColor.rgb *= mix(vec3(1.),vec3(1.052,.964,.942),v11Warmth);
   roughnessFactor = mix(roughnessFactor,.49,alanSkin*bridge*front);
   // Fine variation along the nose bridge without painting a fake highlight.
   roughnessFactor = mix(roughnessFactor,.53,alanSkin*blush);
+  #endif
   #ifndef ALAN_LID
    // Filter before a thread is subpixel. Fixed in the atlas' unskinned
    // space, so a turning or speaking character doesn't swim in screen noise.
@@ -90,6 +99,14 @@ const wetEye=`
  reflectedLight.indirectSpecular *= v11Energy;
 `;
 
+// Keep the actual catchlight geometry separate. Reduce the diffuse PMREM
+// haze on the darker cornea but let a narrow moving softbox glint through.
+const clearCornea=`
+ float v113Glint = smoothstep(.04,.36,v11Peak);
+ reflectedLight.directSpecular *= mix(.29,.58,v113Glint);
+ reflectedLight.indirectSpecular *= .32;
+`;
+
 // The opaque interior receives the full rear studio strip at grazing angles.
 // Attenuate only its direct bounce and specular return. Preserve real lip
 // silhouette, occlusion, the authored glaze on the teeth and the tongue.
@@ -100,16 +117,18 @@ const cavityOcclusion=`
 `;
 
 export const v11Eye=name=>/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil|EyeIvory)$/.test(name);
-export function applyV11Material(local,skin,bareHead){
+export function applyV11Material(local,skin,bareHead,sculpt=false){
  const cavity=local.name==='Alan_OralInterior';
- const response=skin?'skin':cavity?'cavity':'cornea';
+ const coat=sculpt&&v11Eye(local.name)&&local.name!=='Alan_V7_EyeIvory';
+ const response=skin?'skin':cavity?'cavity':coat?'olive-cornea':'cornea';
  if(!skin&&!cavity){
   // Keep the original ivory color. Slightly green chestnut follows the
   // supplied art rather than replacing the iris with a flat colored disc.
   if(local.name==='Alan_V7_IrisChestnut'){
-   local.color.r*=.79;local.color.g*=1.16;local.color.b*=.89;
+   if(coat){local.color.r*=.41;local.color.g*=1.03;local.color.b*=.57}
+   else{local.color.r*=.79;local.color.g*=1.16;local.color.b*=.89}
   }
-  local.roughness=local.name==='Alan_V7_EyeIvory'?.29:.205;
+  local.roughness=local.name==='Alan_V7_EyeIvory'?.29:coat?.125:.205;
   local.metalness=0;
  }
  const key=local.customProgramCacheKey()+'-alan-v11-'+response;
@@ -129,7 +148,7 @@ export function applyV11Material(local,skin,bareHead){
     .replace('#include <opaque_fragment>',earScatter+'\n#include <opaque_fragment>');
   }else{
    shader.fragmentShader=shader.fragmentShader
-    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(cavity?cavityOcclusion:wetEye));
+    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(cavity?cavityOcclusion:coat?wetEye+clearCornea:wetEye));
   }
  };
 }

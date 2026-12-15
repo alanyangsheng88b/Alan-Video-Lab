@@ -265,6 +265,24 @@ function recut(part,mode,x,y,z) {
   return [x-foot*(.17+e*.04),y*(.82+.15*e),z-(z+.060)*(.088+.08*e)];
 }
 
+// Recomputed normals break the crown into dark rectangular UV patches.
+// The sport visor's trim has a simple local Jacobian. Its inverse transpose
+// transports the authored normal while leaving the crown shading intact.
+function fitSportNormals(original, triangles, garment){
+  const {position,normal}=original.attributes;
+  if(!normal)return;
+  const ids=new Set(triangles.flat()),n=new T.Vector3();
+  const result=garment.geometry.attributes.normal;
+  if(ids.size!==result.count)return;
+  let i=0;
+  for(const id of ids){
+    n.fromBufferAttribute(normal,id);
+    if(position.getZ(id)>.105)n.z=(n.z-.068*n.y)/.75;
+    n.normalize();
+    result.setXYZ(i++,n.x,n.y,n.z);
+  }
+}
+
 function recutShell(source, shells, part, mode) {
   const a=source.geometry.attributes, ids=new Map();
   const positions=[], indices=[], uvs=[], skin=[], weights=[];
@@ -404,7 +422,23 @@ export function createAlanWardrobe(model, actorSkins) {
     if (partition) source=mesh;
   });
   if (!source) return {parts:[],apply(){},dispose(){}};
-  const original=source.geometry, pieces=new Map();
+  const original=source.geometry, pieces=new Map(), tailored=[];
+  model.traverse(o=>{
+    if(o.isSkinnedMesh&&o.userData.alanCapDetail===113&&/^Alan_Cap(Brass|Stitch)$/.test(o.material?.name))
+      tailored.push({mesh:o,visible:o.visible});
+  });
+  // The V11.3 groom belongs to the imported GLB. Its cap-compression key
+  // keeps the default pose clear in other viewers too. Only a matching
+  // skinned accessory may replace the V11.2 on-demand wardrobe lofts.
+  const candidate=model.getObjectByName('Alan_V113_SweptLocks');
+  const hasGroom=(source.userData.alanSculptRevision===113||source.parent?.userData?.alanSculptRevision===113)&&
+    candidate?.isSkinnedMesh&&candidate.userData.alanSculptRevision===113&&
+    candidate.userData.alanWardrobePart==='hair'&&candidate.material?.name==='Alan_V113_CocoaGroom'&&
+    candidate.skeleton?.bones?.[headBone]===source.skeleton.bones[headBone]&&
+    candidate.morphTargetDictionary?.wardrobeCapCompression===0&&candidate.morphTargetInfluences?.length===1;
+  const groom=hasGroom?candidate:null;
+  const initialGroom=groom&&[groom.visible,groom.morphTargetInfluences[0]];
+  if(groom){groom.visible=false;groom.morphTargetInfluences[0]=1}
   let subset, previous='', released=false;
   function mask(state) {
     if (!Object.keys(state).length) {
@@ -437,6 +471,7 @@ export function createAlanWardrobe(model, actorSkins) {
     const meshes=[];
     const add=(part,name,data,m)=>meshes.push(bindChild(source,part,name,data,m));
     if (slot==='cap' && mode==='off') {
+      if(groom)return meshes;
       const tier=source.userData.alanLod ?? source.parent?.userData?.alanLod;
       const density=tier==='low' ? 0 : tier==='high' ? 1 : tier==='ultra' ? 2 :
         original.attributes.position.count<11000 ? 0 : 1;
@@ -448,6 +483,7 @@ export function createAlanWardrobe(model, actorSkins) {
       const data=recutShell(source,partition.slots[slot],slot,mode);
       add(slot,slot+'_'+mode,data,garmentMaterial(source,slot,mode));
       if (slot==='cap') {
+        if(tailored.length)fitSportNormals(original,partition.slots.cap,meshes[0]);
         for (const metal of [false,true]) {
           const trim=capTrim(original.attributes.position,partition.slots.cap[0],headBone,metal);
           if (trim.indices.length) add('cap',metal?'Buckle':'Seams',trim,
@@ -465,6 +501,12 @@ export function createAlanWardrobe(model, actorSkins) {
     const key=Object.keys(state).length ? JSON.stringify(state) : '';
     if (key===previous) return;
     mask(state);
+    // Fitted to the original crown only. Sport has its own recut trim.
+    for(const {mesh,visible} of tailored)mesh.visible=visible&&!state.cap;
+    if(groom){
+      groom.visible=state.cap==='off';
+      groom.morphTargetInfluences[0]=groom.visible?0:1;
+    }
     if (state.cap==='off') source.userData.alanCapHidden=true;
     else delete source.userData.alanCapHidden;
     for (const group of pieces.values()) for (const mesh of group) mesh.visible=false;
@@ -478,6 +520,8 @@ export function createAlanWardrobe(model, actorSkins) {
   function dispose() {
     if (released) return;
     released=true;
+    for(const {mesh,visible} of tailored)mesh.visible=visible;
+    if(groom)[groom.visible,groom.morphTargetInfluences[0]]=initialGroom;
     source.geometry=original;
     delete source.userData.alanCapHidden;
     for (const group of pieces.values()) for (const mesh of group) {
