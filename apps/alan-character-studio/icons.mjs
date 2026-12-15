@@ -1,5 +1,7 @@
 // Compact 24-unit icon set. All labels remain accessible outside the vectors.
 const paths={
+ captureStudio:'M3 6h13v12H3Zm13 4 5-3v10l-5-3M6 9h3m-3 6h3',
+
  director:'M10 4q1.5 7 8 8-6.5 1-8 8-1.5-7-8-8 6.5-1 8-8ZM19 2v5m-2.5-2.5h5M19 17v5m-2.5-2.5h5',
  tracks:'M3 5h18M3 12h18M3 19h18M7 3v4m10 3v4M9 17v4',
  prev:'M5 5v14M19 5 8 12l11 7Z',next:'M19 5v14M5 5l11 7-11 7Z',

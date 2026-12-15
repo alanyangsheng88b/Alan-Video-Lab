@@ -101,7 +101,13 @@ export function applyCommands(base,commands,locks,scope){
       // the edit window; verify the sampled original again before returning.
       for(const t of [a>0?Math.max(0,a-1e-5):null,b<state.duration?Math.min(state.duration,b+1e-5):null]){
         if(t===null||tl.tracks[lane].some(k=>Math.abs(k.time-t)<EPSILON))continue;
-        tl=insertKey(tl,lane,t,keyValue(lane,sampleState(base.state,t)),'hold');
+        // A hold would flatten a linear capture curve on an unselected
+        // sibling, and change the selected joint after the right boundary.
+        // Preserve linear segments exactly. Nonlinear curves still go through
+        // verifyCurveScope, which rejects collateral changes conservatively.
+        const prior=base.state.timeline?.tracks[lane]?.findLast(k=>k.time<=t);
+        const ease=prior?.ease==='linear'?'linear':'hold';
+        tl=insertKey(tl,lane,t,keyValue(lane,sampleState(base.state,t)),ease);
       }
       guards.add(lane);
     }

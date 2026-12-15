@@ -1,7 +1,7 @@
 name: Alan Character Studio
 on:
   push:
-    branches: ['feature/alan-character-studio', 'feature/alan-character-studio-v1.1', 'feature/alan-character-studio-v1.2-ai-collaboration']
+    branches: ['feature/alan-character-studio', 'feature/alan-character-studio-v1.1', 'feature/alan-character-studio-v1.2-ai-collaboration', 'feature/alan-character-studio-v1.3-motion-capture']
   workflow_dispatch:
 permissions:
   contents: read

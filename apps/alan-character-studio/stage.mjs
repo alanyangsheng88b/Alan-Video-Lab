@@ -32,7 +32,7 @@ function shadowMesh(){
  return mesh
 }
 
-export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCallbacks,getScene,onProp,onContact}){
+export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCallbacks,getScene,onProp,onContact,getPreviewRate=()=>1}){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(23,1,.01,50)
  const orbit=new OrbitControls(camera,canvas)
@@ -117,7 +117,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
   try{
    const dt=prev?Math.min(.12,(now-prev)/1000):0
    if(!suspended){
-    actor.update(dt)
+    actor.update(dt*getPreviewRate())
     const state=actor.getState(),running=state.playing||auto
     if(paused===running){paused=!running;needsSize=true}
     if(needsSize)resize()

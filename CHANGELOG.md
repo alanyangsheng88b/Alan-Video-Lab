@@ -1,5 +1,12 @@
 # Changelog
 
+## Character Studio 1.3.0 — Video capture
+
+- Added local, timestamp-aware MP4/MOV/WebM analysis and real MediaPipe body, hands and face detection.
+- Added view-synchronized Alan retarget review, bounded hand/lane re-solves, capture provenance and editable exports.
+- Preserved G4 rig and V1.2 review, locking and save/export semantics. Improved strict scenario coverage in OpenSpec.
+
+
 ## Alan V11.3 character review (development)
 
 - Refines the same skinned character with embedded, tiered short-hair and eyebrow detail, locally corrected skin, more readable core expressions and covered-cap seam geometry.

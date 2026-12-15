@@ -1,5 +1,10 @@
 # Project state — 2026-12-13
 
+## Alan Character Studio 1.3 — Video Capture
+
+Independent branch `feature/alan-character-studio-v1.3-motion-capture`, based on V1.2 `c754ebc`. Start at [capture operation and verified scope](qa/alan-character-studio-v13.md), [OpenSpec](../openspec/changes/alan-character-studio-v1.3/tasks.md), and GitHub exact SHA CI. V1.2 and earlier Sites, main and production are not part of the rollout. Keep all recognizable source imagery, private G4 GLBs, project media and credentials out of source control.
+
+
 **Alan V11 development:** `feature/alan-v11-character-studio`, based on the native editor. See [development checkpoint](alan-v11-character-studio.md) and [character evidence protocol](character-v11-review.md). This is not an accepted private preview or a production update.
 
 ## Current track: Alan V9 Facial Reconstruction Pro
