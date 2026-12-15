@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createPresenter} from '../src/presenter.js';
 import {v11Poses,v11Actions,v11ActingScene,mergeV11Acting} from '../src/v11-acting.mjs';
 import {v11PerformanceAt,prepareV11Layers} from '../src/v11-performance.mjs';
-import {ARKIT_CHANNELS,VISEME_CHANNELS,V9_ORAL_CORRECTIVES,driveFaceChannels} from '../src/face-channels.mjs';
+import {ARKIT_CHANNELS,VISEME_CHANNELS,V9_ORAL_CORRECTIVES,driveFaceChannels,v11GazeAxes} from '../src/face-channels.mjs';
 import {facePresets,expressionSupport} from '../src/face-expressions.mjs';
 import {faceSegmentWeight} from '../src/face-pro-segments.mjs';
 import {validateScene} from '../src/scene-ir.mjs';
@@ -124,4 +124,54 @@ test('V11 templates drive the 65-joint production rig; compare real poses and de
   }
  }
  assert.equal(poses.size,60);
+});
+
+test('V11 physical gaze owns only proven primitive axes, with explicit zeros authoritative',()=>{
+ const weights=[0,0,0,0],other=[0,0];
+ const axes=['eyeLookInLeft','eyeLookOutLeft','eyeLookUpLeft','eyeLookDownLeft'];
+ const rig={capabilities:{reconstructedV11:true,arkitChannels:axes},bound:new Set(axes),
+  bindings:axes.map((channel,i)=>({channel,i,weights:i<2?weights:other}))};
+ const mesh={morphTargetInfluences:weights};
+ assert.equal(v11GazeAxes(rig,mesh),1);
+ assert.equal(v11GazeAxes(rig,{morphTargetInfluences:other}),2);
+ assert.equal(v11GazeAxes(rig,{morphTargetInfluences:[]}),0);
+ rig.bindings.forEach(item=>item.weights=weights);
+ assert.equal(v11GazeAxes(rig,mesh),3);
+ const controls={eyeLookInLeft:.55,eyeLookUpLeft:.8};
+ const a=driveFaceChannels(rig,{lookX:.7,lookY:-.9,controls}).applied;
+ assert.equal(a.eyeLookInLeft,.55);assert.equal(a.eyeLookOutLeft,0);
+ assert.equal(a.eyeLookDownLeft,0);assert.equal(a.eyeLookUpLeft,.8);
+ const explicit=Object.freeze({eyeLookInLeft:0,eyeLookDownLeft:.6});
+ const b=driveFaceChannels(rig,{lookX:.7,lookY:-.9,controls,explicit}).applied;
+ assert.equal(b.eyeLookInLeft,0);assert.equal(b.eyeLookOutLeft,0);
+ assert.equal(b.eyeLookUpLeft,0);assert.equal(b.eyeLookDownLeft,.6);
+ rig.capabilities.reconstructedV11=false;
+ assert.equal(v11GazeAxes(rig,mesh),0);
+ assert.equal(driveFaceChannels(rig,{lookX:.7,controls,explicit}).applied.eyeLookOutLeft,.7);
+});
+
+test('V11 tongue has an exclusive oral budget; speech and lip seals win without modifying capture',()=>{
+ const keys=[...ARKIT_CHANNELS,...VISEME_CHANNELS,...V9_ORAL_CORRECTIVES];
+ const rig={capabilities:{reconstructedV11:true,arkitChannels:ARKIT_CHANNELS},
+  bound:new Set(keys),bindings:keys.map(channel=>({channel,i:0,weights:[0]}))};
+ const explicit=Object.freeze({tongueOut:1,eyeWideLeft:.54,jawOpen:.8,mouthUpperUpLeft:.8,jawForward:.6});
+ const at=(input={})=>driveFaceChannels(rig,{explicit,...input}).applied;
+ const silent=at();
+ assert.equal(silent.tongueOut,1);
+ assert.equal(silent.jawOpen,0);assert.equal(silent.jawForward,0);assert.equal(silent.mouthUpperUpLeft,0);
+ const seal=at({controls:{mouthClose:1}});
+ assert.equal(seal.tongueOut,0);assert.equal(seal.jawOpen,0);
+ const press=at({controls:{mouthPressLeft:1,mouthPressRight:1}});
+ assert.equal(press.tongueOut,0);assert.equal(press.jawOpen,0);
+ for(const visemes of [[0,0,0,0,1,0],[1,0,0,0,0,0],[0,0,0,0,0,0]]){
+  const spoken=at({visemes});
+  assert.equal(spoken.tongueOut,0);assert.equal(spoken.eyeWideLeft,.54);
+  if(visemes[4]){
+   assert.equal(spoken.viseme_mbp,1);assert.equal(spoken.jawOpen,0);assert.equal(spoken.mouthUpperUpLeft,0);
+  }
+ }
+ assert.equal(at({speech:.25}).tongueOut,0);
+ assert.equal(at({controls:{viseme_mbp:1}}).tongueOut,0);
+ rig.capabilities.reconstructedV11=false;
+ assert.equal(at({speech:.25}).tongueOut,1);
 });

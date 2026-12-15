@@ -14,7 +14,7 @@ import {sample} from './scene-ir.mjs';
 import {applyOralAccents,expressionSupport} from './face-expressions.mjs';
 import {faceSegmentWeight,fitsFaceGroup} from './face-pro-segments.mjs';
 import {alanMouthDeltas} from './facial-rig.mjs';
-import {bindFaceChannels,blinkEnvelope,driveFaceChannels} from './face-channels.mjs';
+import {bindFaceChannels,blinkEnvelope,driveFaceChannels,v11GazeAxes} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
 import {sampleTake,motionBlend,phaseAnchor} from './motion-controller.mjs';
 import {naturalMotion,speakerBeat,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
@@ -49,7 +49,10 @@ export function createPresenter(gltf){
   isReconstructedAlan(mesh)&&(mesh.userData?.alanFacialRevision===10||mesh.parent?.userData?.alanFacialRevision===10));
  if(reconstructedV10)faceCapabilities.reconstructedV10=true;
  const reconstructedV11=reconstructedV10&&skins.some(mesh=>mesh.userData?.alanCharacterRevision===11||mesh.parent?.userData?.alanCharacterRevision===11);
- if(reconstructedV11)faceCapabilities.reconstructedV11=true;
+ if(reconstructedV11){
+  faceCapabilities.reconstructedV11=true;
+  for(const eye of gazeMeshes)eye.axes=v11GazeAxes(faceRig,eye.o);
+ }
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
  const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
@@ -480,23 +483,28 @@ export function createPresenter(gltf){
    }
    layers=prepared.map(({item,keys})=>({strength:faceSegmentWeight(item,t),weights:keys})).filter(x=>x.strength>0);
   }
+  // Local +X is Alan's left. Reuse the legacy iris curves as offsets
+  // in morph space, but move each primitive only once on each axis.
+  const dx=(controls.irisLeft??0)-(controls.irisRight??0)+(implicitEyeDrift?cues.eyeX*.31:0);
+  const dy=(controls.irisUp??0)-(controls.irisDown??0)+(implicitEyeDrift?cues.eyeY*.22:0);
+  if(reconstructedV11&&faceCapabilities.gazeMeshes){look.x+=dx;look.y+=dy}
   const {drivenCount,applied}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
    speech,visemes,explicit,controls,layers,lookX:look.x,lookY:look.y});
-  for(const {o,base} of gazeMeshes){
+  for(const {o,base,axes=0} of gazeMeshes){
    o.position.copy(base);
+   if(axes===3)continue;
    if(aim&&o.parent){
     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
     const center=o.geometry.boundingBox.getCenter(new T.Vector3()).applyQuaternion(o.quaternion).add(base);
     const local=o.parent.worldToLocal(V(aim)).sub(center).normalize();
     o.position.x+=local.x*.004*gaze;o.position.y+=local.y*.002*gaze;
    }
-   // The local +X axis is Alan's left. Mesh gaze is not an ARKit target.
-   const dx=(controls.irisLeft??0)-(controls.irisRight??0)+(implicitEyeDrift?cues.eyeX*.31:0);
-   const dy=(controls.irisUp??0)-(controls.irisDown??0)+(implicitEyeDrift?cues.eyeY*.22:0);
    if(dx||dy){
     o.position.x=base.x+T.MathUtils.clamp(o.position.x-base.x+dx*.004,-.004,.004);
     o.position.y=base.y+T.MathUtils.clamp(o.position.y-base.y+dy*.002,-.002,.002);
    }
+   if(axes&1)o.position.x=base.x;
+   if(axes&2)o.position.y=base.y;
   }
   diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
    blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls||layers.length),

@@ -23,9 +23,13 @@ const complexion=`
   // The eyelids and face use the same rest-space mask, not a screen tint.
   float v11Ear = smoothstep(.115,.139,ap.x)*(1.-smoothstep(.025,.074,abs(ap.z)))
               * (1.-smoothstep(.027,.048,abs(ap.y-.712)));
+  float v11Neck = smoothstep(.50,.55,ap.y) * (1.-smoothstep(.565,.66,ap.y)) * (1.-smoothstep(.043,.104,ap.x));
+  diffuseColor.rgb *= 1.-.24*v11Neck*alanSkin;
   float v11Warmth = clamp(.48*blush+.34*bridge*front+.62*v11Ear,.0,1.) * alanSkin;
   diffuseColor.rgb *= mix(vec3(1.),vec3(1.052,.964,.942),v11Warmth);
   roughnessFactor = mix(roughnessFactor,.49,alanSkin*bridge*front);
+  // Fine variation along the nose bridge without painting a fake highlight.
+  roughnessFactor = mix(roughnessFactor,.53,alanSkin*blush);
   #ifndef ALAN_LID
    // Filter before a thread is subpixel. Fixed in the atlas' unskinned
    // space, so a turning or speaking character doesn't swim in screen noise.

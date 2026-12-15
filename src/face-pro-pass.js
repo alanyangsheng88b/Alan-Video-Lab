@@ -182,13 +182,16 @@ export function createFacePass(renderer){
  function portraitLighting(v11){
   if(v11===neutral)return;
   neutral=v11;
-  key.color.setHex(v11?0xffe5d2:0xffdfd4);
+  key.color.setHex(v11?0xffe6d9:0xffdfd4);
+  key.intensity=v11?2.72:2.21;
   fill.color.setHex(v11?0xe0e7ff:0xcddcff);
-  rim.color.setHex(v11?0xc6d1ff:0x7bddff);
-  fill.intensity=v11?1.14:.97;
-  rim.intensity=v11?2.13:2.5;
+  rim.color.setHex(v11?0xe0dfff:0x7bddff);
+  fill.intensity=v11 ? .90 : .97;
+  rim.intensity=v11?2.35:2.5;
+  ambient.intensity=v11 ? .88 : 1.12;
  }
- scene.add(new T.HemisphereLight(0xe0eeff,0x958baa,1.12));
+ const ambient=new T.HemisphereLight(0xe0eeff,0x958baa,1.12);
+ scene.add(ambient);
  // Soft studio reflection in the real wet iris, with the existing physical
  // skin/lid materials intact. Unavailable HDR is not a reason to hide Alan.
  let env;

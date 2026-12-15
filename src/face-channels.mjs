@@ -177,6 +177,55 @@ function mixMouth(values,bound,controls){
  if(demand>budget)for(const id of oral)values[id]=amount(id)*budget/demand;
 }
 
+
+// A physical axis must move THIS exact primitive. A target name alone (or a
+// binding on another primitive) must never disable the legacy mesh fallback.
+export function v11GazeAxes(rig,mesh){
+ if(!rig.capabilities.reconstructedV11)return 0;
+ const live=new Set(rig.bindings.filter(b=>b.weights===mesh.morphTargetInfluences).map(b=>b.channel));
+ let mask=0;
+ for(const side of ['Left','Right']){
+  if(live.has('eyeLookIn'+side)&&live.has('eyeLookOut'+side))mask|=1;
+  if(live.has('eyeLookUp'+side)&&live.has('eyeLookDown'+side))mask|=2;
+ }
+ return mask;
+}
+
+// One signed muscle axis. A captured *zero* must clear procedural movement
+// on its opposing side, too. Never rewrite the original capture or user keys.
+function v11Axis(values,bound,explicit,controls,a,b){
+ if(!bound.has(a)||!bound.has(b))return;
+ const owns=o=>Object.hasOwn(o,a)||Object.hasOwn(o,b);
+ const src=owns(explicit)?explicit:owns(controls)?controls:values;
+ const value=unit(src[a])-unit(src[b]);
+ values[a]=Math.max(0,value);values[b]=Math.max(0,-value);
+}
+function constrainV11(values,bound,explicit,controls,narrated){
+ for(const side of ['Left','Right']){
+  v11Axis(values,bound,explicit,controls,'eyeLookIn'+side,'eyeLookOut'+side);
+  v11Axis(values,bound,explicit,controls,'eyeLookUp'+side,'eyeLookDown'+side);
+ }
+ if(!bound.has('tongueOut'))return;
+ const amount=id=>bound.has(id)?unit(values[id]):0;
+ const seal=Math.max(amount('mouthClose'),amount('viseme_mbp'),Math.min(amount('mouthPressLeft'),amount('mouthPressRight')));
+ const articulated=VISEME_CHANNELS.some(k=>amount(k)>0);
+ // tongueOut carries its own lip, jaw, tongue and lower-teeth deltas.
+ // A voiced take owns articulation even on inter-phoneme silences.
+ const tongue=values.tongueOut=narrated||articulated?0:amount('tongueOut')*(1-seal);
+ const room=(1-seal)*(1-tongue);
+ for(const id of ['jawForward','mouthFunnel','mouthPucker','mouthRollLower','mouthRollUpper','mouthV9Round','mouthV9Grin'])
+  values[id]=amount(id)*room;
+ // mixMouth already budgets bilabial phonemes and mouthClose for jawOpen.
+ values.jawOpen=amount('jawOpen')*(1-tongue)*(1-Math.min(amount('mouthPressLeft'),amount('mouthPressRight')));
+ for(const side of ['Left','Right']){
+  const press=amount('mouthPress'+side);
+  const localRoom=(1-Math.max(press,amount('mouthClose')))*(1-tongue);
+  for(const prefix of ['mouthUpperUp','mouthLowerDown','mouthStretch']){
+   const id=prefix+side;values[id]=amount(id)*localRoom;
+  }
+ }
+}
+
 export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=false,visemes=null,speech=0,explicit={},controls={},layers=[],lookX=0,lookY=0}){
  const [smile,brow,left,right]=expression;
  const [aa,ee,oh,ou,mbp,fv]=visemes??[speech,0,0,0,0,0];
@@ -240,6 +289,7 @@ export function driveFaceChannels(rig,{blink=0,expression=[0,0,0,0],serious=fals
  // the two extreme oral silhouettes or override measured articulation.
  const correctionSum=Math.max(1,Object.values(correction).reduce((a,b)=>a+b,0));
  for(const name of V9_ORAL_CORRECTIVES)if(rig.bound.has(name))values[name]=correction[name]/correctionSum;
+ if(rig.capabilities.reconstructedV11)constrainV11(values,rig.bound,explicit,controls,!!visemes||speech>0);
  const applied={};
  for(const {weights,i,channel} of rig.bindings)applied[channel]=weights[i]=unit(values[channel]);
  return {drivenCount,applied};
