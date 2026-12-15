@@ -1,6 +1,6 @@
 // The private build opts in with already-baked, identified geometry. Never infer tiers from texture size.
 const tierIds=['low','high','ultra'];
-const labels={low:'轻量',high:'实时',ultra:'特写试制'};
+const labels={low:'Low · 轻量',high:'Medium · 实时',ultra:'特写候选（非 Ultra）'};
 const hex=/^[a-f0-9]{64}$/;
 const MAX_GLB=20*1024*1024; // also enforced by the existing presenter loader
 const fail=message=>{throw Error(message)};
@@ -36,7 +36,7 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
  let active=preloaded===true?m.default:null,busy=false;
  const verified=new Map();
  return {
-  choices:m.tiers.map(r=>Object.freeze({id:r.id,label:labels[r.id]+' · '+r.triangles.toLocaleString('zh-CN')+' 面'})),
+  choices:m.tiers.map(r=>Object.freeze({id:r.id,label:labels[r.id]+' · '+r.triangles.toLocaleString('zh-CN')+' 三角面'})),
   current:()=>active,
   async select(id,{signal,isOpen=()=>true}={}){
    if(!entries.has(id))fail('无此角色精度档');

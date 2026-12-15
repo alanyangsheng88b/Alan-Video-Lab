@@ -19,7 +19,7 @@ test('only successfully verified and installed bytes change active tier',async()
   used.push([new Uint8Array(b)[0],details.expectedRig]);
  }});
  assert.deepEqual(tiers.choices.map(c=>c.id),['low','high','ultra']);
- assert.deepEqual(tiers.choices.map(c=>c.label),['轻量 · 100 面','实时 · 200 面','特写试制 · 300 面']);
+ assert.deepEqual(tiers.choices.map(c=>c.label),['Low · 轻量 · 100 三角面','Medium · 实时 · 200 三角面','特写候选（非 Ultra） · 300 三角面']);
  assert.equal(tiers.current(),'high');
  await assert.rejects(tiers.select('ultra'),/rig mismatch/);
  assert.equal(tiers.current(),'high');

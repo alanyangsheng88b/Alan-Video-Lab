@@ -4,6 +4,8 @@ import {characterTake,galleryPage,updateCostume} from './character-take.mjs';
 import {v11Poses,v11Actions} from './v11-acting.mjs';
 import {facePresets} from './face-expressions.mjs';
 import {capabilitiesForFace} from './face-pro-commands.mjs';
+import {loadVerifiedPortraitReference} from './face-pro-review.js';
+import {loadPortraitReference} from './face-pro-reference.js';
 
 const areas=[
  ['model','人物','M4 21v-1a8 6 0 0 1 16 0v1M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z'],
@@ -44,7 +46,7 @@ function slider(id,title,min,max,step,active,format,change){
 const set=(node,txt)=>{if(node.textContent!==txt)node.textContent=txt};
 const isPhone=()=>matchMedia('(max-width:850px), (max-height:500px)').matches;
 
-export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,notice,models}){
+export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,notice,models,reviewAssets}){
  const launch=button('角色工作室',open);launch.id='openCharacterStudio';
  launch.prepend(icon(areas[0][2]));launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-controls','characterStudio');
  nav.insertBefore(launch,nav.querySelector('#openMotionLibrary'));
@@ -79,10 +81,12 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   const heading=el('div','cs-heading'),title=el('strong','','角色工作室'),model=el('span','cs-model');
   const close=button('返回剪辑',()=>dialog.close(),'cs-close');close.id='characterClose';
+  const review=reviewAssets?.();
+  if(review?.comparisonVersion==='V10')set(title,'V11 私有验收');
   title.prepend(icon(areas[0][2]));heading.append(title,model,close);
   const tabs=el('nav','cs-tabs');tabs.setAttribute('aria-label','角色工具');
   const stage=el('div','cs-stage'),canvas=el('canvas');canvas.id='characterPreview';
-  canvas.setAttribute('aria-label','实时三维角色，可拖动旋转');canvas.dataset.rendered='false';
+  canvas.setAttribute('aria-label','实时三维角色：拖动旋转，按住 Shift 拖动平移，滚轮缩放');canvas.dataset.rendered='false';
   const bar=el('div','cs-angles'),controls=el('div','cs-controls');
   const play=button('播放',()=>view.playing?view.pause():view.play());play.id='characterPlay';
   const clock=el('output','','0.88 s'),seek=el('input');seek.id='characterTime';seek.type='range';seek.min=0;seek.max=4;seek.step=.01;
@@ -100,7 +104,12 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   for(const [sign,label,factor] of [['+','放大',1.18],['−','缩小',1/1.18]]){
    const b=button(sign,()=>view.zoom(factor));b.setAttribute('aria-label',label);zoom.append(b);
   }
-  const picture=el('div','cs-picture');picture.append(canvas,zoom);stage.append(bar,picture,controls);
+  const picture=el('div','cs-picture');
+  const pan=button('✥',()=>{panMode=!panMode;pan.setAttribute('aria-pressed',String(panMode))});
+  pan.setAttribute('aria-label','平移模式');pan.title='平移模式';pan.setAttribute('aria-pressed','false');zoom.append(pan);
+  const compare=button('查看 V10',toggleComparison,'cs-compare');compare.id='characterCompare';compare.hidden=review?.comparisonVersion!=='V10';
+  compare.setAttribute('aria-pressed','false');
+  picture.append(canvas,zoom,compare);stage.append(bar,picture,controls);
   const panel=el('div','cs-panel');panel.id='characterPanel';
   const foot=el('div','cs-foot'),status=el('div','','正在准备 Alan…');status.id='characterStatus';status.setAttribute('role','status');
   const apply=button('添加到片尾',()=>{
@@ -111,6 +120,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   });
   apply.id='characterApply';apply.disabled=true;foot.append(status,apply);
   dialog.append(heading,tabs,stage,panel,foot);document.body.append(dialog);
+  let panMode=false,baseline=null;
   let state={duration:4,speed:1,intensity:1,expression:null,wardrobe:{},acting:null,light:lights.studio[1],shot:'wide'};
   let tab='model',framing='face',page=0,group='',pending=true,parts=[],caps,pose,light='studio',tier=isPhone()?'edit':'preview';
   const info=s=>set(status,s);
@@ -126,7 +136,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     show();
    },
    onFrame({time,playing,angle,lens:current}){
-    framing=current;
+    framing=current;syncCompare();
     set(lens,current==='body'?'近景':'全身');set(play,playing?'暂停':'播放');play.setAttribute('aria-pressed',String(playing));set(clock,time.toFixed(2)+' s');
     if(!seek.matches(':active'))seek.value=time;
     for(const b of bar.querySelectorAll('[data-cs-angle]'))b.setAttribute('aria-pressed',String(b.dataset.csAngle===angle));
@@ -135,13 +145,37 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   });
   let pointer=null;
   canvas.onpointerdown=e=>{if(pointer)return;canvas.setPointerCapture(e.pointerId);pointer=e};
+  canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointermove=e=>{
    if(pointer?.pointerId!==e.pointerId)return;
-   view.orbit(e.clientX-pointer.clientX,e.clientY-pointer.clientY);pointer=e;
+   const dx=e.clientX-pointer.clientX,dy=e.clientY-pointer.clientY;
+   if(panMode||e.shiftKey||(e.buttons&6))view.pan(dx,dy);else view.orbit(dx,dy);pointer=e;
   };
   canvas.onlostpointercapture=e=>{if(pointer?.pointerId===e.pointerId)pointer=null};
   canvas.onwheel=e=>{e.preventDefault();view.zoom(e.deltaY>0?.9:1.11)};
-  dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();dialog.remove()},{once:true});
+  dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();baseline?.dispose();dialog.remove()},{once:true});
+
+  function syncCompare(){
+   compare.setAttribute('aria-pressed',String(view.comparing));
+   if(!compare.disabled)set(compare,view.comparing?'返回 V11':'查看 V10');
+  }
+  async function toggleComparison(){
+   if(!review?.comparisonUrl||!view.ready||pending)return;
+   view.pause();
+   if(view.comparing){view.compare(baseline,false);syncCompare();return}
+   compare.disabled=true;set(compare,'正在加载 V10…');
+   try{
+    if(!baseline){
+     const bytes=await loadVerifiedPortraitReference(review.comparisonUrl,lifecycle.signal);
+     const result=await loadPortraitReference(bytes,'V10');
+     if(lifecycle.signal.aborted){result.dispose();return}
+     baseline=result;
+    }
+    if(framing==='body')view.useLens('face');
+    view.compare(baseline,true);
+   }catch(err){if(dialog.open)fail(err)}
+   finally{compare.disabled=false;if(dialog.open)syncCompare()}
+  }
 
   function refresh(next,at){
    try{
@@ -213,7 +247,8 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      const b=button(label,()=>view.useLens(name));b.dataset.csLens=name;
      b.setAttribute('aria-pressed',String(framing===name));row.append(b);
     }
-    panel.append(row);hint('拖动人物旋转。观察视角只用于检查，成片镜头在「渲染」中设置。');
+    panel.append(row);hint('拖动旋转，滚轮缩放，按住 Shift 拖动或点十字按钮平移。观察视角不改变成片镜头。');
+    if(review?.comparisonVersion==='V10')hint('「查看 V10」用同一视角、时刻和灯光检查面部。最高档是特写候选，不是正式 Ultra。');
     info('点「换装」或「表情」试一试');
    }
    if(tab==='wardrobe'){
@@ -235,6 +270,12 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     panel.append(slider('characterIntensity','强度',0,1,.01,state.intensity,x=>Math.round(x*100)+'%',intensity=>{
      view.pause();refresh({intensity},state.expression==='wink'?.36:.88);
     }));
+    if(caps.arkitChannels?.includes('jawOpen')){
+     const jaw=slider('characterJaw','下颌开合',0,1,.01,state.jaw??0,x=>Math.round(x*100)+'%',value=>{
+      view.pause();refresh({jaw:value});
+     });
+     jaw.append(button('恢复表情默认',()=>{refresh({jaw:null});show()}));panel.append(jaw);
+    }
     const supported=capabilitiesForFace(caps,null);
     const list=facePresets.filter(item=>supported[item.id]?.enabled);
     if(list.length<facePresets.length)hint('当前模型支持 '+list.length+' 种表情。未绑定的预设不会展示。');
@@ -250,6 +291,16 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    if(tab==='pose'||tab==='motion'){
     const moving=tab==='motion',type=moving?'action':'pose',list=moving?v11Actions:v11Poses;
     section(moving?'动作与节奏':'姿势库');
+    if(moving&&review?.comparisonVersion==='V10'){
+     const check=el('div','cs-options');
+     for(const id of ['explain','point','walk','pivot','chip']){
+      const item=list.find(p=>p.id===id);
+      if(item)check.append(button(id==='chip'?'捏取器件（示意）':item.label,()=>{
+       view.pause();view.useLens('body');refresh({acting:{action:id}},0);view.play();
+      }));
+     }
+     panel.append(check);
+    }
     if(moving){
      panel.append(slider('characterSpeed','动作速度',.25,2,.05,state.speed,x=>x.toFixed(2)+'×',speed=>refresh({speed})));
     }

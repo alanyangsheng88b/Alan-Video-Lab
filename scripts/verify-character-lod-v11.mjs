@@ -144,6 +144,42 @@ try{
  await expect(locate('[data-cs-part=cap][data-cs-style=off]')).toHaveAttribute('aria-pressed','true');
  await tab('pose');
  await expect(locate('[data-cs-pose=welcome]')).toHaveAttribute('aria-pressed','true');
+ if(process.env.ALAN_REVIEW_UI==='1'){
+  await tab('face');
+  await expect(locate('[data-cs-expression]')).toHaveCount(12);
+  const openJaw=locate('#characterJaw');
+  await expect(openJaw).toBeVisible();
+  const beforeJaw=await stamp('jaw-before');
+  await redraw(()=>openJaw.fill('0.64'));
+  assert(changed(beforeJaw,await stamp('jaw-after'))>25,'The jaw slider did not move rendered geometry');
+  await hit('[data-cs-angle=profile]');
+  const held=await state(),v11Pixels=await stamp('v11-profile');
+  await hit('#characterCompare');
+  await expect(hero).toHaveAttribute('data-model','V10');
+  const prior=await stamp('v10-profile');
+  assert(changed(v11Pixels,prior)>25,'The reference and active actor render the same frame');
+  const done=await state();
+  for(const k of ['angle','time','lens','w','h','bones'])assert.equal(done[k],held[k]);
+  await hit('#characterCompare');
+  await expect(hero).toHaveAttribute('data-model','current');
+  const box=await hero.boundingBox();
+  assert(box);
+  await redraw(async()=>{
+   await page.mouse.move(box.x+box.width*.5,box.y+box.height*.35);
+   await page.keyboard.down('Shift');
+   try{await page.mouse.down();await page.mouse.move(box.x+box.width*.55,box.y+box.height*.4,{steps:3});await page.mouse.up()}
+   finally{await page.keyboard.up('Shift')}
+  });
+  assert(Math.abs(Number(await hero.getAttribute('data-pan-x')))>.03);
+  await tab('motion');
+  for(const label of ['站立讲解','指向器件','行走','踏步转身','捏取器件（示意）']){
+   await redraw(()=>locate('.cs-options').getByRole('button',{name:label,exact:true}).click());
+   await expect(locate('#characterPlay')).toHaveText('暂停');
+   await expect(hero).toHaveAttribute('data-lens','body');
+   await hit('#characterPlay');
+  }
+  report.reviewUI={expressions:12,realJaw:true,matchedComparison:true,panning:true,actionControls:5};
+ }
  assert.deepEqual(await history(),clips,'Non-destructive auditions changed the project');
  assert.deepEqual(errors,[]);
  report.pass=true;

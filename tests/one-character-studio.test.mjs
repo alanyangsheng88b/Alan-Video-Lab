@@ -53,3 +53,12 @@ test('gallery paging includes the last gesture without a duplicate or an empty t
   assert.ok(galleryPage(list,999).items.length);
  }
 });
+
+test('jaw inspection writes real SceneIR controls without replacing the selected expression',()=>{
+ const normal=characterTake({...draft,expression:'laugh',intensity:.7});
+ const authored=characterTake({...draft,expression:'laugh',intensity:.7,jaw:.64});
+ assert.deepEqual(authored.presenter.face.clips,normal.presenter.face.clips);
+ assert.deepEqual(authored.presenter.face.controls.jawOpen,[{time:0,value:.64}]);
+ assert.equal(normal.presenter.face.controls,undefined);
+ assert.throws(()=>characterTake({...draft,jaw:1.1}));
+});

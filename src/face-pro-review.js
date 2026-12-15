@@ -24,6 +24,12 @@ async function verifiedFile(spec,signal){
   return new Blob([bytes],{type:spec.type});
 }
 
+export function loadVerifiedPortraitReference(path,signal){
+ const spec=asset('split',path);
+ if(!spec)throw Error('无效的对照模型地址');
+ return verifiedFile(spec,signal);
+}
+
 export function connectFaceReview(ui,renderer,assets){
   const paths={split:asset('split',assets?.comparisonUrl),reference:asset('reference',assets?.referenceUrl)};
   const version=assets?.comparisonVersion==='V10'?'V10':'V9';

@@ -231,9 +231,9 @@ def oral(m,body):
     # onto the cheeks. The biharmonic solve protects the thin fan near
     # the right corner. Refit the surface and the cavity together.
     large=construct(10.1)
-    def couple(name,delta):
+    def couple(name,delta,lining=None):
         a=body['extras']['targetNames'].index(name)
-        for j,base,off in [(0,d,delta),(1,wall,anchor(delta))]:
+        for j,base,off in [(0,d,delta),(1,wall,anchor(delta) if lining is None else lining)]:
             base[name]+=off
             m.write(body['primitives'][j]['targets'][a]['POSITION'],base[name],True)
     cap=np.clip((x-.5*(p[top[0],0]+p[top[-1],0]))/(.5*(p[top[-1],0]-p[top[0],0])),-1.,1.)
@@ -258,6 +258,38 @@ def oral(m,body):
     # Compression should not meet at a single point below the lower lip.
     roll=front*smooth(.017,.032,-v)*(1.-smooth(.038,.065,-v))*(1.-smooth(.006,.042,abs(X)))
     couple(O,.62*large(np.c_[0*roll,.0024*roll,.0012*roll]))
+
+    # Round the actual voiced /ou/ rather than only silent surprise.
+    ou=d['viseme_ou']
+    tissue=front*(1-smooth(.027,.059,abs(X)))*(1-smooth(.018,.045,abs(v)))
+    damp=tissue*(-.74*ou[:,2]+.0002)
+    ease=(ou[top,1]-ou[bot,1])*.41*smooth(.1,.78,abs(cap[top]))
+    dy=np.zeros_like(x)
+    dy[top]=-ease
+    dy[bot]=ease
+    offset=large(np.c_[x*0,dy,x*0])
+    offset[:,2]=project(np.c_[0*x,x*0,damp])[:,2]
+    # Project a C2 sagittal contour through the moving pad. Center the
+    # rolled edges slightly ahead of the dental arch; the lower one sits
+    # behind the upper, blending into a softly rounded labiomental fold.
+    from scipy.interpolate import CubicSpline
+    section=CubicSpline([632,645,656,665,672,677,680,681,682,685,689,691,693,695,700,710,726],
+                        [51,76,95,104,107.6,109.8,111.3,111.3,110.7,108,110,111.7,112.7,112.8,111.9,111,109])
+    yv=y+ou[:,1]+offset[:,1]
+    line=section(np.clip(yv*1000,632,726))*.001
+    roll_fit=front*(1-smooth(.009,.039,abs(X)))*smooth(.647,.661,yv)*(1-smooth(.708,.721,yv))
+    round_z=line-7.8*(x+ou[:,0])**2
+    deviation=round_z-(z+ou[:,2]+offset[:,2]+.00155*u*central)
+    fitted=roll_fit*np.clip(deviation,-.0036,.0036)
+    offset[:,2]+=.90*construct(1.1)(fitted[:,None])[:,0]
+    # The original rim-tracking displacement extends beyond its outer edge;
+    # retract that sleeve with the lips while leaving the throat untouched.
+    lining=anchor(offset)
+    depth=wall['viseme_ou'][:,2]
+    lining[:,2]=np.minimum(lining[:,2],-.80*np.maximum(depth,0))
+    lining[grid[:,0]]=offset[top]
+    lining[grid[:,-1]]=offset[bot]
+    couple('viseme_ou',offset,lining)
 
     # Fit the chin and lip-shading plane in the common head chart. The
     # inherited patch fans end at separate UV corners; direct triangle

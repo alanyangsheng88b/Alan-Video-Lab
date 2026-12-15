@@ -40,4 +40,28 @@ for (const name of ['jawForward','mouthClose','mouthPucker','mouthStretchLeft','
 for(let percent=1; percent<=100; percent++){
  run('blade:'+percent,[],null,{tongueOut:percent/100});
 }
-console.log(JSON.stringify(cases));
+// Separate sweep for the actual voiced /ou/ field (not silent surprise).
+// Keep the default 670-case set unchanged for downstream reproducibility.
+if(process.argv[3]==='--round-transitions'){
+ assert.equal(cases.length,670);
+ const start=cases.length;
+ for(let i=1;i<=20;i++){
+  const weight=i/20;
+  for(const name of ['neutral','smile']){
+   const layers=[[name,1]];
+   run(name+':pure:'+i,layers,[0,0,0,weight,0,0]);
+   for(const idx of [0,1,2,4,5]){
+    const values=[0,0,0,weight,0,0]; values[idx]=1-weight;
+    run(name+':'+idx+':'+i,layers,values);
+   }
+   const {applied}=driveFaceChannels(rig,{controls:{viseme_ou:weight},layers:[{
+    strength:1,weights:expressionSupport(capabilities,name,{}).weights
+   }]});
+   assert.equal(applied.mouthPucker,0);
+   assert.equal(applied.viseme_ou,weight);
+   cases.push({name:name+':manual:'+i,weights:Object.fromEntries(Object.entries(applied).filter(([_,v])=>v))});
+  }
+ }
+ assert.equal(cases.length-start,280);
+ console.log(JSON.stringify(cases.slice(start)));
+}else console.log(JSON.stringify(cases));

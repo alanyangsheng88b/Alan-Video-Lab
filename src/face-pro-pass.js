@@ -207,7 +207,7 @@ export function createFacePass(renderer){
  g.addColorStop(0,'#335e88');g.addColorStop(.52,'#1a3857');g.addColorStop(1,'#09182d');
  ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
  const backdrop=new T.CanvasTexture(bg);backdrop.colorSpace=T.SRGBColorSpace;scene.background=backdrop;
- function render(presenter,ir,time,width,height,{yaw=0,pitch=0,zoom=1,card=false,focus:feature='face'}){
+ function render(presenter,ir,time,width,height,{yaw=0,pitch=0,zoom=1,card=false,focus:feature='face',panX=0,panY=0,matchedLighting=false}){
   const parent=presenter.root.parent,canvas=renderer.domElement;
   renderer.getViewport(viewport);renderer.getScissor(scissor);
   const test=renderer.getScissorTest(),shadows=renderer.shadowMap.enabled,
@@ -218,10 +218,12 @@ export function createFacePass(renderer){
    scene.add(presenter.root);
    const pose=presenter.pose(p,time,at(p.target),targets);
    camera.aspect=width/height;
+   if(panX||panY)camera.setViewOffset(width,height,-width*panX,-height*panY,width,height);
+   else camera.clearViewOffset();
    frameFace(camera,focus,presenter,p.height,card,yaw,pitch,zoom,feature);
    const v11=!!v11Body(presenter);
-   portraitLighting(v11);
-   scene.background=card||v11?backdrop:wall;
+   portraitLighting(v11||matchedLighting);
+   scene.background=card||v11||matchedLighting?backdrop:wall;
    wall.offset.x=.1+Math.sin(yaw)*.16;wall.repeat.x=.83;
    renderer.setScissorTest(true);renderer.setScissor(0,0,width,height);renderer.setViewport(0,0,width,height);
    renderer.shadowMap.enabled=shade.enable(presenter,ir,time);

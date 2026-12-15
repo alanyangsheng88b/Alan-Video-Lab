@@ -119,3 +119,6 @@ body:has(> #characterStudio[open]) > #app{contain:paint;overflow:clip;max-inline
  #characterStudio .cs-tabs svg{display:none}
  #characterStudio .cs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#characterStudio .cs-compare{position:absolute;left:12px;bottom:12px;background:#0b1e32ee}
+#characterStudio .cs-compare[hidden]{display:none}
+#characterStudio #characterLOD{max-width:75%}

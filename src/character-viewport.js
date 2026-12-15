@@ -2,7 +2,7 @@ import {makeGeneratedRuntime} from './generated-runtime.js';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const yaws={front:0,threeQuarter:-Math.PI/4,profile:-Math.PI/2,back:Math.PI};
-const home=()=>({yaw:0,pitch:0,zoom:1,angle:'front'});
+const home=()=>({yaw:0,pitch:0,zoom:1,panX:0,panY:0,angle:'front'});
 
 // The film pass, detail lens and all thumbnails share one GL context and skin.
 // Only pixels are copied to the visible canvases; idle galleries stop ticking.
@@ -10,7 +10,7 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  const mobile=matchMedia('(max-width:850px), (max-height:500px)').matches;
  const ctx=canvas.getContext('2d',{alpha:false});
  let clip,rt,queued=[],time=.88,playing=false,ready=false,closed=false;
- let lens='face',orbit=home(),quality=mobile?'edit':'preview';
+ let lens='face',orbit=home(),quality=mobile?'edit':'preview',reference=null,isBaseline=false;
  let dirty=false,raf=0,clock=null,revision=0,loading=false;
  const schedule=()=>{
   if(!closed&&ready&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
@@ -34,20 +34,22 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
   const zoom=Math.min(Math.max(1,devicePixelRatio),2,cap/Math.max(w,h));
   const width=Math.max(1,Math.round(w*zoom)),height=Math.max(1,Math.round(h*zoom));
   let source,pose;
-  if(lens==='body'){
+  if(lens==='body'&&!isBaseline){
    rt.setQuality(quality);
    source=rt.render(clip,time,width,height,'beauty',{
-    yaw:orbit.yaw,pitch:orbit.pitch,zoom:Math.max(1,.6*h/w)/orbit.zoom
+    yaw:orbit.yaw,pitch:orbit.pitch,panX:orbit.panX,panY:orbit.panY,zoom:Math.max(1,.6*h/w)/orbit.zoom
    });
    pose=rt.presenterDiagnostics;
   }else{
-   const result=rt.renderFace(clip,time,width,height,{...orbit,focus:lens});
+   const result=rt.renderFace(clip,time,width,height,{...orbit,focus:lens,matchedLighting:!!reference},
+    isBaseline?reference.actor:undefined);
    source=result.canvas;pose=result.pose;
   }
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
   ctx.drawImage(source,0,source.height-height,width,height,0,0,width,height);
   Object.assign(canvas.dataset,{rendered:'true',frame:String((+canvas.dataset.frame||0)+1),
    angle:orbit.angle,time:time.toFixed(4),lens,bones:String(pose.bones.length),
+   panX:orbit.panX.toFixed(3),panY:orbit.panY.toFixed(3),model:isBaseline?'V10':'current',
    arkit:String(pose.face?.arkitCount??0),layers:String(pose.face?.expressionLayerCount??0)});
   if(loading){loading=false;onReady(rt.faceCapabilities,pose)}
   report();
@@ -102,7 +104,11 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
   load,
   change(scene,at=time){clip=scene;time=clamp(at,0,clip.duration);clock=null;refresh()},
   cards(items){queued=items.slice();schedule()},
-  useLens(name){lens=name;orbit.zoom=1;refresh()},
+  useLens(name){if(name==='body')isBaseline=false;lens=name;orbit.zoom=1;orbit.panX=orbit.panY=0;refresh()},
+  compare(result,on){reference=result;isBaseline=!!(reference&&on);refresh()},
+  get comparing(){return isBaseline},
+  pan(dx,dy){orbit.panX=clamp(orbit.panX+dx/Math.max(1,canvas.clientWidth),-.45,.45);
+   orbit.panY=clamp(orbit.panY+dy/Math.max(1,canvas.clientHeight),-.45,.45);refresh()},
   setQuality(next){quality=next;refresh()},
   setAngle(name){orbit={...home(),yaw:yaws[name],angle:name};refresh()},
   orbit(dx,dy){

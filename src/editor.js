@@ -1426,7 +1426,7 @@ if(!localRender){
   }});
   return approvedTiers;
  }
- installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,
+ installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,reviewAssets:()=>packagedEditor.reviewAssets?.(),
   models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:(id,session)=>characterTierModel().select(id,session)},
   guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
   pause(){playing=false;rehearsal=false;clearMotion();faceAudio(false,0);for(const {el} of assetMap.values())el.pause?.();updateClock()},
