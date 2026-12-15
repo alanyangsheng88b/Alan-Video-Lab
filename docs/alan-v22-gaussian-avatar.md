@@ -17,3 +17,9 @@ Source and licensing review only; no upstream training or inference/weights ran.
 
 ## Limits and next acceptance
 This branch does not train a multi-view or 4DGS identity model, claim a validated Apple Metal/MPS path, implement continuous full-cloth/XPBD for these new garments, or transfer the Gaussian appearance into Video Lab's director, timeline, or export. WebGPU, worker/WASM acceleration, external GPU services and physical-device QA are not activated. The current evidence shows how the existing geometry moves, not the recovery of invisible identity details. Prior paid-service/photo-upload restrictions remain in force.
+
+## Alpha acceptance snapshot
+- The exact original V2 source (`59ba2df`) used the same synthetic hoodie input and pinned G4 assets, but its historical segmentation delegate raised a frame channel error; it still produced a usable GLB via the silhouette fallback. This is disclosed on the side-by-side, not counted as a clean historical test.
+- On the same paired input, V2.1 and V2.2 Mesh were pixel-identical in four fixed world views. The Hybrid layer changed pixels within the silhouette in all four, without raising alpha outside it in the stencil-enabled comparison. These are renderer comparisons, not quantitative identity/beauty scores.
+- Browser tests exercised Low/Medium/High/Ultra at 16,384 / 36,864 / 102,400 / 204,800 bindings with reduced view budgets, plus fresh-session package readback, mismatched hashes, and the live facial and body motions. A separate Gaussian-only blink check constrains the iris against the generated lid geometry. Dense stand-alone Gaussian borders remain softer than Mesh/Hybrid.
+- The preview's performance numbers are measured on the cloud software rendering path. The browser shows instance buffers and sampled cadence, not driver VRAM or a device guarantee.

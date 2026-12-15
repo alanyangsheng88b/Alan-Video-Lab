@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {makeIdentityHead} from './identity-head.mjs';
 import {createGaussianRenderer} from './gaussian-renderer.mjs';
 
 function fixture(count = 4) {
@@ -80,4 +81,43 @@ test('invalid shape counts fail early and non-WebGL2 returns a safe mesh-only fa
   assert.equal(missing.available,false);
   assert.equal(missing.stats.mode,'mesh');
   assert.doesNotThrow(()=>{missing.update();missing.dispose()});
+});
+
+test('Gaussian-only blink gates the covered eye via live lid geometry, without disturbing the other eye or binding',()=>{
+  const {scene,renderer,binding,camera,splats}=fixture(2);
+  splats.dispose();
+  const root=makeIdentityHead(T,{style:'chibi'},{quality:'low'});
+  root.rotation.y=.37;
+  root.scale.set(.93,.86,.9);
+  root.position.y=.2;
+  root.updateMatrixWorld(true);
+  binding.meshNames=['Identity_IrisLeft','Identity_IrisRight'];
+  binding.meshIndices=new Uint16Array([0,1]);binding.regions.fill(1);
+  binding.colors.set([1,0,0,0,1,0]);
+  for(const [i,name] of binding.meshNames.entries()) {
+    const iris=root.getObjectByName(name);
+    const mid=(iris.geometry.attributes.position.count-1)/2;
+    iris.getVertexPosition(mid,new T.Vector3()).applyMatrix4(iris.matrixWorld).toArray(binding.positions,3*i);
+  }
+  const original=binding.opacities.slice();
+  const layer=createGaussianRenderer({scene,renderer,binding,root});
+  const geometry=scene.getObjectByName('AlanGaussianSurface').geometry;
+  const color=geometry.getAttribute('gColor'),center=geometry.getAttribute('gCenter');
+  function sample(blink,mode='gaussian'){
+    root.traverse(node=>{
+      const i=node.morphTargetDictionary?.eyeBlinkLeft;
+      if(i!==undefined)node.morphTargetInfluences[i]=blink;
+    });
+    layer.update(camera,{mode});
+    assert.equal(geometry.instanceCount,2);
+    const left=color.getX(0)===1?0:1;
+    return [center.getW(left),center.getW(1-left)];
+  }
+  assert.deepEqual(sample(0),[...original]);
+  const closed=sample(1);
+  assert.ok(closed[0]<1e-4);assert.equal(closed[1],original[1]);
+  assert.deepEqual(sample(1,'hybrid'),[...original]);
+  assert.deepEqual(sample(0),[...original]);
+  assert.deepEqual(binding.opacities,original);
+  layer.dispose();
 });

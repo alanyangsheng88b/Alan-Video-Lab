@@ -2,7 +2,7 @@ import {
   AlwaysStencilFunc, EqualStencilFunc, KeepStencilOp, ReplaceStencilOp,
   DynamicDrawUsage, Float32BufferAttribute, Frustum, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh,
-  ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector4
+  ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4
 } from 'three';
 
 // A view of deformed, world-space 3D Gaussians, not a point sprite renderer.
@@ -173,6 +173,59 @@ function depthOrder(input, other, bits, histogram, n) {
 function lengthSq(a, i) {return a[i]*a[i]+a[i+1]*a[i+1]+a[i+2]*a[i+2];}
 function gain(x) {return Number.isFinite(x) ? Math.max(0, Math.min(3, x)) : 1;}
 
+// The sclera, iris and glint lie almost on top of each other. Sparse alpha
+// splats leak through closed lids. Derive the optical aperture from the live
+// lid seams (v=0) on this rig. No eye meshes are moved or expression curves
+// synthesized. Unsupported charts retain the generic depth-sorted path.
+function eyeApertures(root,binding) {
+  const byMesh=[];
+  const eyes=[], point=new Vector3();
+  if(!root?.getObjectByName || !binding.meshIndices || !Array.isArray(binding.meshNames))return null;
+  for(const side of ['Left','Right']) {
+    const upper=root.getObjectByName('Identity_LidUpper'+side);
+    const lower=root.getObjectByName('Identity_LidLower'+side);
+    const n=upper?.userData?.uSegments;
+    if(!upper?.isMesh||!lower?.isMesh||!Number.isInteger(n)||n<2||n>512||lower.userData?.uSegments!==n||
+      upper.parent!==lower.parent||!upper.matrix.equals(lower.matrix)||
+      !(upper.geometry?.attributes?.position?.count>n&&lower.geometry?.attributes?.position?.count>n))continue;
+    const transform=new Matrix4(),a=new Float32Array(n+1),b=new Float32Array(n+1);
+    let x0,scale;
+    eyes.push(()=>{
+      transform.copy(upper.matrixWorld).invert();
+      upper.getVertexPosition(0,point);x0=point.x;
+      upper.getVertexPosition(n,point);scale=n/(point.x-x0);
+      for(let j=0;j<=n;j++) {
+        a[j]=upper.getVertexPosition(j,point).y;
+        b[j]=lower.getVertexPosition(j,point).y;
+      }
+    });
+    const aperture=(j,support)=>{
+      const {positions:p,axisU:u,axisV:v,axisW:w}=binding;
+      const t=transform.elements;
+      const x=p[j]*t[0]+p[j+1]*t[4]+p[j+2]*t[8]+t[12];
+      const y=p[j]*t[1]+p[j+1]*t[5]+p[j+2]*t[9]+t[13];
+      const f=(x-x0)*scale;
+      if(!Number.isFinite(f))return 1;
+      if(!(f>0&&f<n))return 0;
+      const i=Math.floor(f),r=f-i;
+      const hi=a[i]+r*(a[i+1]-a[i]),lo=b[i]+r*(b[i+1]-b[i]);
+      if(!Number.isFinite(hi+lo))return 1;
+      if(hi<=lo)return 0;
+      const du=u[j]*t[1]+u[j+1]*t[5]+u[j+2]*t[9];
+      const dv=v[j]*t[1]+v[j+1]*t[5]+v[j+2]*t[9];
+      const dw=w[j]*t[1]+w[j+1]*t[5]+w[j+2]*t[9];
+      const sigma=Math.max(.0001,Math.sqrt((du*du+dv*dv)*support*support+dw*dw));
+      const s=Math.max(0,Math.min(1,.5+.76*Math.min(hi-y,y-lo)/sigma));
+      return s*s*(3-2*s)*Math.min(1,(hi-lo)/sigma);
+    };
+    for(const part of ['Iris','Sclera','Light','Spark']){
+      const i=binding.meshNames.indexOf('Identity_'+part+side);
+      if(i!==-1)byMesh[i]=aperture;
+    }
+  }
+  return eyes.length?{byMesh,update(){for(const fn of eyes)fn();}}:null;
+}
+
 /**
  * The caller updates the world-space binding *before* update, hides just the
  * original avatar via layers for Gaussian-only mode, then renders the scene.
@@ -238,6 +291,7 @@ export function createGaussianRenderer({scene, renderer, binding, root}) {
       saved.clear(); material.stencilWrite=false;
     }
   }
+  const aperture=eyeApertures(root,binding);
   // Small co-surface charts often overlap within one projected skin kernel.
   // Tie-break only their alpha order under frontal views, never their world
   // anchors, projection or depth against mesh occluders.
@@ -285,7 +339,8 @@ export function createGaussianRenderer({scene, renderer, binding, root}) {
     // Binding prefixes are progressive, interleaved across all submeshes.
     // Enlarge covariance area, not opacity, when fewer samples are requested.
     const support=Math.min(4,Math.sqrt(count/limit))*(hybrid ? .75 : 1.04);
-    const tieScale = !hybrid && ties.length ? .006*Math.min(1.3,Math.sqrt(16384/limit))*(root?.matrixWorld.getMaxScaleOnAxis()??1) : 0;
+    if(!hybrid)aperture?.update();
+    const tieScale = !hybrid && ties.length && binding.meshIndices ? .006*Math.min(1.3,Math.sqrt(16384/limit))*(root?.matrixWorld.getMaxScaleOnAxis()??1) : 0;
     uniforms.support.value=support;
     uniforms.showBinding.value=!!debug;
     uniforms.hybrid.value=hybrid;
@@ -320,6 +375,10 @@ export function createGaussianRenderer({scene, renderer, binding, root}) {
     for(let k=0;k<n;k++){
       const i=order[k],j=3*i,off=k*STRIDE;
       packed[off]=p[j];packed[off+1]=p[j+1];packed[off+2]=p[j+2];packed[off+3]=alpha[i]*gains[regions[i]];
+      if(aperture&&!hybrid&&regions[i]===1) {
+        const occlude=aperture.byMesh[binding.meshIndices[i]];
+        if(occlude)packed[off+3]*=occlude(j,support);
+      }
       packed[off+4]=u[j];packed[off+5]=u[j+1];packed[off+6]=u[j+2];
       packed[off+7]=v[j];packed[off+8]=v[j+1];packed[off+9]=v[j+2];
       packed[off+10]=w[j];packed[off+11]=w[j+1];packed[off+12]=w[j+2];
