@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FACE_CONTROLS } from '../../packages/alan-character-core/catalog.mjs';
-import { makeIdentityHead, identityHeadMetrics } from './identity-head.mjs';
+import { makeIdentityHead, identityHeadMetrics, identityReferenceExpression } from './identity-head.mjs';
 
 const portrait = {
   style:'chibi', palette:{skin:'#f8c9a4', hair:'#232337'},
@@ -81,4 +81,12 @@ test('quality changes actual geometry while preserving landmark positions and fi
     assert.ok(next>total);total=next;
     assert.ok(Math.abs(center(head.getObjectByName('Identity_IrisLeft')).x-.1911)<.00001);
   }
+});
+
+test('measured open-mouth cue drives the jaw without overwriting the neutral bind',()=>{
+ const still=identityReferenceExpression({face:{smile:.5}});
+ const result=identityReferenceExpression({face:{smile:.5,mouthOpen:.091}});
+ assert.equal(still.jawOpen,0);
+ assert.ok(result.jawOpen>.5&&result.jawOpen<=.58);
+ assert.equal(result.mouthSmileLeft,still.mouthSmileLeft);
 });

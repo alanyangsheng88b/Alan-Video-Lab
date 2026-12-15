@@ -57,14 +57,23 @@ export async function loadGaussianPackage(zip) {
  for (const [bytes,ref] of [[mesh,manifest.glb],[surface,manifest.surface]]) {
   if (bytes.byteLength!==ref?.bytes || await sha256(bytes)!==ref.sha256) throw Error('GLB 与高斯绑定不匹配或文件已损坏。');
  }
- selfContainedGLB(mesh);
- const buffer = mesh.buffer.slice(mesh.byteOffset,mesh.byteOffset+mesh.byteLength), stats = inspectGLB(buffer);
- if (stats.bones !== 65 || stats.morphs !== 52 || !JOINTS.every(k=>stats.joints.some(j=>j.name===k))) throw Error('角色骨骼或表情通道不符合 Alan 规范。');
- const gltf = await new GLTFLoader().parseAsync(buffer,'');
+ const character=await inspectLocalStudioGLB(mesh);
+ const gltf={scene:character.root,animations:character.actions},stats=character.stats;
  let binding;
  try {
   binding=decodeGaussianBinding(gltf.scene,surface);
   if (binding.count !== manifest.count) throw Error('高斯数量与清单不一致。');
   return {root:gltf.scene,actions:gltf.animations,binding,stats,manifest};
  } catch (err) {binding?.dispose();disposeAvatar(gltf.scene);throw err;}
+}
+
+export async function inspectLocalStudioGLB(data){
+ const mesh=exact(data);
+ if(!mesh.length||mesh.length>LIMITS['character.glb'])throw Error('本地角色 GLB 大小超出支持范围。');
+ selfContainedGLB(mesh);
+ const buffer=mesh.buffer.slice(mesh.byteOffset,mesh.byteOffset+mesh.byteLength), stats=inspectGLB(buffer);
+ if(stats.bones!==65||stats.morphs!==52||!JOINTS.every(k=>stats.joints.some(j=>j.name===k)))
+  throw Error('只接收 Alan 兼容的自含 GLB：须保留 65 根规范骨骼和 52 个面部通道。');
+ const gltf=await new GLTFLoader().parseAsync(buffer,'');
+ return {root:gltf.scene,actions:gltf.animations,stats};
 }

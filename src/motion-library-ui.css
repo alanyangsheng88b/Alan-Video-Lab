@@ -28,7 +28,7 @@
 }
 #motionLibraryPro button:disabled{opacity:.4;cursor:default}
 #motionLibraryPro :is(button,select):enabled:hover{border-color:var(--aqua);color:#fff;background-color:#153a56}
-#motionLibraryPro :focus-visible{outline:3px solid #a5f6ff;outline-offset:-3px}
+#motionLibraryPro :focus-visible{outline:3px solid var(--alan-studio-focus,#a5f6ff);outline-offset:-3px}
 #motionLibraryPro .ml-icon{display:block;width:1.4em;height:1.4em;flex:none}
 #motionLibraryPro .ml-i-record{color:#ff5260;fill:currentColor}
 #motionLibraryPro :is(.ml-i-play,.ml-i-pause){fill:currentColor;stroke-width:1.25}

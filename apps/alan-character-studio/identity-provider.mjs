@@ -17,18 +17,18 @@ export const IDENTITY_ROUTES=Object.freeze({
 
 export function newIdentityProvider(){
  return {id:IDENTITY_PROVIDER,async generate(analysis,options={}){
-  const {quality='medium',signal,onStage,outfitOverrides}=options;
+  const {quality='medium',signal,onStage,outfitOverrides,settings}=options;
   signal?.throwIfAborted();onStage?.('生成独立脸部、头发和服装网格');
   // Yield for concrete stage disclosure. This is not percentage or inference simulation.
   await new Promise(resolve=>setTimeout(resolve,0));signal?.throwIfAborted();
-  const fitted=buildIdentityAvatar(THREE,analysis,{quality,outfitOverrides});
+  const fitted=buildIdentityAvatar(THREE,analysis,{quality,outfitOverrides,settings});
   return {...fitted,quality,provider:IDENTITY_PROVIDER};
  }};
 }
 const hex=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
 export async function exportIdentityAvatar(model,{analysis,imageSha256,sideImageSha256}){
  if(!hex(imageSha256)||sideImageSha256&&!hex(sideImageSha256))throw Error('图片摘要无效。');
- const bytes=await new GLTFExporter().parseAsync(model.root,{binary:true,onlyVisible:true,animations:model.actions,maxTextureSize:1024});
+ const bytes=await new GLTFExporter().parseAsync(model.root,{binary:true,onlyVisible:true,animations:model.actions,maxTextureSize:2048});
  const info=inspectGLB(bytes);
  if(info.bones!==65||info.morphs!==model.stats.morphs||info.animations!==model.actions.length||
   !JOINTS.every(k=>info.joints.some(j=>j.name===k)))throw Error('GLB 中骨骼、动作或面部通道与生成结果不一致。');
@@ -49,12 +49,14 @@ export async function exportIdentityAvatar(model,{analysis,imageSha256,sideImage
   if(!skinned||maxWeightError>2e-5)throw Error('导出蒙皮权重未通过回读。');
  }finally{disposeAvatar(check.scene)}
  const a=analysis.profile, slots=Object.entries(model.parts).filter(([part,nodes])=>part!=='skin'&&nodes.some(x=>x.visible)).map(([k])=>k);
- return {bytes,receipt:{spec:IDENTITY_RECEIPT,provider:IDENTITY_PROVIDER,template:null,quality:model.quality,
+ return {bytes,receipt:{spec:IDENTITY_RECEIPT,provider:IDENTITY_PROVIDER,template:null,quality:model.quality,settings:model.settings,
   glbSha256:await sha256(bytes),imageSha256,...(sideImageSha256?{sideImageSha256}:{}),channels:model.channels,
   stats:{triangles:info.triangles,bones:info.bones,morphs:info.morphs,animations:info.animations,materials:info.materials,textures:info.textures,bytes:info.bytes,maxWeightError},
   style:analysis.style,framing:analysis.framing,observations:analysis.observations,
-  geometryEvidence:a.evidence,inferred:a.inferred??analysis.inferred,warnings:a.warnings??analysis.warnings,
-  fitReport:{dimensions:model.dimensions,face:a.face,hair:a.hair,clothing:{...a.clothing,...model.outfitOverrides},ownerCorrections:model.outfitOverrides,slots},
+  geometryEvidence:a.evidence,referenceEvidence:a.references,
+  budgetAtExport:model.settings?.maxTriangles?{maxTriangles:model.settings.maxTriangles,visibleTriangles:info.triangles,met:info.triangles<=model.settings.maxTriangles}:null,
+  inferred:a.inferred??analysis.inferred,warnings:a.warnings??analysis.warnings,
+  fitReport:{dimensions:model.dimensions,face:model.fittedFace??a.face,hair:a.hair,clothing:{...a.clothing,...model.outfitOverrides},ownerCorrections:model.outfitOverrides,slots},
   limits:['独立 CPU 参数几何；不是神经网格或身份扫描','不可见表面由规则补全','骨骼语义兼容而非逐动作同姿态复刻','演示口型无语音时序；新服装未接入布料仿真']
  }};
 }

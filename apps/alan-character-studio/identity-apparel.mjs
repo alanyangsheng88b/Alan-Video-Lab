@@ -2,6 +2,7 @@
 // character's bind frame; no GLB vertices, texture snapshots or G4 cage.
 // Hairline, garment families and swatches are estimates. Backs, lining,
 // laces and cuts are design completions, not measured surfaces.
+import {lockPhase} from './generation-settings.mjs';
 import { identityHeadMetrics } from './identity-head.mjs';
 const {sin,cos,PI,pow,abs,max,min,sqrt}=Math, TAU=2*PI;
 const clamp=(v,a=0,b=1)=>min(b,max(a,v));
@@ -112,9 +113,10 @@ class Shell {
 // +Y up, +Z front, chin -.5, skull crown .5. Only the head's parent
 // carries scale and pose. The part, temple falloff and nape are continuous
 // functions of the hair measurements, not a short/long asset selection.
-export function makeIdentityHair(T,input,{quality='medium',metrics}={}){
+export function makeIdentityHair(T,input,{quality='medium',metrics,seed=0}={}){
   const p=unpack(input),h=p.hair??{},res=level(quality);
   const group=new T.Group();group.name='IdentityHair';
+  const phase=lockPhase(seed);
   const length=finite(h.length,.24),fringe=finite(h.fringe,.4),volume=finite(h.volume,.46);
   const curl=finite(h.curl,.18),part=finite(h.part,.43),sidePart=(part-.5)*1.54;
   const ink=hex(p.palette.hair,'#30272a');
@@ -159,7 +161,7 @@ export function makeIdentityHair(T,input,{quality='medium',metrics}={}){
   // center of the head. Angular flow breaks bilateral symmetry at the part.
   function lock(a,k,layer,n){
     const f=cos(a),front=smooth(.1,.76,f);
-    const wave=sin(2.731*k+layer*4.76+part),interleave=cos(7.21*k+curl*3);
+    const wave=sin(2.731*k+layer*4.76+part+phase),interleave=cos(7.21*k+curl*3-phase);
     const spread=TAU/n*(.793+.194*wave);
     const sweep=clamp((sin(a)-sidePart)*2,-1,1);
     const drop=(.052+.037*wave+.022*interleave)*(.65+fringe)*(.407+.66*front);
@@ -191,7 +193,7 @@ export function makeIdentityHair(T,input,{quality='medium',metrics}={}){
   for(let layer=0;layer<2;layer++){
     const n=[18,22,26,31][res]+Math.round(curl*6+volume*4)-layer*3;
     for(let k=0;k<n;k++){
-      const a=TAU*(k+.34*layer+.091*sin(k*73.04+part))/n;
+      const a=TAU*(k+.34*layer+.091*sin(k*73.04+part+phase))/n;
       lock(a,k,layer,n);
     }
   }

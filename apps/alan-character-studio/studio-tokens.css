@@ -1,0 +1,10 @@
+@import "../../packages/alan-ui/studio-theme.css";
+/* Alan Studio: shared by the character editor, director, capture and image workflows. */
+:root{
+ color-scheme:dark;--ink:var(--alan-studio-ink,#eef7ff);--dim:#99afc5;--soft:#7790a8;--bg:var(--alan-studio-bg,#0a121e);--surface:var(--alan-studio-surface,#111b29);--field:#192738;--line:var(--alan-studio-line,#28394a);--active:var(--alan-studio-accent,#66e9df);--wash:#163940;
+ font:14px/1.5 var(--alan-studio-font,system-ui,sans-serif);
+ -webkit-text-size-adjust:100%;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;
+ --studio-top:#0d1623;--studio-border:#36495b;--studio-hover:#21354a;--studio-error:#ffb49e;
+ --studio-control-radius:var(--alan-studio-radius,8px);--studio-card-radius:12px;--studio-panel-pad:16px;
+ --studio-gap:10px;--studio-touch:var(--alan-studio-touch,44px);
+}

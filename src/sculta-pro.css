@@ -17,7 +17,7 @@
 #scultaDialog :is(#scultaLibrary,#scultaRecipe,#scultaRecipeChat,#scultaBuild,#scultaFeatureFields,#scultaRules){display:grid;gap:10px;align-content:start}
 #scultaCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #scultaDialog #scultaCards button{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 9px;justify-items:start;align-content:center;text-align:left;min-height:70px;padding:8px 9px;background:linear-gradient(115deg,#122b46,#0c1d34);border:1px solid #254361}
-#scultaDialog #scultaCards button:hover,#scultaDialog #scultaCards button:focus-visible{background:#143b52;border-color:#5ccce9}
+#scultaDialog #scultaCards button:hover,#scultaDialog #scultaCards button:focus-visible{background:#143b52;border-color:var(--alan-studio-focus,#5ccce9)}
 #scultaDialog #scultaCards svg{grid-row:span 2;width:48px;color:#63daff;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
 #scultaDialog #scultaCards button:nth-child(3n+2) svg{color:#94dccc}
 #scultaDialog #scultaCards button:nth-child(3n) svg{color:#ffce85}

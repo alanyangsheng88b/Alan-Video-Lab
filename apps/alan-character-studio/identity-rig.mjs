@@ -1,5 +1,7 @@
 import {FACE_CONTROLS,JOINTS} from '../../packages/alan-character-core/catalog.mjs';
 import {makeActions} from './image-avatar-builder.mjs';
+import {MESH_QUALITIES,MESH_REGIONS,normalizeGenerationSettings,applyGenerationStyle} from './generation-settings.mjs';
+import {applyClothSurface,disposeRegion} from './identity-weave.mjs';
 import {makeIdentityHead} from './identity-head.mjs';
 import {makeIdentityApparel,makeIdentityHair} from './identity-apparel.mjs';
 
@@ -81,8 +83,8 @@ function tube(T,points,radii,segments=18,dims=[1,1]){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-function addSkin(T,root,rig,d,palette,quality){
- const div={low:10,medium:16,high:24}[quality],pieces=[];
+function addSkin(T,root,rig,d,palette,quality,articulated){
+ const div={low:10,medium:16,high:24,ultra:34}[quality],pieces=[];
  const m=new T.MeshStandardMaterial({color:palette.skin,roughness:.67,side:T.DoubleSide});m.name='IdentitySkin';
  const index=id=>JOINTS.indexOf(id);
  function bind(g,name,weights,group){
@@ -107,13 +109,22 @@ function addSkin(T,root,rig,d,palette,quality){
   const L=P(side+'UpLeg'), K=P(side+'Leg'), F=P(side+'Foot');
   const f=(q)=>t(s*q.x,s*A.x,s*W.x);
   const lower=q=>t(q.y,F.y,L.y),key=d.shoulder, h=d.hip;
-  bind(tube(T,[A.clone().add(new T.Vector3(-s*.013,0,0)),A,A.clone().lerp(E,.83),E,E.clone().lerp(W,.27),W],
-   [.13*key,.21*key,.18*key,.16*key,.155*key,.117*key],div,[1,.91]),side+'ArmSkin',q=>{
+  // Narrow support rings wrap each side of the elbow. Their positions and
+  // weights come from the rest joint, not from the current animation pose.
+  const ax=A.clone().add(new T.Vector3(-s*.013,0,0));
+  const arms=articulated?[ax,A,A.clone().lerp(E,.43),A.clone().lerp(E,.78),A.clone().lerp(E,.914),E,
+   E.clone().lerp(W,.106),E.clone().lerp(W,.29),E.clone().lerp(W,.655),W]:
+   [ax,A,A.clone().lerp(E,.83),E,E.clone().lerp(W,.27),W];
+  const ar=articulated?[.13,.21,.207,.182,.174,.174,.164,.165,.142,.117]:[.13,.21,.18,.16,.155,.117];
+  bind(tube(T,arms,ar.map(x=>x*key),div,[1,.91]),side+'ArmSkin',q=>{
     const a=f(q), blend=t(a,.31,.73);return [[side+'Arm',1-blend],[side+'ForeArm',blend]];
    },'skin');
-  bind(tube(T,[L,L.clone().lerp(K,.63),K.clone().lerp(L,.12),K,K.clone().lerp(F,.15),K.clone().lerp(F,.54),F],
-   [.48*h,.47*h,.44*h,.42*h,.395*h,.4*h,.24*h],div,[1,.91]),side+'LegSkin',q=>{
-    const a=lower(q),blend=t(a,.35,.66);return [[side+'UpLeg',blend],[side+'Leg',1-blend]];
+  const legs=articulated?[L,L.clone().lerp(K,.41),L.clone().lerp(K,.68),K.clone().lerp(L,.157),
+   K.clone().lerp(L,.061),K,K.clone().lerp(F,.097),K.clone().lerp(F,.2),K.clone().lerp(F,.42),K.clone().lerp(F,.78),F]:
+   [L,L.clone().lerp(K,.63),K.clone().lerp(L,.12),K,K.clone().lerp(F,.15),K.clone().lerp(F,.54),F];
+  const lr=articulated?[.48,.485,.461,.432,.43,.434,.412,.396,.406,.311,.24]:[.48,.47,.44,.42,.395,.4,.24];
+  bind(tube(T,legs,lr.map(x=>x*h),div,[1,.91]),side+'LegSkin',q=>{
+    const a=lower(q),center=articulated?lower(K):.505,blend=t(a,center-.155,center+.155);return [[side+'UpLeg',blend],[side+'Leg',1-blend]];
    },'skin');
   const sole=new T.SphereGeometry(1,div,Math.max(8,Math.floor(div*.6)));sole.scale(.34*h,F.y*.58,.65*h);sole.translate(F.x,F.y*.64,.30*h);
   bind(sole,side+'FootSkin',()=>[[side+'Foot',1]],'skin');
@@ -132,9 +143,16 @@ function addSkin(T,root,rig,d,palette,quality){
  return pieces;
 }
 
-const rames={low:0,medium:1,high:2};
-export function buildIdentityAvatar(T,analysis,{quality='medium',outfitOverrides}={}) {
- if(!analysis?.profile || !Object.hasOwn(rames,quality))throw Error('缺少独立角色分析数据。');
+function triangles(nodes){
+ let total=0;
+ for(const node of nodes)node.traverse(o=>{if(o.isMesh)total+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});
+ return total;
+}
+
+export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,settings}={}) {
+ if(!input?.profile)throw Error('缺少独立角色分析数据。');
+ const request=normalizeGenerationSettings(settings,quality);
+ const analysis=applyGenerationStyle(input,request);
  const d=identityDimensions(analysis);
  const palette=Object.fromEntries(Object.entries(swatches).map(([k,v])=>[k,safeHex(analysis.palette?.[k],v)]));
  const p=analysis.profile, profile={...p,style:analysis.style,palette,proportions:analysis.proportions,features:analysis.features};
@@ -144,13 +162,41 @@ export function buildIdentityAvatar(T,analysis,{quality='medium',outfitOverrides
  root.userData.identity={schema:1,provider:'identity-cpu-mesh',source:'fresh-parametric-topology',axes:'Y-up, Z-front, normalized meters',quality,
    hiddenGeometry:'estimated',photoTexture:false,clothPhysics:false};
  const rig=canonicalRig(T,root,d), {bones,skeleton,absolute}=rig;
- const exposed=addSkin(T,root,rig,d,palette,quality);
+ const lod={...request.lod};
+ const articulation=['animation','detail'].includes(request.mode);
+ const regions={
+  body:tier=>addSkin(T,root,rig,d,palette,tier,articulation),
+  face:tier=>[makeIdentityHead(T,profile,{quality:tier})],
+  hair:tier=>[makeIdentityHair(T,profile,{quality:tier,seed:request.seed})],
+  apparel:tier=>[makeIdentityApparel(T,profile,{quality:tier,bones,skeleton})]
+ };
+ const meshes={},counts={},budgetReductions=[];
+ function build(region){
+  if(meshes[region])disposeRegion(meshes[region]);
+  meshes[region]=regions[region](lod[region]);
+  counts[region]=triangles(meshes[region]);
+ }
+ for(const region of MESH_REGIONS)build(region);
+ const total=()=>MESH_REGIONS.reduce((count,k)=>count+counts[k],0);
+ // Reduce the most expensive auto regions until under budget. Protect the
+ // visible face, and never silently change an explicitly selected part tier.
+ while(request.maxTriangles&&total()>request.maxTriangles){
+  const rank=k=>counts[k]*({body:1.5,apparel:1,hair:1.2,face:.34}[k]);
+  const [region]=MESH_REGIONS.filter(k=>lod[k]!=='low'&&request[k+'Quality']==='auto').sort((a,b)=>rank(b)-rank(a));
+  if(!region)break;
+  lod[region]=MESH_QUALITIES[MESH_QUALITIES.indexOf(lod[region])-1];
+  budgetReductions.push(region);build(region);
+ }
+ const applied=Object.freeze({...request,lod:Object.freeze(lod),budgetReductions:Object.freeze(budgetReductions),
+  budgetMet:!request.maxTriangles||total()<=request.maxTriangles,generatedTriangles:total()});
+ if(settings)root.userData.identity.generation=applied;
+ const exposed=meshes.body;
  const neckJoint=bones.get('Head');
- const head=makeIdentityHead(T,profile,{quality});head.name='IdentityHead';
- head.scale.setScalar(d.head);
- const hair=makeIdentityHair(T,profile,{quality});hair.scale.setScalar(d.head);hair.name='IdentityHair';
+ const [head]=meshes.face;head.name='IdentityHead';head.scale.setScalar(d.head);
+ const [hair]=meshes.hair;hair.scale.setScalar(d.head);hair.name='IdentityHair';
  neckJoint.add(head,hair);
- let apparel=makeIdentityApparel(T,profile,{quality,bones,skeleton});
+ let [apparel]=meshes.apparel;
+ applyClothSurface(T,apparel,applied);
  apparel.name='IdentityApparel';root.add(apparel);
  root.updateMatrixWorld(true);
  for(const skin of exposed){skin.normalizeSkinWeights();skin.bindMode=T.AttachedBindMode}
@@ -211,14 +257,12 @@ export function buildIdentityAvatar(T,analysis,{quality='medium',outfitOverrides
     o.morphTargetInfluences[i]=num(weights[name],0,0,1);
  }
  function updateOutfit(next={}){
-  const fitted=makeIdentityApparel(T,{...profile,clothing:{...p.clothing,...next}},{quality,bones,skeleton});
+  const fitted=makeIdentityApparel(T,{...profile,clothing:{...p.clothing,...next}},{quality:lod.apparel,bones,skeleton});
+  applyClothSurface(T,fitted,applied);
   fitted.name='IdentityApparel';
   const garmentSlots=['shirt','pants','leftShoe','rightShoe','bag'];
   const wasVisible=Object.fromEntries(garmentSlots.map(key=>[key,parts[key].every(o=>o.visible)]));
-  root.remove(apparel);apparel.traverse(o=>{
-   if(!o.isMesh)return;o.geometry.dispose();
-   for(const x of Array.isArray(o.material)?o.material:[o.material])x?.dispose();
-  });
+  disposeRegion([apparel]);
   apparel=fitted;root.add(apparel);
   for(const key of garmentSlots)parts[key].length=0;
   parts.shoes.length=0;
@@ -233,6 +277,7 @@ export function buildIdentityAvatar(T,analysis,{quality='medium',outfitOverrides
   recount();
  }
  recount();
- return {root,bones,absolute,dimensions:d,actions,parts,stats,channels:reportChannels,
+ return {root,bones,absolute,dimensions:d,actions,parts,stats,channels:reportChannels,settings:applied,
+  fittedFace:p.face,
   outfitOverrides:outfitState,updateOutfit,setPartVisible,setPartColor,setExpression};
 }

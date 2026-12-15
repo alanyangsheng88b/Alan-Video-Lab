@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {analyzeIdentity, analyzeIdentityFile} from './identity-profile.mjs';
 
 // Synthetic, intentionally simple cutouts to isolate pixel measurements. No private images.
-function cutout({head=60,eye=8,apart=21,smile=true,bag=0,cuff=false,shorts=false,fringe=0}={}) {
+function cutout({head=60,eye=8,apart=21,smile=true,bag=0,cuff=false,shorts=false,fringe=0,side=false,nostip=17}={}) {
   const width=220,height=360,data=new Uint8ClampedArray(width*height*4);
   function box(x0,y0,w,h,color){
     for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)data.set([...color,255],(y*width+x)*4);
@@ -11,10 +11,11 @@ function cutout({head=60,eye=8,apart=21,smile=true,bag=0,cuff=false,shorts=false
   const skin=[237,191,145],ink=[31,24,30],shirt=[42,135,177],denim=[50,76,145],strap=[244,110,22];
   for(let y=-57;y<=57;y++){
     const r=Math.floor(head*Math.sqrt(1-(y/58)**2));
-    box(110-r,y+68,2*r+1,1,y< -27?ink:skin);
+    const nose=side?Math.max(0, Math.round(nostip-Math.abs(y-18)*1.8)):0;
+    box(110-r,y+68,2*r+1+nose,1,y< -27?ink:skin);
   }
   for(let x=0;x<fringe;x++)box(95+x,35,2,12+x%7,ink);
-  for(const x of [110-apart,110+apart])box(x-eye,75-eye,2*eye,2*eye,ink);
+  for(const x of side?[135]:[110-apart,110+apart])box(x-eye,75-eye,2*eye,2*eye,ink);
   for(let i=-14;i<=14;i++)box(110+i,100-(smile?Math.round(i*i/33):0),1,3,[128,41,42]);
   box(101,123,18,12,skin);box(74,135,72,95,shirt);
   for(const x of [58,146]){
@@ -56,14 +57,18 @@ test('garment evidence tracks visible cuffs, bare shins and a contrasting diagon
 });
 test('side silhouette constrains depth without changing frontal eye spacing; no profile means inferred depth',()=>{
   const img=cutout(),front=analyzeIdentity(img);
-  const a=analyzeIdentity(img,{sideImage:cutout({head:47})});
-  const b=analyzeIdentity(img,{sideImage:cutout({head:68})});
+  const a=analyzeIdentity(img,{sideImage:cutout({head:47,side:true})});
+  const b=analyzeIdentity(img,{sideImage:cutout({head:68,side:true})});
   assert.equal(front.profile.evidence.depth,'prior');
   assert.equal(a.profile.evidence.depth,'side-silhouette');
   assert.ok(a.profile.face.depth<b.profile.face.depth);
   assert.equal(a.profile.face.eyeSpacing,b.profile.face.eyeSpacing);
   assert.equal(analyzeIdentity(img,{sideImage:img}).profile.evidence.depth,'prior');
   assert.equal(analyzeIdentity(img,{sideImage:cutout()}).profile.evidence.depth,'prior');
+  assert.equal(analyzeIdentity(img,{sideImage:cutout({head:47})}).profile.evidence.depth,'prior');
+  assert.equal(a.profile.references.side.status,'applied');
+  const t=analyzeIdentity(img,{sideImage:cutout({head:47,side:true,nostip:24})});
+  assert.ok(t.profile.face.noseDepth>a.profile.face.noseDepth);
 });
 test('face landmark ratios are used only for an accepted frontal face, and never leak raw points',()=>{
   const img=cutout(),landmarks=Array(478);
@@ -88,4 +93,30 @@ test('reject unsupported input; cancellation before local analysis; never infer 
   const p=analyzeIdentity(cutout({bag:1}),{framing:'portrait'});
   assert.equal(p.profile.evidence.clothing,'prior');
   assert.equal(p.profile.clothing.bag,false);
+});
+
+test('frontal face-detail slots supply stronger eyes and proportions, not a new outfit or body',()=>{
+ const front=cutout({head:61,eye:7,apart:23,cuff:true,bag:1});
+ const source=analyzeIdentity(front,{style:'chibi'});
+ const detail=cutout({head:62,eye:12,apart:20});
+ const region=(img,x,y,w,h,scale=1)=>{
+  const width=w*scale,height=h*scale,data=new Uint8ClampedArray(4*width*height);
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+   const p=(x+Math.floor(i/scale)+(y+Math.floor(j/scale))*img.width)*4;
+   data.set(img.data.subarray(p,p+4),4*(i+j*width));
+  }
+  return {width,height,data};
+ };
+ const faceDetailImage=region(detail,35,5,150,125,2);
+ const a=analyzeIdentity(front,{style:'chibi',faceDetailImage});
+ assert.equal(a.profile.references.faceDetail.status,'applied');
+ assert.ok(a.profile.face.eyeOpen>source.profile.face.eyeOpen||a.profile.face.eyeWidth>source.profile.face.eyeWidth+.03);
+ assert.deepEqual(a.profile.clothing,source.profile.clothing);
+ assert.equal(a.proportions.legLength,source.proportions.legLength);
+ assert.equal(a.proportions.headHeight,source.proportions.headHeight);
+ assert.equal(a.profile.references.side.status,'missing');
+ assert.equal(analyzeIdentity(front,{faceDetailImage:front}).profile.references.faceDetail.status,'unusable');
+ assert.equal(analyzeIdentity(front,{faceDetailImage:cutout()}).profile.references.faceDetail.status,'unusable');
+ const side=region(cutout({side:true}),35,5,150,125,2);
+ assert.equal(analyzeIdentity(front,{faceDetailImage:side}).profile.references.faceDetail.status,'unusable');
 });

@@ -3,7 +3,7 @@
 #timelineContext {display:none;min-width:0;max-width:min(23vw,330px);color:var(--muted);font-weight:450;font-size:12px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 @media (min-width:1240px) {#timelineContext {display:inline-block;margin-inline-start:8px}}
 #app #cineScale {touch-action:none;user-select:none;-webkit-user-select:none}
-#app #cineScale:focus-visible {outline:2px solid #36cde4;outline-offset:-2px}
+#app #cineScale:focus-visible {outline:2px solid var(--alan-studio-focus,#36cde4);outline-offset:-2px}
 #app #cineScale::after {content:'';position:absolute;left:0;bottom:0;width:10px;height:10px;background:#ffcc36;clip-path:polygon(0 0,100% 0,100% 52%,50% 100%,0 52%);transform:translateX(calc(var(--head-x,-12px) - 4px));pointer-events:none}
 #app.cine-shell #cineScaleHeading[data-hint]:not([data-hint=""]) {font-size:0;letter-spacing:0;overflow:hidden}
 #app #cineScaleHeading[data-hint]:not([data-hint=""])::after {content:attr(data-hint);font-size:clamp(10px,.86vw,12px);color:var(--fg);white-space:nowrap}

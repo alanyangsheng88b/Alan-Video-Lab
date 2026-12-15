@@ -25,7 +25,7 @@
 #faceProStudio button:disabled{opacity:.5;cursor:not-allowed}
 #faceProStudio button:enabled:hover{border-color:var(--fp-accent);color:white;filter:brightness(1.1)}
 #faceProStudio button:enabled:active{filter:brightness(.9)}
-#faceProStudio :focus-visible{outline:3px solid #acedff;outline-offset:-3px}
+#faceProStudio :focus-visible{outline:3px solid var(--alan-studio-focus,#acedff);outline-offset:-3px}
 #faceProStudio .fp-i{display:block;width:1.38em;height:1.38em;flex:none}
 #faceProStudio .fp-i-star{color:#ffd655}
 #faceProStudio :is(.fp-i-play,.fp-i-pause){fill:currentColor;stroke-width:1.1}

@@ -405,11 +405,12 @@ function makeMouth(ctx){
   }
 }
 
-/** Suggested soft smile only; unsupported source affect is left neutral. */
+/** Soft expression cue from observed front smile and gap; not emotion recognition. */
 export function identityReferenceExpression(input={}){
-  const p=input.profile??input, s=value(p.face?.smile,0,0,1);
+  const p=input.profile??input,s=value(p.face?.smile,0,0,1);
+  const opening=value(p.face?.mouthOpen,0,0,.18),jaw=value((opening-.009)*6.5,0,0,.58);
   return {mouthSmileLeft:s,mouthSmileRight:s,cheekSquintLeft:s*.44,cheekSquintRight:s*.44,
-    eyeSquintLeft:s*.09,eyeSquintRight:s*.09,jawOpen:0};
+    eyeSquintLeft:s*.09,eyeSquintRight:s*.09,jawOpen:jaw};
 }
 
 export function makeIdentityHead(THREE,input={}, {quality='medium'}={}){

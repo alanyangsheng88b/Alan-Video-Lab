@@ -151,9 +151,13 @@ function inkFeatures(ctx,b,contrast=.7){
   const mouth=marks.filter(m=>Math.abs(m.dx)<.091&&m.dy>eyeY+.07&&m.dy>.678&&m.w>.10*W)
     .sort((a,b)=>b.w-a.w)[0];
   if(mouth)Object.assign(features,{lipWidth:mouth.w/W,lowerLip:1-mouth.dy,
+    mouthOpen:clamp((mouth.h-Math.abs(mouth.arch)-.085*mouth.w)/H,0,.18),
     smile:clamp(7.5*(mouth.arch/mouth.w-.045))});
   const brow=marks.find(m=>Math.abs(m.dx-a.dx)<.073&&m.dy<eyeY-.048&&m.w>m.h*1.4);
-  if(brow)features.browArch=clamp(.28-3*brow.arch/brow.w);
+  if(brow){
+    features.browArch=clamp(.28-3*brow.arch/brow.w);
+    features.browDistance=clamp((a.y-a.h*.5-brow.y)/H,.017,.10);
+  }
   return features;
 }
 
@@ -175,7 +179,9 @@ function faceFit(ctx,b,evidence){
   const browArch=frontal&&f(70)&&f(105)&&f(107)?
     .28+3*((f(70).y+f(107).y)*.5-f(105).y)/Math.max(1,separation(f(70),f(107))):ink.browArch;
   const smile=frontal?((bs.mouthSmileLeft??0)+(bs.mouthSmileRight??0))*.5:ink.smile;
-  const noseWidth=span(98,327);
+  const noseWidth=span(98,327),noseY=frontal&&f(1)?clamp((f(1).y-top)/H,.46,.84):undefined;
+  const mouthOpen=frontal&&f(13)&&f(14)?clamp(Math.abs(f(14).y-f(13).y)/H,0,.18):ink.mouthOpen;
+  const browDistance=frontal&&f(105)&&f(159)?clamp((f(159).y-f(105).y)/H,.017,.10):ink.browDistance;
   evidence.face=frontal?'landmarks':b.measured?'skin-boundary':'silhouette';
   evidence.eyes=measuredEyes?'landmarks':ink.eyeWidth?'contrast':'prior';
   evidence.mouth=frontal&&f(13)?'landmarks':ink.lipWidth?'contrast':'prior';
@@ -187,6 +193,7 @@ function faceFit(ctx,b,evidence){
     eyeWidth:clamp(eyeWidth||(q?.207:art?.186:.182),.078,.30),eyeOpen:clamp(eyeOpen??(q?.89:art?.64:.36),.15,1.18),
     eyeY:clamp(eyeY??(q?.6:.54),.405,.695),eyeTilt:clamp(eyeTilt,-.24,.24),browArch:clamp(browArch??.47),
     noseWidth:clamp(noseWidth||(q?.102:art?.145:.208),.065,.28),noseDepth:q?.054:art?.082:.123,
+    ...(noseY==null?{}:{noseY}),...(browDistance==null?{}:{browDistance}),...(mouthOpen==null?{}:{mouthOpen}),
     lipWidth:clamp(lipWidth||(q?.21:art?.26:.323),.11,.455),lowerLip:clamp(lowerLip??.188,.114,.31),
     depth:q?.96:art?1.04:1.16,irisColor:ink.irisColor||palette.eyes,smile:clamp(smile??0)};
 }
@@ -320,19 +327,37 @@ function clothes(ctx,b,evidence,observation){
 
 function shape(ctx,b){
   const {box,extent}=ctx;
-  const span=(a,z)=>quant(range(11,j=>extent(a+(z-a)*j*.1)?.width).filter(Boolean));
-  const head=span(b.top+.27*b.height,b.top+.67*b.height);
-  const body=span(b.top+b.height+box.height*.06,b.top+b.height+box.height*.16);
-  const profile=range(11,j=>extent(b.top+b.height*(.56+.019*j)));
-  const contour=side=>{
-    const edge=profile.filter(Boolean).map(r=>r[side]);
-    if(edge.length!==profile.length)return 0;
-    const d=side==='r'?1:-1;
-    return Math.max(0,...edge.map((x,i)=>d*(x-edge[0]-(edge.at(-1)-edge[0])*i/10)));
-  };
-  return {reliable:ctx.method!=='crop'&&head>=18&&b.height>=23&&head/b.height>.38&&head/b.height<1.7,
-    headAspect:head/b.height,body:body/box.height,full:ctx.framing==='full',
-    projection:Math.max(contour('l'),contour('r'))/Math.max(1,head)};
+  const span=(a,z)=>range(17,j=>extent(a+(z-a)*j/16)?.width).filter(Boolean);
+  const head=quant(span(b.top+.24*b.height,b.top+.69*b.height),.64);
+  const trunk=span(b.top+b.height+box.height*.055,b.top+b.height+box.height*.17);
+  const body=quant(trunk,.44);
+  const stableTrunk=trunk.length>10&&quant(trunk.slice(),.78)-quant(trunk.slice(),.22)<.45*body;
+  // Test each edge around the expected nose span. A symmetric width change
+  // (frontal second image) isn't evidence of depth. Require a localized,
+  // skin-colour projection on only one silhouette edge, not hair spikes,
+  // an earring, a collar, or a wide but symmetric cheek silhouette.
+  function nose(side){
+    const dir=side==='r'?1:-1;
+    const edge=t=>extent(b.top+b.height*t)?.[side];
+    let best={value:0,t:0};
+    for(let i=0;i<21;i++){
+      const t=.54+.0115*i,p=edge(t),above=edge(t-.115),below=edge(t+.115);
+      if([p,above,below].some(x=>x==null))continue;
+      const pigment=ctx.pixel(p-dir*Math.max(1,Math.round(.019*head)),b.top+b.height*t);
+      if(!pigment||!b.skinMatch(pigment))continue;
+      const v=dir*(p-(above+below)*.5)/Math.max(1,head);
+      const softness=Math.abs(p-((edge(t-.031)??p)+(edge(t+.031)??p))*.5)/Math.max(1,head);
+      if(v>best.value&&softness<.10)best={value:v,t};
+    }
+    return best;
+  }
+  const l=nose('l'),r=nose('r'), winner=l.value>r.value?l:r;
+  const asym=winner.value-Math.min(l.value,r.value);
+  const profile=winner.value>=.022&&asym>=.017;
+  return {reliable:ctx.method!=='crop'&&(ctx.method!=='border'||box.count<ctx.w*ctx.h*.84)&&
+    head>=18&&b.height>=23&&head/b.height>.38&&head/b.height<1.7,
+    headAspect:head/b.height,body:stableTrunk?body/b.height:0,full:ctx.framing==='full',
+    projection:profile?winner.value:0,noseY:profile?winner.t:0,profile};
 }
 
 function fit(input,onAppearance){
@@ -343,8 +368,9 @@ function fit(input,onAppearance){
   // anime irises, crown height or smile. Cross-check stable *pairs* in the
   // authored silhouette against the observed eye centres; do not reuse an
   // unrelated ink spot or overwrite a well-observed unexaggerated aperture.
-  if(ctx.frontal&&ctx.style!=='real'&&ctx.framing==='full'&&['alpha','border'].includes(ctx.method)){
-    const alt=headBounds({...ctx,frontal:false,headPixels:ctx.props.headHeight*ctx.box.height});
+  if(ctx.frontal&&ctx.style!=='real'&&['alpha','border'].includes(ctx.method)){
+    const alt=headBounds({...ctx,frontal:false,
+      headPixels:ctx.framing==='full'?ctx.props.headHeight*ctx.box.height:ctx.headPixels});
     const ink=inkFeatures(ctx,alt);
     const agree=ink.eyeWidth&&Math.abs(ink.eyeSpacing*alt.width-face.eyeSpacing*b.width)<.14*alt.width&&
       Math.abs(alt.top+ink.eyeY*alt.height-(b.top+face.eyeY*b.height))<.095*alt.height;
@@ -360,8 +386,12 @@ function fit(input,onAppearance){
       }
       evidence.eyes='landmarks+contrast';
       face.lowerLip=clamp(ink.lowerLip??((b.top+b.height)-(old.top+old.height*(1-face.lowerLip)))/b.height,.114,.31);
+      if(face.noseY!=null)face.noseY=clamp((old.top+old.height*face.noseY-b.top)/b.height,.47,.84);
+      if(ink.browDistance!=null)face.browDistance=ink.browDistance;
+      else if(face.browDistance!=null)face.browDistance=clamp(face.browDistance*old.height/b.height,.017,.10);
       if(ink.smile!=null){
         face.smile=clamp(.22*face.smile+.78*ink.smile);
+        if(ink.mouthOpen!=null)face.mouthOpen=clamp((face.mouthOpen??ink.mouthOpen)*.35+.65*ink.mouthOpen,0,.18);
         evidence.mouth='landmarks+contrast';
       }
     }
@@ -369,28 +399,108 @@ function fit(input,onAppearance){
   const appearance=typeof onAppearance==='function'?{}:null;
   const hair=hairFit(ctx,b),clothing=clothes(ctx,b,evidence,appearance);
   if(appearance)onAppearance(buildSourceAppearance(input,{...appearance,bounds:b,face,evidence}));
-  return {face,hair,clothing,evidence,shape:shape(ctx,b),headRatio:b.height/input.box.height};
+  return {face,hair,clothing,evidence,shape:shape(ctx,b),headRatio:b.height/input.box.height,
+    frontalWidth:b.width,framing:input.framing,expressive:input.expressive||face.smile>.32,artFusion:evidence.eyes==='landmarks+contrast'};
 }
-function finish(result,fit,side,hasSide){
+export function referenceReasonText({reason}={}){
+  return ({
+    'not-supplied':'未添加参考图',
+    duplicate:'与另一张参考图重复',
+    'invalid-image':'图片无法读取，原图仍可生成',
+    'no-reliable-side-contour':'未见可靠的侧面轮廓',
+    'not-a-clear-frontal-close-up':'未见清晰的正面五官',
+    'less-facial-detail-than-front':'五官细节少于原图',
+    'inconsistent-frontal-geometry':'五官比例与原图差异过大',
+    'local-facial-proportions':'补充了五官比例',
+    'local-silhouette-depth':'约束了头部深度'
+  })[reason]??'未采用此参考图';
+}
+const missing=()=>({status:'missing',reason:'not-supplied'});
+const rejected=(reason)=>({status:'unusable',reason});
+function refineFace(front,detail){
+  if(!detail.shape.reliable||detail.frontalWidth<42||detail.headRatio<.46||
+     !['landmarks','landmarks+contrast','contrast'].includes(detail.evidence.eyes)||
+     detail.framing!=='portrait')return rejected('not-a-clear-frontal-close-up');
+  if(detail.frontalWidth<Math.min(150,front.frontalWidth*.87))return rejected('less-facial-detail-than-front');
+  // A cross-view geometry sanity check, not a biometric match. An optional
+  // second picture is selected by the user; we cannot establish identity.
+  const {face:src,evidence}=detail,dst=front.face;
+  if(front.evidence.eyes!=='prior'&&(
+     Math.abs(src.eyeSpacing-dst.eyeSpacing)>.17||Math.abs(src.widthHeight-dst.widthHeight)>.36||
+     Math.abs(src.eyeTilt-dst.eyeTilt)>.25))return rejected('inconsistent-frontal-geometry');
+  const w=front.evidence.eyes==='prior'?.83:detail.frontalWidth>=front.frontalWidth*1.19?.76:.53;
+  const rangeByFeature={eyeOpen:.145,eyeSpacing:.073,eyeWidth:.058,eyeY:.09};
+  const normalized=(k,min,max)=>{
+    if(!Number.isFinite(src[k]))return;
+    const maxShift=rangeByFeature[k]??Infinity;
+    const maxStep=evidence.eyes==='contrast'?maxShift:maxShift*1.4;
+    const observed=Number.isFinite(dst[k])?dst[k]+clamp((src[k]-dst[k])*w,-maxStep,maxStep):src[k];
+    dst[k]=clamp(observed,min,max);
+  };
+  for(const [k,lo,hi] of [
+   ['eyeWidth',.078,.30],['eyeOpen',.15,1.18],['eyeSpacing',.265,.54],['eyeY',.405,.695],
+   ['eyeTilt',-.24,.24],['browDistance',.017,.10],['browArch',0,1],['lowerLip',.114,.31]])
+    normalized(k,lo,hi);
+  if(evidence.nose==='landmarks'){
+    normalized('noseWidth',.065,.28);normalized('noseY',.46,.84);
+    front.evidence.nose='front-detail-landmarks';
+  }
+  if(['landmarks','landmarks+contrast','contrast'].includes(evidence.mouth)){
+    if(!detail.expressive)normalized('lipWidth',.11,.455);
+    // The front still defines its own pose. A differently smiling detail
+    // does not overwrite the front expression if it was already observed.
+    if(!Number.isFinite(dst.mouthOpen)&&src.mouthOpen!=null)dst.mouthOpen=src.mouthOpen;
+    if(front.evidence.mouth==='prior'){
+      dst.smile=src.smile;
+      front.evidence.mouth='front-detail-reference';
+    }
+  }
+  if(w>.63&&src.irisColor)dst.irisColor=src.irisColor;
+  front.evidence.eyes='front-detail-fusion';
+  return {status:'applied',basis:evidence.eyes,reason:'local-facial-proportions'};
+}
+function fitSide(raw){
+  const ctx=frame(raw),b=headBounds({...ctx,frontal:false,
+    headPixels:raw.framing==='full'?raw.props.headHeight*raw.box.height:raw.headPixels});
+  const orientation=inkFeatures(ctx,b);
+  return {...shape(ctx,b),bilateral:!!orientation.eyeWidth};
+}
+function finish(result,fit,ex={}){
   const {face,hair,clothing,evidence,headRatio,shape:front}=fit;
-  const warnings=[...result.warnings],inferred=[...result.inferred];
-  const body={depthScale:1};
-  if(side?.reliable&&front.reliable&&['headAspect','body','projection'].some(k=>Math.abs(front[k]-side[k])>.00001)){
+  const warnings=[...result.warnings],inferred=[...result.inferred],body={depthScale:1};
+  const {side,detail}=ex;
+  const references={side:ex.sideStatus??missing(),faceDetail:ex.detailStatus??missing()};
+  if(detail)references.faceDetail=refineFace(fit,detail);
+  if(references.faceDetail.status==='applied')warnings.push('已用正面特写补充可见五官比例。未确认照片是否属于同一个人；原图仍控制服装和身体。');
+  else if(references.faceDetail.status==='unusable')warnings.push('面部特写不清晰、非正面、重复或比例冲突；已保留原图的五官估计。');
+  if(side?.reliable&&front.reliable&&side.profile&&!side.bilateral){
     const r=side.headAspect/front.headAspect;
-    if(r>.52&&r<1.8){
-      face.depth=clamp(.22*face.depth+.78*r,.7,1.34);
-      if(side.projection>.01)face.noseDepth=clamp(.5*face.noseDepth+.5*side.projection,.036,.17);
+    if(r>.56&&r<1.71){
+      face.depth=clamp(.24*face.depth+.76*r,.7,1.34);
+      face.noseDepth=clamp(.41*face.noseDepth+.59*side.projection,.031,.17);
+      if(!Number.isFinite(face.noseY))face.noseY=clamp(side.noseY,.49,.82);
       evidence.depth='side-silhouette';
-      if(front.full&&side.full&&front.body>.08&&side.body>.07){
-        body.depthScale=clamp(side.body/front.body/.64,.68,1.42);
+      const torsoRatio=side.body/front.body;
+      if(front.full&&side.full&&Number.isFinite(torsoRatio)&&torsoRatio>.38&&torsoRatio<1.27){
+        body.depthScale=clamp(.18+.82*torsoRatio/.64,.68,1.42);
         evidence.torsoDepth='side-silhouette';
       }
-      warnings.push('侧图依据头高归一，轮廓可能含头发与衣料；深度是估计值，未验证视角及两图是否同一人。');
+      references.side={status:'applied',basis:'one-sided-nose-contour',reason:'local-silhouette-depth'};
+      warnings.push('侧图用单侧轮廓估算头部厚度和鼻梁前凸。衣料、头发和镜头透视会影响估计，不是精确三维量测。');
     }
+  }
+  if(evidence.depth==='side-silhouette'){
+    const i=inferred.indexOf('背面、被遮挡部位及身体深度');
+    if(i>=0)inferred[i]=evidence.torsoDepth==='side-silhouette'?
+      '背面、遮挡部位和轮廓内部结构':'背面、遮挡部位及躯干深度';
+  }
+  if(evidence.eyes!=='prior'){
+    const i=inferred.indexOf('瞳距和虹膜颜色');
+    if(i>=0)inferred[i]='虹膜材质和不可见的眼球内部';
   }
   if(evidence.depth==='prior'){
     inferred.push('头部深度和鼻梁前凸');
-    if(hasSide)warnings.push('侧图重复或轮廓比例不可用，未用于拟合。');
+    if(references.side.status!=='missing')warnings.push('侧图重复、非清晰侧面或比例不可用，保留原有深度估计。');
   }
   if(evidence.face!=='landmarks')inferred.push('眼睑、眉形和鼻部立体结构');
   if(evidence.eyes==='contrast')warnings.push('眼睛由成对暗色轮廓估算，不是面部关键点检测。');
@@ -398,7 +508,7 @@ function finish(result,fit,side,hasSide){
   if(evidence.clothing!=='prior')warnings.push('袖长、裤型及背包按可见色块和带状轮廓猜测，请复核。');
   inferred.push('不可见的发束、服装版型、图案背面和附件结构');
   const proportions={...result.proportions};
-  if((evidence.face==='skin-boundary'||evidence.eyes==='landmarks+contrast')&&front.full){
+  if((evidence.face==='skin-boundary'||evidence.eyes==='landmarks+contrast'||evidence.eyes==='front-detail-fusion'&&fit.artFusion)&&front.full){
     const bounds={real:[.112,.188],cartoon:[.156,.295],chibi:[.252,.48]}[result.style];
     proportions.headHeight=clamp(headRatio,...bounds);
     proportions.headWidth=proportions.headHeight*face.widthHeight;
@@ -409,7 +519,7 @@ function finish(result,fit,side,hasSide){
   if(evidence.eyes!=='prior')proportions.eyeSpacing=face.eyeSpacing;
   const shared={style:result.style,proportions:rounded(proportions),palette:{...result.palette,eyes:face.irisColor},warnings,inferred};
   return {...result,...shared,profile:{...shared,face:rounded(face),hair:rounded(hair),body:rounded(body),
-    clothing:rounded(clothing),evidence}};
+    clothing:rounded(clothing),evidence,references}};
 }
 
 // Compare possible duplicate references in fixed-size chunks without
@@ -427,26 +537,59 @@ async function sameBytes(a,b,signal){
 }
 
 export function analyzeIdentity(image,options={}){
-  let front,side;
+  let front;
   const result=analyzeImage(image,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
-  const other=options.sideImage;
-  if(other&&other!==image&&other.data!==image.data){
-    analyzeImage(other,{style:result.style,framing:options.sideFraming,onIdentityInput:input=>{
-      const ctx=frame(input);side=shape(ctx,headBounds(ctx));
-    }});
+  const context={}, files=[['side',options.sideImage],['detail',options.faceDetailImage]];
+  for(const [role,other] of files){
+    if(!other)continue;
+    if(other===image||other.data===image.data){context[role+'Status']=rejected('duplicate');continue}
+    const side=role==='side';
+    context[role+'Status']=rejected(side?'no-reliable-side-contour':'not-a-clear-frontal-close-up');
+    try{
+      analyzeImage(other,{style:result.style,framing:side?options.sideFraming:'portrait',
+        vision:side?options.sideVision:options.faceDetailVision,onIdentityInput:input=>{
+          context[role]=side?fitSide(input):fit(input);
+        }});
+    }catch{context[role+'Status']=rejected('invalid-image')}
   }
-  return finish(result,front,side,!!other);
+  return finish(result,front,context);
 }
+
 export async function analyzeIdentityFile(file,options={}){
-  let front,side;
+  let front;
   const result=await analyzeImageFile(file,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
-  const {sideFile,signal,onProgress}=options;
-  signal?.throwIfAborted();
-  if(sideFile&&!await sameBytes(file,sideFile,signal)){
-    onProgress?.('按侧面轮廓估算头部与躯干深度');
-    await analyzeImageFile(sideFile,{signal,style:result.style,framing:options.sideFraming,vision:false,
-      onIdentityInput:input=>{const ctx=frame(input);side=shape(ctx,headBounds(ctx))}});
+  const {sideFile,faceDetailFile,signal,onProgress}=options;
+  const context={};
+  for(const [role,other] of [['side',sideFile],['detail',faceDetailFile]]){
+    signal?.throwIfAborted();
+    if(!other)continue;
+    const side=role==='side';
+    try{
+      if(await sameBytes(file,other,signal)){
+        context[role+'Status']=rejected('duplicate');
+        continue;
+      }
+      if(!side&&sideFile&&await sameBytes(sideFile,other,signal)){
+        context[role+'Status']=rejected('duplicate');
+        continue;
+      }
+      onProgress?.(side?'正在检查可用的侧面深度线索':'正在复核正面特写的五官');
+      context[role+'Status']=rejected(side?'no-reliable-side-contour':'not-a-clear-frontal-close-up');
+      await analyzeImageFile(other,{signal,style:result.style,framing:side?options.sideFraming:'portrait',
+        vision:side?false:options.vision,onIdentityInput:input=>{
+          context[role]=side?fitSide(input):fit(input);
+        }});
+      // Alpha or a clean border is cheap and sufficient for a side image.
+      // Try local person segmentation only if the first pass could not get a silhouette.
+      if(side&&options.vision!==false&&!context[role]?.reliable){
+        await analyzeImageFile(other,{signal,style:result.style,framing:options.sideFraming,
+          onIdentityInput:input=>{context[role]=fitSide(input)}});
+      }
+    }catch(error){
+      if(error?.name==='AbortError'||signal?.aborted)throw error;
+      context[role+'Status']=rejected('invalid-image');
+    }
   }
   signal?.throwIfAborted();
-  return finish(result,front,side,!!sideFile);
+  return finish(result,front,context);
 }

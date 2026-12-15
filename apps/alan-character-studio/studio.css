@@ -1,8 +1,4 @@
-:root{
- color-scheme:dark;--ink:#eef7ff;--dim:#99afc5;--soft:#7790a8;--bg:#0a121e;--surface:#111b29;--field:#192738;--line:#28394a;--active:#66e9df;--wash:#163940;
- font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,"Microsoft YaHei",sans-serif;
- -webkit-text-size-adjust:100%;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums
-}
+@import './studio-tokens.css';
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#33485f transparent}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
