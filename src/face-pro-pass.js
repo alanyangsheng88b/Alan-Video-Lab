@@ -1,3 +1,4 @@
+import {v11Body} from './v11-portrait-material.mjs';
 import * as T from 'three';
 import {evaluateObjects} from './scene-ir.mjs';
 import {isReconstructedAlan} from './presenter-finish.mjs';
@@ -117,7 +118,7 @@ function faceReflections(renderer){
 function portraitShadow(key){
  const direction=key.position.clone().normalize();
  const subjects=new WeakMap(),shadow=key.shadow,receivers=[],excluded=[];
- let previous=null,time=-1,actor=null,height=0;
+ let previous=null,time=-1,actor=null,height=0,uncapped=false;
  shadow.mapSize.set(512,512);shadow.autoUpdate=false;
  shadow.intensity=.37;shadow.bias=-.00043;
  function enable(presenter,ir,t){
@@ -136,7 +137,9 @@ function portraitShadow(key){
    Object.assign(shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:h*.1,far:h*2.6});
    shadow.camera.updateProjectionMatrix();shadow.normalBias=.0018*h;
   }
-  if(previous!==ir||time!==t||actor!==stamp||height!==h){
+  const off=v11Body(presenter)?.userData?.alanCapHidden===true;
+  if(previous!==ir||time!==t||actor!==stamp||height!==h||off!==uncapped){
+   uncapped=off;
    shadow.needsUpdate=true;previous=ir;actor=stamp;time=t;height=h;
   }
   key.position.copy(direction).multiplyScalar(1.55*h);key.castShadow=true;
@@ -170,9 +173,21 @@ export function createFacePass(renderer){
   const light=new T.DirectionalLight(color,power);
   light.position.set(x,y,z);lights.add(light,light.target);return light;
  }
- const shade=portraitShadow(softbox(0xffdfd4,2.21,-1.35,1.52,2.2));
- softbox(0xcddcff,.97,2.31,1.27,1.05);
- softbox(0x7bddff,2.5,1.34,1.22,-1.9);
+ const key=softbox(0xffdfd4,2.21,-1.35,1.52,2.2),shade=portraitShadow(key);
+ const fill=softbox(0xcddcff,.97,2.31,1.27,1.05);
+ const rim=softbox(0x7bddff,2.5,1.34,1.22,-1.9);
+ // Keep colored laboratory lights off the skin of the review bust. These
+ // lights belong to this pass only; the production scene stays authored.
+ let neutral=false;
+ function portraitLighting(v11){
+  if(v11===neutral)return;
+  neutral=v11;
+  key.color.setHex(v11?0xffe5d2:0xffdfd4);
+  fill.color.setHex(v11?0xe0e7ff:0xcddcff);
+  rim.color.setHex(v11?0xc6d1ff:0x7bddff);
+  fill.intensity=v11?1.14:.97;
+  rim.intensity=v11?2.13:2.5;
+ }
  scene.add(new T.HemisphereLight(0xe0eeff,0x958baa,1.12));
  // Soft studio reflection in the real wet iris, with the existing physical
  // skin/lid materials intact. Unavailable HDR is not a reason to hide Alan.
@@ -198,7 +213,9 @@ export function createFacePass(renderer){
    const pose=presenter.pose(p,time,at(p.target),targets);
    camera.aspect=width/height;
    frameFace(camera,focus,presenter,p.height,card,yaw,pitch,zoom,feature);
-   scene.background=card?backdrop:wall;
+   const v11=!!v11Body(presenter);
+   portraitLighting(v11);
+   scene.background=card||v11?backdrop:wall;
    wall.offset.x=.1+Math.sin(yaw)*.16;wall.repeat.x=.83;
    renderer.setScissorTest(true);renderer.setScissor(0,0,width,height);renderer.setViewport(0,0,width,height);
    renderer.shadowMap.enabled=shade.enable(presenter,ir,time);

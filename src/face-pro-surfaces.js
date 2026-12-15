@@ -1,3 +1,4 @@
+import {applyV11Material,v11Body,v11Eye} from './v11-portrait-material.mjs';
 import {isReconstructedAlan} from './presenter-finish.mjs';
 
 // The workbench owns these cloned material variants. The author's geometry,
@@ -39,11 +40,11 @@ const eyeResponse=`
  reflectedLight.indirectSpecular *= balance;
 `;
 
-function variant(mesh){
+function variant(mesh,v11,bareHead){
  const base=mesh.material;
  if(!base?.isMeshStandardMaterial)return;
  const skin=isReconstructedAlan(mesh)||base.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name);
- if(!skin&&!/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil)$/.test(base.name))return;
+ if(!skin&&!(v11?v11Eye(base.name):/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil)$/.test(base.name)))return;
  const local=base.clone();
  const key=base.customProgramCacheKey()+(skin?'-v10-weave':'-v10-eye');
  local.customProgramCacheKey=()=>key;
@@ -53,16 +54,18 @@ function variant(mesh){
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <metalnessmap_fragment>',complexion+'\n#include <metalnessmap_fragment>')
     .replace('#include <opaque_fragment>',softReturn+'\n#include <opaque_fragment>');
-  }else{
+  }else if(!v11){
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+eyeResponse);
   }
  };
+ if(v11)applyV11Material(local,skin,bareHead);
  return {mesh,base,local};
 }
 
 export function createPortraitSurfaces(){
- let subject=null,active=false;
+ let subject=null,body=null,active=false;
+ const bareHead={value:0};
  const materials=[];
  function restore(){
   if(!active)return;
@@ -72,18 +75,19 @@ export function createPortraitSurfaces(){
  function dispose(){
   restore();
   for(const {local} of materials)local.dispose();
-  materials.length=0;subject=null;
+  materials.length=0;subject=body=null;
  }
  function enable(actor){
   if(!actor.faceCapabilities?.reconstructedV9||!actor.skins.some(o=>
     isReconstructedAlan(o)&&(o.userData.alanFacialRevision===10||o.parent?.userData?.alanFacialRevision===10)))return;
   if(subject!==actor){
-   dispose();subject=actor;
+   dispose();subject=actor;body=v11Body(actor);
    actor.root.traverse(o=>{
-    const entry=o.isMesh&&variant(o);
+    const entry=o.isMesh&&variant(o,!!body,bareHead);
     if(entry)materials.push(entry);
    });
   }
+  bareHead.value=body?.userData?.alanCapHidden===true?1:0;
   for(const {mesh,local} of materials)mesh.material=local;
   active=true;
  }

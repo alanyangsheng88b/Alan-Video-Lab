@@ -1,0 +1,97 @@
+import {isReconstructedAlan} from './presenter-finish.mjs';
+
+// Never opt in by filename, forced "Ultra" quality, a target count, or a
+// single revision on an unrelated submesh. The approved atlas uses the same
+// 1 m rest space as the V9 lid and V10 speech rig.
+export function v11Body(actor){
+ if(!actor?.faceCapabilities?.reconstructedV9)return;
+ return actor.skins?.find(mesh=>{
+  const marked=(field,value)=>mesh.userData?.[field]===value||mesh.parent?.userData?.[field]===value;
+  return isReconstructedAlan(mesh)&&marked('alanFacialRevision',10)&&marked('alanCharacterRevision',11);
+ });
+}
+
+// A reversible correction to the legacy atlas' baked-in brim term. A cap
+// change at the same playhead must affect the very next draw, without a
+// material recompile. The real caster stays the responsibility of shadowMap.
+const complexion=`
+ #ifdef ALAN_RECONSTRUCTED
+  float v11Uncovered = alanSkin * alanV11BareHead * brim;
+  diffuseColor.rgb *= 1. + .32*v11Uncovered / max(.42,1.-.32*brim-.26*chin);
+
+  // Smoother peach falloff at the tip of the nose, soft cheeks and ear.
+  // The eyelids and face use the same rest-space mask, not a screen tint.
+  float v11Ear = smoothstep(.115,.139,ap.x)*(1.-smoothstep(.025,.074,abs(ap.z)))
+              * (1.-smoothstep(.027,.048,abs(ap.y-.712)));
+  float v11Warmth = clamp(.48*blush+.34*bridge*front+.62*v11Ear,.0,1.) * alanSkin;
+  diffuseColor.rgb *= mix(vec3(1.),vec3(1.052,.964,.942),v11Warmth);
+  roughnessFactor = mix(roughnessFactor,.49,alanSkin*bridge*front);
+  #ifndef ALAN_LID
+   // Filter before a thread is subpixel. Fixed in the atlas' unskinned
+   // space, so a turning or speaking character doesn't swim in screen noise.
+   // A low-contrast crossed stitch follows the dark cotton, not the logo.
+   float v11Shirt = fabric * (1.-alanSkin) * smoothstep(.31,.37,ap.y)
+                  * (1.-smoothstep(.591,.637,ap.y));
+   vec2 v11UV = vec2(vAlanRest.x+.48*vAlanRest.z,vAlanRest.y-.33*vAlanRest.z);
+   vec2 v11Thread = vec2(v11UV.x+.25*v11UV.y,v11UV.y-.25*v11UV.x)*vec2(201.,178.);
+   vec2 v11Band = 1.-smoothstep(vec2(.14),vec2(.43),fwidth(v11Thread));
+   float v11Yarn = .5*dot(cos(6.2831853*v11Thread),v11Band);
+   diffuseColor.rgb += v11Shirt * (vec3(.0014,.0016,.0021)+diffuseColor.rgb*.125*v11Yarn);
+   roughnessFactor = mix(roughnessFactor,.77+.052*v11Yarn,v11Shirt);
+  #endif
+ #endif
+`;
+
+// Derive a muted warm rim from incident light; no emission, screen halo,
+// extra textures or extra draws. This is thin-surface wrap, not volume SSS.
+const earScatter=`
+ #ifdef ALAN_RECONSTRUCTED
+  vec3 v11Thin = diffuseColor.rgb * wrap * vec3(.124,.044,.019);
+  outgoingLight += alanSkin * v11Ear * v11Thin;
+ #endif
+`;
+
+// Keep narrow wet glints but compress broad white glare on dark irises.
+// No synthetic glint attached to the screen. Actual specular comes from the
+// scene's softboxes and filtered environment, and the original catchlight
+// mesh is never touched. Preserve the separation between limbus and pupil.
+const wetEye=`
+ vec3 v11Reflection = reflectedLight.directSpecular+reflectedLight.indirectSpecular;
+ float v11Peak = max(0.,dot(v11Reflection,vec3(.2126,.7152,.0722))-.036);
+ float v11Energy = 1./(1.+2.85*v11Peak);
+ reflectedLight.directSpecular *= v11Energy;
+ reflectedLight.indirectSpecular *= v11Energy;
+`;
+
+export const v11Eye=name=>/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil|EyeIvory)$/.test(name);
+export function applyV11Material(local,skin,bareHead){
+ const response=skin?'skin':'cornea';
+ if(!skin){
+  // Keep the original ivory color. Slightly green chestnut follows the
+  // supplied art rather than replacing the iris with a flat colored disc.
+  if(local.name==='Alan_V7_IrisChestnut'){
+   local.color.r*=.79;local.color.g*=1.16;local.color.b*=.89;
+  }
+  local.roughness=local.name==='Alan_V7_EyeIvory'?.29:.205;
+  local.metalness=0;
+ }
+ const key=local.customProgramCacheKey()+'-alan-v11-'+response;
+ const prepare=local.onBeforeCompile;
+ local.customProgramCacheKey=()=>key;
+ local.onBeforeCompile=(shader,renderer)=>{
+  prepare.call(local,shader,renderer);
+  if(skin){
+   // Do not emit references to varyings absent in a substitute shader.
+   if(!shader.fragmentShader.includes('float studioFace =')||
+      !shader.fragmentShader.includes('float alanSkin =')||
+      !shader.fragmentShader.includes('vec3 wrap ='))return;
+   shader.uniforms.alanV11BareHead=bareHead;
+   shader.fragmentShader='uniform float alanV11BareHead;\n'+shader.fragmentShader
+    .replace('#include <metalnessmap_fragment>',complexion+'\n#include <metalnessmap_fragment>')
+    .replace('#include <opaque_fragment>',earScatter+'\n#include <opaque_fragment>');
+  }else{
+   shader.fragmentShader=shader.fragmentShader
+    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+wetEye);
+  }
+ };
+}
