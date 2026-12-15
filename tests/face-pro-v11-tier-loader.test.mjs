@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createCharacterTiers,validateCharacterTiers} from '../src/character-tiers.mjs';
+import {createCharacterTiers,validateCharacterTiers,createCharacterTierPolicy} from '../src/character-tiers.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const blobs=Object.fromEntries(['low','high','ultra'].map((id,i)=>[id,Buffer.alloc(32,i+1)]));
 const manifest={version:1,default:'high',rig:'a'.repeat(64),tiers:Object.entries(blobs).map(([id,b],i)=>({id,geometry:String(i+1).repeat(64),triangles:100+i*100,bytes:b.length,sha256:hash(b)}))};
@@ -32,4 +32,18 @@ test('superseding install is not allowed to race a pending asset revision',async
  try{await assert.rejects(tiers.select('ultra'),/正在切换/);assert.equal(tiers.current(),'high')}
  finally{finish();await first}
  assert.equal(tiers.current(),'low');
+});
+
+test('automatic precision reacts only to sustained active frame evidence',()=>{
+ const p=createCharacterTierPolicy({downgradeMs:2000,recoverMs:4000});
+ const s=(at,fps,opts={})=>p.sample({at,fps,...opts});
+ assert.equal(s(0,20),null);assert.equal(s(1000,20),null);assert.equal(s(2000,20),'low');
+ assert.equal(s(3000,60),null);assert.equal(s(4000,60,{visible:false}),null);
+ for(const t of [5000,6000,7000,8000])assert.equal(s(t,60),null);
+ assert.equal(s(9000,60),'high');
+ assert.equal(s(12000,5,{manual:true}),null);
+ assert.equal(s(13000,0,{contextRecovered:true}),'low');
+ assert.equal(s(14000,60),null);
+ assert.equal(s(20000,60),null,'stale interval cannot jump tiers');
+ assert.equal(p.current(),'low');
 });

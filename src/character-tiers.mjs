@@ -69,3 +69,24 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
   }
  };
 }
+
+// GPU memory is not reliably observable on the web. Use sustained measured
+// frame intervals for interactive policy and never choose cinematic geometry automatically.
+export function createCharacterTierPolicy({initial='high',downgradeMs=2200,recoverMs=6500}={}){
+ if(!['low','high'].includes(initial)||![downgradeMs,recoverMs].every(x=>Number.isFinite(x)&&x>0))fail('自动角色精度策略无效');
+ let current=initial,last=-Infinity,from=null,direction=null;
+ return {
+  current:()=>current,
+  sample({at,fps,interactive=true,visible=true,manual=false,contextRecovered=false}={}){
+   if(!Number.isFinite(at)||at<=last)return null;
+   const gap=at-last;last=at;
+   if(!interactive||!visible||manual){from=null;direction=null;return null}
+   if(contextRecovered){from=null;direction=null;if(current==='high'){current='low';return current}return null}
+   const next=Number.isFinite(fps)&&fps>0?(current==='high'&&fps<25?'low':current==='low'&&fps>51?'high':null):null;
+   if(!next){from=null;direction=null;return null}
+   if(next!==direction||gap>1200){direction=next;from=at;return null}
+   if(at-from<(next==='low'?downgradeMs:recoverMs))return null;
+   current=next;from=null;direction=null;return current;
+  }
+ };
+}
