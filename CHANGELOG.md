@@ -1,5 +1,10 @@
 # Changelog
 
+## Alan V11 development checkpoint (not released)
+
+- Added the native Character Studio, reversible wardrobe, pose and motion studies, and V11-gated rendering/face paths on an independent branch.
+- Added structural and browser verification; owner model visual acceptance and a private release remain gated.
+
 ## V1.3 Alpha 17 · Alan V9 Facial Reconstruction Pro
 
 - Improve true eye, lip and head geometry while preserving rig compatibility.

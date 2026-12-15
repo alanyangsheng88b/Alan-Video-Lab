@@ -6,6 +6,8 @@
 
 ## 2. Character authoring and integration
 
+- [x] Connect a preview/edit path and build structural quality checks on a public fixture; owner acceptance remains separate.
+
 - [ ] Refit head, eyes, lips and displacement zones; review twelve reference expressions.
 - [ ] Rig independent hair, clothing, hands and accessories with reversible controls.
 - [ ] Build and verify three distinct interoperable geometry tiers, including authored Ultra details.

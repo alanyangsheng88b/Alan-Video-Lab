@@ -17,10 +17,17 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run assets:preview
-      - run: node --test tests/face-pro-v11-*.test.mjs tests/alan-v11-face.test.mjs tests/cinematic-v11-portrait.test.mjs
+      - run: node --test tests/face-pro-v11-*.test.mjs tests/alan-v11-face.test.mjs tests/alan-v11-cli.test.mjs tests/cinematic-v11-portrait.test.mjs tests/one-character-studio.test.mjs
       - name: Record real public fixture geometry, not private artist acceptance
         run: node tools/alan-v11/audit-tiers.mjs public/models/Alan_textured.glb > alan-v11-public-fixture.json
+      - name: Bake and measure public-only curvature studies
+        run: |
+          mkdir -p public-v11-study
+          for tier in low high ultra; do node server/alan-v11-face.mjs public/models/Alan_textured.glb public-v11-study/$tier.glb $tier; done
+          node tools/alan-v11/audit-tiers.mjs public-v11-study/low.glb public-v11-study/high.glb public-v11-study/ultra.glb > public-v11-study/geometry.json
       - uses: actions/upload-artifact@v6
         with:
           name: alan-v11-public-fixture
-          path: alan-v11-public-fixture.json
+          path: |
+            alan-v11-public-fixture.json
+            public-v11-study

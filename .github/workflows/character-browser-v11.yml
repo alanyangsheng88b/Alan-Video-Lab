@@ -9,6 +9,8 @@ jobs:
   character-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -47,3 +49,26 @@ jobs:
           path: ${{ runner.temp }}/alan-character-*
           if-no-files-found: warn
           retention-days: 7
+  public-webkit-layout:
+    needs: character-browser
+    if: ${{ always() && needs.character-browser.outputs.mode == 'public' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - name: WebKit public touch layout only (not iPhone hardware or GPU)
+        run: |
+          set -eu
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:4173/ >/dev/null
+          node scripts/verify-character-layout-v11.mjs
