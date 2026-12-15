@@ -21,7 +21,9 @@ const refine={
  angry:{...pair('browDown',1,.97),...pair('eyeSquint',.36,.31),...pair('noseSneer',.63,.67),
   ...pair('mouthUpperUp',.65),...pair('mouthLowerDown',.41),jawOpen:.16},
  taunt:{mouthSmileRight:.98,browDownLeft:.69,eyeSquintLeft:.82,eyeWideRight:.41,cheekSquintRight:.52},
- wink:{eyeBlinkLeft:1,eyeWideRight:.52,browOuterUpRight:.66,browDownLeft:.38,
+ // A smiling wink closes on the upward squint arc rather than the lower
+ // blink arc. limitLids budgets both weights to keep the seal intact.
+ wink:{eyeBlinkLeft:.31,eyeSquintLeft:1,eyeWideRight:.52,browOuterUpRight:.66,browDownLeft:.14,
   cheekSquintLeft:.81,mouthSmileLeft:.8,mouthSmileRight:.36}
 };
 export function v11Refinement(id){return Object.hasOwn(refine,id)?refine[id]:{}}

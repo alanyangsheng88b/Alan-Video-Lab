@@ -1,3 +1,5 @@
+import {FrontSide} from 'three';
+
 // The approved 1 m rest mesh has a single atlas for skin, hair, cap and
 // clothing. Read the *unposed* attribute, not world position: the finish must
 // follow the skinned surface during a turn, a hand raise and face morphs.
@@ -192,6 +194,11 @@ export function presenterFinish(source,mesh){
   // not the lip mesh, teeth or tongue. Keep depth testing/writing intact.
   if(m.name==='Alan_OralInterior'&&mesh.isSkinnedMesh&&markedV9(mesh)){
    m.polygonOffset=true;m.polygonOffsetFactor=.4;m.polygonOffsetUnits=1;
+   // On V11 the lining is wound towards the mouth cavity. Rasterising
+   // its reverse can expose isolated dark MSAA samples through the lip.
+   // Keep the real front, its occlusion and the original GLB untouched.
+   if([mesh.userData,mesh.parent?.userData].some(meta=>
+    meta?.alanCharacterRevision===11&&meta.alanFaceStudy===11))m.side=FrontSide;
   }
  }else{
   // Keep the previous lighting response for other imported/legacy rigs.

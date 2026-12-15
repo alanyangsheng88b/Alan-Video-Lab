@@ -82,6 +82,11 @@ test('V11 expression timing advances the brow before the jaw without bleeding co
   assert.equal(closed[blink],.85);
   assert.equal(closed[blink]+closed[squint],1);
  }
+ const gesture=expressionSupport(caps,'wink').weights;
+ const wink=driveFaceChannels(rig,{layers:[{strength:1,weights:gesture}]}).applied;
+ assert.equal(wink.eyeBlinkLeft+wink.eyeSquintLeft,1);
+ assert.ok(wink.eyeSquintLeft>.5&&wink.eyeWideRight>.35);
+ assert.equal(wink.eyeBlinkRight,0);
  const smile=expressionSupport(caps,'smile').weights;
  assert.ok(smile.browOuterUpLeft>.3&&smile.browInnerUp>.2);
  const voiced=driveFaceChannels(rig,{layers:at(1),visemes:[0,0,0,0,1,0],explicit:{browInnerUp:.17}}).applied;

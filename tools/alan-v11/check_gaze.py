@@ -42,6 +42,7 @@ def check(path):
             weights={'eyeBlink'+side:close,'eyeWide'+side:max(0.,amount)*(1.-close),
                      'eyeSquint'+side:max(0.,-amount)*(1.-close),'cheekSquint'+side:lift}
             edges={}
+            shells={}
             for name,(v,tri,shapes) in strips:
                 moved=v+sum(shapes[k]*w for k,w in weights.items())
                 # The first row is the authored eyelid/lash margin. Test the
@@ -50,8 +51,14 @@ def check(path):
                 require(len(moved)%rows==0,'invalid eyelid strip topology')
                 edges[name]=moved[:len(moved)//rows]
                 tissue=bvh(moved,tri)
+                shells[name]=tissue
+                require(not tissue.overlap(white),f'{name} crosses sclera: {close},{amount},{lift}')
+                require(not self_hit(tissue,tri),f'{name} self-intersection: {close},{amount},{lift}')
                 for h,t,tree in poses:
                     require(not tree.overlap(tissue),f'Optical clash: {name} {close},{amount},{lift} x {h},{t}')
+            for part in ('Upper','Lower'):
+                require(not shells['Alan_Lid'+part+tag].overlap(shells['Alan_Lash'+part+tag]),
+                        f'{side} {part} lash crosses lid: {close},{amount},{lift}')
             for part in ('Lid','Lash'):
                 upper=edges['Alan_'+part+'Upper'+tag]
                 lower=edges['Alan_'+part+'Lower'+tag]

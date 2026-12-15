@@ -1,3 +1,4 @@
+import {faceComponents} from '../src/alan-v11-geometry.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -52,4 +53,23 @@ test('V11 public contour studies: real GLBs, rig-preserving, true curved support
  }
  await assert.rejects(buildFaceGlb(original,'unknown'),/Unknown contour tier/);
  await assert.rejects(buildFaceGlb(original.subarray(0,128),'high'),/Expected original/);
+});
+
+test('auricle refit presents a rounded rim in profile on all native levels',async()=>{
+ for(const tier of ['low','high','ultra']){
+  const {model,summary}=await buildFaceGlb(original,tier);
+  const g=parse(model),p=g.meshes[0].primitives[0];
+  const attrib=(i,T)=>{
+   const b=view(model,g.accessors[i].bufferView);
+   return new T(b.buffer,b.byteOffset,b.length/T.BYTES_PER_ELEMENT);
+  };
+  const {matched}=faceComponents(attrib(p.attributes.POSITION,Float32Array),attrib(p.indices,Uint16Array));
+  for(const ear of [matched.earLeft,matched.earRight]){
+   assert(ear,'ear surface remains separately identified');
+   const [x,y,z]=ear.max.map((v,k)=>v-ear.min[k]);
+   assert(z/y>.56 && z/y<.93,'ear must not read as a flat plate in profile');
+   assert(y>.059 && y<.071 && x>.046 && x<.065,'retain the compact cartoon silhouette');
+  }
+  assert(summary.earRelief.minJacobian>.4);
+ }
 });

@@ -1,9 +1,10 @@
 # Changelog
 
-## Alan V11 development checkpoint (not released)
+## Alan V11 owner review (not a release)
 
 - Added the native Character Studio, reversible wardrobe, pose and motion studies, and V11-gated rendering/face paths on an independent branch.
-- Added structural and browser verification; owner model visual acceptance and a private release remain gated.
+- Added a private D12 model review with real three-tier switching, base V10 comparison, camera pan and jaw geometry controls.
+- Added non-release geometry candidates for orbital fit, tooth/lining fit, chin/nose contours and a tilted auricle. Authored Ultra remains open.
 
 ## V1.3 Alpha 17 · Alan V9 Facial Reconstruction Pro
 

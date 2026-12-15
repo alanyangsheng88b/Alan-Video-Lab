@@ -1,8 +1,8 @@
 ## 1. Baseline and verifiable asset evidence
 
 - [x] Identify native editor baseline and review supplied character sheet.
-- [ ] Recover approved private V10 asset and record source fingerprint.
-- [ ] Implement and verify multi-angle V10/V11 render and geometry comparison.
+- [x] Recover approved private V10 asset and verify source fingerprint without publishing bytes.
+- [x] Implements multi-angle V10/V11 comparison, including matched-live viewport and a local opposed-angle review.
 
 ## 2. Character authoring and integration
 
@@ -18,4 +18,5 @@
 
 - [ ] Record actual browser, hardware, performance and compatibility scopes.
 - [ ] Run whole-project regression and artifact audit at candidate SHA.
-- [ ] Publish and verify a new owner-only preview after acceptance.
+- [x] Deploy an independent owner-only review build (D12), without treating it as a release.
+- [ ] Approve the combined refit and genuine cinematic master by visual and physical-device checks before formal release.

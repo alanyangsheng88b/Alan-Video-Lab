@@ -23,6 +23,7 @@ from sculpt_contours import require, classify, crosses
 
 sys.path.insert(0,str(ROOT/'tools'/'alan-v10'))
 from sculpt_mouth import surface_chart
+from ocular_fit import seat_eyes
 
 G = "mouthV9Grin"
 O = "mouthV9Round"
@@ -161,8 +162,8 @@ def brows(m,body,side):
     crest=front*shaft*(.00039+.00017*np.cos(19*np.pi*t-3*q))
     root=shaft*np.exp(-((t-.17)/.29)**2)
     offset=np.stack((.00038*sign*shaft*np.sin(q),
-                     -.00071*root+shaft*(.00059*np.sin(q)+.00043*np.sin(t*np.pi)),
-                     crest),axis=-1).reshape(-1,3)
+                     -.00071*root-.0038+shaft*(.00059*np.sin(q)+.00043*np.sin(t*np.pi)),
+                     crest-.0047),axis=-1).reshape(-1,3)
     tri=m.array(p['indices']).reshape(-1,3)
     f=tri[np.isin(tri,ids).all(axis=1)]-ids[0]
     original=v[ids]
@@ -357,6 +358,67 @@ def oral(m,body):
     return dict(rimStations=int(len(top)),tongueDepthMetres=float(posed[:,2].max()-p[top[16],2]))
 
 
+def oral_arch(m,body):
+    """Seat the eight fixed crowns inside a broader buccal vault.
+
+    The upper dentition is never animated. The interior shares all original
+    lip edges; its terminal fans follow a smooth return under the cheeks.
+    Shape the tongue and mandible in the two open expression correctives,
+    not the independent speech or protrusion drives. All units are metres.
+    """
+    upper=m.mesh['Alan_UpperTeeth']
+    prim=upper['primitives'][0]
+    attrs=prim['attributes']
+    P=m.array(attrs['POSITION'])
+    x,y,z=P.T
+    leg=smooth(.006,.022,abs(x))
+    fullness=(y-.686-.005*x*x*1000)/.0085
+    root=smooth(.13,.98,fullness)
+    side=smooth(.007,.021,abs(x))
+    shift=np.c_[.48*x-.0009,root*(.0026+.0033*side)+.00057*leg, -.00415*leg]
+    write_relieved_rest(m,upper,shift)
+    # Outer wall cushion for distal crowns; do not move the oral rim.
+    p=body['primitives'][1]; A=p['attributes']; c=m.array(A['POSITION'])
+    ring=np.r_[0,np.tile(np.arange(15),31),0]
+    field=np.array([0,0,.05,.47,.89,1,1,.97,.73,.4,.11,0,0,0,0])[ring]
+    q=smooth(.004,.020,abs(c[:,0]))*field
+
+    cheek=smooth(.019,.030,abs(c[:,0]))*field
+    push=np.c_[np.sign(c[:,0])*.016*q,.004*field*smooth(0.,.008,c[:,1]-.689),-.001*field-.0135*cheek]
+    def fair(y,rest=False):
+        out=y.copy()
+        for s,stop,sign in [(0,1,1),(-1,-16,-1)]:
+            for i in range(1,14):
+                j=stop+i
+                weight=.48+.15*smooth(5,9,i)
+                out[j]+=weight*(.52*y[j+sign*15]+.48*y[s]-y[j])
+                if rest:
+                    out[j,2]-=.001*np.sin(i*np.pi/14)
+        return out
+    write_relieved_rest(m,body,fair(c+push,True)-c,index=1)
+    for t in p['targets']:
+        d=m.array(t['POSITION'])
+        m.write(t['POSITION'],fair(d),True)
+    for name in ('LowerTeeth','Tongue'):
+        mesh=m.mesh['Alan_'+name]; prim=mesh['primitives'][0]
+        attr=prim['attributes']; p=m.array(attr['POSITION'])
+        f=m.array(prim['indices']).reshape(-1,3)
+        for key in (G,O):
+            s=prim['targets'][mesh['extras']['targetNames'].index(key)]
+            v=m.array(s['POSITION'])
+            if name=='LowerTeeth':
+                v[:,1]-=.0064
+                v[:,2]-=.00045
+            else:
+                x,y,z=p.T
+                u=1.-smooth(.004,.015,abs(x))
+                r=smooth(.078,.082,z)
+                v[:,1]+=.00075+.00235*u*(.58+.42*r)+.84*(y-.683)+.0012*np.exp(-(x/.0036)**2)
+                v[:,2]+=.00255*r
+            m.write(s['POSITION'],v,True)
+            m.write(s['NORMAL'],normals(p+v,f)-normals(p,f))
+
+
 def verify(candidate,folder):
     """Runtime opt-in requires physical direction sweeps on the exact GLB.
     The marker selects the V11 mixer; it is not a visual acceptance badge.
@@ -400,9 +462,13 @@ def author(source,target,approve,runtime=False):
     for side in ('Left','Right'):
         eye=iris(m,side)
         lids(m,side)
+        eye.update(seat_eyes(m,body,side))
         eye['browMinAreaRatio']=brows(m,body,side)
         report['optics'].append(eye)
     report.update(oral(m,body))
+    oral_arch(m,body)
+    from identity_sculpt import sculpt_identity
+    report["identity"]=sculpt_identity(m,body)
     for entry in [m.g['asset'],body]+[n for n in m.g['nodes'] if n.get('mesh')==0]:
         entry.setdefault('extras',{})['alanFaceStudy']=11
         if runtime:

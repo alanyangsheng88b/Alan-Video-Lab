@@ -1,3 +1,4 @@
+import {fitAuricles} from './alan-v11-auricle.mjs';
 import {faceComponents,sculptAlanContours} from './alan-v11-geometry.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ramp=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
@@ -150,6 +151,7 @@ export function rebuildContours(attributes,indices,tier) {
   stages.push(step.extend);
   stats.push({added:step.edges.length,guarded:step.guarded,minArea:step.minArea});
  }
+ const earRelief=fitAuricles(a.POSITION,a.NORMAL,f);
  return {attributes:a,indices:t,transfer:(x,width=3)=>stages.reduce((v,extend)=>extend(v,width),x),
-         report:{sculpt:sculpt.counts,scale:sculpt.scale,projection:sculpt.minProjection,patches:stats}};
+         report:{earRelief,sculpt:sculpt.counts,scale:sculpt.scale,projection:sculpt.minProjection,patches:stats}};
 }

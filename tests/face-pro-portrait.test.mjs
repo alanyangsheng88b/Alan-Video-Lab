@@ -88,3 +88,22 @@ test('slope bias stays on the reconstructed cavity; enamel, tongue and legacy as
  }
  assert.equal(make('Alan_OralInterior',8).polygonOffset,false);
 });
+
+test('V11 inward-facing oral lining occludes the throat, not its outer skin',()=>{
+ const marked={alanReconstruction:9,alanCharacterRevision:11,alanFaceStudy:11};
+ const source=new T.MeshStandardMaterial({name:'Alan_OralInterior',side:T.DoubleSide});
+ const apply=(userData,extra={})=>finish.presenterFinish(source,{isSkinnedMesh:true,parent:{userData},...extra});
+ for(const material of [apply(marked),apply({}, {userData:marked})]){
+  assert.equal(material.side,T.FrontSide);
+  assert.equal(material.visible,true);assert.equal(material.depthTest,true);
+  assert.ok(material.polygonOffsetFactor>0&&material.polygonOffsetFactor<=.85);
+ }
+ assert.equal(source.side,T.DoubleSide);
+ for(const tags of [{alanReconstruction:9},{...marked,alanCharacterRevision:10},{alanFaceStudy:11},{...marked,alanFaceStudy:10}]){
+  assert.equal(apply(tags).side,T.DoubleSide);
+ }
+ assert.equal(apply(marked,{isSkinnedMesh:false}).side,T.DoubleSide);
+ for(const name of ['Alan_Tongue_Mat','Alan_UpperTeeth_Mat','Alan_LowerTeeth_Mat']){
+  assert.equal(finish.presenterFinish(new T.MeshStandardMaterial({name,side:T.DoubleSide}),{isSkinnedMesh:true,userData:marked}).side,T.DoubleSide);
+ }
+});
