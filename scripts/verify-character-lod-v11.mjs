@@ -36,7 +36,8 @@ try{
  const locate=sel=>page.locator(sel),hero=locate('#characterPreview'),lod=locate('#characterLOD');
  const raw=await locate('meta[name=alan-private-sample]').evaluate(el=>JSON.parse(atob(el.content)));
  const manifest=verifyManifest(raw);
- assert.equal(manifest.actor,'V11','A V10 preview or geometry study is not a release build');
+ assert(['V11','V113'].includes(manifest.actor),'A V10 or public fixture is not a V11 owner build');
+ const refit=manifest.actor==='V113';
  await expect(locate('#app')).toHaveAttribute('data-sample-state','ready',{timeout:120000});
  await expect(hero).toHaveAttribute('data-rendered','true',{timeout:120000});
  const tiers=manifest.geometryTiers, initial=tiers.default;
@@ -44,6 +45,7 @@ try{
  assert.deepEqual(ids.slice().sort(),['high','low','ultra']);
  assert.deepEqual(await lod.locator('option').evaluateAll(options=>options.map(o=>o.value).sort()),ids.slice().sort());
  await expect(lod).toHaveValue(initial);
+ if(refit)await expect(locate('#app')).toHaveAttribute('data-sample-model','V11.3');
  const history=()=>page.evaluate(()=>window.alanEditor.describe().clips);
  const clips=await history();
  async function redraw(action){
@@ -155,13 +157,22 @@ try{
   await hit('[data-cs-angle=profile]');
   const held=await state(),v11Pixels=await stamp('v11-profile');
   await hit('#characterCompare');
-  await expect(hero).toHaveAttribute('data-model','V10');
+  await expect(hero).toHaveAttribute('data-model',refit?'V11.2':'V10');
   const prior=await stamp('v10-profile');
   assert(changed(v11Pixels,prior)>25,'The reference and active actor render the same frame');
   const done=await state();
   for(const k of ['angle','time','lens','w','h','bones'])assert.equal(done[k],held[k]);
   await hit('#characterCompare');
   await expect(hero).toHaveAttribute('data-model','current');
+  if(refit){
+   const reference=locate('#characterReference'),design=locate('#characterStudio .cs-reference');
+   await reference.click();
+   await expect(design).toBeVisible({timeout:60000});
+   assert(await design.evaluate(img=>img.complete&&img.naturalWidth>250));
+   await reference.click();
+   await expect(design).toBeHidden();
+   await expect(hero).toHaveAttribute('data-model','current');
+  }
   const box=await hero.boundingBox();
   assert(box);
   await redraw(async()=>{

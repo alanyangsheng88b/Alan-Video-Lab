@@ -4,6 +4,8 @@ const filenames={project:'project.json',actor:'actor.glb',voice:'voice.wav',musi
 const limits={project:4<<20,actor:20<<20,voice:8<<20,music:12<<20};
 const parts=Object.keys(filenames);
 const reviewParts={comparison:{name:'comparison.glb',limit:20<<20},reference:{name:'reference.png',limit:4<<20}};
+const v11Tiered=actor=>actor==='V11'||actor==='V113';
+export const reviewActorLabel=actor=>actor==='V113'?'V11.3':actor;
 const invalid=()=>{throw Error('示例清单无效')};
 function validAsset(f,limit){
  return !!(f&&Object.keys(f).length===2&&Number.isInteger(f.bytes)&&f.bytes>0&&f.bytes<=limit&&
@@ -12,10 +14,10 @@ function validAsset(f,limit){
 export function verifyManifest(m){
  if(m?.version!==1||!/^V[1-9]\d{0,2}$/.test(m.actor)||!m.files||Object.keys(m.files).length!==parts.length)invalid();
  for(const k of parts)if(!validAsset(m.files[k],limits[k]))invalid();
- if(m.review!==undefined&&(!['V10','V11'].includes(m.actor)||!m.review||Object.keys(m.review).length!==2||
+ if(m.review!==undefined&&(!(m.actor==='V10'||v11Tiered(m.actor))||!m.review||Object.keys(m.review).length!==2||
    !Object.entries(reviewParts).every(([k,{limit}])=>validAsset(m.review[k],limit))||
    m.review.comparison.sha256===m.files.actor.sha256))invalid();
- if(m.actor==='V11'){
+ if(v11Tiered(m.actor)){
   if(!m.review||!m.geometryTiers)invalid();
   const tiers=validateCharacterTiers(m.geometryTiers),row=tiers.tiers.find(r=>r.id===tiers.default);
   if(row.sha256!==m.files.actor.sha256||row.bytes!==m.files.actor.bytes)invalid();
@@ -24,9 +26,13 @@ export function verifyManifest(m){
 }
 export const sampleReviewAssets=m=>m?.review?Object.freeze({
  ...Object.fromEntries(Object.entries(reviewParts).map(([k,{name}])=>[k+'Url','/sample/'+m.review[k].sha256+'/'+name])),
- ...(m.actor==='V11'?{comparisonVersion:'V10'}:{})
+ ...(m.actor==='V113'?{comparisonVersion:'V11.2'}:m.actor==='V11'?{comparisonVersion:'V10'}:{})
 }):null;
 export const slotFor=m=>m?'sample-v1:'+parts.map(k=>m.files[k].sha256).join(':'):'current';
+export function priorCharacterSlot(m){
+ if(m.actor!=='V113')return null;
+ return slotFor({...m,files:{...m.files,actor:m.review.comparison}});
+}
 export function sampleDocument(doc,tracks,saved){
  // An intentionally emptied project stays empty. Never recreate deleted clips.
  if(saved)return {...saved,assets:[...(saved.assets??[]),...tracks.filter(a=>saved.bundledKeys?.includes(a.key))]};
@@ -64,9 +70,11 @@ export function sampleWorkspace({read,write,loadActor}){
  const local=new URL(location.href).searchParams.get('workspace')==='local';
  if(!marker)return {enabled:false,loadProject:read,saveProject:write};
  const example=!local;
- let slot='current',doc,tracks,ready=false,readOnly=false,review=null,geometryTiers=null;
+ let slot='current',priorSlot=null,doc,tracks,ready=false,readOnly=false,review=null,geometryTiers=null;
  const loadProject=async()=>{
-  const saved=await read(slot);
+  let saved=await read(slot);
+  // Clone, not migrate in place: V11.2 can still reopen its untouched project.
+  if(saved==null&&priorSlot)saved=await read(priorSlot);
   return example?sampleDocument(doc,tracks,saved):saved;
  };
  async function saveProject(project){
@@ -94,19 +102,20 @@ export function sampleWorkspace({read,write,loadActor}){
   try{
    if(example){
     const manifest=verifyManifest(JSON.parse(atob(marker.content)));
-    slot=slotFor(manifest);
-    title.textContent='正在打开 '+manifest.actor+' 讲解示例';
+    slot=slotFor(manifest);priorSlot=priorCharacterSlot(manifest);
+    title.textContent='正在打开 '+reviewActorLabel(manifest.actor)+' 讲解示例';
     info.textContent='加载角色、场景、旁白和配乐…';
     const [json,actor,voice,music]=await deadline(Promise.all(parts.map(k=>readAsset(manifest,k,controller.signal))),45000);
     doc=JSON.parse(new TextDecoder().decode(json));
     tracks=[{key:'sample-voice',file:file(voice,'普通话旁白.wav','audio/wav')},{key:'sample-music',file:file(music,'背景音乐.wav','audio/wav')}];
     const caps=await deadline(loadActor(file(actor,'actor.glb','model/gltf-binary')),30000);
-    if(caps.visemeCount!==6||!caps.blink||(manifest.actor==='V10'&&!caps.reconstructedV10)||(manifest.actor==='V11'&&!caps.reconstructedV11)||
+    if(caps.visemeCount!==6||!caps.blink||(manifest.actor==='V10'&&!caps.reconstructedV10)||(v11Tiered(manifest.actor)&&!caps.reconstructedV11)||
+       (manifest.actor==='V113'&&!caps.reconstructedV113)||
        doc.clips.some(c=>c.ir?.presenter?.face?.arkitTrack?.channels.some(k=>!caps.arkitChannels.includes(k))))
      throw Error('示例角色与口型或表情轨不匹配');
     review=sampleReviewAssets(manifest);
     geometryTiers=manifest.geometryTiers??null;
-    app.dataset.sampleModel=manifest.actor;
+    app.dataset.sampleModel=reviewActorLabel(manifest.actor);
    }
    let project;
    try{project=await deadline(loadProject(),10000)}

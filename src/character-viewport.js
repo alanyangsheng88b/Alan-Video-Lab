@@ -30,8 +30,12 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
-  const cap=playing?(mobile?560:800):(mobile?896:1270);
-  const zoom=Math.min(Math.max(1,devicePixelRatio),2,cap/Math.max(w,h));
+  const inspection=!playing&&(quality==='hd'||quality==='final');
+  // Body and portrait inspection use a bounded larger backing buffer only
+  // while paused. Playback never inherits the still-shot raster budget.
+  const cap=playing?(mobile?560:800):inspection?(mobile?1280:1680):(mobile?896:1270);
+  const pixelLimit=inspection?(mobile?1050000:1850000):(mobile?780000:1500000);
+  const zoom=Math.min(Math.max(1,devicePixelRatio),inspection?2.5:2,cap/Math.max(w,h),Math.sqrt(pixelLimit/(w*h)));
   const width=Math.max(1,Math.round(w*zoom)),height=Math.max(1,Math.round(h*zoom));
   let source,pose;
   if(lens==='body'&&!isBaseline){
@@ -49,7 +53,7 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
   ctx.drawImage(source,0,source.height-height,width,height,0,0,width,height);
   Object.assign(canvas.dataset,{rendered:'true',frame:String((+canvas.dataset.frame||0)+1),
    angle:orbit.angle,time:time.toFixed(4),lens,bones:String(pose.bones.length),
-   panX:orbit.panX.toFixed(3),panY:orbit.panY.toFixed(3),model:isBaseline?'V10':'current',
+   panX:orbit.panX.toFixed(3),panY:orbit.panY.toFixed(3),model:isBaseline?reference.version??'V10':'current',
    arkit:String(pose.face?.arkitCount??0),layers:String(pose.face?.expressionLayerCount??0)});
   if(loading){loading=false;onReady(rt.faceCapabilities,pose)}
   report();

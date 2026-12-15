@@ -1421,7 +1421,7 @@ if(!localRender){
   if(!manifest)return null;
   approvedTiers=createCharacterTiers(manifest,{base:location.href,revision:presenterAssetRevision,async load(bytes,{canInstall}){
    const prior=generatedRuntime?.faceCapabilities;
-   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>canInstall()&&caps.reconstructedV11&&caps.arkitCount>=34&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
+   await usePresenterAsset(new File([bytes],'Alan V11.glb',{type:'model/gltf-binary'}),{qualify:caps=>canInstall()&&caps.reconstructedV11&&(app.dataset.sampleModel!=='V11.3'||caps.reconstructedV113)&&caps.arkitCount>=34&&caps.visemeCount===6&&caps.blink&&(!prior?.arkitChannels||prior.arkitChannels.every(k=>caps.arkitChannels.includes(k)))});
    dirty=true;
   }});
   return approvedTiers;

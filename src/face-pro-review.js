@@ -30,14 +30,20 @@ export function loadVerifiedPortraitReference(path,signal){
  return verifiedFile(spec,signal);
 }
 
+export function loadVerifiedDesignReference(path,signal){
+ const spec=asset('reference',path);
+ if(!spec)throw Error('无效的设计图地址');
+ return verifiedFile(spec,signal);
+}
+
 export function connectFaceReview(ui,renderer,assets){
   const paths={split:asset('split',assets?.comparisonUrl),reference:asset('reference',assets?.referenceUrl)};
-  const version=assets?.comparisonVersion==='V10'?'V10':'V9';
+  const version=['V10','V11.2'].includes(assets?.comparisonVersion)?assets.comparisonVersion:'V9';
   const active=new Map();
   const baseline=ui.el.querySelector('#faceProBaseline');
   const image=ui.el.querySelector('#faceProReference');
   let objectUrl=null,disposed=false;
-  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference,...(version==='V10'?{version}:{})});
+  ui.setReviewAvailability({split:!!paths.split,reference:!!paths.reference,...(version!=='V9'?{version}:{})});
   function off(kind){
     const job=active.get(kind);
     if(!job)return;

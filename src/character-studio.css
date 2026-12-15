@@ -122,3 +122,6 @@ body:has(> #characterStudio[open]) > #app{contain:paint;overflow:clip;max-inline
 #characterStudio .cs-compare{position:absolute;left:12px;bottom:12px;background:#0b1e32ee}
 #characterStudio .cs-compare[hidden]{display:none}
 #characterStudio #characterLOD{max-width:75%}
+#characterStudio .cs-compare{display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 60px);background:none}
+#characterStudio .cs-compare[hidden],#characterStudio .cs-compare button[hidden],#characterStudio .cs-reference[hidden]{display:none}
+#characterStudio .cs-reference{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#132133}

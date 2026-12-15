@@ -54,9 +54,11 @@ async function privateBytes(name,limit){
  check(outside(repo,file)&&meta.isFile()&&meta.size>0&&meta.size<=limit,'素材应为仓库外的本地普通文件，且不超过限制');
  return readFile(file);
 }
+const refit=g=>g.asset?.extras?.alanSculptRevision===113&&
+ g.meshes?.some(m=>m.extras?.alanSculptRevision===113);
 export async function stage([guard,source,output,project,voice,music,model,digest,actor,...extra]){
  check(guard==='--owner-only'&&source&&output&&project&&voice&&music&&model&&/^[a-f0-9]{64}$/.test(digest)&&/^V[1-9]\d{0,2}$/.test(actor)&&
-  (actor==='V11'?extra.length===4:actor==='V10'?extra.length===2:extra.length===0),
+  (['V11','V113'].includes(actor)?extra.length===4:actor==='V10'?extra.length===2:extra.length===0),
   'Usage: node server/stage-private-sample.mjs --owner-only dist NEW_PRIVATE_DIR project.json voice.wav music.wav actor.glb ACTOR_SHA256 VERSION [COMPARISON.glb REFERENCE.png [LOW.glb ULTRA.glb]]');
  const dist=await realpath(source),parent=await realpath(dirname(resolve(output))),out=resolve(output);
  check(parent===dirname(out)&&outside(repo,out)&&outside(dist,out),'请选择仓库和构建产物以外的新目录');
@@ -71,7 +73,7 @@ export async function stage([guard,source,output,project,voice,music,model,diges
  const actorDoc=checkGlb(bytes.actor);
  checkTimeline(bytes.project);checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
  let reviewBytes={},review,geometryTiers,tierBytes;
- if(actor==='V10'||actor==='V11'){
+ if(['V10','V11','V113'].includes(actor)){
   const comparison=await privateBytes(extra[0],20<<20),reference=await privateBytes(extra[1],4<<20);
   const base=checkGlb(comparison);
   if(actor==='V10'){
@@ -79,9 +81,13 @@ export async function stage([guard,source,output,project,voice,music,model,diges
      base.nodes?.some(n=>n.extras?.alanReconstruction===9),'对照模型必须是真实 V9，当前角色必须是 V10');
   }else{
    const marker=(g,n)=>[g.asset,...g.meshes,...g.nodes].some(item=>item?.extras?.alanCharacterRevision===n);
-   check(base.asset.extras?.alanFacialRevision===10&&!marker(base,11),'V11 必须与未标成 V11 的 V10 对照');
+   if(actor==='V113')check(marker(base,11)&&!refit(base)&&refit(actorDoc),'V11.3 必须与保留的 V11.2 对照');
+   else check(base.asset.extras?.alanFacialRevision===10&&!marker(base,11),'V11 必须与未标成 V11 的 V10 对照');
    tierBytes={low:await privateBytes(extra[2],20<<20),high:bytes.actor,ultra:await privateBytes(extra[3],20<<20)};
-   for(const data of Object.values(tierBytes))check(marker(checkGlb(data),11),'所有档必须使用经鉴别的 V11 角色，不能使用公开试验模型');
+   for(const data of Object.values(tierBytes)){
+    const model=checkGlb(data);
+    check(marker(model,11)&&(actor!=='V113'||refit(model)),'精度档必须使用经鉴别的同一真实角色版本');
+   }
    const tiers=Object.entries(tierBytes).map(([id,data])=>({id,...inspectModel(data)}));
    const {structuralMatch,problems}=compareTiers(...tiers);
    check(structuralMatch&&inspectModel(comparison).rig===tiers[1].rig,'角色、骨骼或精度档不合格：'+problems.join(', '));

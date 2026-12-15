@@ -23,7 +23,7 @@ function release(scene){
 }
 
 export async function loadPortraitReference(file,version='V9'){
- if(!['V9','V10'].includes(version))throw Error('对照版本无效');
+ if(!['V9','V10','V11.2'].includes(version))throw Error('对照版本无效');
  if(!(file instanceof Blob)||file.size<20||file.size>20*1024*1024)throw Error('请选择有效的 '+version+' 对照模型');
  const bytes=await file.arrayBuffer(),header=new DataView(bytes);
  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
@@ -45,7 +45,9 @@ export async function loadPortraitReference(file,version='V9'){
  try{
   actor=createPresenter(preparePresenterSurface(gltf));
   const c=actor.faceCapabilities;
-  if(!c.reconstructedV9||version==='V9'&&c.reconstructedV10||version==='V10'&&(!c.reconstructedV10||c.reconstructedV11))
+  if(!c.reconstructedV9||version==='V9'&&c.reconstructedV10||version==='V10'&&(!c.reconstructedV10||c.reconstructedV11)||
+      version==='V11.2'&&(!c.reconstructedV11||c.reconstructedV113||source.asset?.extras?.alanSculptRevision===113||
+       source.meshes?.some(m=>m.extras?.alanSculptRevision===113)))
    throw Error('未识别到对照用的 Alan '+version+' 骨骼与面部绑定');
   return {actor,dispose};
  }catch(err){dispose();throw err}

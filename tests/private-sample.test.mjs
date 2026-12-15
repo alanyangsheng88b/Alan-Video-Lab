@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sampleDocument, verifyManifest, slotFor,sampleReviewAssets} from '../src/private-sample.mjs';
+import {sampleDocument, verifyManifest, slotFor,sampleReviewAssets,priorCharacterSlot,reviewActorLabel} from '../src/private-sample.mjs';
 import {checkWav, checkGlb} from '../server/stage-private-sample.mjs';
 const digest='abcdef01'.repeat(8);
 const meta=()=>({version:1,actor:'V1',files:Object.fromEntries(['project','actor','voice','music'].map(k=>[k,{sha256:digest,bytes:100}]))});
@@ -40,4 +40,21 @@ test('reject truncated or linked media before staging',()=>{
  const bytes=Buffer.concat([Buffer.alloc(20),data]);
  for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,data.length],[16,0x4e4f534a]])bytes.writeUInt32LE(value,offset);
  assert.throws(()=>checkGlb(bytes),/独立|外部/);
+});
+
+test('V11.3 opts into immutable V11.2 comparison and reads its prior isolated autosave without sharing the new slot',()=>{
+ const old={...meta(),actor:'V11'};
+ const m={...meta(),actor:'V113'};
+ m.files.actor={sha256:'6'.repeat(64),bytes:106};
+ m.review={comparison:old.files.actor,reference:{sha256:'7'.repeat(64),bytes:107}};
+ m.geometryTiers={version:1,default:'high',rig:'f'.repeat(64),
+  tiers:[['low','1',100],['high','6',106],['ultra','3',107]].map(([id,key,bytes],i)=>({
+   id,sha256:key.repeat(64),geometry:String(i+7).repeat(64),bytes,triangles:100+i*20}))};
+ assert.equal(verifyManifest(m),m);
+ assert.equal(sampleReviewAssets(m).comparisonVersion,'V11.2');
+ assert.equal(reviewActorLabel(m.actor),'V11.3');
+ assert.equal(priorCharacterSlot(m),slotFor(old));
+ assert.notEqual(priorCharacterSlot(m),slotFor(m));
+ assert.equal(priorCharacterSlot(old),null);
+ assert.throws(()=>verifyManifest({...m,review:undefined}));
 });

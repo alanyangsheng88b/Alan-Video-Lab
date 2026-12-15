@@ -4,7 +4,7 @@ import {characterTake,galleryPage,updateCostume} from './character-take.mjs';
 import {v11Poses,v11Actions} from './v11-acting.mjs';
 import {facePresets} from './face-expressions.mjs';
 import {capabilitiesForFace} from './face-pro-commands.mjs';
-import {loadVerifiedPortraitReference} from './face-pro-review.js';
+import {loadVerifiedDesignReference,loadVerifiedPortraitReference} from './face-pro-review.js';
 import {loadPortraitReference} from './face-pro-reference.js';
 
 const areas=[
@@ -81,8 +81,9 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   const heading=el('div','cs-heading'),title=el('strong','','角色工作室'),model=el('span','cs-model');
   const close=button('返回剪辑',()=>dialog.close(),'cs-close');close.id='characterClose';
-  const review=reviewAssets?.();
-  if(review?.comparisonVersion==='V10')set(title,'V11 私有验收');
+  const review=reviewAssets?.(),baselineVersion=review?.comparisonVersion,refit=baselineVersion==='V11.2';
+  const currentVersion=refit?'V11.3':'V11';
+  if(baselineVersion)set(title,currentVersion+' 私有验收');
   title.prepend(icon(areas[0][2]));heading.append(title,model,close);
   const tabs=el('nav','cs-tabs');tabs.setAttribute('aria-label','角色工具');
   const stage=el('div','cs-stage'),canvas=el('canvas');canvas.id='characterPreview';
@@ -107,9 +108,13 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   const picture=el('div','cs-picture');
   const pan=button('✥',()=>{panMode=!panMode;pan.setAttribute('aria-pressed',String(panMode))});
   pan.setAttribute('aria-label','平移模式');pan.title='平移模式';pan.setAttribute('aria-pressed','false');zoom.append(pan);
-  const compare=button('查看 V10',toggleComparison,'cs-compare');compare.id='characterCompare';compare.hidden=review?.comparisonVersion!=='V10';
+  const compare=button('查看 '+baselineVersion,toggleComparison);compare.id='characterCompare';compare.hidden=!baselineVersion;
   compare.setAttribute('aria-pressed','false');
-  picture.append(canvas,zoom,compare);stage.append(bar,picture,controls);
+  const reference=button('角色设定图',toggleReference);reference.id='characterReference';reference.hidden=!refit||!review.referenceUrl;
+  reference.setAttribute('aria-pressed','false');
+  const comparisons=el('div','cs-compare');comparisons.hidden=compare.hidden&&reference.hidden;comparisons.append(compare,reference);
+  const design=el('img','cs-reference');design.alt='原始角色设定图（视觉参考，不是模型画面）';design.hidden=true;
+  picture.append(canvas,design,zoom,comparisons);stage.append(bar,picture,controls);
   const panel=el('div','cs-panel');panel.id='characterPanel';
   const foot=el('div','cs-foot'),status=el('div','','正在准备 Alan…');status.id='characterStatus';status.setAttribute('role','status');
   const apply=button('添加到片尾',()=>{
@@ -120,7 +125,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   });
   apply.id='characterApply';apply.disabled=true;foot.append(status,apply);
   dialog.append(heading,tabs,stage,panel,foot);document.body.append(dialog);
-  let panMode=false,baseline=null;
+  let panMode=false,baseline=null,referenceUrl=null;
   let state={duration:4,speed:1,intensity:1,expression:null,wardrobe:{},acting:null,light:lights.studio[1],shot:'wide'};
   let tab='model',framing='face',page=0,group='',pending=true,parts=[],caps,pose,light='studio',tier=isPhone()?'edit':'preview';
   const info=s=>set(status,s);
@@ -153,23 +158,40 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   };
   canvas.onlostpointercapture=e=>{if(pointer?.pointerId===e.pointerId)pointer=null};
   canvas.onwheel=e=>{e.preventDefault();view.zoom(e.deltaY>0?.9:1.11)};
-  dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();baseline?.dispose();dialog.remove()},{once:true});
+  dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();baseline?.dispose();if(referenceUrl)URL.revokeObjectURL(referenceUrl);dialog.remove()},{once:true});
 
   function syncCompare(){
    compare.setAttribute('aria-pressed',String(view.comparing));
-   if(!compare.disabled)set(compare,view.comparing?'返回 V11':'查看 V10');
+   if(!compare.disabled)set(compare,view.comparing?'返回 '+currentVersion:'查看 '+baselineVersion);
+  }
+  async function toggleReference(){
+   if(reference.hidden||reference.disabled)return;
+   if(!design.hidden){design.hidden=true;reference.setAttribute('aria-pressed','false');return}
+   view.pause();
+   reference.disabled=true;
+   try{
+    if(!referenceUrl){
+     const blob=await loadVerifiedDesignReference(review.referenceUrl,lifecycle.signal);
+     if(lifecycle.signal.aborted)return;
+     referenceUrl=URL.createObjectURL(blob);design.src=referenceUrl;await design.decode();
+    }
+    if(lifecycle.signal.aborted)return;
+    design.hidden=false;reference.setAttribute('aria-pressed','true');
+   }catch(err){if(dialog.open)fail(err);if(referenceUrl)URL.revokeObjectURL(referenceUrl);referenceUrl=null}
+   finally{reference.disabled=false}
   }
   async function toggleComparison(){
    if(!review?.comparisonUrl||!view.ready||pending)return;
    view.pause();
+   if(!design.hidden){design.hidden=true;reference.setAttribute('aria-pressed','false')}
    if(view.comparing){view.compare(baseline,false);syncCompare();return}
-   compare.disabled=true;set(compare,'正在加载 V10…');
+   compare.disabled=true;set(compare,'正在加载 '+baselineVersion+'…');
    try{
     if(!baseline){
      const bytes=await loadVerifiedPortraitReference(review.comparisonUrl,lifecycle.signal);
-     const result=await loadPortraitReference(bytes,'V10');
+     const result=await loadPortraitReference(bytes,baselineVersion);
      if(lifecycle.signal.aborted){result.dispose();return}
-     baseline=result;
+     baseline={...result,version:baselineVersion};
     }
     if(framing==='body')view.useLens('face');
     view.compare(baseline,true);
@@ -248,7 +270,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      b.setAttribute('aria-pressed',String(framing===name));row.append(b);
     }
     panel.append(row);hint('拖动旋转，滚轮缩放，按住 Shift 拖动或点十字按钮平移。观察视角不改变成片镜头。');
-    if(review?.comparisonVersion==='V10')hint('「查看 V10」用同一视角、时刻和灯光检查面部。最高档是特写候选，不是正式 Ultra。');
+    if(baselineVersion)hint('「查看 '+baselineVersion+'」保持相同面部视角、时刻和灯光。最高档是特写候选，不是正式 Ultra。');
     info('点「换装」或「表情」试一试');
    }
    if(tab==='wardrobe'){
@@ -291,7 +313,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    if(tab==='pose'||tab==='motion'){
     const moving=tab==='motion',type=moving?'action':'pose',list=moving?v11Actions:v11Poses;
     section(moving?'动作与节奏':'姿势库');
-    if(moving&&review?.comparisonVersion==='V10'){
+    if(moving&&baselineVersion){
      const check=el('div','cs-options');
      for(const id of ['explain','point','walk','pivot','chip']){
       const item=list.find(p=>p.id===id);
@@ -332,11 +354,11 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
       light=id;view.pause();view.useLens('body');refresh({light:lights[id][1]});
      }),
      slider('characterDuration','片段时长',1,12,.5,state.duration,x=>x+' 秒',duration=>refresh({duration})));
-    section('全身预览');
-    panel.append(select('characterQuality','渲染质量',options({edit:'流畅',preview:'均衡',hd:'高清',final:'电影级'}),tier,id=>{
-     tier=id;view.useLens('body');view.setQuality(id);
+    section('预览质量');
+    panel.append(select('characterQuality','预览质量',options({edit:'流畅',preview:'均衡',hd:'高清静帧',final:'高质量静帧'}),tier,id=>{
+     tier=id;view.setQuality(id);
     }));
-    hint('这里的画质只影响全身预览。添加到片尾后，可在主编辑器设置镜头关键帧与导出画质。');
+    hint('高清静帧在暂停时提高角色预览分辨率，播放仍使用实时预算。最终导出画质请在主编辑器设置。');
     info('景别、灯光和时长会写入片段');
    }
    mark();view.cards(queue);
