@@ -1,0 +1,26 @@
+name: Alan V11 character development
+on:
+  push:
+    branches: ['feature/alan-v11-character-studio']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run assets:preview
+      - run: node --test tests/face-pro-v11-*.test.mjs
+      - name: Record real public fixture geometry, not private artist acceptance
+        run: node tools/alan-v11/audit-tiers.mjs public/models/Alan_textured.glb > alan-v11-public-fixture.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alan-v11-public-fixture
+          path: alan-v11-public-fixture.json
