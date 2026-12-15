@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#0b121d">
+  <title>Alan · 跨应用演示</title>
+  <link rel="stylesheet" href="./examples.css">
+</head>
+<body>
+  <header><a href="/" class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12l7 7"/></svg>返回角色工作室</a>
+    <b>Alan <span>/</span> 跨应用演示</b><div class="tag">SDK · 1.0</div>
+  </header>
+  <main>
+    <nav aria-label="应用切换">
+      <a href="?app=video" data-app="video"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg>Video Lab</a>
+      <a href="?app=airharp" data-app="airharp"><svg viewBox="0 0 24 24"><path d="M8 17V6l12-2v11M8 10l12-2"/><ellipse cx="5.5" cy="17.5" rx="2.5" ry="2.2"/><ellipse cx="17.5" cy="15.5" rx="2.5" ry="2.2"/></svg>AirHarp</a>
+      <a href="?app=iot" data-app="iot"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M10 10h4v4h-4z"/></svg>IoT Platform</a>
+    </nav>
+    <div class="layout">
+      <section id="stage" aria-label="Alan 三维预览">
+        <canvas aria-label="Alan 真实角色模型" id="scene"></canvas>
+        <div class="badge" id="asset">正在校验角色…</div>
+        <button id="camera" type="button" disabled><svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="4"/></svg><span>拉近</span></button>
+        <div class="stage-caption"><output id="now"></output><span id="clock"></span></div>
+        <div id="status" role="status"><span>正在加载私有 Alan 模型…</span><button id="retry" hidden>重新加载</button></div>
+      </section>
+      <div class="console">
+        <fieldset id="controls" disabled>
+          <section id="video" hidden>
+            <p class="eyebrow">01 &nbsp; / &nbsp; VIDEO LAB</p>
+            <h1>讲解时间轴</h1>
+            <p>选一段查看动作，或播放完整的 12 秒讲解。</p>
+            <div class="choices" id="shots"></div>
+            <label class="range">定位到时间<input id="seek" type="range" min="0" max="12" value="0" step=".01" aria-label="时间轴（秒）"></label>
+            <div class="row"><button id="run" class="primary">播放讲解</button><button id="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出工程</button></div>
+            <p class="note">在 Video Lab 选择「导入工程 JSON」。包含动作、表情与服装，不含模型或配音。</p>
+          </section>
+          <section id="airharp" hidden>
+            <p class="eyebrow">02 &nbsp; / &nbsp; AIRHARP</p>
+            <h1>八拍光弦</h1>
+            <p>点击音符开关该拍。Alan 随每个音符交替拨弦，停用的节拍会留白。</p>
+            <div id="notes" class="grid" aria-label="八拍循环"></div>
+            <label class="range">速度<input id="tempo" type="range" min="64" max="144" step="1" value="104"><output id="bpm">104 BPM</output></label>
+            <div class="row"><button class="primary" id="jam">开始合奏</button><button id="reset">恢复旋律</button></div>
+            <p class="note" id="audioHint" role="status">点击开始后会播放声音，无需摄像头。</p>
+          </section>
+          <section id="iot" hidden>
+            <p class="eyebrow">03 &nbsp; / &nbsp; IOT PLATFORM</p>
+            <h1>设备小助手</h1>
+            <p>切换传感器状态，观察 Alan 的手势和表情。</p>
+            <div id="meter"><span>温度传感器</span><strong id="temp"></strong><div id="meterText"></div></div>
+            <div id="events" class="grid"></div>
+            <p class="note">本地模拟事件，不连接或控制真实设备。</p>
+          </section>
+        </fieldset>
+        <p id="source"></p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./examples.mjs"></script>
+</body>
+</html>

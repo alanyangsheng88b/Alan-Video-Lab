@@ -1,0 +1,8 @@
+{
+  "name": "alan-character-export",
+  "version": "1.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {".":{"types":"./index.d.mts","import":"./index.mjs"}},
+  "peerDependencies": {"three":"0.170.0"}
+}

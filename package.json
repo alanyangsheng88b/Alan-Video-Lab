@@ -19,7 +19,9 @@
     "prebuild": "npm run assets:preview",
     "predev": "npm run assets:preview",
     "pretest": "npm run assets:preview",
-    "postbuild": "node server/write-build-info.mjs"
+    "postbuild": "node server/write-build-info.mjs",
+    "character:build": "node tools/character-studio/build.mjs",
+    "character:sdk": "node tools/character-studio/package-sdk.mjs"
   },
   "dependencies": {
     "mediabunny": "^1.0.0",
@@ -30,6 +32,7 @@
   "devDependencies": {
     "@playwright/test": "^1.51.0",
     "@types/node": "^22.0.0",
+    "@types/three": "^0.170.0",
     "sharp": "^0.34.5",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",

@@ -1,0 +1,18 @@
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { build } from 'vite';
+await build({configFile:'vite.character-studio.config.mjs'});
+const dir='dist/character-studio';
+await mkdir(dir+'/examples',{recursive:true});
+await copyFile(dir+'/apps/alan-character-studio/index.html',dir+'/index.html');
+await copyFile(dir+'/apps/alan-character-examples/index.html',dir+'/examples/index.html');
+await rm(dir+'/apps',{recursive:true});
+const commit=process.env.GITHUB_SHA;
+if(commit && !/^[0-9a-f]{40}$/.test(commit)) throw new Error('Invalid build provenance');
+await writeFile(dir+'/build-info.json',JSON.stringify({studio:'alan-character-studio',version:'1.0.0',character:'11.3.0-g4',commit:commit??null})+'\n');
+await writeFile(dir+'/_headers',`/private/*
+  Cache-Control: private, no-store
+  X-Content-Type-Options: nosniff
+/*
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff
+`);

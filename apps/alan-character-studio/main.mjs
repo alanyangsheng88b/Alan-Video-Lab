@@ -1,0 +1,353 @@
+import {loadCharacter} from '../../packages/alan-character-sdk/index.mjs'
+import {createState,createPreset,applyPreset,normalizeState,sampleState,MOTIONS,POSES} from '../../packages/alan-character-core/index.mjs'
+import {loadManifest,sha256} from '../../packages/alan-character-assets/index.mjs'
+import {createStage,defaultLight,safeLight} from './stage.mjs'
+import {project,readProject,readPresets,stateKey,presetKey,history,withFrame,atKey} from './projects.mjs'
+import {icon} from './icons.mjs'
+import {panels,qualityNames} from './panels.mjs'
+
+const $=id=>document.getElementById(id),isPhone=()=>matchMedia('(max-width: 800px),(max-height: 500px)').matches
+const names={model:'角色',wardrobe:'换装',face:'表情',motion:'动作',render:'渲染',assets:'资产'}
+const path=['model','wardrobe','face','motion','render','assets']
+const kindNames={character:'角色方案',wardrobe:'服装搭配',expression:'表情',pose:'姿势',motion:'动作'}
+const stateHistory=history()
+const faceImages=new Map()
+let actor,manifest,stage,light=defaultLight(),tab='model',noticeTimer,busy=true,presets=[],saveKind='character'
+let lastQuality='medium',turntable=false,rig=false,joint='Head',previousFrame,autoSave,touchBase=null
+let side='library',collapsed=false,activity='motion',group='',savedRevision=0
+let currentAngle='front',faceClose=false
+const get=()=>actor.getState()
+const snapshot=()=>project(get(),manifest,light)
+const label=(rows,id)=>rows.find(r=>r.id===id)?.label
+const button=(text,fn,id)=>{const n=document.createElement('button');n.type='button';if(id)n.append(icon(id));n.append(text);n.onclick=fn;return n}
+const mark=(el,value)=>el.setAttribute('aria-pressed',String(Boolean(value)))
+const notice=(message,error=false)=>{
+ clearTimeout(noticeTimer);$('message').textContent=message;$('message').classList.toggle('error',error)
+ noticeTimer=setTimeout(()=>{$('message').textContent=''},error?7000:3000)
+}
+const problem=err=>notice(err?.message||'操作未完成。',true)
+const storage=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
+function persist(){
+ clearTimeout(autoSave)
+ if(!actor||busy)return
+ try{localStorage.setItem(stateKey,JSON.stringify(snapshot()));$('stored').textContent='已自动保存到此浏览器'}
+ catch{$('stored').textContent='自动保存不可用 · 请导出方案'}
+}
+function storePresets(records){
+ try{localStorage.setItem(presetKey,JSON.stringify(records));presets=records;return true}
+ catch{notice('浏览器存储不足，方案未保存。请导出到本地。',true);return false}
+}
+function lock(message,hard=false){
+ busy=!!message;$('busy').hidden=!busy;$('work').inert=busy
+ document.querySelector('header').inert=busy
+ $('busyText').textContent=message||'';$('retry').hidden=!hard
+ document.querySelector('.spinning').hidden=hard
+}
+function failure(e){
+ lock(e?.message||'载入失败，请检查访问权限后重试。',true)
+ $('retry').onclick=()=>location.reload()
+}
+function timeline(s){
+ const t=s.time.toFixed(2),duration=s.duration
+ $('time').textContent=t+' / '+duration.toFixed(2)+' s'
+ $('timebar').max=duration;$('timebar').value=s.time
+ $('scrub').style.setProperty('--t',s.time/duration*100+'%')
+ if(previousFrame?.playing!==s.playing){
+  $('play').replaceChildren(icon(s.playing?'pause':'play'))
+  $('play').title=s.playing?'暂停':'播放';$('play').setAttribute('aria-label',$('play').title)
+  if(!s.playing&&previousFrame?.playing&&!touchBase){persist();queueMicrotask(()=>{if(!busy&&!touchBase)renderPanels()})}
+ }
+ if(previousFrame?.duration!==duration){
+  $('ruler').replaceChildren()
+  for(let i=0;i<=4;i++){
+   const n=document.createElement('span');n.textContent=Number((duration*i/4).toFixed(2))+'s';$('ruler').append(n)
+  }
+ }
+ previousFrame=s
+}
+function renderMarkers(){
+ const s=get();$('markers').replaceChildren()
+ for(const k of s.keyframes){
+  const b=button('',()=>seek(k.time));b.style.left=k.time/s.duration*100+'%'
+  b.title=k.time.toFixed(2)+' 秒';b.setAttribute('aria-label','定位到 '+b.title);$('markers').append(b)
+ }
+}
+function sync(){
+ const s=get(),model=manifest.models[s.quality]
+ $('qualityBadge').textContent=(s.quality==='v112'?'V11.2':'V11.3')+' · '+qualityNames[s.quality]
+ $('stats').textContent=model.triangles.toLocaleString('en-US')+' 三角面  ·  '+model.bones+' 骨骼  ·  '+model.morphs+' 面部通道'
+ $('undo').disabled=!stateHistory.canUndo;$('redo').disabled=!stateHistory.canRedo
+ $('save').disabled=$('publish').disabled=false
+ $('clip').textContent=s.motion?label(MOTIONS,s.motion):label(POSES,s.pose)
+ mark($('loop'),s.loop);mark($('orbit'),turntable)
+ timeline(s);renderMarkers();stage.schedule()
+}
+function seek(t){
+ actor.pause();actor.seek(t);sync();persist();renderPanels()
+}
+function saveEdit(before,redraw=true){
+ stateHistory.remember(before);sync()
+ clearTimeout(autoSave);autoSave=setTimeout(persist,150)
+ if(redraw)renderPanels()
+}
+function apply(patch,{live=false,keyed=false}={}){
+ const s=get(),before=snapshot()
+ try{
+  if(keyed&&s.keyframes.length){actor.pause();void actor.restoreState(withFrame(s,patch)).catch(problem)}
+  else void actor.restoreState(normalizeState({...s,...patch})).catch(problem)
+  if(live){stage.schedule();return}
+  saveEdit(before)
+ }catch(e){problem(e)}
+}
+function liveStart(){if(!touchBase)touchBase=snapshot()}
+function liveEnd(){
+ if(!touchBase)return
+ const addedIK=Object.keys(sampleState(get()).targets).length!==Object.keys(sampleState(touchBase.state).targets).length
+ saveEdit(touchBase,false);touchBase=null
+ if(addedIK||get().keyframes.length){
+  const focus=document.activeElement?.getAttribute('aria-label')
+  renderPanels()
+  if(focus)[...document.querySelectorAll('.slider input')].find(n=>n.getAttribute('aria-label')===focus)?.focus({preventScroll:true})
+ }
+}
+function change(fn,redraw=true){
+ const before=snapshot()
+ try{fn();saveEdit(before,redraw)}catch(e){problem(e)}
+}
+function lights(patch,live=false){
+ const before=snapshot();light=safeLight({...light,...patch});stage.lightSetup(light)
+ if(!live)saveEdit(before)
+}
+async function run(message,operation){
+ if(busy)return
+ const before=snapshot();lock(message);stage.suspend(true)
+ try{await operation(before)}
+ catch(e){problem(e)}
+ finally{lock('');stage.suspend(false);sync();renderPanels();persist()}
+}
+async function restore(rec){
+ const p=readProject(rec,manifest)
+ await actor.restoreState(p.state)
+ light=safeLight(rec.light);stage.lightSetup(light)
+}
+function switchLOD(quality){
+ if(quality===get().quality)return
+ void run('正在校验并切换模型…',async before=>{
+  if(before.state.quality!=='v112')lastQuality=before.state.quality
+  try{await actor.setQuality(quality)}catch(e){await actor.restoreState(before.state);throw e}
+  stateHistory.remember(before)
+  notice(quality==='v112'?'已回到 V11.2 · 保留当前镜头与时间':'已切换至 V11.3 · '+qualityNames[quality])
+ })
+}
+function travel(undo){
+ if(!busy)void run('正在恢复…',before=>stateHistory.apply(undo,before,restore))
+}
+function saveAs(kind='character'){
+ if(kind==='motion'&&!get().motion&&!get().keyframes.length){notice('请先选动作或添加关键帧。');return}
+ saveKind=kind;$('saveTitle').textContent='保存'+kindNames[kind]
+ $('presetName').value=(kind==='character'?'Alan':kindNames[kind])+' · '+(presets.length+1)
+ $('save-dialog').showModal();$('presetName').select()
+}
+function confirmSave(e){
+ e.preventDefault()
+ try{
+  const preset={...snapshot(),...createPreset(saveKind,$('presetName').value,snapshot().state)}
+  if(presets.length>=100)throw Error('已保存 100 个预设，请先删除不需要的方案。')
+  if(storePresets([preset,...presets])){notice('已保存「'+preset.name+'」');renderPanels()}
+ }catch(e){problem(e)}
+ $('save-dialog').close()
+}
+function recall(p){
+ void run('正在恢复'+kindNames[p.kind]+'…',async before=>{
+  await actor.restoreState(applyPreset(before.state,p))
+  if(p.kind==='character'){light=safeLight(p.light);stage.lightSetup(light)}
+  stateHistory.remember(before);notice('已恢复「'+p.name+'」')
+ })
+}
+function forget(p){
+ if(confirm('从此浏览器删除「'+p.name+'」？')&&storePresets(presets.filter(k=>k!==p)))renderPanels()
+}
+function download(blob,title){
+ const link=document.createElement('a');link.download=title;link.href=URL.createObjectURL(blob)
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),45000)
+}
+function saveJSON(value,name){download(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name+'.json')}
+async function pack(){
+ await run('正在校验并封装两个 GLB…',async()=>{
+  actor.pause()
+  const {exportReleaseZIP}=await import('../../packages/alan-character-export/index.mjs')
+  const buffer=await exportReleaseZIP(actor)
+  download(new Blob([buffer],{type:'application/zip'}),'Alan-'+get().quality+'-release.zip')
+  notice('发布包已生成。请解压后使用 GLB。')
+ })
+}
+async function exportGLB(animation){
+ if(animation&&!get().motion&&!get().keyframes.length){notice('请先在动作区选动作，或添加关键帧。');return}
+ await run('烘焙动画并校验 GLB…',async()=>{
+  actor.pause()
+  const api=await import('../../packages/alan-character-export/index.mjs')
+  const buffer=await (animation?api.exportAnimationGLB(actor):api.exportCharacterGLB(actor))
+  const report=await api.inspectRelease(buffer)
+  download(new Blob([buffer],{type:'model/gltf-binary'}),'Alan-'+get().quality+'-'+(animation?'animation':'character')+'.glb')
+  notice('已校验 GLB · SHA-256 '+report.sha256.slice(0,12)+'…')
+ })
+}
+async function importAsset(file){
+ if(!file)return
+ await run('正在校验本地文件…',async before=>{
+  if(file.size>32*1024*1024)throw Error('仅支持 32 MiB 以内的已授权角色文件。')
+  if(file.name.toLowerCase().endsWith('.json')){
+   if(file.size>2*1024*1024)throw Error('方案文件过大。')
+   const data=JSON.parse(await file.text())
+   const p=readProject(data,manifest)
+   if(p.kind&&p.kind!=='character')await actor.restoreState(applyPreset(before.state,p))
+   else await restore(p)
+  }else{
+   const buffer=await file.arrayBuffer(),sha=await sha256(buffer)
+   const tier=Object.keys(manifest.models).find(q=>manifest.models[q].sha256===sha)
+   if(tier)await actor.setQuality(tier)
+   else{
+    const {restoreRelease}=await import('../../packages/alan-character-export/index.mjs')
+    await restoreRelease(actor,buffer)
+   }
+  }
+  stateHistory.remember(before);notice('校验通过，已载入角色。')
+ })
+}
+async function screenshot(){
+ try{download(await stage.snapshot(),'Alan-'+get().quality+'.png');notice('已生成高清 PNG。')}
+ catch(e){problem(e)}
+}
+function drawer(v,hide=false){
+ side=v;collapsed=hide;$('work').dataset.side=v;$('work').classList.toggle('collapsed',hide)
+ for(const btn of document.querySelectorAll('[data-side] button[data-side]'))mark(btn,btn.dataset.side===v)
+ $('expand').setAttribute('aria-label',hide?'展开面板':'收起面板')
+}
+function selectTab(v){
+ const old=tab;tab=v;drawer('library')
+ for(const b of $('tools').children)mark(b,b.dataset.tab===tab)
+ for(const [i,b] of [...$('steps').children].entries())mark(b,i===(tab==='model'?0:tab==='assets'?2:1))
+ if(old!==tab){
+  $('library').scrollTop=$('inspector').scrollTop=0
+  if(!['motion','model'].includes(tab)&&rig){rig=false;stage.useRig(false,joint)}
+  if(tab==='face'){actor.pause();stage.focus('front',true)}
+  else if(old==='face'&&tab!=='render')stage.focus('front',false)
+ }
+ sync();renderPanels()
+}
+function renderPanels(){
+ const rev=++savedRevision
+ const tasks=[]
+ const advance=()=>{
+  if(rev!==savedRevision||busy||!tasks.length)return
+  const {canvas,id,key}=tasks.shift()
+  if(canvas.isConnected){
+   try{
+    stage.thumbnail(canvas,'front',true,id)
+    if(faceImages.size>=24)faceImages.delete(faceImages.keys().next().value)
+    const stored=canvas.cloneNode(false)
+    stored.getContext('2d').drawImage(canvas,0,0);faceImages.set(key,stored)
+   }catch{canvas.hidden=true}
+  }
+  if(tasks.length)requestAnimationFrame(advance)
+ }
+ const thumb=(canvas,angle='quarter',portrait=true,id)=>{
+  if(id){
+   const {quality,wardrobe,material}=get()
+   const key=JSON.stringify([quality,wardrobe.cap,material,light,id])
+   const hit=faceImages.get(key)
+   if(hit){canvas.getContext('2d').drawImage(hit,0,0);canvas.dataset.rendered='true';return}
+   tasks.push({canvas,id,key});return
+  }
+  requestAnimationFrame(()=>{
+   if(rev!==savedRevision||busy||!canvas.isConnected)return
+   try{stage.thumbnail(canvas,angle,portrait)}catch{canvas.hidden=true}
+  })
+ }
+ panels({
+  library:$('library'),inspector:$('inspector'),actor,manifest,light,tab,joint,rig,activity,group,side,
+  lastQuality,presets,kindNames,s:sampleState(get()),raw:get(),liveStart,liveEnd,
+  apply,lights,change,switchLOD,saveAs,recall,forget,selectTab,seek,drawer,notice,thumb,
+  chooseActivity(v){activity=v;group='';renderPanels()},
+  chooseGroup(v){group=v;renderPanels()},
+  setRig(v,name=joint){rig=v;joint=name;stage.useRig(v,name);renderPanels()},
+  focus:(name,v)=>stage.focus(name,v),saveJSON,snapshot,exportGLB,pack,screenshot,
+  pick:()=>$('file').click(),isPhone:isPhone()
+ })
+ if(tasks.length)requestAnimationFrame(advance)
+}
+function setup(){
+ document.querySelectorAll('[data-icon]').forEach(b=>b.prepend(icon(b.dataset.icon)))
+ for(const k of path){const b=button(names[k],()=>selectTab(k),k);b.dataset.tab=k;$('tools').append(b)}
+ for(const [i,k] of ['model','wardrobe','assets'].entries()){
+  const b=button(['选择角色','编辑形象','保存导出'][i],()=>selectTab(k))
+  const n=document.createElement('span');n.textContent=i+1;b.prepend(n);$('steps').append(b)
+ }
+ for(const [key,title] of Object.entries({front:'正面',quarter:'45°',side:'侧面',back:'背面'})){
+  const b=button(title,()=>stage.focus(key,faceClose));b.dataset.view=key;$('views').append(b)
+ }
+ $('save').onclick=()=>saveAs()
+ $('publish').onclick=()=>{selectTab('assets');drawer('inspector')}
+ $('undo').onclick=()=>travel(true);$('redo').onclick=()=>travel(false)
+ $('cancel').onclick=()=>$('save-dialog').close()
+ $('save-dialog').querySelector('form').onsubmit=confirmSave
+ $('drawer').querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>drawer(b.dataset.side))
+ $('expand').onclick=()=>drawer(side,!collapsed)
+ $('file').onchange=e=>{void importAsset(e.target.files[0]);e.target.value=''}
+ $('rewind').onclick=()=>seek(0)
+ $('play').onclick=()=>{
+  const s=get()
+  if(s.playing)actor.pause()
+  else{if(s.time>=s.duration)actor.seek(0);actor.resume()}
+  sync();persist()
+ }
+ $('loop').onclick=()=>apply({loop:!get().loop})
+ $('key').onclick=()=>{
+  const s=get();apply(withFrame(s));notice('已记录 '+s.time.toFixed(2)+' s · 此后调整表情或骨骼将自动打帧。')
+ }
+ $('timebar').oninput=e=>{const t=+e.target.value;actor.pause();actor.seek(t);stage.schedule();timeline(get())}
+ $('timebar').onchange=()=>seek(+$('timebar').value)
+ $('lens').onclick=()=>stage.focus(currentAngle||'front',!faceClose)
+ $('orbit').onclick=()=>{turntable=!turntable;stage.setOrbit(turntable);mark($('orbit'),turntable)}
+ $('capture').onclick=screenshot;$('reset').onclick=()=>{turntable=false;stage.setOrbit(false);mark($('orbit'),false);stage.focus('front',false)}
+ document.addEventListener('keydown',e=>{
+  if(busy||$('save-dialog').open||e.target.matches('input,select,textarea'))return
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travel(!e.shiftKey)}
+  else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveAs()}
+  else if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();$('play').click()}
+ })
+ document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-bridge]')||!actor)return
+  try{sessionStorage.setItem('alan-studio-bridge-v1',JSON.stringify(get()));persist()}
+  catch{e.preventDefault();notice('浏览器禁止暂存，无法传递当前角色。',true)}
+ })
+}
+function onAngle(a,f){
+ currentAngle=a;faceClose=f;$('lens').textContent=f?'全身':'面部'
+ for(const b of $('views').children)mark(b,b.dataset.view===a)
+}
+async function boot(){
+ setup()
+ manifest=await loadManifest('/private/manifest.json')
+ let s=createState({quality:isPhone()?'low':'medium',expression:'smile',intensity:.85,pose:'present',time:.88})
+ let restored=false
+ const draft=storage(stateKey)
+ if(draft){
+  try{const rec=readProject(draft,manifest);s=rec.state;light=safeLight(rec.light);restored=true}
+  catch{notice('旧草稿与当前版本不兼容，已载入默认角色。',true)}
+ }
+ presets=readPresets(storage(presetKey),manifest)
+ actor=await loadCharacter({manifest,state:s,quality:s.quality})
+ stage=createStage({actor,canvas:$('model'),onFrame:timeline,onAngle,onError:failure,
+  onJoint:name=>{
+   joint=name;actor.pause();stage.useRig(true,name);drawer('inspector');renderPanels()
+   const rigPanel=$('inspector').querySelector('.rig')?.closest('details')
+   if(rigPanel){rigPanel.open=true;rigPanel.scrollIntoView({block:'nearest'})}
+   notice('已选关节 · '+name)
+  }})
+ matchMedia('(orientation: landscape)').addEventListener('change',()=>drawer(side))
+ stage.lightSetup(light);lock('');selectTab('model')
+ $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
+ window.addEventListener('pagehide',e=>{persist();if(!e.persisted)stage.dispose()})
+}
+boot().catch(failure)

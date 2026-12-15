@@ -1,0 +1,14 @@
+{
+  "name": "alan-character-assets",
+  "version": "1.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "dependencies": { "alan-character-core": "1.0.0" },
+  "files": ["index.mjs", "index.d.mts"]
+}

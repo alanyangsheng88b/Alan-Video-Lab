@@ -595,5 +595,17 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ // Optional last pass for hosts adding FK/gesture layers after the solve.
+ // Preserve authored wrist/foot orientation; never stretch a link to reach.
+ function reprojectPins(targets){
+  for(const [name,xyz] of Object.entries(targets)){
+   if(!/^(Left|Right)(Hand|Foot)$/.test(name))continue;
+   const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
+   const end=bones.get(name),q=end.getWorldQuaternion(new T.Quaternion());
+   const pole=world(bones.get(side+(leg?'Leg':'ForeArm')));
+   solvePin(side,V(xyz),pole,leg,height*root.scale.x);
+   end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q)).normalize();
+  }
+ }
+ return {root,skins,pose,poseLayers,reprojectPins,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

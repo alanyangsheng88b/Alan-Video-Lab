@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c1421">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Alan 3D · 大A角色工作室</title>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#68eee2" d="M2 35 18 4h6L9 35Z"/><path fill="#429fce" d="m23 12 15 23h-9l-8-17Z"/><path fill="#acfff8" d="m17 25-4 8h12l-4-8Z"/></svg><strong>Alan<span> 3D</span></strong><i></i><b>角色工作室</b></div>
+    <nav id="steps" aria-label="创作步骤"></nav>
+    <div class="actions">
+      <button id="undo" data-icon="undo" aria-label="撤销" title="撤销 (⌘/Ctrl Z)" disabled></button>
+      <button id="redo" data-icon="redo" aria-label="重做" title="重做 (⇧ ⌘/Ctrl Z)" disabled></button>
+      <button id="save" data-icon="save" class="border" disabled>存方案</button>
+      <button id="publish" data-icon="publish" class="primary" disabled>导出</button>
+    </div>
+  </header>
+  <main id="work" inert>
+    <nav id="tools" aria-label="工作区"></nav>
+    <section id="library" aria-label="资源库" class="panel"></section>
+    <section id="preview" aria-label="实时三维视图">
+      <div id="viewport" data-bg="studio">
+        <canvas id="model" aria-label="旋转：单指或鼠标拖动。缩放：双指或滚轮。平移：双指或鼠标右键拖动。"></canvas>
+        <div id="live"><span></span><b id="qualityBadge"></b></div>
+        <div id="tools3d"><button data-icon="orbit" aria-label="自动旋转" title="自动旋转" id="orbit"></button><button data-icon="reset" aria-label="重置视角" title="重置视角" id="reset"></button><button data-icon="capture" aria-label="高清截图" title="高清 PNG 截图" id="capture"></button></div>
+        <div id="cameraBar"><div id="views" class="seg"></div><button id="lens">面部</button></div>
+        <div id="message" role="status" aria-live="polite"></div>
+      </div>
+      <div id="transport">
+        <div class="controls">
+          <button id="rewind" data-icon="start" aria-label="回到起点" title="回到起点"></button>
+          <button id="play" aria-label="播放" title="播放"></button>
+          <button id="loop" data-icon="loop" aria-label="循环播放" title="循环播放"></button>
+          <output id="time"></output><span id="clip"></span>
+          <button id="key" data-icon="key" title="记录当前表情与骨骼" aria-label="添加关键帧">打帧</button>
+        </div>
+        <div id="scrub"><div id="ruler"></div><div id="markers"></div><input id="timebar" type="range" min="0" max="4" step=".01" value="0" aria-label="动作时间（秒）"></div>
+      </div>
+    </section>
+    <section id="inspector" aria-label="属性编辑" class="panel"></section>
+    <nav id="drawer" aria-label="工具抽屉"><button data-side="library">选择</button><button data-side="inspector">调整</button><button id="expand" data-icon="chevron" aria-label="收起面板"></button></nav>
+  </main>
+  <footer><span id="stored"></span><span id="stats"></span><a href="/examples/" data-bridge>查看跨应用示例 ↗</a></footer>
+  <div id="busy" role="status"><span class="spinning"></span><span id="busyText">正在校验 Alan 角色资源…</span><button hidden id="retry">重试</button></div>
+  <dialog id="save-dialog" aria-labelledby="saveTitle">
+    <form>
+      <h2 id="saveTitle">保存方案</h2>
+      <label for="presetName">名称</label>
+      <input id="presetName" type="text" required maxlength="64" autocomplete="off" placeholder="例如：芯片讲解 · 开场">
+      <p>保存在当前浏览器。跨设备使用请导出到本地。</p>
+      <div><button type="button" id="cancel">取消</button><button class="primary" type="submit">保存</button></div>
+    </form>
+  </dialog>
+  <input type="file" id="file" accept=".glb,.json" hidden>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>

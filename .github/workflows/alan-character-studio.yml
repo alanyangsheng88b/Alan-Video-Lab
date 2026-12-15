@@ -1,0 +1,31 @@
+name: Alan Character Studio
+on:
+  push:
+    branches: ['feature/alan-character-studio']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: SDK, asset metadata, export and integration contracts
+        run: |
+          mapfile -d '' tests < <(find packages apps -type f -name '*.test.mjs' -print0 | sort -z)
+          test "${#tests[@]}" -gt 0
+          node --test "${tests[@]}"
+      - run: npm run character:build
+      - run: bash tools/character-studio/test-sdk-package.sh
+      - name: Check source-only build boundary
+        run: |
+          test -f dist/character-studio/index.html
+          test -f dist/character-studio/examples/index.html
+          test ! -e dist/character-studio/private
+          test -z "$(git ls-files -- packages apps | grep -Ei '\.(glb|gltf|bin|ktx2|blend|fbx|usdz)$' || true)"

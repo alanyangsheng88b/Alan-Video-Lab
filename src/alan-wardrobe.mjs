@@ -439,20 +439,34 @@ export function createAlanWardrobe(model, actorSkins) {
   const groom=hasGroom?candidate:null;
   const initialGroom=groom&&[groom.visible,groom.morphTargetInfluences[0]];
   if(groom){groom.visible=false;groom.morphTargetInfluences[0]=1}
-  let subset, previous='', released=false;
+  let subset, previous='', released=false, stable=false;
   function mask(state) {
-    if (!Object.keys(state).length) {
+    const full = !Object.keys(state).length;
+    if (full && !stable) {
       source.geometry=original;
       return;
     }
     if (!subset) {
       // A private index view, not a clone of all the actor's morph buffers.
       subset=new T.BufferGeometry();
-      for (const [name,attr] of Object.entries(original.attributes)) subset.setAttribute(name,attr);
-      subset.morphAttributes=original.morphAttributes;
+      // For a dedicated viewer, one geometry identity prevents duplicating
+      // the entire morph texture on first garment change. Each BufferAttribute
+      // wrapper owns its GPU lifetime, but reuses the original CPU arrays.
+      const own=a=>{
+        const b=new T.BufferAttribute(a.array,a.itemSize,a.normalized);
+        b.name=a.name;b.gpuType=a.gpuType;
+        return b;
+      };
+      for (const [name,attr] of Object.entries(original.attributes)) subset.setAttribute(name,stable?own(attr):attr);
+      subset.morphAttributes=stable?Object.fromEntries(Object.entries(original.morphAttributes)
+        .map(([key,list])=>[key,list.map(own)])):original.morphAttributes;
       subset.morphTargetsRelative=original.morphTargetsRelative;
       subset.setIndex(new T.BufferAttribute(new original.index.array.constructor(original.index.count),1)
         .setUsage(T.DynamicDrawUsage));
+    }
+    if(full){
+      subset.index.array.set(original.index.array);subset.index.needsUpdate=true;
+      subset.setDrawRange(0,Infinity);source.geometry=subset;return;
     }
     let cursor=0;
     function append(shells) {
@@ -534,10 +548,15 @@ export function createAlanWardrobe(model, actorSkins) {
     pieces.clear();
     if (subset) {
       // Shared attributes belong to the GLB cache, not this actor.
-      subset.attributes={};
-      subset.morphAttributes={};
+      if(!stable){subset.attributes={};subset.morphAttributes={}}
       subset.dispose();
     }
   }
-  return {parts:WARDROBE_PARTS,apply,dispose};
+  function useStableMask(){
+    if(released||subset||previous)return;
+    const streams=[...Object.values(original.attributes),...Object.values(original.morphAttributes).flat()];
+    if(streams.some(a=>a.isInterleavedBufferAttribute||a.isFloat16BufferAttribute))return;
+    stable=true;mask({});
+  }
+  return {parts:WARDROBE_PARTS,apply,dispose,useStableMask};
 }
