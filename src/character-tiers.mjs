@@ -1,0 +1,71 @@
+// The private build opts in with already-baked, identified geometry. Never infer tiers from texture size.
+const tierIds=['low','high','ultra'];
+const labels={low:'低精度',high:'实时高精度',ultra:'Ultra 特写'};
+const hex=/^[a-f0-9]{64}$/;
+const MAX_GLB=20*1024*1024; // also enforced by the existing presenter loader
+const fail=message=>{throw Error(message)};
+const exact=(v,keys)=>v&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+export function validateCharacterTiers(raw){
+ if(!exact(raw,['version','default','rig','tiers'])||raw.version!==1||!tierIds.includes(raw.default)||!hex.test(raw.rig)||
+    !Array.isArray(raw.tiers)||raw.tiers.length!==3)fail('角色精度清单无效');
+ const dict=new Map();
+ for(const row of raw.tiers){
+  if(!exact(row,['id','sha256','geometry','triangles','bytes'])||!tierIds.includes(row.id)||dict.has(row.id)||
+     !hex.test(row.sha256)||!hex.test(row.geometry)||!Number.isSafeInteger(row.triangles)||row.triangles<1||
+     !Number.isSafeInteger(row.bytes)||row.bytes<28||row.bytes>MAX_GLB)fail('角色精度资源不合格');
+  dict.set(row.id,Object.freeze({...row}));
+ }
+ const rows=tierIds.map(id=>dict.get(id));
+ if(new Set(rows.map(r=>r.sha256)).size!==3||new Set(rows.map(r=>r.geometry)).size!==3||!rows.every((r,i)=>i===0||r.triangles>rows[i-1].triangles))
+  fail('精度档必须有不同且递增的实际几何');
+ return Object.freeze({version:1,default:raw.default,rig:raw.rig,tiers:Object.freeze(rows)});
+}
+const hexBytes=bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
+export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load}={}){
+ const m=validateCharacterTiers(raw);
+ if(typeof request!=='function'||typeof load!=='function')fail('角色精度装载器不可用');
+ const origin=new URL(base);
+ if(origin.protocol!=='https:'&&!(origin.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(origin.hostname)))fail('角色精度资源需要安全站点');
+ const entries=new Map(m.tiers.map(r=>[r.id,r]));
+ // The viewer retains its current actor until the new candidate is verified and installed.
+ // Serial installation prevents a stale load from replacing the user's newer choice.
+ let active=m.default,busy=false,lastVerified=null;
+ return {
+  choices:m.tiers.map(r=>Object.freeze({id:r.id,label:labels[r.id]})),
+  current:()=>active,
+  async select(id){
+   if(!entries.has(id))fail('无此角色精度档');
+   if(busy)fail('正在切换角色，请稍候');
+   if(id===active)return active;
+   busy=true;
+   const row=entries.get(id),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+   try{
+    let bytes=lastVerified?.id===id?lastVerified.bytes:null;
+    if(!bytes){
+     const url=new URL('/sample/'+row.sha256+'/actor.glb',origin);
+     const res=await request(url,{mode:'same-origin',redirect:'error',credentials:'same-origin',signal:controller.signal});
+     if(!res.ok)fail('未能加载角色精度资源');
+     const length=res.headers.get('content-length');
+     if(length!==null&&Number(length)!==row.bytes)fail('角色资源大小不匹配');
+     // Staged static files must be length-bounded even when encoded or chunked.
+     if(!res.body?.getReader)fail('此浏览器无法校验角色资源流');
+     const reader=res.body.getReader(),out=new Uint8Array(row.bytes);
+     let offset=0;
+     try{
+      while(true){
+       const {done,value}=await reader.read();if(done)break;
+       if(!(value instanceof Uint8Array)||offset+value.length>row.bytes){await reader.cancel();fail('角色资源大小不匹配')}
+       out.set(value,offset);offset+=value.length;
+      }
+     }finally{reader.releaseLock()}
+     if(offset!==row.bytes)fail('角色资源大小不匹配');
+     bytes=out.buffer;
+     if(hexBytes(await digest(bytes))!==row.sha256)fail('角色资源指纹不匹配');
+    }
+    // Caller owns atomic import and rig checks; the loader sees only verified bytes.
+    await load(bytes,{id,expectedRig:m.rig});
+    active=id;lastVerified={id,bytes};return active;
+   }finally{clearTimeout(timer);busy=false}
+  }
+ };
+}
