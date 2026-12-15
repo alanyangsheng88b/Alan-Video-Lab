@@ -1,0 +1,7 @@
+{
+  "developmentCount": 20,
+  "heldOutCount": 10,
+  "uniqueSha256Count": 30,
+  "heldoutManifestSha256": "89e60a85655330c073ac0e8a8dd6141417e2f90160685d3ccdfb1eaf97a96d02",
+  "blinding": "Operational holdout split on shared cloud. Do not inspect holdout inputs or labels before engine+weights+configuration freeze."
+}

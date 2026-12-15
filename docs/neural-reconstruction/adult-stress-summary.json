@@ -1,0 +1,76 @@
+{
+  "appendix": "Two extra adult stress inputs, not synthetic holdout. No comparative score, qualified likeness or evidence of production rights. No images, likenesses, personal attributes, exact sources or linkable fingerprints in this report.",
+  "status": "done",
+  "model": "TripoSR CPU",
+  "quality": "standard",
+  "threads": 2,
+  "processPeakRssKiB": 2492280,
+  "cases": [
+    {
+      "case": "full-body with bulky garment and hand-held object",
+      "inputScope": "publicly licensed single adult photograph, processed locally",
+      "license": "PD-USGov-NASA",
+      "status": "ok",
+      "seconds": {
+        "preprocess": 1.721,
+        "neuralForward": 29.787,
+        "densityAndMesh": 1.75,
+        "uvAndNeuralBake": 1.305,
+        "glbExport": 0.167,
+        "imageTotal": 34.729,
+        "sharedStartup": 18.647
+      },
+      "faces": 8688,
+      "vertices": 6607,
+      "watertightBeforeUV": true,
+      "imageConditioning": "u2netp-onnx-cpu",
+      "textureSize": 512,
+      "bytes": 653064,
+      "rigged": false,
+      "blender": {
+        "status": "import-reopened-and-rendered",
+        "hasUsableUv": true,
+        "reopened": true,
+        "views": 4
+      },
+      "manualReview": {
+        "scope": "Blender raw mesh review, no likeness scoring",
+        "retained": "body and boots silhouettes, white suit and held object visible in three-quarter/side views",
+        "failures": "facial detail smears, hand-held object detail not separated, backpack/back surface inferred from front"
+      }
+    },
+    {
+      "case": "upper-body with multicolor fabric and spectacles",
+      "inputScope": "publicly licensed single adult photograph, processed locally",
+      "license": "CC-BY-4.0",
+      "status": "ok",
+      "seconds": {
+        "preprocess": 0.884,
+        "neuralForward": 31.161,
+        "densityAndMesh": 1.781,
+        "uvAndNeuralBake": 5.496,
+        "glbExport": 0.115,
+        "imageTotal": 39.436,
+        "sharedStartup": 18.647
+      },
+      "faces": 17248,
+      "vertices": 13597,
+      "watertightBeforeUV": true,
+      "imageConditioning": "u2netp-onnx-cpu",
+      "textureSize": 512,
+      "bytes": 975380,
+      "rigged": false,
+      "blender": {
+        "status": "import-reopened-and-rendered",
+        "hasUsableUv": true,
+        "reopened": true,
+        "views": 4
+      },
+      "manualReview": {
+        "scope": "Blender raw mesh review, no likeness scoring",
+        "retained": "bust silhouette, broad hair mass and multicolor scarf order",
+        "failures": "spectacle frames and knit texture not resolved; face blends with hair; scarf and garment not independently editable"
+      }
+    }
+  ]
+}

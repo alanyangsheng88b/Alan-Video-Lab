@@ -1,0 +1,332 @@
+"""Single-operator, ephemeral TripoSR job queue for a trusted Linux backend."""
+import asyncio
+import contextlib
+import dataclasses
+import fcntl
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import signal
+import sys
+import time
+
+from starlette.applications import Starlette
+from starlette.requests import ClientDisconnect
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from assets import MAX_BYTES, MAX_PIXELS, MIMES, inspect_glb, normalize, sha256
+
+CHECKPOINT = "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee"
+STAGES = ("segmentation", "inference", "meshing", "texture", "export")
+JOB = re.compile(r"job-[0-9a-f]{32}")
+MAX_RESIDENT = 8
+
+
+@dataclasses.dataclass(frozen=True)
+class Config:
+    token: str = dataclasses.field(repr=False)
+    root: Path
+    provider: Path
+    python: Path
+    weights: Path
+    digest: str = CHECKPOINT
+    ttl: int = 3600
+    capacity: int = 3
+    seconds: int = 600
+
+    @classmethod
+    def load(cls):
+        key = Path(os.environ["ALAN_TOKEN_FILE"]).read_text().strip()
+        return cls(key, Path(os.getenv("ALAN_JOB_ROOT","/tmp/alan-reconstruction-v3")),
+                   Path(os.environ["ALAN_PROVIDER"]), Path(os.environ["ALAN_PROVIDER_PYTHON"]),
+                   Path(os.environ["ALAN_TRIPOSR_WEIGHTS"]))
+
+
+def error(code, status):
+    return JSONResponse({"error": code}, status)
+
+
+def child_env(cfg, base):
+    return {"PATH": os.defpath, "HOME": str(base), "TMPDIR":str(base), "PYTHONDONTWRITEBYTECODE":"1",
+            "ALAN_TRIPOSR_WEIGHTS":str(cfg.weights), "ALAN_CHILD_SECONDS":str(cfg.seconds),
+            "CUDA_VISIBLE_DEVICES":"", "HF_HUB_OFFLINE":"1", "TRANSFORMERS_OFFLINE":"1",
+            "OMP_NUM_THREADS":"4", "MKL_NUM_THREADS":"4", "OPENBLAS_NUM_THREADS":"1"}
+
+
+async def child(cfg, base, args, status=None):
+    """No shell, forwarded secrets, raw log retention, fake timer or implicit fallback."""
+    command = [sys.executable, str(Path(__file__).with_name("guard.py")), str(cfg.python),
+               "-u", str(cfg.provider), *args]
+    spawn = asyncio.create_task(asyncio.create_subprocess_exec(*command, cwd=base, env=child_env(cfg,base),
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL, start_new_session=True))
+    try:
+        proc = await asyncio.shield(spawn)
+    except asyncio.CancelledError:
+        # Deletion can race fork/exec. Reap the child even if its handle arrived late.
+        proc = await spawn
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+        await proc.communicate()
+        raise
+    try:
+        async with asyncio.timeout(cfg.seconds if status else 90):
+            while line := await proc.stdout.readline():
+                if status is None or len(line) > 2048:
+                    continue
+                try:
+                    stage = json.loads(line)["stage"]
+                    if stage in STAGES:
+                        status["stage"] = stage
+                except (TypeError, ValueError, KeyError):
+                    pass
+            return await proc.wait()
+    finally:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            await proc.communicate()
+
+
+@dataclasses.dataclass
+class Job:
+    path: Path
+    status: dict
+    task: asyncio.Task | None = None
+    expiry: float | None = None
+
+
+class Queue:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.jobs = {}
+        self.serial = asyncio.Semaphore(1)
+        self.available = False
+        self.incoming = 0
+
+    async def remove(self, job_id):
+        job = self.jobs[job_id]
+        if job.task and not job.task.done():
+            job.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await job.task
+        if job.path.exists():
+            shutil.rmtree(job.path)
+        self.jobs.pop(job_id, None)
+
+    async def expire(self):
+        for jid, job in tuple(self.jobs.items()):
+            if job.expiry is not None and time.monotonic() >= job.expiry and jid in self.jobs:
+                with contextlib.suppress(OSError):
+                    await self.remove(jid)
+
+    async def cleanup(self):
+        while True:
+            await asyncio.sleep(1)
+            await self.expire()
+
+    @contextlib.asynccontextmanager
+    async def lifecycle(self, app):
+        cfg = self.cfg
+        cfg.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if cfg.root.is_symlink() or cfg.root.stat().st_uid != os.getuid() or cfg.root.stat().st_mode & 0o077:
+            raise RuntimeError("Use a dedicated, owner-only job directory (0700)")
+        with (cfg.root / ".worker.lock").open("ab") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            for path in cfg.root.iterdir():
+                if JOB.fullmatch(path.name) and path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path)
+            # Fail closed if the checkpoint or provider is unavailable. An import
+            # probe is not a performance, identity or reconstruction-quality test.
+            try:
+                if cfg.provider.is_file() and cfg.python.is_file() and cfg.weights.is_file() and (
+                    await asyncio.to_thread(sha256, cfg.weights)) == cfg.digest:
+                    self.available = await child(cfg,cfg.root,["--probe"]) == 0
+            except (OSError, TimeoutError, ValueError):
+                self.available = False
+            reaper = asyncio.create_task(self.cleanup())
+            try:
+                yield
+            finally:
+                reaper.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await reaper
+                for jid in tuple(self.jobs):
+                    await self.remove(jid)
+                self.available = False
+
+    async def run(self, job):
+        state = job.status
+        work = job.path / "work"
+        model = job.path / "model.glb"
+        success = False
+        why = "provider_failed"
+        try:
+            async with self.serial:
+                state.update(status="running",stage="starting")
+                start = time.monotonic()
+                source = await asyncio.to_thread(sha256,work/"normalized.png")
+                rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
+                                                "--receipt",str(work/"receipt.json"),
+                                                "--output",str(work/"model.glb"),
+                                                "--quality",state["quality"]],state)
+                state["providerSeconds"] = round(time.monotonic()-start,3)
+                if rc:
+                    return
+                why = "invalid_result"
+                state["stage"] = "validating"
+                (work/"model.glb").replace(model)
+                checked = await asyncio.to_thread(inspect_glb,model)
+                receipt = work/"receipt.json"
+                if receipt.is_symlink() or receipt.stat().st_size > 32768:
+                    return
+                record = json.loads(receipt.read_bytes())
+                expected = {"provider":"TripoSR-CPU", "inputSha256":source, "glbSha256":checked["sha256"],
+                            "checkpoint":self.cfg.digest, "faces":checked["triangles"],
+                            "quality":state["quality"], "rigged":False}
+                if any(record.get(key) != value for key,value in expected.items()):
+                    return
+                state["metrics"] = {key:record[key] for key in
+                    ("seconds","rssPeakKiB","grid","textureSize","imageConditioning","textureRgbSha256",
+                     "watertightBeforeUV","sourceCommit","weightRevision") if key in record}
+                state["artifact"] = checked
+                success = True
+        except TimeoutError:
+            why = "timeout"
+        except Exception:
+            pass  # never disclose paths, images, subprocess text or secrets
+        finally:
+            try:
+                shutil.rmtree(work)
+                if not success:
+                    model.unlink(missing_ok=True)
+            except OSError:
+                # Block result release rather than claim privacy cleanup succeeded.
+                state.pop("artifact",None)
+                state.update(status="failed",stage="failed",error="cleanup_failed")
+                job.expiry = time.monotonic()
+                raise
+            state.update(status="succeeded" if success else "failed",
+                         stage="complete" if success else "failed", error=None if success else why)
+            job.expiry = time.monotonic() + self.cfg.ttl
+
+    async def capabilities(self, request):
+        return JSONResponse({"available":self.available, "provider":"TripoSR", "qualities":["standard"],
+            "consent":"process-v1", "retentionSeconds":self.cfg.ttl, "maxBytes":MAX_BYTES,
+            "maxPixels":MAX_PIXELS, "accept":list(MIMES), "requiresAlpha":False,
+            "rigging":False,"expressions":False,"gaussian":False,"checkpointSha256":self.cfg.digest,
+            "reason":None if self.available else "provider_unavailable"})
+
+    async def submit(self, request):
+        if not self.available:
+            return error("provider_unavailable",503)
+        if request.headers.get("x-alan-consent") != "process-v1":
+            return error("consent_required",400)
+        if any(k != "quality" or v != "standard" for k,v in request.query_params.multi_items()):
+            return error("unsupported_settings",400)
+        mime = request.headers.get("content-type","").split(";")[0].lower()
+        if mime not in MIMES or request.headers.get("content-encoding","identity") != "identity":
+            return error("unsupported_image_type",415)
+        length = request.headers.get("content-length","")
+        if not re.fullmatch("[0-9]{1,10}",length):
+            return error("content_length_required",411)
+        if not 0 < int(length) <= MAX_BYTES:
+            return error("upload_size",413)
+        await self.expire()
+        active = sum(j.expiry is None for j in self.jobs.values())
+        if (active + self.incoming >= self.cfg.capacity or
+                len(self.jobs) + self.incoming >= MAX_RESIDENT):
+            return error("queue_full",429)
+        self.incoming += 1
+        jid = secrets.token_hex(16)
+        path = self.cfg.root / ("job-"+jid)
+        try:
+            data = bytearray()
+            async with asyncio.timeout(30):
+                async for chunk in request.stream():
+                    if len(data) + len(chunk) > int(length):
+                        return error("upload_size",413)
+                    data.extend(chunk)
+            if len(data) != int(length):
+                return error("incomplete_upload",400)
+            path.mkdir(mode=0o700)
+            work = path / "work"
+            work.mkdir(mode=0o700)
+            try:
+                await asyncio.to_thread(normalize,data,mime,work/"normalized.png",False)
+            except Exception:
+                return error("invalid_image",422)
+            job = Job(path, {"id":jid, "quality":"standard","status":"queued", "stage":"queued",
+                      "sourceSha256":hashlib.sha256(data).hexdigest(),"error":None})
+            self.jobs[jid] = job
+            job.task = asyncio.create_task(self.run(job))
+            return JSONResponse(job.status.copy(),202)
+        except (TimeoutError,ClientDisconnect):
+            return error("incomplete_upload",400)
+        finally:
+            self.incoming -= 1
+            if jid not in self.jobs and path.exists():
+                shutil.rmtree(path)
+
+    async def handle(self, request):
+        await self.expire()
+        jid = request.path_params["jid"]
+        if jid not in self.jobs:
+            return error("not_found",404)
+        job = self.jobs[jid]
+        if request.method == "DELETE":
+            try:
+                await self.remove(jid)
+            except OSError:
+                return error("cleanup_failed",500)
+            return Response(status_code=204)
+        if request.url.path.endswith("/model.glb"):
+            if job.status["status"] != "succeeded":
+                return error("not_ready",409)
+            return Response((job.path/"model.glb").read_bytes(),media_type="model/gltf-binary",
+                            headers={"Content-Disposition":'attachment; filename="model.glb"'})
+        return JSONResponse(job.status.copy())
+
+
+def application(cfg=None):
+    cfg = cfg or Config.load()
+    if not re.fullmatch("[A-Za-z0-9._~-]{32,256}",cfg.token):
+        raise ValueError("Configure a high-entropy owner-only bearer token")
+    if any(not x.is_absolute() for x in (cfg.root,cfg.provider,cfg.python,cfg.weights)):
+        raise ValueError("All worker paths must be absolute")
+    queue = Queue(cfg)
+    app = Starlette(lifespan=queue.lifecycle,routes=[
+        Route("/v1/capabilities",queue.capabilities),
+        Route("/v1/jobs",queue.submit,methods=["POST"]),
+        Route("/v1/jobs/{jid}",queue.handle,methods=["GET","DELETE"]),
+        Route("/v1/jobs/{jid}/model.glb",queue.handle,methods=["GET"]),
+    ])
+    app.router.redirect_slashes = False
+
+    async def secured(scope, receive, send):
+        if scope["type"] != "http":
+            return await app(scope, receive, send)
+        headers = dict(scope["headers"])
+
+        async def private(message):
+            if message["type"] == "http.response.start":
+                message["headers"].extend([(b"cache-control", b"private, no-store"),
+                                           (b"x-content-type-options", b"nosniff")])
+            await send(message)
+
+        for field in (b"authorization",b"content-type",b"content-length",b"sec-fetch-site",b"x-alan-consent"):
+            if sum(name == field for name, _ in scope["headers"]) > 1:
+                return await error("ambiguous_headers",400)(scope,receive,private)
+        if not hmac.compare_digest(headers.get(b"authorization",b""),("Bearer "+cfg.token).encode()):
+            return await error("unauthorized",401)(scope,receive,private)
+        if headers.get(b"sec-fetch-site",b"same-origin") not in (b"same-origin",b"none"):
+            return await error("cross_origin_denied",403)(scope,receive,private)
+        return await app(scope,receive,private)
+    return secured

@@ -1,0 +1,131 @@
+{
+  "scope": "Fixed upstream provider access; separate TripoSR inference report controls generated-asset claims. No input images, acceptance or credentials.",
+  "models": [
+    {
+      "model": "stabilityai/stable-fast-3d",
+      "codeRevision": "ff21fc491b4dc5314bf6734c7c0dabd86b5f5bb2",
+      "modelRevision": "f0c9a8ffd62cb1bbc8a7a53c9f87a0be1b6be778",
+      "gate": "auto",
+      "cpuFlag": "SF3D_USE_CPU=1",
+      "files": {
+        "config.yaml": {
+          "http": 401,
+          "method": "anonymous GET Range: bytes=0-127",
+          "error": "GatedRepo",
+          "bytesAdvertised": 2405,
+          "sha256Advertised": null,
+          "sha256Verified": null,
+          "timeUtc": "2026-12-15T15:26:11.507135+00:00"
+        },
+        "model.safetensors": {
+          "http": 401,
+          "method": "anonymous GET Range: bytes=0-127",
+          "error": "GatedRepo",
+          "bytesAdvertised": 4024289892,
+          "sha256Advertised": null,
+          "sha256Verified": null,
+          "timeUtc": "2026-12-15T15:26:11.515135+00:00"
+        }
+      },
+      "sourceFiles": {
+        "README.md": {
+          "http": 200,
+          "sha256": "830acf3c0c9776f2ccf8d3edc41c1e85972e993b38b65eee06e6663a91ebaa7b"
+        },
+        "LICENSE.md": {
+          "http": 200,
+          "sha256": "a0f992849ce25def8e531884edd7adf3c00cb8d2d4c59e49f0cb02597c29066e"
+        },
+        "requirements.txt": {
+          "http": 200,
+          "sha256": "286c32c9234122df56e41cb11f78237067c1b7870dc7c59d324ab23cce96313b"
+        },
+        "run.py": {
+          "http": 200,
+          "sha256": "29fc5c391b70294a20af8c8ac28450a423cfe52612310dbfbb8912955d929aaa"
+        },
+        "texture_baker/setup.py": {
+          "http": 200,
+          "sha256": "72ac1d1f0aa6ec506442350fca3d0ae4e3b3cca0a604f8ccf065df99173b99cb"
+        },
+        "uv_unwrapper/setup.py": {
+          "http": 200,
+          "sha256": "a1492ad0a61ea45033e29c81b9045d7a12b78454ad634c44a280f5be390d12eb"
+        }
+      },
+      "inferenceRun": false,
+      "qualityRank": null,
+      "runtimeSeconds": null,
+      "peakMiB": null
+    },
+    {
+      "model": "stabilityai/stable-point-aware-3d",
+      "codeRevision": "fdc311b16809e6a8adc2f5a3407ebb3db1a95bd1",
+      "modelRevision": "5699918cb34f55cd7d828493d2725f3038313761",
+      "gate": "auto",
+      "cpuFlag": "SPAR3D_USE_CPU=1",
+      "files": {
+        "config.yaml": {
+          "http": 401,
+          "method": "anonymous GET Range: bytes=0-127",
+          "error": "GatedRepo",
+          "bytesAdvertised": 3996,
+          "sha256Advertised": null,
+          "sha256Verified": null,
+          "timeUtc": "2026-12-15T15:26:11.510621+00:00"
+        },
+        "model.safetensors": {
+          "http": 401,
+          "method": "anonymous GET Range: bytes=0-127",
+          "error": "GatedRepo",
+          "bytesAdvertised": 7326949440,
+          "sha256Advertised": null,
+          "sha256Verified": null,
+          "timeUtc": "2026-12-15T15:26:11.518738+00:00"
+        }
+      },
+      "sourceFiles": {
+        "README.md": {
+          "http": 200,
+          "sha256": "19d5c9a55871bbd59beecaf1bfb14aa4a761c6757cc5bc9e0be31b055af1219b"
+        },
+        "LICENSE.md": {
+          "http": 200,
+          "sha256": "7f5c6984fbbaa7f56690c39284f0d50f886b19bf76f2994309c3282dfe71257f"
+        },
+        "requirements.txt": {
+          "http": 200,
+          "sha256": "00790599ab3abf91c37b9d5c424881b2b507b7f3e89e95ae766f4adcf7cea922"
+        },
+        "run.py": {
+          "http": 200,
+          "sha256": "5f189acfed86f7f619fb6b501496dcf3219b95aae1152d95385fc6f8e4bac003"
+        },
+        "texture_baker/setup.py": {
+          "http": 200,
+          "sha256": "72ac1d1f0aa6ec506442350fca3d0ae4e3b3cca0a604f8ccf065df99173b99cb"
+        },
+        "uv_unwrapper/setup.py": {
+          "http": 200,
+          "sha256": "a1492ad0a61ea45033e29c81b9045d7a12b78454ad634c44a280f5be390d12eb"
+        }
+      },
+      "inferenceRun": false,
+      "qualityRank": null,
+      "runtimeSeconds": null,
+      "peakMiB": null
+    }
+  ],
+  "independentTripoSRPreflight": {
+    "model": "stabilityai/TripoSR",
+    "modelRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+    "modelFile": "model.ckpt",
+    "request": "HEAD only, no body",
+    "http": 200,
+    "acceptRanges": "bytes",
+    "bytesAdvertised": 1677246742,
+    "sha256Advertised": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+    "sha256Verified": null,
+    "timeUtc": "2026-12-15T15:27:40.406167+00:00"
+  }
+}

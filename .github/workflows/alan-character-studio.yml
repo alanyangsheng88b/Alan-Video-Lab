@@ -1,7 +1,7 @@
 name: Alan Character Studio
 on:
   push:
-    branches: ['feature/alan-character-studio', 'feature/alan-character-studio-v1.1', 'feature/alan-character-studio-v1.2-ai-collaboration', 'feature/alan-character-studio-v1.3-motion-capture', 'feature/alan-character-studio-blender-hybrid', 'feature/alan-image-to-3d-character-pro', 'feature/alan-v2.1-identity-reconstruction', 'feature/alan-v2.2-gaussian-avatar', 'feature/alan-v2.3-unified-studio', 'feature/alan-v2.4-identity-fidelity', 'feature/alan-v2.5-logic-fidelity-repair']
+    branches: ['feature/alan-character-studio', 'feature/alan-character-studio-v1.1', 'feature/alan-character-studio-v1.2-ai-collaboration', 'feature/alan-character-studio-v1.3-motion-capture', 'feature/alan-character-studio-blender-hybrid', 'feature/alan-image-to-3d-character-pro', 'feature/alan-v2.1-identity-reconstruction', 'feature/alan-v2.2-gaussian-avatar', 'feature/alan-v2.3-unified-studio', 'feature/alan-v2.4-identity-fidelity', 'feature/alan-v2.5-logic-fidelity-repair', 'feature/alan-v3.0-neural-gaussian-avatar']
   workflow_dispatch:
 permissions:
   contents: read

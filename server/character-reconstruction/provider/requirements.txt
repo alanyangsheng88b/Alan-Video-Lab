@@ -1,0 +1,12 @@
+# First install torch==2.8.0+cpu and torchvision==0.23.0+cpu using the CPU-only wheel index.
+Pillow==13.0.0
+numpy==2.5.5
+trimesh==4.6.13
+xatlas==0.0.11
+transformers==4.41.2
+einops==0.8.1
+omegaconf==2.3.0
+imageio==2.37.0
+scikit-image==0.25.2
+scipy==1.18.1
+onnxruntime==1.23.2

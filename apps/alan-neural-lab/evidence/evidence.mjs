@@ -1,0 +1,92 @@
+const root = document.querySelector('#results')
+const status = document.querySelector('#state')
+function node(tag, value) {
+  const n = document.createElement(tag)
+  if (value) n.textContent = value
+  return n
+}
+function urlFor(filename) {
+  if (!/^[a-z0-9][a-z0-9.-]*$/i.test(filename)) throw new TypeError('Invalid asset name')
+  return new URL(`./assets/${filename}`, location.href).href
+}
+const dialog = document.querySelector('#viewer')
+const message = document.querySelector('#view-status')
+let activeView
+let activeLoad
+dialog.addEventListener('close', () => {
+  activeLoad?.abort()
+  activeView?.dispose()
+  activeView = null
+})
+async function showMesh(filename, expected) {
+  const controller = new AbortController()
+  activeLoad?.abort()
+  activeLoad = controller
+  message.textContent = '正在载入受保护的 GLB。'
+  dialog.showModal()
+  try {
+    const [renderer, response] = await Promise.all([
+      import('./preview-webgl.mjs'),
+      fetch(urlFor(filename), {mode:'same-origin', credentials:'same-origin', redirect:'error', cache:'no-store', signal:controller.signal})
+    ])
+    if (!response.ok) throw new Error('Asset unavailable')
+    if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error('Missing digest')
+    const blob = await response.blob()
+    const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), n => n.toString(16).padStart(2,'0')).join('')
+    if (sha !== expected) throw new Error('Unexpected GLB bytes')
+    const result = await renderer.makeMeshPreview(dialog.querySelector('canvas'), blob, {signal:controller.signal})
+    if (controller.signal.aborted) result.dispose()
+    else {
+      activeView = result
+      message.textContent = '实际 GLB 网格已载入。'
+    }
+  } catch {
+    if (!controller.signal.aborted) message.textContent = '这台设备未能打开 3D 视图。可以关闭并查看实渲染图，或下载 GLB。'
+  }
+}
+try {
+  const r = await fetch('./report.json', { credentials: 'same-origin' })
+  if (!r.ok) throw new Error('Report unavailable')
+  const report = await r.json()
+  status.textContent = report.summary
+  for (const row of report.cases) {
+    const article = node('article')
+    article.className = 'case'
+    const b = node('p', row.metrics)
+    b.className = 'metrics'
+    article.append(node('h3', row.label), b)
+    const gallery = node('div')
+    gallery.className = 'gallery'
+    for (const image of row.images) {
+      const fig = node('figure')
+      const img = node('img')
+      img.loading = 'lazy'
+      img.src = urlFor(image.filename)
+      img.alt = image.label
+      fig.append(img, node('figcaption', image.label))
+      gallery.append(fig)
+    }
+    article.append(gallery, node('p', row.observation))
+    const links = node('p')
+    links.className = 'links'
+    for (const file of row.files) {
+      const link = node('a', file.label)
+      link.href = urlFor(file.filename)
+      link.download = file.filename
+      links.append(link)
+    }
+    if (row.mesh) {
+      const open = node('button', '旋转看 3D')
+      open.type = 'button'
+      open.addEventListener('click', () => showMesh(row.mesh, row.sha256))
+      links.prepend(open)
+    }
+    article.append(links)
+    root.append(article)
+  }
+  if (/^[a-f0-9]{40}$/.test(report.commit)) {
+    document.querySelector('#code').href = 'https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/' + report.commit
+  }
+} catch {
+  status.textContent = '暂时读取不到验收记录。这里没有启动生成任务，也不会用样图冒充运行结果。'
+}
