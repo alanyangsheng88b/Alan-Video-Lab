@@ -50,6 +50,19 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
  nav.insertBefore(launch,nav.querySelector('#openMotionLibrary'));
  const route=new URLSearchParams(location.search).get('studio')==='character';
  if(!route)return;
+ // A character deep link should stay one tap away after returning to the
+ // timeline. Move the same button, never create a second editor or shortcut.
+ queueMicrotask(()=>{
+  const start=app.querySelector('#oneQuick #oneStart');if(!start)return;
+  const slot=document.createComment('character tools');launch.before(slot);
+  const roomy=matchMedia('(min-width:360px)');
+  const place=()=>{
+   launch.replaceChildren(icon(areas[0][2]),el('span','',roomy.matches?'角色':'角色工作室'));
+   launch.setAttribute('aria-label','角色工作室');launch.title='角色工作室';
+   if(roomy.matches)start.after(launch);else slot.after(launch);
+  };
+  place();roomy.addEventListener('change',place);
+ });
  if(!sample){Promise.resolve(ready).then(open);return}
  const loaded=()=>!app.inert&&['ready','local'].includes(app.dataset.sampleState);
  if(loaded())open();
@@ -73,7 +86,10 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   const bar=el('div','cs-angles'),controls=el('div','cs-controls');
   const play=button('播放',()=>view.playing?view.pause():view.play());play.id='characterPlay';
   const clock=el('output','','0.88 s'),seek=el('input');seek.id='characterTime';seek.type='range';seek.min=0;seek.max=4;seek.step=.01;
-  seek.setAttribute('aria-label','预览时间（秒）');seek.oninput=()=>{view.pause();view.seek(+seek.value)};
+  seek.setAttribute('aria-label','预览时间（秒）');
+  // pause() reports the current clock synchronously. Seek first so keyboard
+  // changes cannot be overwritten by the preceding frame's slider value.
+  seek.oninput=()=>{view.seek(+seek.value);view.pause()};
   controls.append(play,seek,clock);
   for(const [name,label] of Object.entries(angles)){
    const b=button(label,()=>{view.pause();view.setAngle(name)});b.dataset.csAngle=name;bar.append(b);

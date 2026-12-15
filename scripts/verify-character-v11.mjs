@@ -288,6 +288,15 @@ async function playback(){
   const toggle=$('#characterPlay');
   const canvasTime=async()=>hero.getAttribute('data-time');
   if(await toggle.getAttribute('aria-pressed')==='true')await toggle.click();
+  // A native range updates before input. A synchronous pause callback must
+  // never overwrite that new keyboard value with the old inspector clock.
+  const seek=$('#characterTime');
+  for(const [key,expected] of [['Home',0],['ArrowRight',.01],['ArrowRight',.02]]){
+    await seek.press(key);
+    await expect.poll(async()=>Number(await canvasTime()),{timeout:15000}).toBeCloseTo(expected,4);
+    assert.equal(Number(await seek.inputValue()),expected);
+    await expect(toggle).toHaveAttribute('aria-pressed','false');
+  }
   const start=await canvasTime();
   await $('[data-cs-motion=greet]').click();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
@@ -321,6 +330,12 @@ async function history(before){
   assert(newClip?.hasPresenter,'No editable presenter on inserted scene');
   assert.deepEqual(next.clips.filter(c=>c.id!==newClip.id),before.clips);
   if(await $('#characterStudio').isVisible())await page.keyboard.press('Escape');
+  // Reopen from the user-visible shortcut rather than a hidden nav item.
+  const reopen=$('#oneQuick #openCharacterStudio');
+  await expect(reopen).toBeVisible();
+  await reopen.click();
+  await expect(hero).toHaveAttribute('data-rendered','true',{timeout:60000});
+  await $('#characterClose').click();
   await $('#undo').click();
   await expect.poll(async()=>(await getStory()).clips).toEqual(before.clips);
   await $('#redo').click();
