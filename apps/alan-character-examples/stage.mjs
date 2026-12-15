@@ -9,14 +9,15 @@ export function createHost(canvas, scene, actor){
   renderer.setClearColor(0,0);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
-  scene.add(new T.HemisphereLight(0xfffbf7,0x9eb0d5,1.75),new T.AmbientLight(0xffffff,.36));
+  const lighting=new T.Group();scene.add(lighting);
+  lighting.add(new T.HemisphereLight(0xfffbf7,0x9eb0d5,1.75),new T.AmbientLight(0xffffff,.36));
   for(const [tint,power,x,y,z] of [
     [0xfff1dc,2.7,1.3,2.4,1.8],[0xd7eaff,1.2,-1.9,1.2,1.9],[0x8cc7ff,2.3,-.8,1.9,-1.7]
   ]){
     const light = new T.DirectionalLight(tint,power);
     light.position.set(x,y+.5,z);
     light.target.position.y=.5;
-    scene.add(light,light.target);
+    lighting.add(light,light.target);
   }
   const props=new T.Group();
   scene.add(props);
@@ -82,7 +83,7 @@ export function createHost(canvas, scene, actor){
     },
     dispose(){
       props.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose()});
-      renderer.dispose();
+      props.removeFromParent();lighting.removeFromParent();renderer.dispose();
     }
   };
 }

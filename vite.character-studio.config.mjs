@@ -9,7 +9,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         studio: resolve('apps/alan-character-studio/index.html'),
-        examples: resolve('apps/alan-character-examples/index.html')
+        examples: resolve('apps/alan-character-examples/index.html'),
+        portable: resolve('apps/alan-character-examples/portable.html')
       }
     }
   }

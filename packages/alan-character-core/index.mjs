@@ -1,18 +1,11 @@
 // Portable, deterministic V1 state. No renderer, globals, I/O or user-controlled URLs.
-import { EXPRESSIONS, POSES, MOTIONS, FACE_CONTROLS, SLOTS } from './catalog.mjs';
-export { EXPRESSIONS, POSES, MOTIONS, FACE_CONTROLS, SLOTS };
+import {
+  normalizeTimeline, sampleTimeline, insertKey, keyValue, snap, LANES, boneLane
+} from '../alan-character-timeline/index.mjs';
+import { EXPRESSIONS, POSES, MOTIONS, FACE_CONTROLS, SLOTS, JOINTS, TARGETS } from './catalog.mjs';
+export { EXPRESSIONS, POSES, MOTIONS, FACE_CONTROLS, SLOTS, JOINTS, TARGETS };
 export const CHANNELS = Object.freeze(FACE_CONTROLS.map(c => c.id));
 export const QUALITIES = Object.freeze(['low','medium','closeup','v112']);
-export const TARGETS = Object.freeze(['Head','LeftHand','RightHand','LeftFoot','RightFoot','Hips']);
-const legs = side => ['UpLeg','Leg','Foot','ToeBase','Toe_End'].map(x => side+x);
-const arms = side => [
-  ...['Shoulder','Arm','ForeArm','Hand'].map(x => side+x),
-  ...['Index','Middle','Pinky','Ring','Thumb'].flatMap(d => [1,2,3,4].map(n => side+'Hand'+d+n))
-];
-export const JOINTS = Object.freeze([
-  'Hips', ...legs('Left'), ...legs('Right'), 'Spine','Spine1','Spine2',
-  ...arms('Left'),'Neck','Head','HeadTop_End', ...arms('Right')
-]);
 // A V11.2 comparison is a pinned asset inside this release, never "latest".
 export const RELEASE = Object.freeze({
   schemaVersion:1, characterId:'alan', assetVersion:'11.3.0', assetRevision:'g4'
@@ -96,6 +89,7 @@ export function normalizeState(input={}) {
     },
     keyframes:validateKeys(keyframes,duration)
   };
+  if (input.timeline!=null) state.timeline=normalizeTimeline(input.timeline,duration);
   if (expressionBlend != null) {
     const blend = object(expressionBlend,'expressionBlend');
     state.expressionBlend = {
@@ -116,6 +110,11 @@ export function makeKeyframe(state, time=state.time) {
 // Sample an already-normalized snapshot at absolute seconds. Only current controls
 // are evaluated; do not rewrite or iteratively integrate the source keys.
 export function sampleState(state, time=state.time) {
+  const frame=sampleLegacy(state,time);
+  return state.timeline ? sampleTimeline(state.timeline,frame,frame.time) : frame;
+}
+
+function sampleLegacy(state, time=state.time) {
   const t = number(time,0,state.duration,'time');
   const keys = state.keyframes;
   if (!keys?.length) return {...state,time:t};
@@ -151,12 +150,88 @@ export function sampleState(state, time=state.time) {
   return out;
 }
 
+const groups = {
+  body:['pose','motion','position','rotation','stride'],
+  hands:[],gaze:['gaze'],face:['expression','intensity','faceControls','expressionBlend'],
+  wardrobe:['wardrobe','material']
+};
+const comparable=x=>JSON.stringify(x);
+const filterMap=(value,check)=>Object.fromEntries(Object.entries(value).filter(([key])=>check(key)));
+
+// The existing legacy curve is still the base. Apply a patch to a sampled
+// frame, not a stale project snapshot. A keyed lane only writes its own values;
+// all other lanes and independently editable speech remain untouched.
+export function applyFramePatch(input,patch) {
+  const base=normalizeState(input),frame=sampleState(base);
+  const edits=object(typeof patch==='function'?patch(frame):patch,'frame patch');
+  const {timeline}=base;
+  if (!timeline && !base.keyframes.length) return normalizeState({...base,...edits});
+  const applied={...edits};
+  // Keep speech-derived mouth weights out of manually saved expression keys.
+  if (frame.expressionControls && edits.faceControls){
+    const authored={...frame.expressionControls};
+    for (const name of Object.keys({...frame.faceControls,...edits.faceControls})){
+      if (frame.faceControls[name]===edits.faceControls[name]) continue;
+      if (!Object.hasOwn(edits.faceControls,name)) delete authored[name];
+      else authored[name]=edits.faceControls[name];
+    }
+    applied.faceControls=authored;
+  }
+  const next=normalizeState({...frame,faceControls:frame.expressionControls??frame.faceControls,...applied});
+  const output={...base,...applied};
+  if (timeline) {
+    const owns=lane=>timeline.tracks[lane].length>0;
+    for (const [lane,fields] of Object.entries(groups)){
+      if(!owns(lane))continue;
+      const before=keyValue(lane,frame);
+      // A clip controls only the visible action. Editing a hand, foot or root
+      // inside that clip must not bake its temporary motion into the base keys.
+      if (lane==='body' && frame.bodySource){
+        for (const field of ['pose','motion','stride'])
+          if(!Object.hasOwn(applied,field)) next[field]=frame.bodySource[field];
+      }
+      const after=keyValue(lane,next);
+      if(comparable(before)!==comparable(after)){
+        output.time=snap(timeline,base.time);
+        output.timeline=insertKey(output.timeline,lane,output.time,after);
+      }
+      for(const field of fields) if(Object.hasOwn(applied,field)){
+        if(Object.hasOwn(base,field))output[field]=base[field];
+        else delete output[field];
+      }
+    }
+    for(const field of ['bones','targets']) if(Object.hasOwn(applied,field)){
+      output[field]={
+        ...filterMap(base[field],name=>owns(boneLane(name))),
+        ...filterMap(next[field],name=>!owns(boneLane(name)))
+      };
+    }
+  }
+  if (base.keyframes.length){
+    const old=sampleLegacy(base,output.time);
+    const free={...old};
+    for(const key of ['expression','intensity','faceControls','gaze','bones','targets']){
+      if(!Object.hasOwn(applied,key))continue;
+      if (key==='bones'||key==='targets'){
+        const owned=name=>timeline?.tracks[boneLane(name)].length;
+        free[key]={...filterMap(old[key],owned),...filterMap(next[key],n=>!owned(n))};
+      } else if (!timeline?.tracks[key==='gaze'?'gaze':'face'].length) free[key]=next[key];
+    }
+    if (comparable(frameData(old))!==comparable(frameData(free))) {
+      const key={time:output.time,...frameData(free)};
+      output.keyframes=[...base.keyframes.filter(k=>Math.abs(k.time-key.time)>1e-6),key].sort((a,b)=>a.time-b.time);
+    }
+  }
+  return normalizeState(output);
+}
+
 const kinds=['expression','pose','motion','wardrobe','character'];
 export function createPreset(kind, name, value) {
   oneOf(kind,kinds,'preset kind');
   if (typeof name!=='string' || !name.trim() || name.trim().length>64) invalid('preset name');
   const state=normalizeState(value);
-  if (kind==='motion' && !state.motion && !state.keyframes.length) invalid('empty motion');
+  if (kind==='motion' && !state.motion && !state.keyframes.length &&
+      !state.timeline?.clips.length && !LANES.some(l=>state.timeline?.tracks[l].length)) invalid('empty motion');
   return {schemaVersion:1,kind,name:name.trim(),state};
 }
 export function applyPreset(input, preset) {
@@ -164,19 +239,25 @@ export function applyPreset(input, preset) {
   const {kind,state}=createPreset(preset.kind,preset.name,object(preset.state,'preset state'));
   const base=normalizeState(input);
   if (kind==='character') return state;
-  if (kind==='wardrobe') return {...base,wardrobe:state.wardrobe};
+  if (kind==='wardrobe') return applyFramePatch(base,{wardrobe:sampleState(state).wardrobe});
   if (kind==='motion') {
     const {motion,pose,keyframes,loop,speed,stride,duration,bones,targets}=state;
-    return {...base,motion,pose,keyframes,loop,speed,stride,duration,bones,targets,time:0,playing:true};
+    const take={...base,motion,pose,keyframes,loop,speed,stride,duration,bones,targets,time:0,playing:true};
+    // A saved motion is a complete take, never mixed with stale motion clips.
+    if (state.timeline) take.timeline=state.timeline;
+    else delete take.timeline;
+    return take;
   }
   const frame=sampleState(state);
   if (kind==='pose') {
     const {bones,targets,pose}=frame;
+    if (base.timeline) return applyFramePatch(base,{bones,targets,pose,playing:false,motion:null});
     return {...base,bones,targets,pose,playing:false,motion:null,time:0,
       keyframes:base.keyframes.map(k=>({...k,bones,targets}))};
   }
   const {expression,intensity,faceControls,gaze,expressionBlend}=frame;
-  const facial={expression,intensity,faceControls,gaze};
+  const facial={expression,intensity,faceControls:frame.expressionControls??faceControls,gaze};
+  if (base.timeline) return applyFramePatch(base,{...facial,expressionBlend:expressionBlend??null});
   // Leave FK/IK curves alone. A saved expression sets the face on this take;
   // use a full character preset to restore an authored multi-expression take.
   const result={...base,...facial,keyframes:base.keyframes.map(k=>({...k,...facial}))};

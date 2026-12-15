@@ -8,6 +8,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {Scene, Vector3, Box3} from 'three';
 import sharp from 'sharp';
+import {checkRig} from '../alan-character-rig/check.mjs';
 
 const files = process.argv[2];
 if (!files) throw Error('Expected private directory containing low.glb, medium.glb, closeup.glb, v112.glb');
@@ -147,6 +148,7 @@ assert.ok(a.bones.get('LeftLeg').quaternion.angleTo(start)<1e-6);
 a.update(.2);
 assert.ok(a.bones.get('LeftLeg').quaternion.angleTo(start)>.01);
 a.stopMotion();a.playMotion('walk',{loop:false});a.update(8);assert.equal(a.getState().time,4);assert.equal(a.getState().playing,false);
+await checkRig(a);
 a.dispose();a.dispose();assert.equal(scene.children.length,0);
 assert.throws(()=>a.getState(),/disposed/);assert.equal(opened,closed);
 console.log({poses:POSES.length,motions:MOTIONS.length,face:samples.size,channels:manifest.channels.length,wristResidual,reads,opened,closed});

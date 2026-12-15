@@ -1,3 +1,4 @@
+import type {CharacterTimeline, SpeechValue, MotionLayer} from '../alan-character-timeline/index.mjs';
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 export type Quality = 'low' | 'medium' | 'closeup' | 'v112';
@@ -5,7 +6,8 @@ export type WardrobeSlot = 'cap' | 'shirt' | 'shorts' | 'leftShoe' | 'rightShoe'
 /** true = fitted original, false = removed, studio = V11 alternate style. */
 export type WardrobeStyle = boolean | 'studio';
 export type Wardrobe = Record<WardrobeSlot, WardrobeStyle>;
-export type IKTarget = 'Head' | 'LeftHand' | 'RightHand' | 'LeftFoot' | 'RightFoot' | 'Hips';
+export type IKTarget = 'Head' | 'LeftHand' | 'RightHand' | 'LeftFoot' | 'RightFoot' | 'Hips'
+  | 'LeftArmPole' | 'RightArmPole' | 'LeftLegPole' | 'RightLegPole';
 export type PresetKind = 'expression' | 'pose' | 'motion' | 'wardrobe' | 'character';
 export interface CatalogueItem { readonly id:string; readonly label:string }
 export interface PerformanceItem extends CatalogueItem { readonly group:string }
@@ -53,6 +55,8 @@ export interface CharacterState extends CharacterKeyframe {
   wardrobe:Wardrobe;
   expressionBlend?:{id:string;intensity:number};
   keyframes:CharacterKeyframe[];
+  /** Optional V1.1 lanes. Legacy V1.0 snapshots remain valid without them. */
+  timeline?:CharacterTimeline;
 }
 export type CharacterSeed = Omit<Partial<CharacterState>,'wardrobe'|'keyframes'|'expressionBlend'> & {
   wardrobe?:Partial<Wardrobe>;
@@ -68,7 +72,14 @@ export interface CharacterPreset {
 export function normalizeState(input?:CharacterSeed):CharacterState;
 export const createState:typeof normalizeState;
 export function makeKeyframe(state:CharacterState,time?:number):CharacterKeyframe;
+export interface SampledFrame extends CharacterState {
+  speech?:SpeechValue;
+  expressionControls?:Record<string,number>;
+  expressionLayers?:Array<{id:string;intensity:number}>;
+  motionLayers?:MotionLayer[];
+}
+export function applyFramePatch(input:CharacterSeed, patch:CharacterSeed|((frame:SampledFrame)=>CharacterSeed)):CharacterState;
 /** Sample from a normalized snapshot. Treat non-keyed fields as read-only during evaluation. */
-export function sampleState(state:CharacterState,time?:number):CharacterState;
+export function sampleState(state:CharacterState,time?:number):SampledFrame;
 export function createPreset(kind:PresetKind,name:string,state:CharacterState):CharacterPreset;
 export function applyPreset(state:CharacterState,preset:CharacterPreset):CharacterState;

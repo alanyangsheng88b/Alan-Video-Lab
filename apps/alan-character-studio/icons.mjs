@@ -1,5 +1,15 @@
 // Compact 24-unit icon set. All labels remain accessible outside the vectors.
 const paths={
+ tracks:'M3 5h18M3 12h18M3 19h18M7 3v4m10 3v4M9 17v4',
+ prev:'M5 5v14M19 5 8 12l11 7Z',next:'M19 5v14M5 5l11 7-11 7Z',
+ adjust:'M3 7h8m6 0h4M3 17h3m6 0h9M11 4h6v6h-6ZM6 14h6v6H6Z',
+ copy:'M8 9h12v12H8ZM16 5V3H4v12h1',
+ paste:'M8 5H4v16h16V5h-4M8 3h8v4H8ZM8 12h8M8 16h6',
+ trash:'M3 6h18m-14 0 1 15h8l1-15M9 6V3h6v3m-5 4v7m4-7v7',
+ box:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 8h8v8H8Z',
+ plus:'M5 12h14m-7-7v14',minus:'M5 12h14',
+ mirror:'M12 2v20M8 5v14H2ZM16 5v14h6Z',
+ rig:'M12 8v6m-6-5 6-1 6 1m-6 5-4 5m4-5 4 5M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6 9a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM22 9a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM8 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0ZM18 20a1 1 0 1 0-2 0 1 1 0 1 0 2 0Z',
  model:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7 5l9 5',
  wardrobe:'M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3a4 4 0 0 1-8 0Z',
  face:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0ZM8 9.5v1M16 9.5v1M8 15q4 4 8 0',

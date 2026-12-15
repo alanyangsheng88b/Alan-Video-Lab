@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {jointHandles} from './joint-handles.mjs'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {makeStudioEnvironment} from '../../src/pbr-materials.js'
 
@@ -30,7 +31,7 @@ function shadowMesh(){
  return mesh
 }
 
-export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint}){
+export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCallbacks}){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(23,1,.01,50)
  const orbit=new OrbitControls(camera,canvas)
@@ -52,6 +53,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint}){
  let frame=0,prev=0,disposed=false,suspended=false,auto=false,adjusting=false,needsSize=true
  let lastWidth=0,lastHeight=0,paused=false
  const schedule=()=>{if(!disposed&&!frame&&!suspended&&!document.hidden)frame=requestAnimationFrame(tick)}
+ const handles=jointHandles({canvas,camera,actor,schedule,...rigCallbacks})
  const lightSetup=s=>{
   light=safeLight(s)
   const values=lamps[light.preset]
@@ -116,6 +118,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint}){
     if(auto&&dt){offset.copy(camera.position).sub(orbit.target).applyAxisAngle(new T.Vector3(0,1,0),dt*.52);camera.position.copy(orbit.target).add(offset)}
     orbit.update()
     renderer.render(scene,camera)
+    handles.update(rig,focusBone)
     canvas.dataset.rendered='true';canvas.dataset.model=state.quality
     onFrame(state,renderer.info.render.triangles)
     prev=running?now:0
@@ -176,12 +179,12 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint}){
    return new Promise((resolve,reject)=>target.toBlob(b=>b?resolve(b):reject(Error('截图失败，请降低显示精度。')),'image/png'))
   },
   // Reproject the current actor into thumbnail cameras; no second GL context or model.
-  thumbnail(target,name='quarter',face=true,expression){
+  thumbnail(target,name='quarter',face=true,expression,look){
    const source=actor.getState()
    // Runtime's same-tier install updates the rig synchronously without
    // requesting another model. Restore the working take before presenting.
    if(expression)void actor.restoreState({quality:source.quality,pose:'attention',expression,intensity:1,
-    wardrobe:source.wardrobe,material:source.material,time:.88}).catch(onError)
+    wardrobe:look?.wardrobe??actor.getFrame().wardrobe,material:look?.material??actor.getFrame().material,time:.88}).catch(onError)
    const wasRig=skeleton?.visible,wasMarker=marker.visible
    marker.visible=false
    if(skeleton)skeleton.visible=false
@@ -206,7 +209,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint}){
    }
   },
   dispose(){
-   disposed=true;suspend(true);observer.disconnect();orbit.dispose()
+   disposed=true;suspend(true);observer.disconnect();orbit.dispose();handles.dispose()
    canvas.removeEventListener('pointerdown',begin);canvas.removeEventListener('pointerup',pick)
    document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('webglcontextlost',lost)
    for(const mesh of [...shadows,marker]){mesh.geometry.dispose();mesh.material.dispose()}

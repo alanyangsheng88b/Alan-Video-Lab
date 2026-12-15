@@ -4,12 +4,13 @@ const copy=s=>structuredClone(s)
 export const stateKey='alan.character.studio.v1'
 export const presetKey=stateKey+'.presets'
 export const project=(state,manifest,light)=>({
- format:'alan-character-project/1',
+ format:'alan-character-project/1',editorVersion:'1.1.0',
  sourceSha256:manifest.models[state.quality].sha256,
  state:normalizeState({...state,playing:false}),light
 })
 export function readProject(rec,manifest){
  if(rec?.format!=='alan-character-project/1'||!rec.state) throw Error('这不是工作室的角色方案文件。')
+ if(rec.editorVersion!==undefined&&!/^1\.[01]\.\d+$/.test(rec.editorVersion))throw Error('工程来自不兼容的工作室版本，未替换当前角色。')
  const state=normalizeState(rec.state)
  if(!rec.sourceSha256||manifest.models[state.quality].sha256!==rec.sourceSha256)throw Error('角色版本与模型校验码不一致，未替换当前角色。')
  return {...rec,state:{...state,playing:false}}

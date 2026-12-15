@@ -57,3 +57,6 @@ export function validateManifest(manifest:unknown):Manifest;
 export function verifyGLB(data:Binary, model:Model):Promise<Inspection>;
 export function loadManifest(url?:string|URL, options?:{signal?:AbortSignal}):Promise<Manifest>;
 export function loadModelBytes(manifest:Manifest, quality?:Quality, options?:{signal?:AbortSignal}):Promise<ArrayBuffer>;
+/** Local, pinned catalog. Never falls through to network for missing LODs. */
+export function openLocalCatalog(catalog:Binary,quality:Quality,model:Binary):Promise<Manifest>;
+export function closeLocalCatalog(manifest:Manifest):void;

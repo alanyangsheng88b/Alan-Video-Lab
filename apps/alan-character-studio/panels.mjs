@@ -1,9 +1,10 @@
-import {Vector3} from 'three'
-import {EXPRESSIONS,POSES,MOTIONS,FACE_CONTROLS,SLOTS,JOINTS,TARGETS} from '../../packages/alan-character-core/index.mjs'
+import {updateClip} from '../../packages/alan-character-timeline/index.mjs'
+import {visemePanel} from './viseme.mjs'
+import {EXPRESSIONS,POSES,MOTIONS,FACE_CONTROLS,SLOTS,TARGETS} from '../../packages/alan-character-core/index.mjs'
 import {icon} from './icons.mjs'
 export const qualityNames={low:'轻量',medium:'均衡',closeup:'特写候选',v112:'历史对照'}
 const angleNames={front:'正面',quarter:'45°',side:'侧面',back:'背面'}
-const titles={model:['官方角色','模型属性'],wardrobe:['服装与配件','穿搭方案'],face:['表情库','表情强度'],motion:['姿势与动作','动作属性'],render:['相机视角','灯光与渲染'],assets:['本机资产','导出与复用']}
+const titles={rig:['骨架与姿势','关节属性'],model:['官方角色','模型属性'],wardrobe:['服装与配件','穿搭方案'],face:['表情库','表情强度'],motion:['姿势与动作','动作属性'],render:['相机视角','灯光与渲染'],assets:['本机资产','导出与复用']}
 const partNames={Head:'头部',Hips:'骨盆',LeftHand:'左手',RightHand:'右手',LeftFoot:'左脚',RightFoot:'右脚'}
 const txt=(tag,message,cls='')=>{const n=document.createElement(tag);n.className=cls;if(message)n.textContent=message;return n}
 const div=cls=>txt('div','',cls)
@@ -40,9 +41,6 @@ function sections(label,items,active=false){
 }
 function fromList(list){return Object.fromEntries(list.map(i=>[i.id,i.label]))}
 function image(size=192){const c=document.createElement('canvas');c.width=c.height=size;c.setAttribute('aria-hidden','true');return c}
-function remove(item,id){
- const copy={...item};delete copy[id];return copy
-}
 
 export function panels(ui){
  const {library:L,inspector:R,actor,manifest,light,tab,joint,rig,group,activity,s,raw,apply,change,
@@ -75,26 +73,101 @@ export function panels(ui){
   return holder
  }
  function rigEdit(){
-  const box=div('rig')
-  const opts=Object.fromEntries(JOINTS.filter(j=>actor.bones.has(j)).map(j=>[j,partNames[j]||j]))
+  const box=div('rig'),data=actor.getRig(),record=data.joints.find(j=>j.name===joint)
+  if(!record)return box
+  const opts=Object.fromEntries(data.joints.map(j=>[j.name,partNames[j.name]||j.name]))
+  const c=data.constraints[joint],rotation=[...(s.bones[joint]||[0,0,0])]
+  const degree=n=>Math.round(n*180/Math.PI),meter=n=>n.toFixed(3)+' m'
+  function live(fn){
+   actor.pause()
+   try{fn();ui.schedule()}catch(err){notice(err.message,true)}
+  }
   box.append(btn(rig?'隐藏骨骼':'显示骨骼',()=>ui.setRig(!rig),'pose','wide',rig),
    select('关节',opts,joint,v=>ui.setRig(true,v)))
-  if(rig)box.append(note('在模型上点选关节，拖动任意轴微调角度。'))
-  const rotation=[...(s.bones[joint]||[0,0,0])]
-  for(const [i,axis] of ['X','Y','Z'].entries())box.append(slider(axis+' 轴旋转',-180,180,1,rotation[i]*180/Math.PI,v=>{
-   rotation[i]=v*Math.PI/180;keyEdit({bones:{...s.bones,[joint]:rotation}},true)
-  },v=>Math.round(v)+'°'))
-  box.append(btn('复位关节',()=>keyEdit({bones:remove(s.bones,joint)}),'reset','wide'))
-  if(TARGETS.includes(joint)&&actor.bones.has(joint)){
-   const pos=s.targets[joint]||actor.root.worldToLocal(actor.bones.get(joint).getWorldPosition(new Vector3())).toArray()
-   box.append(title('IK · '+(partNames[joint]||joint)),note('目标位置（米），以角色脚下为原点。'))
-   const arr=[...pos]
-   for(const [i,a] of ['X','Y','Z'].entries())box.append(slider(a+' 目标',i===1?-.2:-1,1.4,.005,arr[i],v=>{
-    arr[i]=v;keyEdit({targets:{...s.targets,[joint]:arr}},true)
-   },digits))
-   if(s.targets[joint])box.append(btn('解除目标',()=>keyEdit({targets:remove(s.targets,joint)}),'reset','wide'))
+  if(rig)box.append(note('点选画布关节，拖动 X / Y / Z 旋转。拖十字移动目标，拖 P 调肘膝方向。'))
+  if(c?.target){
+   const out=txt('p',(!c.reachable||c.limited||c.poleLimited?'已达约束限制':c.grounded?'脚底接触地面':'目标已锁定')+' · 偏差 '+(c.error*1000).toFixed(1)+' mm','constraint')
+   if(!c.reachable||c.limited||c.poleLimited)out.classList.add('warning')
+   box.append(out)
+  }
+  const part=joint.startsWith('Left')?'Left':joint.startsWith('Right')?'Right':null
+  const poleId=part+(joint.endsWith('Hand')?'ArmPole':'LegPole')
+  if(TARGETS.includes(joint)){
+   const arr=[...(s.targets[joint]||record.position)]
+   if(joint==='Head'&&!s.targets.Head)arr[2]+=.8
+   box.append(title(joint==='Head'?'头部注视点':'IK · 角色坐标'))
+   for(const [i,a] of ['X','Y','Z'].entries())box.append(slider(a+' 目标',i===1?-.25:-1.6,1.6,.002,arr[i],v=>{
+    arr[i]=v;live(()=>actor.setTarget(joint,arr.slice()))
+   },meter))
+   if(joint.endsWith('Foot'))box.append(btn('脚底贴地',()=>change(()=>actor.setTarget(joint,[arr[0],c.floor,arr[2]])),'check','wide'))
+   if(s.targets[joint])box.append(btn('解除目标',()=>change(()=>actor.setTarget(joint,null)),'reset','wide'))
+   if(c){
+    const pole=[...c.pole],lines=['X','Y','Z'].map((a,i)=>slider(a+' 方向点',-2,2,.002,pole[i],v=>{
+     pole[i]=v;live(()=>actor.setPole(joint,pole.slice()))
+    },meter))
+    if(s.targets[poleId])lines.push(btn('复位方向',()=>change(()=>actor.setPole(joint,null)),'reset','wide'))
+    box.append(sections(joint.endsWith('Hand')?'手肘方向 · Pole':'膝盖方向 · Pole',lines))
+   }
+  }
+  if(part&&joint.includes('Hand')){
+   const grip=(label,digit)=>slider(label,0,1,.01,ui.gripValue(part,digit),v=>live(()=>{
+    actor.setGrip(part,v,digit)
+   }))
+   box.append(title(part==='Left'?'左手控制':'右手控制'),grip('整手抓握'),
+    sections('独立手指',Object.entries({Thumb:'拇指',Index:'食指',Middle:'中指',Ring:'无名指',Pinky:'小指'}).map(([k,l])=>grip(l,k))))
+  }
+  if(!record.limits.some(([min,max])=>max>min)){
+   box.append(note('这是骨骼末端标记。请选择上一级关节旋转。'))
+   if(record.parent)box.append(btn('选择上一级关节',()=>ui.setRig(true,record.parent),'pose','wide'))
+   return box
+  }
+  box.append(title('FK · 局部旋转'))
+  for(const [i,axis] of ['X','Y','Z'].entries()){
+   const [min,max]=record.limits[i]
+   if(max-min<.001)continue
+   box.append(slider(axis+' 轴旋转',Math.ceil(min*180/Math.PI),Math.floor(max*180/Math.PI),1,degree(rotation[i]),v=>{
+    rotation[i]=v*Math.PI/180;live(()=>actor.setBone(joint,rotation.slice()))
+   },v=>Math.round(v)+'°'))
+  }
+  box.append(btn('复位关节',()=>change(()=>actor.setBone(joint,null)),'reset','wide'))
+  if(TARGETS.includes(joint)||/(ForeArm|Leg)$/.test(joint)&&!joint.endsWith('UpLeg')){
+   const nudge=div('nudge')
+   for(const [i,a] of ['X','Y','Z'].entries())for(const sign of [-1,1]){
+    const b=btn(a+(sign>0?'＋':'−'),()=>change(()=>actor.translateJoint(joint,[0,1,2].map(k=>k===i ? .005*sign : 0),'local')))
+    b.title='沿局部 '+a+' 轴移动 '+(sign*5)+' 毫米';nudge.append(b)
+   }
+   box.append(sections('局部移动 · 5 mm',[nudge]))
   }
   return box
+ }
+ if(tab==='rig'){
+  const data=actor.getRig(),opts=div('seg rig-presets')
+  for(const [k,v] of Object.entries({default:'默认',T:'T 姿',A:'A 姿'}))opts.append(btn(v,()=>change(()=>actor.resetPose(k))))
+  const quick=div('quick-joints')
+  for(const [k,v] of Object.entries(partNames))quick.append(btn(v,()=>ui.setRig(true,k),null,'',joint===k))
+  const tree=div('tree')
+  const order=(parent,depth=0)=>{
+   for(const record of data.joints.filter(j=>j.parent===parent)){
+    const {name}=record,b=btn(partNames[name]||name,()=>ui.setRig(true,name),null,'',joint===name)
+    b.title=name;b.dataset.joint=name;b.style.setProperty('--depth',Math.min(8,depth))
+    tree.append(b);order(name,depth+1)
+   }
+  }
+  for(const root of new Set(data.joints.map(j=>j.parent).filter(p=>!data.joints.some(j=>j.name===p))))order(root)
+  const search=document.createElement('input')
+  search.type='search';search.placeholder='查找关节 · 例如 Hand';search.setAttribute('aria-label','查找关节')
+  search.value=ui.search
+  const filter=()=>{
+   ui.filter(search.value)
+   for(const b of tree.children)b.hidden=!(b.dataset.joint+b.textContent).toLowerCase().includes(search.value.toLowerCase().trim())
+  }
+  search.oninput=filter;filter()
+  const actions=div('pose-actions'),paste=btn('粘贴',ui.pastePose,'paste')
+  paste.disabled=!ui.hasPose
+  actions.append(btn('镜像',()=>change(()=>actor.mirrorPose()),'mirror'),btn('复制',ui.copyPose,'copy'),paste)
+  L.append(opts,actions,save('pose','保存姿势'),quick,title('骨骼层级 · '+data.joints.length),search,tree)
+  R.append(rigEdit(),sections('我的姿势',[presets('pose')]))
+  if(mobile)L.append(btn('调整关节',()=>drawer('inspector'),'adjust','wide'))
  }
  if(tab==='model'){
   const hero=div('avatar'),portrait=image(300),stamp=txt('span','已校验','stamp')
@@ -110,11 +183,12 @@ export function panels(ui){
   }
   L.append(btn(s.quality==='v112'?'返回 V11.3':'对照 V11.2',()=>ui.switchLOD(s.quality==='v112'?ui.lastQuality:'v112'),'history','wide',s.quality==='v112'))
   if(s.quality==='closeup')L.append(note('特写候选用于检查细节，尚未达到正式 Ultra 标准。'))
+  L.append(link('移动版候选 · 画质对比','/lod/'))
   if(mobile)L.append(next('下一步 · 换装','wardrobe'))
   const data=div('metrics')
   data.append(row('三角面',pretty(model.triangles)),row('骨骼',String(model.bones)),row('表情通道',String(model.morphs)),row('材质 / 纹理',model.materials+' / '+model.textures))
-  R.append(data,title('模型表面'),slider('粗糙度',.1,2,.01,s.material.roughness,v=>apply({material:{roughness:v}},{live:true})),
-   sections('骨骼与 IK',[rigEdit()]),
+  R.append(data,title('模型表面'),slider('粗糙度',.1,2,.01,s.material.roughness,v=>keyEdit({material:{roughness:v}},true)),
+   btn('编辑骨骼 · IK / FK',()=>selectTab('rig'),'pose','wide'),
    sections('版本校验',[row('角色版本',model.version),row('坐标系','Y 向上 · Z 向前'),note('模型 SHA-256'),txt('code',model.sha256)]),
    title('开始创作'),next('搭配服装','wardrobe'),btn('尝试表情',()=>selectTab('face'),'face','wide'),
    btn('预览动作',()=>selectTab('motion'),'motion','wide'))
@@ -146,11 +220,11 @@ export function panels(ui){
   L.append(grid,save('expression','保存表情'))
   R.append(slider('强度',0,1,.01,s.intensity,v=>keyEdit({intensity:v},true)))
   if(!s.keyframes.length){
-   R.append(select('混合表情',{'':'不混合',...fromList(EXPRESSIONS)},s.expressionBlend?.id||'',v=>change(()=>actor.setExpressionBlend(v||null,.45))))
-   if(s.expressionBlend)R.append(slider('混合强度',0,1,.01,s.expressionBlend.intensity,v=>apply({expressionBlend:{...s.expressionBlend,intensity:v}},{live:true})))
+   R.append(select('混合表情',{'':'不混合',...fromList(EXPRESSIONS)},s.expressionBlend?.id||'',v=>keyEdit({expressionBlend:v?{id:v,intensity:.45}:null})))
+   if(s.expressionBlend)R.append(slider('混合强度',0,1,.01,s.expressionBlend.intensity,v=>keyEdit({expressionBlend:{...s.expressionBlend,intensity:v}},true)))
   }else R.append(note('关键帧已启用，表情在相邻帧间混合。'))
   const gaze=[...s.gaze]
-  R.append(title('视线方向'))
+  R.append(visemePanel(ui),title('视线方向'))
   for(const [i,dir] of ['左右','上下'].entries())R.append(slider(dir,-1,1,.01,gaze[i],v=>{gaze[i]=v;keyEdit({gaze},true)}))
   const controls={...s.faceControls}
   const control=(id,label)=>slider(label,0,1,.01,controls[id]||0,v=>{controls[id]=v;keyEdit({faceControls:controls},true)})
@@ -168,16 +242,31 @@ export function panels(ui){
   const picks=motion?['explain','walk','greet','point','pivot','chip']:['present','welcome','attention','locate','consider','board']
   const display=group?list.filter(r=>r.group===group):[...picks.map(k=>list.find(r=>r.id===k)),...list.filter(r=>!picks.includes(r.id))]
   const catalog=div('catalog')
+  const owner=s.motionLayers?.filter(layer=>layer.clipId).at(-1)?.clipId
+  const active=owner&&raw.timeline?.clips.find(clip=>clip.id===owner)
+  function chooseRecipe(id,label){
+   if(!active)return change(()=>motion?actor.playMotion(id,{fade:.24}):actor.setPose(id))
+   if(!motion){
+    notice('当前位置由动作片段控制。请移到片段外选择姿势，或先调整片段。')
+    return
+   }
+   if(active.motion!==id&&!confirm('当前时间由动作片段控制。将此片段替换为「'+label+'」？'))return
+   const timeline=updateClip(raw.timeline,active.id,{motion:id})
+   apply({timeline,playing:true,time:active.start})
+  }
   for(const {id,label} of display){
-   const b=btn(label,()=>change(()=>motion?actor.playMotion(id,{fade:.24}):actor.setPose(id)),motion?'play':'pose','',motion?s.motion===id:!s.motion&&s.pose===id)
+   const b=btn(label,()=>chooseRecipe(id,label),motion?'play':'pose','',motion?s.motion===id:!s.motion&&s.pose===id)
    b.dataset[activity]=id;catalog.append(b)
   }
   L.append(catalog)
   R.append(save(activity,motion?'保存动作':'保存姿势'))
-  if(s.motion)R.append(btn('停止并恢复姿势',()=>change(()=>actor.stopMotion()),'reset','wide'))
+  if(active)R.append(note('当前片段：'+fromList(MOTIONS)[active.motion]+'。在时间轴选中片段，点「参数」调整。'))
+  else if(s.motion)R.append(btn('停止并恢复姿势',()=>change(()=>actor.stopMotion()),'reset','wide'))
   R.append(slider('播放速度',.25,2,.05,s.speed,v=>apply({speed:v},{live:true}),v=>digits(v)+'×'))
-  if(['walk','approach','pause'].includes(s.motion))R.append(slider('步幅',.65,1.2,.01,s.stride,v=>apply({stride:v},{live:true})))
-  R.append(sections('骨骼与 IK',[rigEdit()]),title('关键帧 · '+s.keyframes.length),note('点击「打帧」保存表情、视线和骨骼。移动播放头后再调整，可自动添加新帧。'))
+  if(['walk','approach','pause'].includes(s.motion))R.append(slider('步幅',.65,1.2,.01,s.stride,v=>keyEdit({stride:v},true)))
+  R.append(btn('编辑骨骼 · IK / FK',()=>selectTab('rig'),'pose','wide'),title('动画时间轴'),
+   btn('打开六轨编辑',ui.openSequence,'tracks','wide'),note('点轨道旁的菱形打帧。拖动关键帧或片段，双击片段编辑循环、速度和淡入淡出。'))
+  if(s.keyframes.length)R.append(title('基础关键帧 · '+s.keyframes.length))
   for(const k of raw.keyframes){
    const r=div('saved-item')
    const del=btn('',()=>apply({keyframes:raw.keyframes.filter(v=>v.time!==k.time)}),'cross')
@@ -205,21 +294,26 @@ export function panels(ui){
   R.append(bg,note('透明背景导出 PNG 时会保留透明通道。仅导出角色时不包含灯光与背景。'),next('下一步 · 导出','assets'))
  }
  if(tab==='assets'){
-  L.append(btn('另存为新版本',()=>saveAs(),'save','wide emphasis'),btn('导入 GLB / 方案',ui.pick,'publish','wide'),
-   note('支持已校验的 Alan 原始模型、本工作室导出的 GLB 和 JSON 方案。'),title('已保存 · '+ui.presets.length),presets())
-  R.append(btn('导出完整角色 GLB',()=>ui.exportGLB(false),'download','wide emphasis'),
+  L.append(btn('另存为新版本',()=>saveAs(),'save','wide emphasis'),btn('导入 GLB / ZIP / 工程',ui.pick,'publish','wide'),
+   note('导入已授权的原模型、角色或动画 GLB、工作室 ZIP 和可编辑 JSON 工程。'),title('已保存 · '+ui.presets.length),presets())
+  const zip=btn('下载离线包 ZIP',ui.pack,'assets','wide emphasis');zip.id='release-zip'
+  const version=txt('input');version.type='text';version.value=ui.releaseVersion;version.maxLength=40
+  version.id='release-version';version.setAttribute('aria-label','发布版本');version.oninput=()=>ui.setVersion(version.value)
+  const line=txt('label','发布版本','line');line.append(version)
+  R.append(btn('导出方案 JSON',()=>ui.saveJSON(ui.snapshot(),'Alan-project'),'save','wide'),
+   note('保留分轨、关键帧和参数。外部声音文件请另存。'),
+   title('个人离线包'),line,zip,note('含所选原模型，未加密。仅限授权使用。服装变化需用配套 SDK 播放。'),
+   btn('导出完整角色 GLB',()=>ui.exportGLB(false),'download','wide emphasis'),
    note('包含角色、骨骼、面部形变和当前表演。'),
    btn('导出骨骼动画 GLB',()=>ui.exportGLB(true),'motion','wide'),
-   btn('发布包 ZIP',ui.pack,'assets','wide'),
-   note('内含角色、独立动作和 SHA-256 清单。解压后导入 GLB。'),
-   btn('导出方案 JSON',()=>ui.saveJSON(ui.snapshot(),'Alan-project'),'save','wide'),
+   note('GLB 烘焙当前穿搭及表演，不包含动态换装。'),
    btn('导出资产清单',()=>ui.saveJSON(manifest,'Alan-manifest'),'download','wide'),
    note('下载仅供本人授权使用。方案与清单不包含模型，需在获授权的应用中打开。'),
-   title('带到其他应用'),
+   link('在独立播放器验证 ZIP','/portable/'),title('带到其他应用'),
    link('Video Lab · 入轨','/examples/?app=video',true),
    link('AirHarp · 节奏演奏','/examples/?app=airharp',true),
    link('IoT · 设备助手','/examples/?app=iot',true),
-   link('下载 SDK · 1.0.0','/downloads/alan-character-sdk-1.0.0.tgz'),
+   link('下载 SDK · 1.1.0','/downloads/alan-character-sdk-1.1.0.tgz'),
    sections('已验证示例',[link('挥手 · 完整角色','/private/examples/Alan-greet.glb'),link('挥手 · 骨骼动作','/private/examples/Alan-greet-motion.glb')]),
    sections('版本与兼容性',[row('角色版本',model.version),row('文件格式','glTF 2.0 · GLB'),row('SDK','1.x · Three.js r170'),note('模型 SHA-256'),txt('code',model.sha256)]))
  }

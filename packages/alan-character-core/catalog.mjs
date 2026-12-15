@@ -176,3 +176,15 @@ export const SLOTS = list([
   ["leftShoe","左鞋"],
   ["rightShoe","右鞋"]
 ]);
+
+export const TARGETS = Object.freeze(['Head','LeftHand','RightHand','LeftFoot','RightFoot','Hips',
+  'LeftArmPole','RightArmPole','LeftLegPole','RightLegPole']);
+const legs = side => ['UpLeg','Leg','Foot','ToeBase','Toe_End'].map(x => side+x);
+const arms = side => [
+  ...['Shoulder','Arm','ForeArm','Hand'].map(x => side+x),
+  ...['Index','Middle','Pinky','Ring','Thumb'].flatMap(d => [1,2,3,4].map(n => side+'Hand'+d+n))
+];
+export const JOINTS = Object.freeze([
+  'Hips', ...legs('Left'), ...legs('Right'), 'Spine','Spine1','Spine2',
+  ...arms('Left'),'Neck','Head','HeadTop_End', ...arms('Right')
+]);

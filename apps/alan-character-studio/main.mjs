@@ -1,14 +1,17 @@
 import {loadCharacter} from '../../packages/alan-character-sdk/index.mjs'
-import {createState,createPreset,applyPreset,normalizeState,sampleState,MOTIONS,POSES} from '../../packages/alan-character-core/index.mjs'
+import {createState,createPreset,applyPreset,normalizeState,sampleState,applyFramePatch,MOTIONS,POSES} from '../../packages/alan-character-core/index.mjs'
 import {loadManifest,sha256} from '../../packages/alan-character-assets/index.mjs'
 import {createStage,defaultLight,safeLight} from './stage.mjs'
-import {project,readProject,readPresets,stateKey,presetKey,history,withFrame,atKey} from './projects.mjs'
+import {project,readProject,readPresets,stateKey,presetKey,history,withFrame} from './projects.mjs'
+import {sequence} from './sequence.mjs'
+import {boneLane} from '../../packages/alan-character-timeline/index.mjs'
+import {syncVoice,disposeVoice} from './viseme.mjs'
 import {icon} from './icons.mjs'
 import {panels,qualityNames} from './panels.mjs'
 
 const $=id=>document.getElementById(id),isPhone=()=>matchMedia('(max-width: 800px),(max-height: 500px)').matches
-const names={model:'角色',wardrobe:'换装',face:'表情',motion:'动作',render:'渲染',assets:'资产'}
-const path=['model','wardrobe','face','motion','render','assets']
+const names={rig:'骨骼',model:'角色',wardrobe:'换装',face:'表情',motion:'动作',render:'渲染',assets:'资产'}
+const path=['model','wardrobe','face','rig','motion','render','assets']
 const kindNames={character:'角色方案',wardrobe:'服装搭配',expression:'表情',pose:'姿势',motion:'动作'}
 const stateHistory=history()
 const faceImages=new Map()
@@ -16,7 +19,25 @@ let actor,manifest,stage,light=defaultLight(),tab='model',noticeTimer,busy=true,
 let lastQuality='medium',turntable=false,rig=false,joint='Head',previousFrame,autoSave,touchBase=null
 let side='library',collapsed=false,activity='motion',group='',savedRevision=0
 let currentAngle='front',faceClose=false
+let sequenceView,poseCopy,search='',releaseVersion='1.1.0'
 const get=()=>actor.getState()
+const hasMotion=s=>s.motion||s.keyframes.length||s.timeline?.clips.length||Object.values(s.timeline?.tracks||{}).some(k=>k.length)
+function openSequence(open=true){
+ if(isPhone())drawer(open?'sequence':'library')
+ else $('work').classList.toggle('hide-sequence',!open)
+ mark($('toggle-sequence'),open)
+}
+function setRig(v,name=joint){
+ rig=v;joint=name
+ if(v)sequenceView.choose(boneLane(name),true)
+ if(v){actor.pause();turntable=false;stage.setOrbit(false);if(tab==='rig')drawer('inspector')}
+ stage.useRig(v,name);sync();renderPanels()
+ if(v&&tab==='rig'){
+  const item=$('library').querySelector('[aria-pressed=true][data-joint]')
+  item?.scrollIntoView({block:'nearest'})
+  $('inspector').scrollTop=0
+ }
+}
 const snapshot=()=>project(get(),manifest,light)
 const label=(rows,id)=>rows.find(r=>r.id===id)?.label
 const button=(text,fn,id)=>{const n=document.createElement('button');n.type='button';if(id)n.append(icon(id));n.append(text);n.onclick=fn;return n}
@@ -48,6 +69,7 @@ function failure(e){
  $('retry').onclick=()=>location.reload()
 }
 function timeline(s){
+ sequenceView?.update(s);syncVoice(s)
  const t=s.time.toFixed(2),duration=s.duration
  $('time').textContent=t+' / '+duration.toFixed(2)+' s'
  $('timebar').max=duration;$('timebar').value=s.time
@@ -80,7 +102,7 @@ function sync(){
  $('save').disabled=$('publish').disabled=false
  $('clip').textContent=s.motion?label(MOTIONS,s.motion):label(POSES,s.pose)
  mark($('loop'),s.loop);mark($('orbit'),turntable)
- timeline(s);renderMarkers();stage.schedule()
+ timeline(s);renderMarkers();sequenceView?.render(s);stage.schedule()
 }
 function seek(t){
  actor.pause();actor.seek(t);sync();persist();renderPanels()
@@ -93,7 +115,7 @@ function saveEdit(before,redraw=true){
 function apply(patch,{live=false,keyed=false}={}){
  const s=get(),before=snapshot()
  try{
-  if(keyed&&s.keyframes.length){actor.pause();void actor.restoreState(withFrame(s,patch)).catch(problem)}
+  if(keyed&&(s.keyframes.length||s.timeline)){actor.pause();void actor.restoreState(applyFramePatch({...s,playing:false},patch)).catch(problem)}
   else void actor.restoreState(normalizeState({...s,...patch})).catch(problem)
   if(live){stage.schedule();return}
   saveEdit(before)
@@ -104,7 +126,7 @@ function liveEnd(){
  if(!touchBase)return
  const addedIK=Object.keys(sampleState(get()).targets).length!==Object.keys(sampleState(touchBase.state).targets).length
  saveEdit(touchBase,false);touchBase=null
- if(addedIK||get().keyframes.length){
+ if(addedIK||get().keyframes.length||get().timeline||tab==='rig'){
   const focus=document.activeElement?.getAttribute('aria-label')
   renderPanels()
   if(focus)[...document.querySelectorAll('.slider input')].find(n=>n.getAttribute('aria-label')===focus)?.focus({preventScroll:true})
@@ -143,7 +165,7 @@ function travel(undo){
  if(!busy)void run('正在恢复…',before=>stateHistory.apply(undo,before,restore))
 }
 function saveAs(kind='character'){
- if(kind==='motion'&&!get().motion&&!get().keyframes.length){notice('请先选动作或添加关键帧。');return}
+ if(kind==='motion'&&!hasMotion(get())){notice('请先选动作或添加关键帧。');return}
  saveKind=kind;$('saveTitle').textContent='保存'+kindNames[kind]
  $('presetName').value=(kind==='character'?'Alan':kindNames[kind])+' · '+(presets.length+1)
  $('save-dialog').showModal();$('presetName').select()
@@ -173,16 +195,18 @@ function download(blob,title){
 }
 function saveJSON(value,name){download(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name+'.json')}
 async function pack(){
- await run('正在校验并封装两个 GLB…',async()=>{
+ if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(releaseVersion)){notice('版本号示例：1.1.0',true);return}
+ await run('正在校验原模型、角色和独立动画…',async()=>{
   actor.pause()
   const {exportReleaseZIP}=await import('../../packages/alan-character-export/index.mjs')
-  const buffer=await exportReleaseZIP(actor)
-  download(new Blob([buffer],{type:'application/zip'}),'Alan-'+get().quality+'-release.zip')
-  notice('发布包已生成。请解压后使用 GLB。')
+  const fps=get().timeline?.fps
+  const buffer=await exportReleaseZIP(actor,{version:releaseVersion,fps:[12,24,30,60].includes(fps)?fps:30})
+  download(new Blob([buffer],{type:'application/zip'}),'Alan-'+releaseVersion+'-'+get().quality+'-release.zip')
+  notice('离线包已生成。该文件含原始模型，请妥善保管。')
  })
 }
 async function exportGLB(animation){
- if(animation&&!get().motion&&!get().keyframes.length){notice('请先在动作区选动作，或添加关键帧。');return}
+ if(animation&&!hasMotion(get())){notice('请先在动作区选动作，或添加关键帧。');return}
  await run('烘焙动画并校验 GLB…',async()=>{
   actor.pause()
   const api=await import('../../packages/alan-character-export/index.mjs')
@@ -195,6 +219,14 @@ async function exportGLB(animation){
 async function importAsset(file){
  if(!file)return
  await run('正在校验本地文件…',async before=>{
+  if(/\.zip$/i.test(file.name)){
+   if(file.size>70*1024*1024)throw Error('离线包不得超过 70 MiB。')
+   const {restoreReleaseZIP}=await import('../../packages/alan-character-export/index.mjs')
+   const {manifest:info,sha256:hash}=await restoreReleaseZIP(actor,await file.arrayBuffer())
+   stateHistory.remember(before)
+   notice('已恢复 '+(info.characterId||'Alan')+' · '+(info.version||'旧版发布包')+' · SHA-256 '+hash.slice(0,10)+'…')
+   return
+  }
   if(file.size>32*1024*1024)throw Error('仅支持 32 MiB 以内的已授权角色文件。')
   if(file.name.toLowerCase().endsWith('.json')){
    if(file.size>2*1024*1024)throw Error('方案文件过大。')
@@ -221,15 +253,19 @@ async function screenshot(){
 function drawer(v,hide=false){
  side=v;collapsed=hide;$('work').dataset.side=v;$('work').classList.toggle('collapsed',hide)
  for(const btn of document.querySelectorAll('[data-side] button[data-side]'))mark(btn,btn.dataset.side===v)
+ if(isPhone())mark($('toggle-sequence'),v==='sequence'&&!hide)
  $('expand').setAttribute('aria-label',hide?'展开面板':'收起面板')
 }
 function selectTab(v){
  const old=tab;tab=v;drawer('library')
  for(const b of $('tools').children)mark(b,b.dataset.tab===tab)
- for(const [i,b] of [...$('steps').children].entries())mark(b,i===(tab==='model'?0:tab==='assets'?2:1))
+ for(const [i,b] of [...$('steps').children].entries())mark(b,i===(tab==='model'?0:tab==='assets'?4:tab==='wardrobe'?1:2))
+ if(sequenceView)sequenceView.choose(({wardrobe:'wardrobe',face:'face',rig:'hands',motion:'body'})[tab]||'body',true)
  if(old!==tab){
   $('library').scrollTop=$('inspector').scrollTop=0
-  if(!['motion','model'].includes(tab)&&rig){rig=false;stage.useRig(false,joint)}
+  if(tab==='rig'){
+   rig=true;actor.pause();turntable=false;stage.setOrbit(false);joint='LeftHand';stage.useRig(true,joint)
+  }else if(rig){rig=false;stage.useRig(false,joint)}
   if(tab==='face'){actor.pause();stage.focus('front',true)}
   else if(old==='face'&&tab!=='render')stage.focus('front',false)
  }
@@ -240,10 +276,10 @@ function renderPanels(){
  const tasks=[]
  const advance=()=>{
   if(rev!==savedRevision||busy||!tasks.length)return
-  const {canvas,id,key}=tasks.shift()
+  const {canvas,id,key,look}=tasks.shift()
   if(canvas.isConnected){
    try{
-    stage.thumbnail(canvas,'front',true,id)
+    stage.thumbnail(canvas,'front',true,id,look)
     if(faceImages.size>=24)faceImages.delete(faceImages.keys().next().value)
     const stored=canvas.cloneNode(false)
     stored.getContext('2d').drawImage(canvas,0,0);faceImages.set(key,stored)
@@ -253,11 +289,11 @@ function renderPanels(){
  }
  const thumb=(canvas,angle='quarter',portrait=true,id)=>{
   if(id){
-   const {quality,wardrobe,material}=get()
-   const key=JSON.stringify([quality,wardrobe.cap,material,light,id])
+   const {quality,wardrobe,material}=actor.getFrame()
+   const key=JSON.stringify([quality,wardrobe,material,light,id])
    const hit=faceImages.get(key)
    if(hit){canvas.getContext('2d').drawImage(hit,0,0);canvas.dataset.rendered='true';return}
-   tasks.push({canvas,id,key});return
+   tasks.push({canvas,id,key,look:{wardrobe,material}});return
   }
   requestAnimationFrame(()=>{
    if(rev!==savedRevision||busy||!canvas.isConnected)return
@@ -270,7 +306,11 @@ function renderPanels(){
   apply,lights,change,switchLOD,saveAs,recall,forget,selectTab,seek,drawer,notice,thumb,
   chooseActivity(v){activity=v;group='';renderPanels()},
   chooseGroup(v){group=v;renderPanels()},
-  setRig(v,name=joint){rig=v;joint=name;stage.useRig(v,name);renderPanels()},
+  setRig,openSequence:()=>openSequence(true),schedule:()=>stage.schedule(),search,filter:v=>{search=v},
+  gripValue:(part,digit)=>actor.getGrip(part,digit),
+  copyPose(){const {pose,bones,targets}=sampleState(get());poseCopy=structuredClone({pose,bones,targets});notice('已复制姿势。');renderPanels()},
+  pastePose(){if(poseCopy)apply({...structuredClone(poseCopy),motion:null,playing:false},{keyed:true})},
+  hasPose:!!poseCopy,releaseVersion,setVersion:v=>{releaseVersion=v},
   focus:(name,v)=>stage.focus(name,v),saveJSON,snapshot,exportGLB,pack,screenshot,
   pick:()=>$('file').click(),isPhone:isPhone()
  })
@@ -279,8 +319,8 @@ function renderPanels(){
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(b=>b.prepend(icon(b.dataset.icon)))
  for(const k of path){const b=button(names[k],()=>selectTab(k),k);b.dataset.tab=k;$('tools').append(b)}
- for(const [i,k] of ['model','wardrobe','assets'].entries()){
-  const b=button(['选择角色','编辑形象','保存导出'][i],()=>selectTab(k))
+ for(const [i,k] of ['model','wardrobe','face','save','assets'].entries()){
+  const b=button(['选择角色','编辑外观','表情与动作','保存工程','发布'][i],()=>k==='save'?saveAs():selectTab(k))
   const n=document.createElement('span');n.textContent=i+1;b.prepend(n);$('steps').append(b)
  }
  for(const [key,title] of Object.entries({front:'正面',quarter:'45°',side:'侧面',back:'背面'})){
@@ -302,8 +342,9 @@ function setup(){
   sync();persist()
  }
  $('loop').onclick=()=>apply({loop:!get().loop})
+ $('toggle-sequence').onclick=()=>openSequence(isPhone()?side!=='sequence'||collapsed:$('work').classList.contains('hide-sequence'))
  $('key').onclick=()=>{
-  const s=get();apply(withFrame(s));notice('已记录 '+s.time.toFixed(2)+' s · 此后调整表情或骨骼将自动打帧。')
+  const s=get();if(s.timeline){sequenceView.insert();return}apply(withFrame(s));notice('已记录 '+s.time.toFixed(2)+' s · 此后调整表情或骨骼将自动打帧。')
  }
  $('timebar').oninput=e=>{const t=+e.target.value;actor.pause();actor.seek(t);stage.schedule();timeline(get())}
  $('timebar').onchange=()=>seek(+$('timebar').value)
@@ -311,7 +352,9 @@ function setup(){
  $('orbit').onclick=()=>{turntable=!turntable;stage.setOrbit(turntable);mark($('orbit'),turntable)}
  $('capture').onclick=screenshot;$('reset').onclick=()=>{turntable=false;stage.setOrbit(false);mark($('orbit'),false);stage.focus('front',false)}
  document.addEventListener('keydown',e=>{
-  if(busy||$('save-dialog').open||e.target.matches('input,select,textarea'))return
+  if(busy||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+  sequenceView?.shortcuts(e)
+  if(e.defaultPrevented)return
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travel(!e.shiftKey)}
   else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveAs()}
   else if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();$('play').click()}
@@ -338,16 +381,20 @@ async function boot(){
  }
  presets=readPresets(storage(presetKey),manifest)
  actor=await loadCharacter({manifest,state:s,quality:s.quality})
+ sequenceView=sequence({get,apply,seek,notice,problem,scrub:t=>{actor.pause();actor.seek(t);timeline(get());stage.schedule()}})
+ sequenceView.render(get())
+ mark($('toggle-sequence'),!isPhone())
  stage=createStage({actor,canvas:$('model'),onFrame:timeline,onAngle,onError:failure,
+  rigCallbacks:{notice,problem,begin:liveStart,end:changed=>{
+   if(changed)liveEnd()
+   else{touchBase=null;sync()}
+  }},
   onJoint:name=>{
-   joint=name;actor.pause();stage.useRig(true,name);drawer('inspector');renderPanels()
-   const rigPanel=$('inspector').querySelector('.rig')?.closest('details')
-   if(rigPanel){rigPanel.open=true;rigPanel.scrollIntoView({block:'nearest'})}
-   notice('已选关节 · '+name)
+   setRig(true,name)
   }})
  matchMedia('(orientation: landscape)').addEventListener('change',()=>drawer(side))
  stage.lightSetup(light);lock('');selectTab('model')
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
- window.addEventListener('pagehide',e=>{persist();if(!e.persisted)stage.dispose()})
+ window.addEventListener('pagehide',e=>{persist();if(!e.persisted){disposeVoice();stage.dispose()}})
 }
 boot().catch(failure)

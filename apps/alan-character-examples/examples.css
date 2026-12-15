@@ -60,3 +60,7 @@ input{margin:0;flex:1;min-width:0;cursor:pointer;accent-color:var(--accent);heig
   .choices{grid-template-columns:repeat(3,1fr)}.choices button{flex-direction:column;font-size:13px;gap:2px;padding:6px}.choices small{font-size:11px}
 }
 @media(max-width:365px){nav svg{display:none}nav a{font-size:12px}}
+#controls details{margin-block:.8rem;padding:.75rem;border:1px solid var(--edge,#2e4862);border-radius:.7rem}
+#controls summary{cursor:pointer;font-weight:650}
+#controls textarea{box-sizing:border-box;display:block;width:100%;resize:vertical;border:1px solid #486079;border-radius:.45rem;background:#101b2c;color:#edf5ff;padding:.6rem;min-height:5rem}
+#controls input[type=file]{max-width:100%;color:#d0dfef;margin:.5rem 0}

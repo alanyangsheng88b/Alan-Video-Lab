@@ -1,6 +1,6 @@
 import type {Character, CharacterState} from '../alan-character-sdk/index.mjs';
 
-export type ExportOptions = {fps?:12|24|30|60};
+export type ExportOptions = {fps?:12|24|30|60;version?:string};
 export interface ReleaseReceipt {
   kind:'character'|'animation';
   state:CharacterState;
@@ -25,3 +25,41 @@ export function exportReleaseZIP(actor:Character,options?:ExportOptions):Promise
 export function inspectRelease(buffer:ArrayBuffer):Promise<ReleaseReceipt>;
 /** Reconstruct an authorised character recipe without executing untrusted imported geometry. */
 export function restoreRelease(actor:Character,buffer:ArrayBuffer):Promise<ReleaseReceipt>;
+
+export interface Publication {
+  format:'alan-character-publication/1'|'alan-character-publication/2';
+  characterId:'alan';
+  version:string;
+  sourceSha256:string;
+  assetVersion:string;
+  scope:'owner-only';
+  redistribution:false;
+  state:CharacterState;
+  files:{name:string;bytes:number;sha256:string;kind?:'character'|'animation'}[];
+  rig:{sha256:string;joints:{name:string;parent:string|null}[]};
+  channels:string[];
+  triangles:number;
+  materials:string[];
+  textures:{image:number;mimeType:string}[];
+  models?:Record<string,{version:string;purpose:string;sha256:string;bytes:number;triangles:number;included:boolean}>;
+  clip:{name:string;seconds:number;frames:number;fps:number};
+}
+export interface PackageOptions {expectedSha256?:string;signal?:AbortSignal}
+export interface PublicationReceipt {manifest:Publication;sha256:string}
+export interface CharacterPackage extends PublicationReceipt {
+  root:Character['root'];
+  actor:Character;
+  play():void;
+  pause():void;
+  seek(seconds:number):void;
+  update(deltaSeconds:number):void;
+  dispose():void;
+}
+export function inspectReleaseZIP(buffer:ArrayBuffer,options?:PackageOptions):Promise<PublicationReceipt & {
+  character:ArrayBuffer;motion:ArrayBuffer;
+}>;
+export function restoreReleaseZIP(actor:Character,buffer:ArrayBuffer,options?:PackageOptions):Promise<PublicationReceipt>;
+/** Authored SDK actor using only the ZIP's selected, verified LOD. Starts paused. */
+export function loadCharacterPackage(buffer:ArrayBuffer,options?:PackageOptions & {
+  scene?:import('three').Object3D
+}):Promise<CharacterPackage>;

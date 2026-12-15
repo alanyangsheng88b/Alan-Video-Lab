@@ -1,10 +1,20 @@
 import type {Bone, Group, Object3D, Vector3} from 'three';
 import type {
-  CharacterState, CharacterSeed, Quality, Vec2, Vec3, Wardrobe, IKTarget
+  CharacterState, CharacterSeed, SampledFrame, Quality, Vec2, Vec3, Wardrobe, IKTarget
 } from '../alan-character-core/index.mjs';
 export * from '../alan-character-core/index.mjs';
 
-export const SDK_VERSION: '1.0.0';
+export const SDK_VERSION: '1.1.0';
+import type {CharacterTimeline} from '../alan-character-timeline/index.mjs';
+export * as timeline from '../alan-character-timeline/index.mjs';
+export * as viseme from '../alan-character-viseme/index.mjs';
+export {loadCharacterPackage,inspectReleaseZIP,restoreReleaseZIP,exportReleaseZIP} from '../alan-character-export/index.mjs';
+export interface RigConstraint {
+ target:Vec3|null;actual:Vec3;pole:Vec3;error:number;limited:boolean;reachable:boolean;grounded:boolean;floor:number;poleLimited:boolean;
+}
+export interface RigJoint {name:string;parent:string|null;depth:number;position:Vec3;limits:[[number,number],[number,number],[number,number]]}
+export interface RigSnapshot {joints:RigJoint[];constraints:Record<'LeftHand'|'RightHand'|'LeftFoot'|'RightFoot',RigConstraint>}
+
 import type {Manifest as CharacterManifest} from '../alan-character-assets/index.mjs';
 export type {Manifest as CharacterManifest, Model as CharacterModel, ModelStats as CharacterModelInfo,
   Joint, Inspection as GLBInfo} from '../alan-character-assets/index.mjs';
@@ -32,6 +42,16 @@ export interface Character {
   readonly duration:number;
   getSourceBytes():ArrayBuffer;
   getState():CharacterState;
+  /** Read evaluated lane values at the current playhead. */
+  getFrame():SampledFrame;
+  setTimeline(timeline:CharacterTimeline|null):void;
+  getRig():RigSnapshot;
+  setPole(limb:'LeftHand'|'RightHand'|'LeftFoot'|'RightFoot',pole:Vec3|null):void;
+  translateJoint(name:string,delta:Vec3,space?:'actor'|'local'):void;
+  mirrorPose():void;
+  resetPose(pose:'default'|'T'|'A'):void;
+  getGrip(side:'Left'|'Right',digit?:'Thumb'|'Index'|'Middle'|'Ring'|'Pinky'):number;
+  setGrip(side:'Left'|'Right',strength:number,digit?:'Thumb'|'Index'|'Middle'|'Ring'|'Pinky'):void;
   restoreState(state:CharacterSeed):Promise<void>;
   setQuality(quality:Quality):Promise<void>;
   setExpression(id:string, intensity?:number):void;

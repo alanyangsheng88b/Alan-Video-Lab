@@ -11,7 +11,7 @@
 </head>
 <body>
   <header><a href="/" class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12l7 7"/></svg>返回角色工作室</a>
-    <b>Alan <span>/</span> 跨应用演示</b><div class="tag">SDK · 1.0</div>
+    <b>Alan <span>/</span> 跨应用演示</b><a href="/portable/">离线角色包</a><div class="tag">SDK · 1.1</div>
   </header>
   <main>
     <nav aria-label="应用切换">
@@ -45,6 +45,11 @@
             <div id="notes" class="grid" aria-label="八拍循环"></div>
             <label class="range">速度<input id="tempo" type="range" min="64" max="144" step="1" value="104"><output id="bpm">104 BPM</output></label>
             <div class="row"><button class="primary" id="jam">开始合奏</button><button id="reset">恢复旋律</button></div>
+            <details id="midiPanel"><summary>MIDI 输入</summary>
+            <p>按 MIDI 音高分配左右手，力度控制手指弯曲。导入文件或连接本机设备。</p>
+            <div class="row"><button type="button" id="midiDemo">播放 MIDI 示例</button><button type="button" id="midiConnect">连接 MIDI 设备</button><button type="button" id="midiStop">停止 MIDI</button></div>
+            <label>MIDI 文件 <input id="midiFile" type="file" accept=".mid,.midi,audio/midi"></label>
+            <p class="note" role="status" id="midiStatus"></p></details>
             <p class="note" id="audioHint" role="status">点击开始后会播放声音，无需摄像头。</p>
           </section>
           <section id="iot" hidden>
@@ -53,7 +58,11 @@
             <p>切换传感器状态，观察 Alan 的手势和表情。</p>
             <div id="meter"><span>温度传感器</span><strong id="temp"></strong><div id="meterText"></div></div>
             <div id="events" class="grid"></div>
-            <p class="note">本地模拟事件，不连接或控制真实设备。</p>
+            <details><summary>导入结构化事件</summary>
+            <label for="deviceJson">温度事件 JSON</label>
+            <textarea id="deviceJson" spellcheck="false" maxlength="2048" rows="5">{ "schema": "alan.device.event/1", "deviceId": "rdk-demo", "sequence": 1, "metric": "temperature", "unit": "C", "value": 68 }</textarea>
+            <button type="button" id="deviceApply">应用事件</button><p class="note" id="deviceStatus" role="status"></p></details>
+            <p class="note">按钮发送模拟事件；JSON 导入可复用同一适配器。不连接或控制设备。</p>
           </section>
         </fieldset>
         <p id="source"></p>

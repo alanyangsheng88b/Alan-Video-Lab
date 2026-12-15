@@ -1,5 +1,6 @@
+import {clampRotation,poleFor,mirrorTargets} from '../alan-character-rig/index.mjs';
 import {Group, Vector3} from 'three';
-import {normalizeState, makeKeyframe, sampleState} from '../alan-character-core/index.mjs';
+import {normalizeState, applyFramePatch, sampleState} from '../alan-character-core/index.mjs';
 import {loadManifest, validateManifest} from '../alan-character-assets/index.mjs';
 import {acquire} from './resources.mjs';
 import {bindRig, STAGE} from './rig.mjs';
@@ -35,8 +36,9 @@ export async function loadCharacter({manifest, manifestUrl, scene, quality, stat
     return active;
   }
   function transform() {
-    root.position.fromArray(current.position);
-    root.rotation.set(...current.rotation,'XYZ');
+    const frame=current.timeline?.tracks.body.length ? sampleState(current) : current;
+    root.position.fromArray(frame.position);
+    root.rotation.set(...frame.rotation,'XYZ');
     // SkinnedMesh updates inverse bind matrices in updateMatrixWorld, not
     // updateWorldMatrix. CPU bounds and proof exports must be correct even
     // before the host makes its first WebGL draw.
@@ -55,12 +57,22 @@ export async function loadCharacter({manifest, manifestUrl, scene, quality, stat
   // Advanced editing on an animated channel writes a key at the playhead
   // instead of silently changing a value masked by the existing curve.
   function editFrame(changes) {
-    const s = sampleState(current);
-    changes = typeof changes==='function' ? changes(s) : changes;
-    if (!current.keyframes.length) return edit(changes);
-    const frame = makeKeyframe({...s,...changes});
-    const keys = current.keyframes.filter(k=>Math.abs(k.time-frame.time)>1e-6);
-    edit({...changes,keyframes:[...keys,frame].sort((a,b)=>a.time-b.time)});
+    live();
+    current=applyFramePatch(current,changes);
+    fade=null;
+    draw();
+  }
+  // Rebase absolute, measured GLB joint rotations onto a fresh evaluation.
+  // Resolve against the requested pin set (changing a pin changes the natural
+  // arm pose). Never integrate the previous edit or mutate the saved take.
+  function poseOffsets(s,desired) {
+    const bound=live();
+    try {
+      bound.evaluate({...s,keyframes:[],timeline:null,bones:{}});
+      return bound.editor.offsets(desired);
+    } finally {
+      draw();
+    }
   }
   async function install(next, qualityOnly = false, initialSignal) {
     live();
@@ -109,21 +121,85 @@ export async function loadCharacter({manifest, manifestUrl, scene, quality, stat
     get duration(){return current.duration},
     getSourceBytes(){return live().getSourceBytes()},
     getState(){live(); return normalizeState(current)},
+    getFrame(){live();return sampleState(normalizeState(current))},
+    setTimeline(timeline){
+      live();fade=null;
+      edit({timeline,duration:timeline?.duration??current.duration});
+    },
     async restoreState(state){await install(normalizeState(state))},
     async setQuality(quality){await install(normalizeState({...current,quality}),true)},
     setExpression(id, intensity=1){editFrame({expression:id,intensity,expressionBlend:null})},
     setExpressionBlend(id,intensity=.5){
-      if (current.keyframes.length) throw Error('Alan: 编辑关键帧时，请在相邻帧选择不同表情');
-      edit({expressionBlend:id==null ? null : {id,intensity}});
+      if (current.keyframes.length && !current.timeline?.tracks.face.length) throw Error('Alan: 编辑关键帧时，请在相邻帧选择不同表情');
+      editFrame({expressionBlend:id==null ? null : {id,intensity}});
     },
     setFaceControls(map){
       editFrame(s=>({faceControls:map && Object.keys(map).length ? patched(s.faceControls,map) : {}}));
     },
-    setWardrobe(map){edit({wardrobe:{...current.wardrobe,...map}})},
-    setPose(pose){fade=null;edit({pose, motion:null, time:0, playing:false})},
+    setWardrobe(map){editFrame(s=>({wardrobe:{...s.wardrobe,...map}}))},
+    setPose(pose){editFrame({pose,motion:null,time:current.timeline?current.time:0,playing:false})},
     setBone(name,offset){this.setBones({[name]:offset})},
-    setBones(map){editFrame(s=>({bones:patched(s.bones,map)}))},
-    setTarget(name,target){editFrame(s=>({targets:patched(s.targets,{[name]:target})}))},
+    getRig(){return live().editor.describe(root)},
+    setBones(map){
+      const next=Object.fromEntries(Object.entries(map).map(([name,value])=>[
+        name,value===null ? null : clampRotation(name,value)
+      ]));
+      editFrame(s=>({bones:patched(s.bones,next)}));
+    },
+    setTarget(name,target){
+      const patch={[name]:target};
+      if(target===null&&/^(Left|Right)(Hand|Foot)$/.test(name))patch[poleFor(name)]=null;
+      editFrame(s=>({targets:patched(s.targets,patch)}));
+    },
+    setPole(limb,pole) {
+      const key=poleFor(limb);
+      editFrame(s=>{
+        const values={[key]:pole};
+        if(pole!==null&&!s.targets[limb])
+          values[limb]=root.worldToLocal(live().bones.get(limb).getWorldPosition(new Vector3())).toArray();
+        return {targets:patched(s.targets,values)};
+      });
+    },
+    translateJoint(name,delta,space) {
+      const {limb,key,target}=live().editor.translate(root,name,delta,space);
+      if(limb)this.setPole(limb,target);
+      else this.setTarget(key,target);
+    },
+    getGrip(side,digit){return live().editor.gripValue(side,digit)},
+    setGrip(side,amount,digit) {
+      const desired=live().editor.grip(side,amount,digit);
+      editFrame(s=>{
+        const keep={...s.bones};
+        for(const key of Object.keys(desired))delete keep[key];
+        return {bones:{...keep,...poseOffsets(s,desired)}};
+      });
+    },
+    mirrorPose() {
+      const desired=live().editor.mirror();
+      editFrame(s=>{
+        const targets=mirrorTargets(s.targets);
+        const patch={bones:poseOffsets({...s,targets},desired),targets,gaze:[-s.gaze[0],s.gaze[1]]};
+        if(current.timeline&&s.motionLayers){
+          // Inserting a body key can replace a crossfade at the playhead.
+          const after=sampleState(applyFramePatch(current,patch));
+          patch.bones=poseOffsets(after,desired);
+        }
+        return patch;
+      });
+    },
+    resetPose(kind='default') {
+      if(!['default','T','A'].includes(kind))throw TypeError('Alan: 请选择默认、T 或 A 姿势');
+      live();
+      const base={pose:kind==='default'?'present':'attention',playing:false,motion:null,targets:{},bones:{}};
+      fade=null;
+      if(kind!=='default'){
+        // Evaluate the new key, not the interpolated pose it is replacing.
+        // Active action clips, if any, remain on their own source clocks.
+        const after=sampleState(applyFramePatch(current,base));
+        base.bones=poseOffsets(after,active.editor.referencePose(kind));
+      }
+      editFrame(base);
+    },
     setGaze(...values){editFrame({gaze:tuple(values)})},
     lookAt(...values){
       live();
@@ -133,15 +209,21 @@ export async function loadCharacter({manifest, manifestUrl, scene, quality, stat
         throw TypeError('Alan: invalid lookAt target');
       this.setTarget('Head',root.worldToLocal(new Vector3(...target)).toArray());
     },
-    setMaterial(material){edit({material:{...current.material,...material}})},
-    setPosition(...values){edit({position:tuple(values)})},
-    setRotation(...values){edit({rotation:tuple(values)})},
+    setMaterial(material){editFrame(s=>({material:{...s.material,...material}}))},
+    setPosition(...values){editFrame({position:tuple(values)})},
+    setRotation(...values){editFrame({rotation:tuple(values)})},
     playMotion(motion,options={}) {
       live();
       const {speed=current.speed,stride=current.stride,loop=current.loop,fade:seconds=.18,
         duration=current.duration} = options;
       if (!Number.isFinite(seconds)||seconds<0||seconds>5) throw TypeError('Alan: invalid fade');
       if (typeof motion!=='string') throw TypeError('Alan: invalid motion');
+      if(current.timeline?.tracks.body.length){
+        // Edits on an animated body belong at the current frame. The timeline
+        // owns the crossfade and source clocks; do not add a live-only fade.
+        editFrame({motion,speed,stride,loop,duration,playing:true});
+        return;
+      }
       const next = normalizeState({...current,motion,speed,stride,loop,duration,playing:true,time:0});
       fade = seconds>0 ? {snapshot:active.capture(),weight:1,elapsed:0,seconds} : null;
       current = next;

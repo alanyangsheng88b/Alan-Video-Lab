@@ -3,6 +3,9 @@
 import { FACE_CONTROLS } from '../alan-character-core/catalog.mjs';
 const ARKIT_CHANNELS = FACE_CONTROLS.map(c => c.id);
 const origins = new WeakMap();
+// A verified publisher can grant a *single*, owner-selected tier for local
+// playback. Do not fall back to a network request, even after revocation.
+const offline = new WeakMap();
 
 export const MANIFEST_SHA256 = '6b691b3257746dc820f765323ed532e7f65ea81994116eba0b545ebbe6fb3c4e';
 
@@ -182,10 +185,36 @@ export async function loadManifest(url = '/private/manifest.json', {signal} = {}
   return m;
 }
 
+export async function openLocalCatalog(catalog, quality, model) {
+  requireAsset(Object.hasOwn(RELEASE, quality) && raw(catalog).length<=MAX_MANIFEST &&
+    raw(model).length<=MAX_MODEL, '离线模型或清单超限');
+  const bytes = new Uint8Array(raw(catalog));
+  requireAsset(await sha256(bytes) === MANIFEST_SHA256, '离线资产清单校验失败');
+  const manifest = validateManifest(JSON.parse(decoder.decode(bytes)));
+  const source = new Uint8Array(raw(model)).buffer;
+  await verifyGLB(source, manifest.models[quality]);
+  offline.set(manifest, {quality,source});
+  return manifest;
+}
+
+export function closeLocalCatalog(manifest) {
+  const entry = offline.get(manifest);
+  if (entry) entry.source = null;
+}
+
 export async function loadModelBytes(manifest, quality = 'medium', {signal} = {}) {
   validateManifest(manifest);
   requireAsset(Object.hasOwn(RELEASE, quality), '未知角色精度');
   const model = {...manifest.models[quality]};
+  const local = offline.get(manifest);
+  if (local) {
+    signal?.throwIfAborted();
+    requireAsset(local.quality === quality && local.source, '离线包未包含此档位或已关闭');
+    const data = local.source.slice(0);
+    await verifyGLB(data, model);
+    signal?.throwIfAborted();
+    return data;
+  }
   const origin = origins.get(manifest) ?? globalThis.location?.origin;
   requireAsset(origin, '请先从受控地址加载版本清单');
   const data = await readProtected(new URL(model.url, origin), model.bytes, signal, true);

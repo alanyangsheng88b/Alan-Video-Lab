@@ -1,4 +1,4 @@
-import {Euler, Quaternion} from 'three';
+import {createRigEditor} from '../alan-character-rig/solver.mjs';
 import {createPresenter} from '../../src/presenter.js';
 import {v11ActingScene} from '../../src/v11-acting.mjs';
 import {sampleState, JOINTS, CHANNELS} from '../alan-character-core/index.mjs';
@@ -6,7 +6,6 @@ import {sampleState, JOINTS, CHANNELS} from '../alan-character-core/index.mjs';
 // The solver uses absolute distances in the original 2.8-unit V11 stage.
 // Render through a separate 1 / STAGE parent, never a modifier on the bones.
 export const STAGE = 2.8;
-const scale = xyz => xyz.map(v => v * STAGE);
 const wardrobe = state => Object.fromEntries(Object.entries(state.wardrobe)
   .filter(([,value]) => value !== true)
   .map(([name,value]) => [name, value === false ? 'off' : 'studio']));
@@ -44,6 +43,7 @@ export function bindRig(lease) {
         !rig.faceCapabilities.reconstructedV11 || rig.wardrobe.parts.length!==5)
       throw Error('Alan: 角色缺少兼容的骨骼、表情或服装绑定');
     rig.wardrobe.useStableMask();
+    const editor=createRigEditor(rig,bones,STAGE);
 
     function capture() {
       return moving.map(node => ({
@@ -66,45 +66,66 @@ export function bindRig(lease) {
     }
 
     const rough = new WeakMap();
-    let base, target, motionKey, faceKey, first, second;
+    // A bounded cache prevents re-compiling both SceneIR recipes on every
+    // crossfade frame. Never cache whole timelines, GLBs or evaluated bones.
+    const recipes = new Map();
+    function recipe(layer){
+      const key=[layer.pose,layer.motion,layer.duration,layer.stride,layer.loop].join(':');
+      if(!recipes.has(key)){
+        const ir=v11ActingScene({...(layer.motion?{action:layer.motion}:{pose:layer.pose}),
+          duration:layer.duration,stride:layer.stride,loop:layer.loop});
+        if(recipes.size>=12) recipes.delete(recipes.keys().next().value);
+        recipes.set(key,{base:ir.presenter,target:ir.objects.find(o=>o.id===ir.presenter.target).position});
+      }
+      return recipes.get(key);
+    }
+    let faceKey, faces;
     function evaluate(input, fade) {
-      const s = input.keyframes.length ? sampleState(input,input.time) : input;
-      const key = [s.pose,s.motion,s.duration,s.stride,s.loop].join(':');
-      if (key!==motionKey) {
-        const ir = v11ActingScene({...(s.motion ? {action:s.motion} : {pose:s.pose}),
-          duration:s.duration, stride:s.stride, loop:s.loop});
-        base = ir.presenter;
-        target = ir.objects.find(item=>item.id===base.target).position;
-        motionKey = key;
-        faceKey = null;
-      }
+      const s = input.keyframes.length || input.timeline ? sampleState(input,input.time) : input;
+      const layers=(s.motionLayers??[s]).map(l=>({...recipe(l),time:l.time,weight:l.weight??1}));
+      const {base}=layers[0];
       const costuming = wardrobe(s);
-      const targets = Object.fromEntries(Object.entries(s.targets).map(([k,v])=>[k,scale(v)]));
-      const config = {...base, wardrobe:costuming, targets};
-      const mix = s.expressionBlend, total = s.intensity + (mix?.intensity ?? 0);
-      const signature = JSON.stringify([s.expression,s.intensity,mix,s.gaze,s.faceControls,!!s.targets.Head]);
-      if (signature!==faceKey) {
-        const strength = Math.min(1,total);
-        first = trackedFace(s,s.expression,strength,base.face);
-        second = mix?.intensity ? trackedFace(s,mix.id,strength,base.face) : null;
-        faceKey = signature;
+      const targets = editor.stageTargets(s.targets);
+      const expressions=s.expressionLayers??[
+        {id:s.expression,intensity:s.intensity},
+        ...(s.expressionBlend?.intensity?[s.expressionBlend]:[])
+      ];
+      const signature=JSON.stringify([s.duration,expressions,s.gaze,s.faceControls,!!s.targets.Head,base.face.performanceSeed]);
+      if(signature!==faceKey){
+        const strength=Math.min(1,expressions.reduce((n,e)=>n+e.intensity,0));
+        faces=expressions.map(e=>trackedFace(s,e.id,strength,base.face));
+        faceKey=signature;
       }
+      const solve=face=>{
+        // Only the body clock is clip-local. Facial keys, blink, gaze and
+        // speech stay on the master clock even when a body clip wraps.
+        const configured=layers.map(({base,target,time,weight})=>({
+          config:{...base,wardrobe:costuming,targets,bindSpaceAim:true,face,faceTime:s.time},
+          time,weight,target,targets
+        }));
+        if(configured.length>1) rig.poseLayers(configured);
+        else {
+          const {config,time,target}=configured[0];
+          rig.pose(config,time,target,targets);
+        }
+      };
 
       // Every solve occurs in the same canonical actor frame, independent of
       // parent scene scale/heading. No remove/add events or visible mutation.
       const parent = rig.root.parent;
       rig.root.parent = null;
       try {
-        rig.pose({...config, face:first}, s.time, target, targets);
-        if (second) {
-          const previous = capture();
-          rig.pose({...config, face:second}, s.time, target, targets);
-          blend(previous, s.intensity / total);
+        solve(faces[0]);
+        let total=expressions[0].intensity;
+        for(let i=1;i<faces.length;i++){
+          const previous=capture(),weight=expressions[i].intensity;
+          solve(faces[i]);
+          blend(previous,total/(total+weight));
+          total+=weight;
         }
-        for (const [name,offset] of Object.entries(s.bones))
-          bones.get(name).quaternion.multiply(new Quaternion().setFromEuler(new Euler(...offset,'XYZ'))).normalize();
+        editor.applyFK(s.bones);
         if (fade) blend(fade.snapshot, fade.weight);
-        if (Object.keys(targets).length) rig.reprojectPins(targets);
+        editor.finish(s,targets);
         // Include lazily created sport/under-layer materials. Never compound
         // multipliers across frames or mutate the parsed shared materials.
         for (const skin of rig.skins) {
@@ -117,7 +138,7 @@ export function bindRig(lease) {
         rig.root.parent = parent;
       }
     }
-    return {model, bones, rigRoot:rig.root, capture, evaluate,
+    return {model, bones, editor, rigRoot:rig.root, capture, evaluate,
       getSourceBytes:()=>lease.bytes.slice(0),
       dispose(){rig.dispose(); lease.release()}};
   } catch (error) {

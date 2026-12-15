@@ -8,13 +8,15 @@ import {fileURLToPath} from 'node:url';
 import {resolve,join,dirname,sep} from 'node:path';
 import sharp from 'sharp';
 import {AnimationMixer, Group, LoadingManager, Vector3} from 'three';
-import {unzipSync} from 'three/addons/libs/fflate.module.js';
+import {unzipSync,zipSync} from 'three/addons/libs/fflate.module.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {preparePresenterSurface} from '../../src/presenter-finish.mjs';
 import {createState} from '../alan-character-core/index.mjs';
 import {RELEASE, sha256} from '../alan-character-assets/index.mjs';
+import {createManifest} from '../alan-character-assets/stage.mjs';
+import {loadModelBytes} from '../alan-character-assets/index.mjs';
 import {bindRig, STAGE} from '../alan-character-runtime/rig.mjs';
-import {exportCharacterGLB,exportAnimationGLB,exportReleaseZIP,inspectRelease,restoreRelease} from './index.mjs';
+import {exportCharacterGLB,exportAnimationGLB,exportReleaseZIP,inspectRelease,restoreRelease,inspectReleaseZIP,loadCharacterPackage,restoreReleaseZIP} from './index.mjs';
 
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{
@@ -49,6 +51,39 @@ function compare(a,b){
     }
   }
   return peak;
+}
+
+// Export with the hat OFF at the snapshot, then scrub across a hat ON key.
+// The generic glTF garment cut is static. Only the SDK can replay the full outfit.
+async function wardrobeRoundTrip(actor){
+  const previous=actor.getState();
+  const tracks={body:[],hands:[],face:[],speech:[],gaze:[],wardrobe:[]};
+  tracks.body=[{time:0,value:{motion:'greet',position:[.25,0,0]}}];
+  tracks.wardrobe=[{time:0,value:{wardrobe:{cap:true}}},{time:1,value:{wardrobe:{cap:false}}}];
+  await actor.restoreState({quality:'medium',duration:2,time:1.5,
+    timeline:{version:1,duration:2,fps:24,clips:[],tracks}});
+  const before=actor.getState();
+  const full=await exportCharacterGLB(actor,{fps:24});
+  const motion=await exportAnimationGLB(actor,{fps:24});
+  assert.deepEqual(actor.getState(),before);
+  const loaded=await loader.parseAsync(full,'');
+  const hair=at(loaded.scene,'Alan_V113_SweptLocks');
+  const mixer=new AnimationMixer(loaded.scene);
+  mixer.clipAction(loaded.animations[0]).play();
+  for(const t of [0,.5,1,1.5]){
+    mixer.setTime(t);
+    assert.equal(hair.morphTargetInfluences[0],0,'bare-head snapshot collapsed during hat key');
+    actor.seek(t);
+    assert.equal(at(actor.model,hair.name).visible,t>=1);
+  }
+  mixer.stopAllAction();
+  await actor.restoreState(previous);
+  const report=await restoreRelease(actor,motion);
+  assert.deepEqual(report.state,before,'motion import rewrote the publication receipt');
+  assert.equal(actor.getState().timeline.tracks.wardrobe.length,0);
+  assert.deepEqual(actor.getFrame().position,previous.position);
+  assert.deepEqual(actor.getFrame().wardrobe,previous.wardrobe);
+  await actor.restoreState(previous);
 }
 
 async function run(file,examples){
@@ -109,13 +144,66 @@ async function run(file,examples){
   await assert.rejects(restoreRelease(actor,bad));assert.equal(state.time,.9*state.speed);
   await restoreRelease(actor,full);assert.equal(state.time,examples ? .6 : .3);
   if(!examples && quality==='medium'){
-    const entries=unzipSync(new Uint8Array(await exportReleaseZIP(actor)));
+    const raw={};
+    for(const key of Object.keys(RELEASE))raw[key]=await readFile(join(dirname(file),key+'.glb'));
+    actor.manifest=await createManifest(raw);
+    const zip=await exportReleaseZIP(actor,{version:'1.1.3'});
+    const entries=unzipSync(new Uint8Array(zip));
     const receipt=JSON.parse(new TextDecoder().decode(entries['release.json']));
     assert.deepEqual(receipt.state,state);
     for(const f of receipt.files){
       assert.equal(await sha256(entries[f.name]),f.sha256);
       assert.equal(entries[f.name].byteLength,f.bytes);
     }
+    // Fresh actor, zero access to any network endpoint, not even a fallback
+    // for a requested LOD absent from this release.
+    const originalFetch=globalThis.fetch, excluded=[];
+    globalThis.fetch=async (input,opts)=>{
+      const url=String(input.url||input.href||input);
+      if(url.startsWith('blob:'))return originalFetch(input,opts);
+      excluded.push(url);throw Error('Unexpected external request');
+    };
+    try{
+      const digest=await sha256(zip);
+      const view=await inspectReleaseZIP(zip);
+      assert.equal(view.sha256,digest);assert.equal(view.manifest.version,'1.1.3');
+      assert.equal(view.manifest.models.medium.included,true);
+      assert.equal(view.manifest.models.low.included,false);
+      assert.equal(view.manifest.presets.expressions.length,12);
+      assert.equal(view.manifest.presets.motions.length,30);
+      await assert.rejects(loadCharacterPackage(zip,{expectedSha256:'0'.repeat(64)}));
+      const mounted=new Group(), player=await loadCharacterPackage(zip,{scene:mounted,expectedSha256:digest});
+      const privateCatalog=player.actor.manifest;
+      assert.equal(await sha256(player.actor.getSourceBytes()),RELEASE.medium);
+      assert.equal(mounted.children[0],player.root);
+      assert.equal(player.actor.bones.size,65);
+      assert.deepEqual(player.actor.getState(),state);
+      for (const time of [0,.4,1.8,2.9]){
+        player.seek(time); actor.seek(time); compare(root,player.root);
+      }
+      player.play();player.update(.2);player.pause();
+      assert.equal(player.actor.getState().time,2.9+.2*state.speed);
+      await assert.rejects(player.actor.setQuality('low'),/离线/);
+      assert.equal(player.actor.bones.size,65);
+      await wardrobeRoundTrip(player.actor);
+      player.dispose();player.dispose();
+      assert.equal(mounted.children.length,0);
+      await assert.rejects(loadModelBytes(privateCatalog,'medium'),/离线/);
+      assert.equal(excluded.length,0);
+      await restoreReleaseZIP(actor,zip);
+      assert.equal(state.time,.3);
+      const corrupt=(name)=>{
+        const clone={...entries,[name]:entries[name].slice()};
+        clone[name][clone[name].length-2]^=1;
+        return zipSync(clone,{level:0}).buffer;
+      };
+      for (const name of ['catalog.json','source.delta','character.glb','motion.glb','release.json']){
+        await assert.rejects(restoreReleaseZIP(actor,corrupt(name)));
+        assert.equal(state.time,.3);
+      }
+      console.log(JSON.stringify({offlineBytes:zip.byteLength,deltaBytes:entries['source.delta'].length,
+        version:receipt.version,externalRequests:excluded.length,sha256:digest}));
+    }finally{globalThis.fetch=originalFetch}
     state.wardrobe.shirt=true;
     await restoreRelease(actor,motion);
     assert.equal(state.wardrobe.shirt,true);

@@ -2,6 +2,9 @@ import {inspectGLB, RELEASE, RIG, sha256} from '../alan-character-assets/index.m
 import {JOINTS, normalizeState} from '../alan-character-core/index.mjs';
 import {check, read, seal, verify} from './codec.mjs';
 import {bake} from './bake.mjs';
+import {archive,openPackage,validateVersion} from './package.mjs';
+import {closeLocalCatalog} from '../alan-character-assets/index.mjs';
+import {loadCharacter} from '../alan-character-runtime/index.mjs';
 
 const FORMAT='alan-character-release/1', rigName=n=>n?.replace(/^mixamorig[:_]?/,'');
 const fpsValues=[12,24,30,60];
@@ -90,7 +93,15 @@ export async function restoreRelease(actor,buffer){
   if(report.kind==='animation'){
     // Apply performance and facial keys without replacing outfit/placement.
     const {quality,wardrobe,position,rotation,material}=actor.getState();
-    await actor.restoreState({...state,quality,wardrobe,position,rotation,material});
+    // An action-only import never overrides the receiving outfit or placement.
+    // Retarget a copy. The returned inspection report must continue to
+    // describe the exact release, not the receiver's outfit and placement.
+    const timeline=state.timeline && structuredClone(state.timeline);
+    if(timeline){
+      timeline.tracks.wardrobe=[];
+      for(const key of timeline.tracks.body) Object.assign(key.value,{position,rotation});
+    }
+    await actor.restoreState({...state,quality,wardrobe,position,rotation,material,...(timeline?{timeline}:{})});
   }else await actor.restoreState(state);
   return report;
 }
@@ -98,7 +109,34 @@ export async function restoreRelease(actor,buffer){
 export async function exportReleaseZIP(actor,opts){
   // A host must freeze edits/transport until the Promise settles. Validate
   // both views below so a racing source switch cannot silently mix releases.
-  const {archive}=await import('./package.mjs');
+  const version=validateVersion(opts?.version??'1.1.0');
   const full=await exportCharacterGLB(actor,opts), clip=await exportAnimationGLB(actor,opts);
-  return archive(full,clip,await inspectRelease(full),await inspectRelease(clip));
+  return archive(full,clip,await inspectRelease(full),await inspectRelease(clip),
+    actor.getSourceBytes(),actor.manifest,version);
+}
+
+export async function inspectReleaseZIP(buffer,options){
+  const {catalog,...result}=await openPackage(buffer,inspectRelease,options);
+  if(catalog)closeLocalCatalog(catalog);
+  return result;
+}
+
+export async function restoreReleaseZIP(actor,buffer,options){
+  const {manifest,sha256}=await inspectReleaseZIP(buffer,options);
+  await actor.restoreState(manifest.state);
+  return {manifest,sha256};
+}
+
+export async function loadCharacterPackage(buffer,{scene,expectedSha256,signal}={}){
+  const {manifest,sha256,catalog}=await openPackage(buffer,inspectRelease,{expectedSha256,signal});
+  check(catalog,'V1.0 旧包不含离线源，请在有权访问原模型的工作室导入后重新发布');
+  try{
+    const actor=await loadCharacter({scene,manifest:catalog,state:{...manifest.state,playing:false},signal});
+    return {root:actor.root,manifest,sha256,actor,play:()=>actor.resume(),
+      pause:()=>actor.pause(),seek:t=>actor.seek(t),update:dt=>actor.update(dt),
+      dispose(){actor.dispose();closeLocalCatalog(catalog)}};
+  }catch(error){
+    closeLocalCatalog(catalog);
+    throw error;
+  }
 }

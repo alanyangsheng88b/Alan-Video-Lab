@@ -401,7 +401,11 @@ export function createPresenter(gltf){
    override?.weight??(explicit||automatic?1:style.gestureWeight),override?.digits??(!override&&!explicit?arm.digits:undefined),
    config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null,0,automatic);
  }
- if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
+ if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1);
+   // Mixamo's head joint may have a rolled bind frame: +Z in head-local
+   // coordinates is not the character's forward axis. Keep legacy hosts opt-in.
+   if(config.bindSpaceAim)current.applyQuaternion(restWorld.get(head).clone().invert());
+   current.applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
  diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};return diagnostics;
  }
@@ -489,6 +493,8 @@ export function createPresenter(gltf){
   diagnostics.faceTarget=targets.Head??target;return measurePose(config,t,performance);
  }
  function motionFaceCues(config,time){
+  // A clip-local body clock must not restart the independent facial track.
+  time=config.faceTime??time;
   const f=config.face;
   if(reconstructedV11)return v11PerformanceAt(time,f,faceCapabilities.reconstructedV113);
   if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
@@ -497,6 +503,7 @@ export function createPresenter(gltf){
  }
  const layerCache=new WeakMap();
  function applyFace(config,t,cues){
+  t=config.faceTime??t;
   const f=config.face??{blink:false};
   const blink=f.blink===false?0:cues?.blink??blinkEnvelope(t);
   const speech=f.speech?.length?sample(f.speech,t):0;
@@ -507,6 +514,7 @@ export function createPresenter(gltf){
   const explicit=track?Object.fromEntries(track.channels.map((name,i)=>[name,weights[i]])):{};
   const gaze=f.gaze??0,aim=gaze&&diagnostics.faceTarget;
   const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
+  if(aim&&config.bindSpaceAim)look.applyQuaternion(restWorld.get(bones.get('Head')));
   const controls={};
   const implicitEyeDrift=cues&&!config.targets?.Head&&!track?.channels?.some(k=>k.startsWith('eyeLook'))&&!Object.keys(f.controls??{}).some(k=>k.startsWith('iris')||k.startsWith('eyeLook'));
   if(implicitEyeDrift&&!faceCapabilities.gazeMeshes){look.x+=cues.eyeX*.13;look.y+=cues.eyeY*.10}
@@ -597,15 +605,26 @@ export function createPresenter(gltf){
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
  // Optional last pass for hosts adding FK/gesture layers after the solve.
  // Preserve authored wrist/foot orientation; never stretch a link to reach.
- function reprojectPins(targets){
+ function reprojectPins(targets,poles={}){
   for(const [name,xyz] of Object.entries(targets)){
    if(!/^(Left|Right)(Hand|Foot)$/.test(name))continue;
    const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
    const end=bones.get(name),q=end.getWorldQuaternion(new T.Quaternion());
-   const pole=world(bones.get(side+(leg?'Leg':'ForeArm')));
+   const pole=poles[name]?V(poles[name]):world(bones.get(side+(leg?'Leg':'ForeArm')));
    solvePin(side,V(xyz),pole,leg,height*root.scale.x);
    end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q)).normalize();
   }
  }
- return {root,skins,pose,poseLayers,reprojectPins,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ // Expose copies only; editor operations cannot mutate the bind pose or rig topology.
+ function gripPose(side,amount,digit){
+  const output={};
+  for(const [bone,finger] of hands[side].fingerAxes){
+   if(digit&&finger.digit!==digit)continue;
+   const angle=T.MathUtils.lerp(fingerCurl('open',finger.digit,finger.j),fingerCurl('fist',finger.digit,finger.j),amount);
+   output[side+'Hand'+finger.digit+finger.j]=rest.get(bone).q.clone().multiply(Q(finger.axis,angle)).normalize();
+  }
+  return output;
+ }
+ return {root,skins,pose,poseLayers,reprojectPins,gripPose,
+  bootProfile:side=>({...bootProfile[side]}),graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

@@ -58,7 +58,7 @@ export function bake(source,actor,meta){
   const writer=appendData(g,full?bin:new Uint8Array());
   const root=full?arm:0;
   if(full)costume(g,writer,actor.model,g.nodes[root]);
-  g.asset.generator='Alan Character Studio 1.0.0';
+  g.asset.generator='Alan Character Studio 1.1.0';
   (g.asset.extras??={}).alanRelease=meta;
   const times=Float32Array.from({length:meta.frames},(_,i)=>meta.duration*i/(meta.frames-1));
   const tracks=[];
@@ -86,7 +86,14 @@ export function bake(source,actor,meta){
     if(!count)continue;
     const mesh=morphNode(actor.model,n,count);
     if(!mesh.visible)continue;
-    channel(i,'weights',count,()=>mesh.morphTargetInfluences);
+    // The glTF cut and cap are fixed at the authored frame. If we animate
+    // the cap-only groom morph without its matching visibility key the hair
+    // collapses to the scalp while no hat is present. Freeze that one weight,
+    // leaving every facial morph live and timed wardrobe intact in the SDK.
+    const cap=mesh.morphTargetDictionary?.wardrobeCapCompression;
+    const compression=mesh.morphTargetInfluences[cap];
+    channel(i,'weights',count,()=>cap==null ? mesh.morphTargetInfluences :
+      mesh.morphTargetInfluences.map((value,index)=>index===cap?compression:value));
   }
 
   try{
