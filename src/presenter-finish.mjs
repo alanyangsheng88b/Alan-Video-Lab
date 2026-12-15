@@ -155,11 +155,26 @@ function finishAtlas(material,lid,lips=null,v9=false){
  };
 }
 
+// The verified PUBLIC contour study preserves the original atlas and seven
+// lip fields but the Hi/Ultra passes change the vertex count. A generic
+// imported-material fallback would add the texture as emission, making
+// matched A/B geometry comparisons misleading. This grants the legacy finish
+// only; it does not qualify the study for private facial or shader controls.
+function legacyContourAtlas(mesh){
+ const tag=mesh.userData?.alanContourRevision===11?mesh.userData:mesh.parent?.userData;
+ if(tag?.alanContourRevision!==11||!['high','ultra'].includes(tag.alanLod))return false;
+ const g=mesh.geometry,n=g?.attributes?.position?.count,targets=g?.morphAttributes?.position;
+ if(!(n>9796&&n<65535&&mesh.skeleton?.bones.length===65&&g.morphTargetsRelative&&targets?.length===7))return false;
+ return ['normal','uv','skinIndex','skinWeight'].every(k=>g.attributes[k]?.count===n)&&
+  ['viseme_aa','viseme_ee','viseme_oh','viseme_ou','viseme_mbp','viseme_fv','mouthSmile']
+   .every((k,i)=>mesh.morphTargetDictionary?.[k]===i&&targets[i]?.count===n);
+}
+
 export function presenterFinish(source,mesh){
  const m=source.clone();
  if(!m.isMeshStandardMaterial)return m;
  if(m.map&&mesh.isSkinnedMesh&&m.name==='tripo_mat_af9a3f0f'&&
-    ([9796,12071].includes(mesh.geometry?.attributes?.position?.count)||isReconstructedAlan(mesh))){
+    ([9796,12071].includes(mesh.geometry?.attributes?.position?.count)||isReconstructedAlan(mesh)||legacyContourAtlas(mesh))){
   finishAtlas(m,false,lipFrame(mesh),isReconstructedAlan(mesh));
  }else if(!m.map&&m.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name)){
   finishAtlas(m,true,null,markedV9(mesh));

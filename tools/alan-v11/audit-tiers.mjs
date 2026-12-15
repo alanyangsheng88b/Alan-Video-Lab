@@ -61,12 +61,21 @@ export function inspectModel(bytes){
  const {g,bin}=readGlb(bytes),used=new Set();
  const nodes=g.nodes??[], skins=g.skins??[];
  const meshes=g.meshes??[], topology=createHash('sha256'),rig=createHash('sha256');
- let triangles=0, skinnedDraws=0;
+ let triangles=0, skinnedDraws=0, attachedTriangles=0, attachedDraws=0;
  const names=[], morphNames=new Set();
- for(const node of nodes){
-  if(node.mesh===undefined||node.skin===undefined)continue;
+ const reachable=new Set(),queue=[...(g.scenes?.[g.scene??0]?.nodes??[])];
+ while(queue.length){
+  const i=queue.pop();
+  valid(n(i,0,nodes.length-1)&&!reachable.has(i),'Scene must be an acyclic, single-parent graph');
+  reachable.add(i);queue.push(...(nodes[i].children??[]));
+ }
+ for(const i of reachable){
+  const node=nodes[i];
+  if(node.mesh===undefined)continue;
   const skin=skins[node.skin],mesh=meshes[node.mesh];
-  valid(mesh&&skin?.joints?.length===65&&new Set(skin.joints).size===65,'Expected 65 unique joints for every skinned renderable node');
+  valid(mesh,'Unknown scene mesh');
+  if(node.skin!==undefined){
+  valid(skin?.joints?.length===65&&new Set(skin.joints).size===65,'Expected 65 unique joints for every skinned renderable node');
   const jointNames=skin.joints.map(j=>nodes[j]?.name);
   valid(jointNames.every(Boolean)&&new Set(jointNames).size===65,'Expected 65 distinct named joints');
   if(!used.has(node.skin)){
@@ -75,12 +84,14 @@ export function inspectModel(bytes){
    valid(skin.inverseBindMatrices!==undefined,'Missing inverse binds');rig.update(packed(g,bin,skin.inverseBindMatrices));
   }
   if(node.name)names.push(node.name);
+  }
   const targets=mesh.extras?.targetNames??[];
   for(const p of mesh.primitives??[]){
-   valid((p.mode??4)===4&&p.attributes?.POSITION!==undefined&&p.attributes?.JOINTS_0!==undefined&&p.attributes?.WEIGHTS_0!==undefined,'Expected skinned triangles');
+   valid((p.mode??4)===4&&p.attributes?.POSITION!==undefined&&
+      (!skin||p.attributes?.JOINTS_0!==undefined&&p.attributes?.WEIGHTS_0!==undefined),'Expected triangle surfaces with complete skin bindings');
    const pos=g.accessors[p.attributes.POSITION],indices=p.indices===undefined?null:g.accessors[p.indices],count=indices?.count??pos.count;
    valid(count%3===0&&pos.type==='VEC3'&&pos.componentType===5126,'Invalid triangle or position layout');
-   triangles+=count/3;skinnedDraws++;
+   if(skin){triangles+=count/3;skinnedDraws++}else{attachedTriangles+=count/3;attachedDraws++}
    topology.update(JSON.stringify([pos.count,count,indices?.componentType??null]));
    topology.update(packed(g,bin,p.attributes.POSITION));if(indices)topology.update(packed(g,bin,p.indices));
    for(let i=0;i<(p.targets?.length??0);i++){
@@ -102,7 +113,7 @@ export function inspectModel(bytes){
   if(b.length>=4&&b.readUInt16BE(0)===0xffd8){for(let k=2;k+4<=b.length&&b[k]===255;){while(b[k]===255)k++;const marker=b[k++];if(marker===218||marker===217||k+2>b.length)break;const length=b.readUInt16BE(k);if(length<2||k+length>b.length)break;if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&length>=7)return [b.readUInt16BE(k+5),b.readUInt16BE(k+3)];k+=length;}}
   return null;
  });
- return {sha256:hash(bytes),bytes:bytes.length,triangles,skinnedDraws,geometry:topology.digest('hex'),rig:rig.digest('hex'),morphNames:[...morphNames].sort(),skinnedNodes:names,images};
+ return {sha256:hash(bytes),bytes:bytes.length,triangles:triangles+attachedTriangles,skinnedTriangles:triangles,attachedTriangles,skinnedDraws,attachedDraws,geometry:topology.digest('hex'),rig:rig.digest('hex'),morphNames:[...morphNames].sort(),skinnedNodes:names,images};
 }
 export function compareTiers(low,high,ultra){
  const rows=[low,high,ultra],problems=[];

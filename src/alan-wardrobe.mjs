@@ -92,6 +92,27 @@ export function partitionAlanWardrobe(geometry) {
   return result;
 }
 
+// One coarse table per authoring chart. Project lock guides only against
+// candidate triangles, not every triangle at every longitudinal sample.
+// Side guides rotate about Y, so a one-dimensional Y band remains exact.
+function supportTable(p, triangles, xz) {
+  const bins=new Map(), cell=v=>Math.floor(v*72);
+  for (let i=0; i<triangles.length; i+=3) {
+    const a=triangles[i], b=triangles[i+1], c=triangles[i+2];
+    const ax=xz?p.getX(a):0, bx=xz?p.getX(b):0, cx=xz?p.getX(c):0;
+    const u=xz?'getZ':'getY';
+    const az=p[u](a), bz=p[u](b), cz=p[u](c);
+    const x0=cell(Math.min(ax,bx,cx)), x1=cell(Math.max(ax,bx,cx));
+    const z0=cell(Math.min(az,bz,cz)), z1=cell(Math.max(az,bz,cz));
+    for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) {
+      const key=x*128+z;
+      if(!bins.has(key)) bins.set(key,[]);
+      bins.get(key).push(a,b,c);
+    }
+  }
+  return (x,z)=>bins.get(cell(x)*128+cell(z))??[];
+}
+
 // Project crown guides onto the actual hair island; unlike an ellipsoid,
 // this preserves the authored hairline, temples and asymmetric silhouette.
 function hairHeight(p, hair, x, z) {
@@ -113,6 +134,7 @@ function hairHeight(p, hair, x, z) {
 function sculptCrown(geometry, slots, headBone, density) {
   const positions=[], colors=[], indices=[], skin=[], weights=[];
   const guide = geometry.attributes.position, hair = slots.hair[0];
+  const crown=supportTable(guide,hair,true), side=supportTable(guide,hair,false);
   const sections = density===0 ? 6 : density===1 ? 10 : 14;
   const ring = density===0 ? 6 : density===1 ? 10 : 14;
   for (let layer=0; layer<4; layer++) {
@@ -128,7 +150,7 @@ function sculptCrown(geometry, slots, headBone, density) {
       for (let k=0; k<=sections; k++) {
         const t=k/sections, curve=Math.sin(Math.PI*t);
         const x=x0+drift*t+(layer%2? .006:-.004)*curve, z=z0-length*t;
-        const roof = hairHeight(guide,hair,x,z);
+        const roof = hairHeight(guide,crown(x,z),x,z);
         if (roof < .795) break;
         rows.push([x,roof,z]);
       }
@@ -177,7 +199,7 @@ function sculptCrown(geometry, slots, headBone, density) {
           getY:i=>guide.getX(i)*s+(guide.getZ(i)+.042)*c,
           getZ:i=>guide.getY(i)
         };
-        const r=hairHeight(chart,hair,0,y);
+        const r=hairHeight(chart,side(0,y),0,y);
         if (r<.064) break;
         rows.push([s,c,r,y]);
       }
@@ -257,6 +279,8 @@ function recutShell(source, shells, part, mode) {
 function capTrim(p, cap, headBone, metal) {
   const positions=[], indices=[], skin=[], weights=[];
   const back={getX:i=>p.getX(i), getY:i=>-p.getZ(i), getZ:i=>p.getY(i)};
+  const chart = metal ? back : p;
+  const support = supportTable(chart,cap,true);
   function strip(samples, reverse=false) {
     let previous;
     for (const sample of samples) {
@@ -264,7 +288,7 @@ function capTrim(p, cap, headBone, metal) {
       const row=[];
       for (const edge of [-1,0,1]) {
         const u=x+dx*edge, v=y+dy*edge;
-        const r=hairHeight(reverse ? back : p,cap,u,v);
+        const r=hairHeight(chart,support(u,v),u,v);
         if (!Number.isFinite(r) || r < (reverse ? .165 : .815)) break;
         const h=r + (metal ? .0028 : .00054)*(edge===0?1.75:1);
         row.push(...(reverse ? [u,v,-h] : recut('cap','studio',u,h,v)));

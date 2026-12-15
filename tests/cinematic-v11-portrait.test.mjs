@@ -94,3 +94,37 @@ test('V10, marker-only imports and unrelated skin never opt in to V11',()=>{
  }
  pass.dispose();
 });
+
+// These are real authored public GLB buffers, not the private expression
+// master. Decode all skin, UV, topology and morph data; substitute an empty
+// map only in Node because it has no browser image decoder.
+test('the public contour study keeps the legacy non-emissive atlas at higher geometry tiers',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+ const {buildFaceGlb}=await import('../server/alan-v11-face.mjs');
+ const input=readFileSync(new URL('../public/models/Alan_textured.glb',import.meta.url));
+ for(const tier of ['low','high','ultra']){
+  const {model}=await buildFaceGlb(input,tier);
+  const size=model.readUInt32LE(12),json=JSON.parse(model.subarray(20,20+size));
+  delete json.images;delete json.textures;
+  for(const m of json.materials){
+   delete m.pbrMetallicRoughness.baseColorTexture;
+   delete m.normalTexture;
+  }
+  const header=Buffer.from(JSON.stringify(json));
+  assert.ok(header.length<=size);
+  model.fill(32,20,20+size);header.copy(model,20);
+  const gltf=await new GLTFLoader().parseAsync(model.buffer.slice(model.byteOffset,model.byteOffset+model.length),'');
+  const body=gltf.scene.getObjectByProperty('isSkinnedMesh',true);
+  body.material.map=new Texture();
+  const finish=presenterFinish(body.material,body);
+  assert.equal(finish.customProgramCacheKey(),'alan-atlas-1',tier);
+  assert.equal(finish.emissiveMap,null);
+  assert.equal(finish.map,body.material.map);
+  assert.equal(v11Body({skins:[body],faceCapabilities:{reconstructedV9:true}}),undefined);
+  if(tier!=='low'){
+   delete body.morphTargetDictionary.viseme_fv;
+   assert.notEqual(presenterFinish(body.material,body).customProgramCacheKey(),'alan-atlas-1');
+  }
+ }
+});
