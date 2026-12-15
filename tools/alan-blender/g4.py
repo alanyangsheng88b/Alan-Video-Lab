@@ -310,7 +310,8 @@ def export_glb(dest, arm, actor):
         use_selection=True,export_yup=True,export_skins=True,export_morph=True,
         export_normals=True,export_morph_normal=False,export_try_sparse_sk=True,
         export_apply=False,export_leaf_bone=False,export_extras=True,
-        export_animation_mode='SCENE',export_frame_range=True,export_animations=True,
+        export_animation_mode='SCENE',export_anim_scene_split_object=False,export_anim_slide_to_zero=True,
+        export_frame_range=True,export_animations=True,
         export_force_sampling=True,export_morph_animation=True,
         export_lights=False,export_cameras=False,export_copyright='Alan · owner only')
     if 'FINISHED' not in result:
