@@ -44,7 +44,8 @@ function variant(mesh,v11,bareHead){
  const base=mesh.material;
  if(!base?.isMeshStandardMaterial)return;
  const skin=isReconstructedAlan(mesh)||base.name==='Alan_V7_SoftLid'&&/^Alan_Lid(Upper|Lower)_[LR]$/.test(mesh.name);
- if(!skin&&!(v11?v11Eye(base.name):/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil)$/.test(base.name)))return;
+ const cavity=v11&&mesh.isSkinnedMesh&&base.name==='Alan_OralInterior';
+ if(!skin&&!cavity&&!(v11?v11Eye(base.name):/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil)$/.test(base.name)))return;
  const local=base.clone();
  const key=base.customProgramCacheKey()+(skin?'-v10-weave':'-v10-eye');
  local.customProgramCacheKey=()=>key;

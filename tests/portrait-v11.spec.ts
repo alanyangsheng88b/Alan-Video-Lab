@@ -54,6 +54,8 @@ test('V11 portrait and production shaders link, respond to cap state, and round-
   const lid=swatch('Alan_LidUpper_L','Alan_V7_SoftLid');
   const iris=swatch('Alan_Iris_L','Alan_V7_IrisChestnut');
   const sclera=swatch('Alan_Sclera_L','Alan_V7_EyeIvory');
+  const chamber=swatch('Alan_Interior','Alan_OralInterior');
+  chamber.material.color.setRGB(.071,.009,.013);chamber.material.roughness=.87;
   const actor={root,skins:root.children,faceCapabilities:{reconstructedV9:true,reconstructedV10:true}};
   const gl=renderer.getContext(),pass=createPortraitSurfaces(),look=createProductionLook();
   const patch=new T.Mesh(geo,body.material);
@@ -68,18 +70,35 @@ test('V11 portrait and production shaders link, respond to cap state, and round-
   function draw(uncovered:boolean){
    body.userData.alanCapHidden=uncovered;
    pass.enable(actor);
-   try{return [body,lid,iris,sclera].map(sample)}
+   try{return [body,lid,iris,sclera,chamber].map(sample)}
    finally{pass.restore()}
   }
   const covered=draw(false),uncovered=draw(true),back=draw(false);
+  const originalChamber=sample(chamber);
   const stage=look.draw(actor,null,()=>sample(body));
+  // Same packed-atlas shadow color, sampled on and off the affected seam.
+  // Preserve the tiny nostril seat and leave the opposite cheek alone.
+  map.image.data.set([51,23,9,255]);map.needsUpdate=true;
+  function probe(x:number,y:number,z:number){
+   const target=new T.PlaneGeometry(.009,.009);
+   target.translate(x,y,z);patch.geometry=target;
+   camera.position.set(x,y,1);camera.zoom=16;camera.updateProjectionMatrix();
+   try{return look.draw(actor,null,()=>sample(body))}
+   finally{target.dispose()}
+  }
+  const fringe=probe(-.013,.7433,.1106);
+  const notch=probe(-.00821,.72774,.11376);
+  const opposite=probe(.013,.7433,.1106);
   const error=gl.getError();
   look.dispose();pass.dispose();geo.dispose();map.dispose();renderer.dispose();
-  return {covered,uncovered,back,stage,error};
+  return {covered,uncovered,back,stage,originalChamber,fringe,notch,opposite,error};
  });
  expect(errors).toEqual([]);
  expect(result.error).toBe(0);
+ expect(result.fringe[0]).toBeGreaterThan(result.notch[0]+35);
+ expect(Math.abs(result.notch[0]-result.opposite[0])).toBeLessThan(3);
  expect(result.covered).toEqual(result.back);
+ expect(result.covered[4][2]).toBeLessThan(result.originalChamber[2]);
  expect(result.stage).toEqual(result.covered[0]);
  for(const rgb of result.covered)expect(rgb[0]+rgb[1]+rgb[2]).toBeGreaterThan(0);
  expect(result.uncovered[0][0]).toBeGreaterThan(result.covered[0][0]+2);

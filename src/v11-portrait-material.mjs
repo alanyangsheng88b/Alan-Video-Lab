@@ -11,6 +11,29 @@ export function v11Body(actor){
  });
 }
 
+
+// The left edge of the approved nose island picks up a dark fringe from
+// packed atlas padding. Its mirrored surface has normal peach albedo. Repair
+// only the lost reflectance, before skin classification. Keep lighting,
+// normals, nostril relief, the lip chart and separate sclera untouched.
+const nasalAlbedo=`
+ #if defined(ALAN_RECONSTRUCTED) && !defined(ALAN_LID)
+  vec3 v11Nose = vec3(-vAlanRest.x, vAlanRest.yz);
+  float v11Bridge = smoothstep(.742,.763,v11Nose.y);
+  float v11Strip = smoothstep(.002,.005,v11Nose.x)
+                 *(1.-smoothstep(.017,.020,v11Nose.x+.007*v11Bridge))
+                 *smoothstep(.722,.725,v11Nose.y)*(1.-smoothstep(.763,.769,v11Nose.y))
+                 *smoothstep(.094,.101,v11Nose.z)*(1.-smoothstep(.114,.119,v11Nose.z));
+  // Preserve the tiny nostril seat. Its centre and taper are measured
+  // from the unaffected opposite island; don't level the entire ala.
+  vec3 v11Notch = (v11Nose-vec3(.00821,.72774,.11376))/vec3(.0027,.00135,.0026);
+  v11Strip *= smoothstep(.10,1.,dot(v11Notch,v11Notch));
+  vec3 v11Tint = mix(vec3(.734,.464,.266),vec3(.785,.52,.285),v11Bridge);
+  diffuseColor.rgb += .973*v11Strip*max(v11Tint-diffuseColor.rgb,vec3(0.));
+ #endif
+`;
+
+
 // A reversible correction to the legacy atlas' baked-in brim term. A cap
 // change at the same playhead must affect the very next draw, without a
 // material recompile. The real caster stays the responsibility of shadowMap.
@@ -67,10 +90,20 @@ const wetEye=`
  reflectedLight.indirectSpecular *= v11Energy;
 `;
 
+// The opaque interior receives the full rear studio strip at grazing angles.
+// Attenuate only its direct bounce and specular return. Preserve real lip
+// silhouette, occlusion, the authored glaze on the teeth and the tongue.
+const cavityOcclusion=`
+ reflectedLight.directDiffuse *= vec3(.58,.40,.40);
+ reflectedLight.directSpecular *= .045;
+ reflectedLight.indirectSpecular *= .12;
+`;
+
 export const v11Eye=name=>/^Alan_V7_(IrisChestnut|IrisDarkRim|Pupil|EyeIvory)$/.test(name);
 export function applyV11Material(local,skin,bareHead){
- const response=skin?'skin':'cornea';
- if(!skin){
+ const cavity=local.name==='Alan_OralInterior';
+ const response=skin?'skin':cavity?'cavity':'cornea';
+ if(!skin&&!cavity){
   // Keep the original ivory color. Slightly green chestnut follows the
   // supplied art rather than replacing the iris with a flat colored disc.
   if(local.name==='Alan_V7_IrisChestnut'){
@@ -91,11 +124,12 @@ export function applyV11Material(local,skin,bareHead){
       !shader.fragmentShader.includes('vec3 wrap ='))return;
    shader.uniforms.alanV11BareHead=bareHead;
    shader.fragmentShader='uniform float alanV11BareHead;\n'+shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>',nasalAlbedo+'\n#include <roughnessmap_fragment>')
     .replace('#include <metalnessmap_fragment>',complexion+'\n#include <metalnessmap_fragment>')
     .replace('#include <opaque_fragment>',earScatter+'\n#include <opaque_fragment>');
   }else{
    shader.fragmentShader=shader.fragmentShader
-    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+wetEye);
+    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(cavity?cavityOcclusion:wetEye));
   }
  };
 }
