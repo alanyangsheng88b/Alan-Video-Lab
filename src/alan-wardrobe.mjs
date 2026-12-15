@@ -135,17 +135,27 @@ function sculptCrown(geometry, slots, headBone, density) {
   const positions=[], colors=[], indices=[], skin=[], weights=[];
   const guide = geometry.attributes.position, hair = slots.hair[0];
   const crown=supportTable(guide,hair,true), side=supportTable(guide,hair,false);
+  function frontHairline(x) {
+    let front=-Infinity;
+    for(let i=0;i<hair.length;i+=3) for(let j=0;j<3;j++){
+      const a=hair[i+j],b=hair[i+(j+1)%3], xa=guide.getX(a), xb=guide.getX(b);
+      if(xa===xb || x<Math.min(xa,xb) || x>Math.max(xa,xb))continue;
+      const t=(x-xa)/(xb-xa);
+      front=Math.max(front,guide.getZ(a)*(1-t)+guide.getZ(b)*t);
+    }
+    return front;
+  }
   const sections = density===0 ? 6 : density===1 ? 10 : 14;
   const ring = density===0 ? 6 : density===1 ? 10 : 14;
   for (let layer=0; layer<4; layer++) {
     for (let j=-4; j<=4; j++) {
       const q = j/4;
-      const x0 = q*[.099,.119,.125,.098][layer] + .002*Math.sin(17*j+layer);
-      const z0 = [.084,.035,-.036,-.109][layer] - q*q*[.058,.041,.013,-.022][layer];
+      const x0 = q*[.1,.114,.123,.098][layer] + .004*Math.sin(17*j+layer) + .004*Math.cos(j*3);
+      const z0 = layer===0 ? frontHairline(x0)-.0034-.0036*Math.abs(Math.sin(2.8*j)) : [.084,.042,-.046,-.113][layer] - q*q*[.058,.041,.013,-.022][layer];
       const length = [.102,.113,.115,.079][layer]*(1-.23*q*q);
-      const drift = .016*Math.sin(2.3*layer + 1.7*j) + .022*q - .010;
-      const rise = [.049,.043,.036,.029][layer]*(1-.15*q*q);
-      const w = .020+ .0025*Math.cos(4*j+layer);
+      const drift = layer===0 ? .048*Math.sign(j+.3)*(1-.45*q*q)+.010*Math.sin(2.2*j) : .016*Math.sin(2.3*layer + 1.7*j) + .022*q - .010;
+      const rise = [.044,.046,.036,.029][layer]*(1-.15*q*q)*(1+.15*Math.sin(j*1.7+layer));
+      const w = .0235 + .0035*Math.cos(4*j+layer);
       const rows = [];
       for (let k=0; k<=sections; k++) {
         const t=k/sections, curve=Math.sin(Math.PI*t);
@@ -159,14 +169,14 @@ function sculptCrown(geometry, slots, headBone, density) {
       for (let k=0;k<rows.length;k++) {
         const t=k/(rows.length-1), peak=Math.pow(Math.sin(Math.PI*t),.72);
         const [x,roof,z]=rows[k];
-        const y=roof-.009*(1-t) + rise*peak*(.57+.19*t) + .012*t;
-        const radius=Math.max(.025,peak*(1.18-.39*t));
+        const y=roof-.010*(1-t) + rise*peak*(.58+.19*t) + .010*t;
+        const radius=Math.max(.018,Math.pow(peak,.86)*(1.38-.55*t));
         for (let m=0; m<ring; m++) {
           const a=m*2*Math.PI/ring, lateral=Math.cos(a)*w*radius;
           const height=Math.sin(a)*rise*.38*radius;
-          positions.push(x+lateral,y+height-.25*q*lateral,z+lateral*drift/length);
+          positions.push(x+lateral,y+height-.25*q*lateral,z+lateral*drift/length*(layer===0 ? .38 : 1));
           const v=(.84+.15*Math.sin(j*3.7+layer)+.13*t)*(.94+.06*Math.cos(3*a));
-          colors.push(.060*v,.034*v,.027*v);
+          colors.push(.027*v,.017*v,.015*v);
           skin.push(headBone,0,0,0); weights.push(1,0,0,0);
           if (!k) continue;
           const b=start+k*ring, a0=b+m, a1=b+(m+1)%ring;
@@ -186,10 +196,10 @@ function sculptCrown(geometry, slots, headBone, density) {
     const locks=[15,13,9][band], range=[2.10,1.93,1.22][band];
     for (let lane=0; lane<locks; lane++) {
       const q=2*lane/(locks-1)-1, sign=q<0?-1:1;
-      const theta0=Math.PI+q*range;
+      const theta0=Math.PI+q*range+.034*Math.cos(2*band+lane*2.65);
       const sweep=(-sign*.43 + .07*Math.sin(lane*5))*(.23+Math.abs(q));
-      const top=[.901,.844,.785][band] - .018*Math.abs(q);
-      const length=[.090,.106,.105][band] - Math.abs(q)*[.012,.044,.012][band];
+      const top=[.901,.844,.785][band] - .018*Math.abs(q) + (band===0 ? .021*(1-Math.abs(q)) : .004*Math.sin(lane*2.3));
+      const length=[.090,.106,.105][band] - Math.abs(q)*[.012,.044,.012][band] + (band===0 ? .024*(1-Math.abs(q)) : 0);
       const rows=[];
       for (let k=0; k<=levels; k++) {
         const t=k/levels, a=theta0+sweep*t, c=Math.cos(a), s=Math.sin(a);
@@ -210,11 +220,11 @@ function sculptCrown(geometry, slots, headBone, density) {
         const [s,c,r,y]=rows[k], taper=Math.max(.016,peak*(1.08-.3*t));
         for (let m=0;m<ringCount;m++) {
           const a=m*2*Math.PI/ringCount;
-          const w=.025*Math.cos(a)*taper;
-          const d=r-.009+.013*t+(.018-.0025*band)*peak+.012*Math.sin(a)*taper;
+          const w=.028*Math.cos(a)*taper;
+          const d=r-.009+.011*t+(.018-.0025*band)*peak+.011*Math.sin(a)*taper;
           positions.push(d*s+w*c,y-w*sweep,-.042+d*c-w*s);
           const v=.86+.13*Math.cos(lane*7+band*2)+.10*t;
-          colors.push(.054*v,.030*v,.024*v);
+          colors.push(.023*v,.015*v,.014*v);
           skin.push(headBone,0,0,0); weights.push(1,0,0,0);
           if (!k) continue;
           const b=start+k*ringCount,a0=b+m,a1=b+(m+1)%ringCount;

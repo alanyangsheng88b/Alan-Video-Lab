@@ -18,6 +18,8 @@ test('only successfully verified and installed bytes change active tier',async()
   if(details.id==='ultra')throw Error('rig mismatch');
   used.push([new Uint8Array(b)[0],details.expectedRig]);
  }});
+ assert.deepEqual(tiers.choices.map(c=>c.id),['low','high','ultra']);
+ assert.deepEqual(tiers.choices.map(c=>c.label),['轻量 · 100 面','实时 · 200 面','特写试制 · 300 面']);
  assert.equal(tiers.current(),'high');
  await assert.rejects(tiers.select('ultra'),/rig mismatch/);
  assert.equal(tiers.current(),'high');
