@@ -21,3 +21,9 @@ Private production-render review compared 39 captures, including four matching a
 As checked at `4690f6b`, the complete local test specification returned 313 passed with Vite typecheck and a provenance-stamped build. The native Node test import alternative runs the same test list when the local executor prevents the tsx CLI from creating IPC sockets. The public Chromium/WebKit workflow at `13d018c` separately exercised the full character flow. Macro-level WebGL timings are workload-specific software samples and not iPhone/Mac expectations.
 
 A standalone skin-following fingernail prototype exists as an engineering experiment; it is not installed in the editor pending visual and performance review.
+
+## D6 articulation checkpoint
+
+Reproduction tooling: bake a tier from the exact approved private input using `server/alan-v11-face.mjs`, then run `python3 tools/alan-v11/author_face.py INPUT NEW_OUTPUT --contour-sha256 EXACT_INPUT_DIGEST --runtime` in an external restricted directory. The runtime option gates private output on generated-geometry checks using Blender BVH and actual presenter samples. It does not indicate likeness, hardware or release acceptance. `tools/alan-v11/check_gaze.py` tests physical gaze and lid combinations, and `scripts/verify-character-lod-v11.mjs` is for a separately staged local owner package, never public CI.
+
+The D6 High file measured 69,718 triangles, 2K textures and a 65-joint compatible rig with 52 independently deforming runtime parameters. Offline validation passed 670 oral poses and 3,000 gaze/lid pairs for that candidate, and matched close-up frames confirmed reduced scratches and a softer chin. Rounded vowels still form a sharp profile wedge; at 45 degrees the laugh exposes an unnatural cavity lining and visible corner seams. This checkpoint is not a device signoff, reduction of the release gates or a deployed preview.
