@@ -71,7 +71,19 @@ test('V11 expression timing advances the brow before the jaw without bleeding co
  assert.deepEqual(v11PerformanceAt(.95,face),expected);
  assert.deepEqual(v11PerformanceAt(.95,{...face,clips:[{...item,group:'mouth'}]}),v11PerformanceAt(.95,{...face,clips:[]}));
  const full=driveFaceChannels(rig,{layers:at(1)}).applied;
- assert.ok(full.eyeBlinkLeft>.7&&full.cheekSquintLeft>.7&&full.jawOpen>0&&full.mouthV9Grin>0);
+ // An active V11 laugh seals BOTH eyes with a lifted squint arc, not a
+ // downward blink. Natural blink closure must still win over this shape.
+ assert.ok(full.cheekSquintLeft>.7&&full.jawOpen>0&&full.mouthV9Grin>0);
+ const closed=driveFaceChannels(rig,{layers:at(1),blink:.85}).applied;
+ for(const side of ['Left','Right']){
+  const blink='eyeBlink'+side,squint='eyeSquint'+side;
+  assert.equal(full[blink]+full[squint],1);
+  assert.ok(full[squint]>.8&&full[blink]>.1);
+  assert.equal(closed[blink],.85);
+  assert.equal(closed[blink]+closed[squint],1);
+ }
+ const smile=expressionSupport(caps,'smile').weights;
+ assert.ok(smile.browOuterUpLeft>.3&&smile.browInnerUp>.2);
  const voiced=driveFaceChannels(rig,{layers:at(1),visemes:[0,0,0,0,1,0],explicit:{browInnerUp:.17}}).applied;
  assert.equal(voiced.jawOpen,0);assert.equal(voiced.viseme_mbp,1);assert.equal(voiced.mouthV9Grin,0);
  assert.equal(voiced.browInnerUp,.17);assert.equal(voiced.cheekSquintLeft,full.cheekSquintLeft);

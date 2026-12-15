@@ -115,19 +115,22 @@ function faceReflections(renderer){
 // One tight, reusable depth pass. Brim, brows and moving eyelids cast onto
 // the actual face. A static camera orbit/zoom reuses the pose's shadow map.
 // The review light and the receiver flags never carry back into the editor.
-function portraitShadow(key){
+export function portraitShadow(key){
  const direction=key.position.clone().normalize();
  const subjects=new WeakMap(),shadow=key.shadow,receivers=[],excluded=[];
  let previous=null,time=-1,actor=null,height=0,uncapped=false;
  shadow.mapSize.set(512,512);shadow.autoUpdate=false;
  shadow.intensity=.37;shadow.bias=-.00043;
  function enable(presenter,ir,t){
-  if(!subjects.has(presenter)){
+  // Wardrobe variants (notably swept hair) attach a skinned child on
+  // first use. Rebuild only when the set grows/shrinks; a fresh stamp
+  // invalidates the depth map even on a paused, otherwise identical IR.
+  if(subjects.get(presenter)?.skinCount!==presenter.skins.length){
    const meshes=[];
    if(presenter.skins.some(isReconstructedAlan)){
     presenter.root.traverse(o=>{if(o.isMesh)meshes.push(o)});
    }
-   subjects.set(presenter,{meshes,stamp:{}});
+   subjects.set(presenter,{meshes,stamp:{},skinCount:presenter.skins.length});
   }
   const {meshes,stamp}=subjects.get(presenter);
   if(!meshes.length){previous=actor=null;return false}

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BufferGeometry, Group, MeshStandardMaterial, ShaderLib, SkinnedMesh, Texture} from 'three';
+import {BufferGeometry, DirectionalLight, Group, MeshStandardMaterial, ShaderLib, SkinnedMesh, Texture} from 'three';
 import {presenterFinish} from '../src/presenter-finish.mjs';
 import {createPortraitSurfaces} from '../src/face-pro-surfaces.js';
 import {createProductionLook} from '../src/cinematic-production.mjs';
+import {portraitShadow} from '../src/face-pro-pass.js';
 import {v11Body} from '../src/v11-portrait-material.mjs';
 
 // No private geometry or texture needed for these shader-hook contracts.
@@ -138,4 +139,42 @@ test('the public contour study keeps the legacy non-emissive atlas at higher geo
    assert.notEqual(presenterFinish(body.material,body).customProgramCacheKey(),'alan-atlas-1');
   }
  }
+});
+
+test('lazy hair attachment at a paused frame shares the restored portrait caster set',()=>{
+ const {actor,body}=fixture(),light=new DirectionalLight(),pass=portraitShadow(light);
+ light.position.set(-1,2,1);
+ const ir={presenter:{height:1.7}};
+ function frame(){
+  light.shadow.needsUpdate=false;
+  assert.equal(pass.enable(actor,ir,2),true);
+  return light.shadow.needsUpdate;
+ }
+ assert.equal(frame(),true);
+ pass.restore();
+ assert.equal(frame(),false);
+ pass.restore();
+ // Match wardrobe.apply: swept locks are created only on first removal,
+ // parented to the body and appended to the same skin array.
+ actor.skins=actor.skins.slice();
+ const hair=new SkinnedMesh(new BufferGeometry(),new MeshStandardMaterial());
+ hair.name='Alan_V11_SweptLocks';hair.castShadow=true;hair.receiveShadow=false;
+ body.userData.alanCapHidden=true;body.add(hair);actor.skins.push(hair);
+ assert.equal(frame(),true);
+ assert.equal(hair.castShadow,false);
+ assert.equal(hair.receiveShadow,true);
+ pass.restore();
+ assert.equal(hair.castShadow,true);
+ assert.equal(hair.receiveShadow,false);
+ assert.equal(frame(),false);
+ pass.restore();
+ // A second lazily loaded item still invalidates the depth cache even
+ // though neither the cap indicator, IR identity nor frame time changed.
+ const trim=new SkinnedMesh(new BufferGeometry(),new MeshStandardMaterial());
+ body.add(trim);actor.skins.push(trim);
+ assert.equal(frame(),true);
+ assert.equal(trim.receiveShadow,true);
+ pass.restore();
+ assert.equal(trim.receiveShadow,false);
+ pass.dispose();
 });

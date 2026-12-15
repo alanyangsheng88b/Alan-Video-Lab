@@ -7,10 +7,10 @@ import {v10PerformanceAt} from './v10-performance.mjs';
 const pair=(k,l,r=l)=>({[k+'Left']:l,[k+'Right']:r});
 const refine={
  neutral:{},
- smile:{...pair('mouthSmile',.59,.54),...pair('cheekSquint',.44,.39),...pair('eyeSquint',.18,.16),...pair('browOuterUp',.14,.11)},
+ smile:{...pair('mouthSmile',.59,.54),...pair('cheekSquint',.44,.39),...pair('eyeSquint',.18,.16),...pair('browOuterUp',.4,.35),browInnerUp:.28},
  happy:{...pair('mouthSmile',.97,.92),...pair('cheekSquint',.72,.67),...pair('eyeSquint',.12,.09),
   ...pair('browOuterUp',.41,.36),browInnerUp:.33,jawOpen:.19},
- laugh:{...pair('cheekSquint',.94,.9),...pair('eyeSquint',.98),...pair('eyeBlink',.83,.8),
+ laugh:{...pair('cheekSquint',.94,.9),...pair('eyeSquint',1),...pair('eyeBlink',.16,.14),
   ...pair('browOuterUp',.48,.52),jawOpen:.67},
  excited:{...pair('eyeWide',.97,.93),...pair('browOuterUp',.91,.89),browInnerUp:.85,
   ...pair('cheekSquint',.36),jawOpen:.51},
