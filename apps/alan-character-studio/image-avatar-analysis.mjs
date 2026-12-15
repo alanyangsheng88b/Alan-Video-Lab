@@ -287,6 +287,10 @@ export function analyzeImage(image,options={}){
     sampledColors:Object.keys(colors).filter(key=>colors[key]),visibleArea:round(box.count/(w*h))};
   const confidence=round(clamp(.16+({mediapipe:.26,alpha:.24,border:.13,crop:0})[method]+
     (hasFace?.16:0)+(hasTorso?.17:0)+(hasLegs?.12:0)+(neck?.05:0),.1,.92));
+  // V2.1 reads the same decoded frame synchronously. Pass only the filtered
+  // point accessor, never rejected face landmarks or an extra stored bitmap.
+  options.onIdentityInput?.({image,mask,box,headTop,headPixels,headSpan,faceCX,bodyCX,
+    frontal:!!frontal,f,bs,expressive,neck,read,method,style,framing,palette,props});
   options.onMask?.({width:w,height:h,data:mask});
   return {style,framing,palette,proportions:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,round(v)])),
     features:{...features,hasHat,hairLength:sideHair?.34:.19},warnings,inferred,observations,confidence,
@@ -329,7 +333,13 @@ export async function analyzeImageFile(file,options={}){
     let vision=null,failed=false;
     if(options.vision!==false){
       try{
-        engine=await createVision({parts:['body','face'],segmentation:true,threshold:.45,signal,
+        // A supplied cut-out already defines the foreground. Never request
+        // float segmentation output in this case: the pinned WASM task can
+        // abort while copying its F32 frame, before landmarks are returned.
+        let clear=0;
+        for(let i=3;i<pixels.data.length;i+=4)if(pixels.data[i]<64)clear++;
+        const segmentation=clear<=pixels.width*pixels.height*.045;
+        engine=await createVision({parts:['body','face'],segmentation,threshold:.45,signal,
           onProgress:e=>onProgress?.(e.message)});
         onProgress?.('本地识别人体、面部和前景');
         vision=await engine.detect(canvas,0);

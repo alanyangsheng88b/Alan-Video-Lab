@@ -350,7 +350,7 @@ function fitJoints(T,root,bones,warp) {
   root.updateMatrixWorld(true);
 }
 
-function makeActions(T,root,bones) {
+export function makeActions(T,root,bones) {
   const bind=new Map(),p=new T.Vector3();
   for(const [id,b] of bones)bind.set(id,{
     local:b.quaternion.clone(),parent:b.parent.getWorldQuaternion(new T.Quaternion()),

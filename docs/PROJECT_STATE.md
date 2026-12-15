@@ -1,5 +1,10 @@
 # Project state — 2026-12-13
 
+## Alan Character Studio V2.1 CPU alpha (2026-12-15)
+
+Independent branch `feature/alan-v2.1-identity-reconstruction` from `59ba2dfbcf7009b6195452db1a99745ac7d3bdb3`. See [V2.1 identity reconstruction and validation boundaries](alan-v21-independent-identity.md).
+
+
 ## Alan Character Studio V2 · Image-to-character CPU alpha (2026-12-15)
 
 Independent route `/?studio=image`, branch `feature/alan-image-to-3d-character-pro` from `c8ef8937f3a40fb5088686500199d121690e15e6`. This increment adds browser-local image analysis, G4 fitting, animated GLB and native Blender inspection. The G4 original, main, and existing live previews remain unchanged. See [implementation, benchmarks and scope](alan-image-to-3d.md).

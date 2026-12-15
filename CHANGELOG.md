@@ -1,5 +1,12 @@
 # Changelog
 
+## Alan 3D Character Studio 2.1.0-alpha.1
+
+- Independent browser CPU mesh route builds its own head, articulated body, hair and outfit. Legacy G4 fitting remains a labeled A/B comparison.
+- Local optional side-view depth cue, actual counted expression controls, normalized skin and separate evidence for known priors.
+- No neural mesh, photorealistic identity or animated movie pipeline claim. Original production, previews and G4 assets remain unchanged.
+
+
 ## Alan 3D Character Studio 2.0.0-alpha.1
 
 - Separate image workspace: locally analyze JPG/PNG/WebP, fit private pinned G4 proportions and palette, review real meshes, test face/motion, and export rigged GLB with provenance.

@@ -1,0 +1,238 @@
+import {FACE_CONTROLS,JOINTS} from '../../packages/alan-character-core/catalog.mjs';
+import {makeActions} from './image-avatar-builder.mjs';
+import {makeIdentityHead} from './identity-head.mjs';
+import {makeIdentityApparel,makeIdentityHair} from './identity-apparel.mjs';
+
+const num=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
+const channels=FACE_CONTROLS.map(x=>x.id);
+const swatches={skin:'#e9af8a',hair:'#342720',shirt:'#4ea0a7',pants:'#354f6e',shoes:'#465d7e',eyes:'#5f4030',hat:'#313035'};
+const safeHex=(v,f)=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v)?v:f;
+
+export function identityDimensions(a) {
+ const p=a.proportions??{},style=a.style??'cartoon';
+ const stock=style==='chibi'?[.38,.26,.21,.29,.24]:style==='real'?[.177,.25,.211,.473,.30]:[.26,.27,.205,.385,.261];
+ const head=num(p.headHeight,stock[0],.148,.435);
+ const shoulder=num(p.shoulderWidth,stock[1],.167,.355)/2;
+ const hip=num(p.hipWidth,stock[2],.13,.34)/2;
+ const leg=num(p.legLength,stock[3],.245,Math.min(.573,1-head-.146));
+ const arm=num(p.armLength,stock[4],.155,.34);
+ const neck=1-head;
+ return {head,hip,shoulder,leg,arm,neck,clav:neck-.052,depth:num(a.profile?.body?.depthScale,1,.68,1.42)};
+}
+
+function canonicalRig(T,root,d) {
+ const bones=new Map(), absolute=new Map();
+ function add(id,parent,x,y,z=0) {
+  const b=new T.Bone();b.name=id;const at=new T.Vector3(x,y,z);const off=parent?at.clone().sub(absolute.get(parent)):at;
+  b.position.copy(off);(parent?bones.get(parent):root).add(b);bones.set(id,b);absolute.set(id,at.clone());return b;
+ }
+ const {head,shoulder,hip,leg,arm,neck,clav}=d;
+ const waist=leg+(clav-leg)*.34;
+ add('Hips',null,0,leg+.015,-.006);
+ add('Spine','Hips',0,waist,-.009);
+ add('Spine1','Spine',0,waist+(clav-waist)*.5,-.005);
+ add('Spine2','Spine1',0,clav-.012,0);
+ add('Neck','Spine2',0,neck-.018,0);
+ add('Head','Neck',0,neck+head*.50,.008);
+ add('HeadTop_End','Head',0,1,.008);
+ for(const [s,side] of [[1,'Left'],[-1,'Right']]){
+  const j=(n,p,x,y,z=0)=>add(side+n,p,s*x,y,z);
+  const k=leg*.50, ankle=Math.min(.081,Math.max(.042,hip*.7));
+  j('UpLeg','Hips',hip*.59,leg,-.008);
+  j('Leg',side+'UpLeg',hip*.63,k,.005);
+  j('Foot',side+'Leg',hip*.69,ankle,-.009);
+  j('ToeBase',side+'Foot',hip*.70,ankle*.30,hip*.81);
+  j('Toe_End',side+'ToeBase',hip*.70,ankle*.25,hip*1.43);
+  j('Shoulder','Spine2',shoulder*.55,clav,.002);
+  j('Arm',side+'Shoulder',shoulder,clav,0);
+  const elbow=shoulder+arm*.49,wrist=shoulder+arm*.88;
+  j('ForeArm',side+'Arm',elbow,clav-.007,.008);
+  j('Hand',side+'ForeArm',wrist,clav-.009,.009);
+  const hand=Math.min(.084,Math.max(.047,.46*shoulder));
+  const fingers={
+   Index:[.48,.89,-.30],Middle:[.5,1.02,-.02],Ring:[.45,.90,.25],Pinky:[.35,.68,.48],Thumb:[.11,.56,-.55]};
+  for(const [name,[start,reaching,z]] of Object.entries(fingers)){
+   const thumb=name==='Thumb';
+   for(let i=1;i<=4;i++){
+    const u=(i-1)/3, x=wrist+hand*(start+(reaching-start)*u);
+    const y=clav-.010+(thumb?-.34*hand*u:0);
+    j('Hand'+name+i,i===1?side+'Hand':side+'Hand'+name+(i-1),x,y,.009+hand*(z-(thumb?.32*u:0)));
+   }
+  }
+ }
+ if(bones.size!==65||!JOINTS.every(k=>bones.has(k)))throw Error('角色骨骼清单不一致。');
+ root.updateMatrixWorld(true);
+ const skeleton=new T.Skeleton(JOINTS.map(k=>bones.get(k)));
+ return {bones,absolute,skeleton};
+}
+function tube(T,points,radii,segments=18,dims=[1,1]){
+ const pos=[],idx=[],uv=[];
+ for(let row=0;row<points.length;row++){
+  const p=points[row];
+  const axis=points[Math.min(points.length-1,row+1)].clone().sub(points[Math.max(0,row-1)]).normalize();
+  const ref=Math.abs(axis.z)<.95?new T.Vector3(0,0,1):new T.Vector3(0,1,0);
+  const tangent=axis.clone().cross(ref).normalize(),bi=tangent.clone().cross(axis).normalize();
+  for(let i=0;i<=segments;i++){
+   const a=i/segments*Math.PI*2;
+   const q=p.clone().addScaledVector(tangent,Math.cos(a)*radii[row]*dims[0]).addScaledVector(bi,Math.sin(a)*radii[row]*dims[1]);
+   pos.push(...q.toArray());uv.push(i/segments,row/(points.length-1));
+   if(row&&i){const j=row*(segments+1)+i, prev=j-segments-1;idx.push(prev-1,prev,j,prev-1,j,j-1)}
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function addSkin(T,root,rig,d,palette,quality){
+ const div={low:10,medium:16,high:24}[quality],pieces=[];
+ const m=new T.MeshStandardMaterial({color:palette.skin,roughness:.67,side:T.DoubleSide});m.name='IdentitySkin';
+ const index=id=>JOINTS.indexOf(id);
+ function bind(g,name,weights,group){
+  const p=g.attributes.position;const joint=[],weight=[];
+  for(let i=0;i<p.count;i++){
+   const inf=weights(new T.Vector3(p.getX(i),p.getY(i),p.getZ(i))).filter(x=>x[1]>0).slice(0,4);
+   const sum=inf.reduce((acc,x)=>acc+x[1],0);
+   for(let j=0;j<4;j++){joint.push(inf[j]?index(inf[j][0]):0);weight.push(inf[j]?inf[j][1]/sum:0)}
+  }
+  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joint,4));
+  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weight,4));
+  const mesh=new T.SkinnedMesh(g,m);mesh.name=name;mesh.userData.bodyPart=group;root.add(mesh);mesh.bind(rig.skeleton);mesh.frustumCulled=false;pieces.push(mesh);
+ }
+ const P=k=>rig.absolute.get(k).clone();
+ const t=(x,a,b)=>num((x-a)/(b-a),0,0,1);
+ const yz=(y,z=0)=>new T.Vector3(0,y,z);
+ const torso=[yz(d.leg-.021),yz(d.leg+.017),P('Spine'),P('Spine1'),P('Spine2'),P('Neck'),yz(d.neck+.040)];
+ bind(tube(T,torso,[.38*d.hip,.83*d.hip,.7*d.shoulder,.81*d.shoulder,.84*d.shoulder,.36*d.shoulder,.42*d.shoulder],div,[1,.61*d.depth]),
+    'IdentityTorso',q=>{const r=t(q.y,d.leg,d.neck),up=t(q.y,d.clav-.05,d.neck);return [['Hips',1-r],['Spine1',r*(1-up)],['Neck',r*up]]},'skin');
+ for(const side of ['Left','Right']){
+  const s=side==='Left'?1:-1, A=P(side+'Arm'), E=P(side+'ForeArm'), W=P(side+'Hand');
+  const L=P(side+'UpLeg'), K=P(side+'Leg'), F=P(side+'Foot');
+  const f=(q)=>t(s*q.x,s*A.x,s*W.x);
+  const lower=q=>t(q.y,F.y,L.y),key=d.shoulder, h=d.hip;
+  bind(tube(T,[A.clone().add(new T.Vector3(-s*.013,0,0)),A,A.clone().lerp(E,.83),E,E.clone().lerp(W,.27),W],
+   [.13*key,.21*key,.18*key,.16*key,.155*key,.117*key],div,[1,.91]),side+'ArmSkin',q=>{
+    const a=f(q), blend=t(a,.31,.73);return [[side+'Arm',1-blend],[side+'ForeArm',blend]];
+   },'skin');
+  bind(tube(T,[L,L.clone().lerp(K,.63),K.clone().lerp(L,.12),K,K.clone().lerp(F,.15),K.clone().lerp(F,.54),F],
+   [.48*h,.47*h,.44*h,.42*h,.395*h,.4*h,.24*h],div,[1,.91]),side+'LegSkin',q=>{
+    const a=lower(q),blend=t(a,.35,.66);return [[side+'UpLeg',blend],[side+'Leg',1-blend]];
+   },'skin');
+  const sole=new T.SphereGeometry(1,div,Math.max(8,Math.floor(div*.6)));sole.scale(.34*h,F.y*.58,.65*h);sole.translate(F.x,F.y*.64,.30*h);
+  bind(sole,side+'FootSkin',()=>[[side+'Foot',1]],'skin');
+  const hsize=Math.min(.084,Math.max(.047,.46*key)), palm=new T.SphereGeometry(1,div,Math.max(8,Math.floor(div*.6)));
+  palm.scale(hsize*.33,hsize*.13,hsize*.43);palm.translate(W.x+s*hsize*.225,W.y,W.z);
+  bind(palm,side+'Palm',()=>[[side+'Hand',1]],'skin');
+  for(const digit of ['Index','Middle','Ring','Pinky','Thumb']){
+   const ks=[1,2,3,4].map(i=>side+'Hand'+digit+i),ps=ks.map(P),len=hsize*(digit==='Thumb'?.122:.105);
+   const curve=[ps[0].clone().lerp(W,.13),...ps,ps[3].clone().lerp(ps[2],-.12)];
+   bind(tube(T,curve,[len*.78,len,len*.96,len*.82,len*.64,.0004],Math.max(7,Math.floor(div*.63)),[1,.88]),side+digit+'Skin',q=>{
+    const z=t(s*q.x,s*ps[0].x,s*ps[3].x)*2.999;let a=Math.floor(z);const b=z-a;
+    return [[ks[a],1-b],[ks[Math.min(3,a+1)],b]];
+   },'skin');
+  }
+ }
+ return pieces;
+}
+
+const rames={low:0,medium:1,high:2};
+export function buildIdentityAvatar(T,analysis,{quality='medium',outfitOverrides}={}) {
+ if(!analysis?.profile || !Object.hasOwn(rames,quality))throw Error('缺少独立角色分析数据。');
+ const d=identityDimensions(analysis);
+ const palette=Object.fromEntries(Object.entries(swatches).map(([k,v])=>[k,safeHex(analysis.palette?.[k],v)]));
+ const p=analysis.profile, profile={...p,style:analysis.style,palette,proportions:analysis.proportions,features:analysis.features};
+ const outfitState={...(outfitOverrides??{})};
+ profile.clothing={...p.clothing,...outfitState};
+ const root=new T.Group();root.name='AlanIndependentIdentity';
+ root.userData.identity={schema:1,provider:'identity-cpu-mesh',source:'fresh-parametric-topology',axes:'Y-up, Z-front, normalized meters',quality,
+   hiddenGeometry:'estimated',photoTexture:false,clothPhysics:false};
+ const rig=canonicalRig(T,root,d), {bones,skeleton,absolute}=rig;
+ const exposed=addSkin(T,root,rig,d,palette,quality);
+ const neckJoint=bones.get('Head');
+ const head=makeIdentityHead(T,profile,{quality});head.name='IdentityHead';
+ head.scale.setScalar(d.head);
+ const hair=makeIdentityHair(T,profile,{quality});hair.scale.setScalar(d.head);hair.name='IdentityHair';
+ neckJoint.add(head,hair);
+ let apparel=makeIdentityApparel(T,profile,{quality,bones,skeleton});
+ apparel.name='IdentityApparel';root.add(apparel);
+ root.updateMatrixWorld(true);
+ for(const skin of exposed){skin.normalizeSkinWeights();skin.bindMode=T.AttachedBindMode}
+ const parts=Object.fromEntries(['skin','hair','hat','shirt','pants','shoes','leftShoe','rightShoe','bag','eyes'].map(k=>[k,[]]));
+ parts.skin.push(...exposed);parts.hair.push(hair);
+ const active=new Set(), controls=[];
+ const used=new Set();
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  let suffix=1;const name=o.name||'Part';while(used.has(o.name)||!o.name)o.name=name+'_'+(++suffix);used.add(o.name);
+  const slot=o.userData.slot;
+  if(Object.hasOwn(parts,slot)&&slot!=='hair')parts[slot].push(o);
+  if(!o.morphTargetDictionary)return;
+  controls.push(o);
+  for(const [name,i] of Object.entries(o.morphTargetDictionary)){
+   const b=o.geometry.morphAttributes.position?.[i],base=o.geometry.attributes.position;
+   if(!b)continue;
+   for(let k=0;k<b.count;k++){
+    const j=o.geometry.morphTargetsRelative?0:1;
+    if(Math.abs(b.getX(k)-j*base.getX(k))+Math.abs(b.getY(k)-j*base.getY(k))+Math.abs(b.getZ(k)-j*base.getZ(k))>1e-7){active.add(name);break}
+   }
+  }
+ });
+ parts.shoes.push(...parts.leftShoe,...parts.rightShoe);
+ const reportChannels=channels.filter(k=>active.has(k));
+ if(!reportChannels.includes('jawOpen')||!reportChannels.includes('eyeBlinkLeft'))throw Error('新网格没有可用的下颌或眼睑形变。');
+ const actions=makeActions(T,root,bones);
+ // Existing demonstration timing reused; these are new clips evaluated for this skeleton.
+ const faceTracks=[];
+ for(const o of controls){
+   for(const [n,x] of Object.entries({jawOpen:.56,mouthPucker:.36,mouthFunnel:.38,mouthClose:.4})){
+    const i=o.morphTargetDictionary[n];if(i===undefined)continue;
+    const values=n==='jawOpen'?[.05,.56,.09,.39,.23,.48,.02]:
+     n==='mouthPucker'?[.12,.05,.06,.12,.36,.02,.05]:
+     n==='mouthFunnel'?[.09,.18,.05,.05,.38,.05,.00]:[.08,0,.34,.08,.04,0,.4];
+    faceTracks.push(new T.NumberKeyframeTrack(o.name+'.morphTargetInfluences['+n+']',[0,.20,.37,.60,.85,1.12,1.44],values.map(v=>Math.min(x,v))));
+   }
+ }
+ if(faceTracks.length)actions.push(new T.AnimationClip('viseme-demo',1.44,faceTracks));
+ const stats={bones:bones.size,morphs:reportChannels.length,triangles:0,vertices:0,actions:actions.length};
+ const recount=()=>{stats.triangles=0;stats.vertices=0;root.traverseVisible(o=>{if(o.isMesh){stats.triangles+=Math.floor((o.geometry.index?.count??o.geometry.attributes.position.count)/3);stats.vertices+=o.geometry.attributes.position.count;}})};
+ function setPartVisible(name,on){
+  if(name==='skin'||name==='eyes'||!parts[name])throw RangeError('该部件不能隐藏。');
+  for(const o of parts[name])o.visible=!!on;recount();
+ }
+ function setPartColor(name,v){
+  if(!safeHex(v,null)||!parts[name])return;
+  const materials=new Set();
+  for(const o of parts[name])o.traverse(m=>{if(m.isMesh)for(const q of Array.isArray(m.material)?m.material:[m.material])if(q?.color)materials.add(q)});
+  const c=new T.Color(v), ref=new T.Color(safeHex(name==='bag'?(p.clothing?.bagColor??'#dd7322'):palette[name],v));
+  for(const m of materials){
+   if(!m.vertexColors)m.color.copy(c);
+   else m.color.setRGB(...['r','g','b'].map(k=>Math.min(2.8,c[k]/Math.max(.018,ref[k]))));
+  }
+ }
+ function setExpression(weights={}){
+  for(const o of controls)for(const [name,i] of Object.entries(o.morphTargetDictionary))
+    o.morphTargetInfluences[i]=num(weights[name],0,0,1);
+ }
+ function updateOutfit(next={}){
+  const fitted=makeIdentityApparel(T,{...profile,clothing:{...p.clothing,...next}},{quality,bones,skeleton});
+  fitted.name='IdentityApparel';
+  const garmentSlots=['shirt','pants','leftShoe','rightShoe','bag'];
+  const wasVisible=Object.fromEntries(garmentSlots.map(key=>[key,parts[key].every(o=>o.visible)]));
+  root.remove(apparel);apparel.traverse(o=>{
+   if(!o.isMesh)return;o.geometry.dispose();
+   for(const x of Array.isArray(o.material)?o.material:[o.material])x?.dispose();
+  });
+  apparel=fitted;root.add(apparel);
+  for(const key of garmentSlots)parts[key].length=0;
+  parts.shoes.length=0;
+  apparel.traverse(o=>{
+   if(!o.isMesh)return;
+   const key=o.userData.slot;
+   if(!garmentSlots.includes(key))return;
+   o.visible=wasVisible[key];parts[key].push(o);
+  });
+  parts.shoes.push(...parts.leftShoe,...parts.rightShoe);
+  for(const k of Object.keys(outfitState))delete outfitState[k];Object.assign(outfitState,next);
+  recount();
+ }
+ recount();
+ return {root,bones,absolute,dimensions:d,actions,parts,stats,channels:reportChannels,
+  outfitOverrides:outfitState,updateOutfit,setPartVisible,setPartColor,setExpression};
+}
