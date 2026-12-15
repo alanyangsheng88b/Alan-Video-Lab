@@ -1,0 +1,22 @@
+name: V2.2 Gaussian Avatar
+on:
+  push:
+    branches: ['feature/alan-v2.2-gaussian-avatar']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gaussian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test apps/alan-character-studio/gaussian*.test.mjs
+      - run: npm run character:build
+      - run: npx playwright install --with-deps chromium
+      - name: WebGL2 splat raster and depth acceptance
+        run: node tools/character-studio/qa-gaussian-renderer.mjs

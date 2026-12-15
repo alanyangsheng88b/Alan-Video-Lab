@@ -4,6 +4,7 @@
  * Normalization: y=0 crown .. 1 chin, x distances in frontal face widths.
  */
 import {analyzeImage,analyzeImageFile} from './image-avatar-analysis.mjs';
+import {buildSourceAppearance} from './gaussian-appearance.mjs';
 
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 const quant=(list,f=.5,fallback=0)=>list.length?list.sort((a,b)=>a-b)[Math.floor((list.length-1)*f)]:fallback;
@@ -243,13 +244,13 @@ function crossbody(at,skinMatch,shirt,pants){
         if(match(at(x-.103,v)))off++;
       }
       const score=hits*2-off+end*.23+(Math.max(...c)-Math.min(...c))*.034;
-      if(hits>=10&&off<=13&&(!best||score>best.score))best={side,color:hex(c),score};
+      if(hits>=10&&off<=13&&(!best||score>best.score))best={side,color:hex(c),score,e,y,start,offset};
     }
   }
   return best;
 }
 
-function clothes(ctx,b,evidence){
+function clothes(ctx,b,evidence,observation){
   const {palette,box,extent,read,pixel,bodyCX:cx,framing}=ctx;
   const shirt=rgb(palette.shirt),pants=rgb(palette.pants),skin=b.skinMatch;
   const inferred={top:'shirt',bottom:'trousers',bag:false,bagSide:'left',bagColor:'#ac6e48',
@@ -305,6 +306,7 @@ function clothes(ctx,b,evidence){
   const blue=pants[2]>pants[0]+24&&pants[2]>pants[1]+7;
   const bottom=skirt?'skirt':bare?'shorts':blue?'jeans':'trousers';
   const bag=crossbody(at,skin,shirt,pants);
+  if(observation)observation.garment={top:y0,cx,width,height:torso,bag};
   const shoe=rgb(palette.shoes);
   const trimShoe=read(cx,Y(.952),box.width*.5,box.height*.036,c=>diff(c,shoe)>59&&diff(c,pants)>56&&!skin(c));
   const sole=read(cx,Y(.988),box.width*.5,box.height*.01,c=>!skin(c));
@@ -333,7 +335,7 @@ function shape(ctx,b){
     projection:Math.max(contour('l'),contour('r'))/Math.max(1,head)};
 }
 
-function fit(input){
+function fit(input,onAppearance){
   const ctx=frame(input),evidence={};
   let b=headBounds(ctx);
   const face=faceFit(ctx,b,evidence);
@@ -364,7 +366,9 @@ function fit(input){
       }
     }
   }
-  const hair=hairFit(ctx,b),clothing=clothes(ctx,b,evidence);
+  const appearance=typeof onAppearance==='function'?{}:null;
+  const hair=hairFit(ctx,b),clothing=clothes(ctx,b,evidence,appearance);
+  if(appearance)onAppearance(buildSourceAppearance(input,{...appearance,bounds:b,face,evidence}));
   return {face,hair,clothing,evidence,shape:shape(ctx,b),headRatio:b.height/input.box.height};
 }
 function finish(result,fit,side,hasSide){
@@ -424,7 +428,7 @@ async function sameBytes(a,b,signal){
 
 export function analyzeIdentity(image,options={}){
   let front,side;
-  const result=analyzeImage(image,{...options,onIdentityInput:input=>{front=fit(input)}});
+  const result=analyzeImage(image,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
   const other=options.sideImage;
   if(other&&other!==image&&other.data!==image.data){
     analyzeImage(other,{style:result.style,framing:options.sideFraming,onIdentityInput:input=>{
@@ -435,7 +439,7 @@ export function analyzeIdentity(image,options={}){
 }
 export async function analyzeIdentityFile(file,options={}){
   let front,side;
-  const result=await analyzeImageFile(file,{...options,onIdentityInput:input=>{front=fit(input)}});
+  const result=await analyzeImageFile(file,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
   const {sideFile,signal,onProgress}=options;
   signal?.throwIfAborted();
   if(sideFile&&!await sameBytes(file,sideFile,signal)){

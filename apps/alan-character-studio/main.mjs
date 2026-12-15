@@ -484,7 +484,7 @@ async function boot(){
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
  window.addEventListener('pagehide',e=>{persist();if(!e.persisted){captureStudio.dispose();disposeVoice();stage.dispose()}})
 }
-if(new URLSearchParams(location.search).get('studio')==='image'){
+if(import.meta.env.VITE_ALAN_AVATAR_GAUSSIAN_ONLY==='1'||new URLSearchParams(location.search).get('studio')==='image'){
  import('./image-avatar.mjs').then(({startImageAvatar})=>startImageAvatar()).catch(failure)
 }else if(new URLSearchParams(location.search).get('studio')==='cloth'){
  import('./cloth-workbench.mjs').then(({startCloth})=>startCloth()).catch(failure)
