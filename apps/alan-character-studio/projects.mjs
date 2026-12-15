@@ -3,14 +3,16 @@ import {createPreset, normalizeState, sampleState, makeKeyframe} from '../../pac
 const copy=s=>structuredClone(s)
 export const stateKey='alan.character.studio.v1'
 export const presetKey=stateKey+'.presets'
-export const project=(state,manifest,light)=>({
- format:'alan-character-project/1',editorVersion:'1.1.0',
+export const project=(state,manifest,light,collaboration)=>({
+ format:'alan-character-project/1',editorVersion:collaboration?'1.2.0':'1.1.0',
+ ...(collaboration?{collaboration:copy(collaboration)}:{}),
  sourceSha256:manifest.models[state.quality].sha256,
  state:normalizeState({...state,playing:false}),light
 })
 export function readProject(rec,manifest){
  if(rec?.format!=='alan-character-project/1'||!rec.state) throw Error('这不是工作室的角色方案文件。')
- if(rec.editorVersion!==undefined&&!/^1\.[01]\.\d+$/.test(rec.editorVersion))throw Error('工程来自不兼容的工作室版本，未替换当前角色。')
+ if(rec.editorVersion!==undefined&&!/^1\.[012]\.\d+$/.test(rec.editorVersion))throw Error('工程来自不兼容的工作室版本，未替换当前角色。')
+ if(rec.editorVersion?.startsWith('1.2.')&&(!rec.collaboration||typeof rec.collaboration!=='object'||Array.isArray(rec.collaboration)))throw Error('协作工程信息缺失，请选择完整的 1.2 工程文件。')
  const state=normalizeState(rec.state)
  if(!rec.sourceSha256||manifest.models[state.quality].sha256!==rec.sourceSha256)throw Error('角色版本与模型校验码不一致，未替换当前角色。')
  return {...rec,state:{...state,playing:false}}

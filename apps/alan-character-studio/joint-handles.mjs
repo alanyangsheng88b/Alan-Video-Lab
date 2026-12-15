@@ -75,6 +75,7 @@ export function jointHandles({canvas,camera,actor,schedule,begin,end,notice,prob
     const desired=rot[d.idx]+(dx-dy)*Math.PI/(e.shiftKey?1000:300)
     rot[d.idx]=clamp(desired,min,max)
     actor.setBone(joint,rot)
+    d.commands=[{op:'pose.rotate',bone:joint,rotation:rot}]
     readout.value=d.el.dataset.axis+' '+Math.round(rot[d.idx]*180/Math.PI)+'°'+(desired===rot[d.idx]?'':' · 限位')
    }else{
     const delta=new Vector3(2*dx/canvas.clientWidth,-2*dy/canvas.clientHeight,d.z).unproject(camera)
@@ -83,7 +84,10 @@ export function jointHandles({canvas,camera,actor,schedule,begin,end,notice,prob
     delta.applyQuaternion(r).divide(actor.root.getWorldScale(new Vector3()))
     const target=d.local.clone().add(delta).toArray()
     if(d.target)actor.setPole(d.target,target)
-    else actor.setTarget(joint,target)
+    else{
+     actor.setTarget(joint,target)
+     d.commands=[{op:'pose.target',target:joint,position:target}]
+    }
     const c=actor.getRig().constraints[d.target||joint]
     readout.value=c&&(!c.reachable||c.limited||c.poleLimited)?'已达关节限位':target.map(x=>x.toFixed(2)).join(' ')+' m'
    }
@@ -96,7 +100,7 @@ export function jointHandles({canvas,camera,actor,schedule,begin,end,notice,prob
   if(d.el.hasPointerCapture(d.pointer))d.el.releasePointerCapture(d.pointer)
   if(readout.value.includes('限位'))notice('目标超出关节可达范围，已限制在安全范围内。')
   readout.value=''
-  end(d.changed)
+  end(d.changed,d.commands)
  }
  root.onpointerup=finish;root.onpointercancel=finish;root.onlostpointercapture=finish
  root.onkeydown=e=>{

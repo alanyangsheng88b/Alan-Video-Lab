@@ -3,7 +3,7 @@ import { readFile,writeFile,copyFile,mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const dir=resolve(process.argv[2] ?? 'dist/character-sdk');
-const entries=['core','assets','rig','timeline','viseme','export'];
+const entries=['core','assets','rig','timeline','viseme','export','command','director','acting','interaction','composer','library','tools'];
 const refs=Object.fromEntries(entries.map(name=>[name,'packages/alan-character-'+name+'/index.mjs']));
 refs.index='packages/alan-character-sdk/index.mjs';
 await mkdir(dir,{recursive:true});
@@ -25,7 +25,7 @@ await copyFile('LICENSE',dir+'/LICENSE');
 await copyFile('node_modules/pinyin-pro/LICENSE',dir+'/LICENSE-pinyin-pro');
 await copyFile('docs/alan-character-sdk.md',dir+'/README.md');
 const exportsFor=name=>({types:'./'+name+'.d.mts',import:'./'+name+'.mjs'});
-const pkg={name:'alan-character-sdk',version:'1.1.0',type:'module',license:'Apache-2.0',
+const pkg={name:'alan-character-sdk',version:'1.2.0',type:'module',license:'Apache-2.0',
  description:'Standalone Three.js runtime for authorized Alan character releases (assets not included).',
  main:'./index.mjs',types:'./index.d.mts',
  exports:{'.':exportsFor('index'),...Object.fromEntries(entries.map(name=>['./'+name,exportsFor(name)]))},

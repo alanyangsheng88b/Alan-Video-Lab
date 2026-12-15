@@ -1,3 +1,5 @@
+import {openSession} from './studio-session.mjs'
+import {createDirector} from './director.mjs'
 import {loadCharacter} from '../../packages/alan-character-sdk/index.mjs'
 import {createState,createPreset,applyPreset,normalizeState,sampleState,applyFramePatch,MOTIONS,POSES} from '../../packages/alan-character-core/index.mjs'
 import {loadManifest,sha256} from '../../packages/alan-character-assets/index.mjs'
@@ -10,8 +12,8 @@ import {icon} from './icons.mjs'
 import {panels,qualityNames} from './panels.mjs'
 
 const $=id=>document.getElementById(id),isPhone=()=>matchMedia('(max-width: 800px),(max-height: 500px)').matches
-const names={rig:'骨骼',model:'角色',wardrobe:'换装',face:'表情',motion:'动作',render:'渲染',assets:'资产'}
-const path=['model','wardrobe','face','rig','motion','render','assets']
+const names={director:'AI 导演',rig:'骨骼',model:'角色',wardrobe:'换装',face:'表情',motion:'动作',render:'渲染',assets:'资产'}
+const path=['director','model','wardrobe','face','rig','motion','render','assets']
 const kindNames={character:'角色方案',wardrobe:'服装搭配',expression:'表情',pose:'姿势',motion:'动作'}
 const stateHistory=history()
 const faceImages=new Map()
@@ -19,7 +21,10 @@ let actor,manifest,stage,light=defaultLight(),tab='model',noticeTimer,busy=true,
 let lastQuality='medium',turntable=false,rig=false,joint='Head',previousFrame,autoSave,touchBase=null
 let side='library',collapsed=false,activity='motion',group='',savedRevision=0
 let currentAngle='front',faceClose=false
-let sequenceView,poseCopy,search='',releaseVersion='1.1.0'
+let sequenceView,poseCopy,search='',releaseVersion='1.2.0'
+let director,session,foreignDraft=false
+const reviewing=()=>!!session?.review
+const recordScene=(s,metadata,summary)=>session.restore(s,metadata,summary)
 const get=()=>actor.getState()
 const hasMotion=s=>s.motion||s.keyframes.length||s.timeline?.clips.length||Object.values(s.timeline?.tracks||{}).some(k=>k.length)
 function openSequence(open=true){
@@ -38,7 +43,7 @@ function setRig(v,name=joint){
   $('inspector').scrollTop=0
  }
 }
-const snapshot=()=>project(get(),manifest,light)
+const snapshot=()=>project(get(),manifest,light,session.metadata())
 const label=(rows,id)=>rows.find(r=>r.id===id)?.label
 const button=(text,fn,id)=>{const n=document.createElement('button');n.type='button';if(id)n.append(icon(id));n.append(text);n.onclick=fn;return n}
 const mark=(el,value)=>el.setAttribute('aria-pressed',String(Boolean(value)))
@@ -50,7 +55,7 @@ const problem=err=>notice(err?.message||'操作未完成。',true)
 const storage=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function persist(){
  clearTimeout(autoSave)
- if(!actor||busy)return
+ if(!actor||busy||reviewing()||foreignDraft)return
  try{localStorage.setItem(stateKey,JSON.stringify(snapshot()));$('stored').textContent='已自动保存到此浏览器'}
  catch{$('stored').textContent='自动保存不可用 · 请导出方案'}
 }
@@ -98,8 +103,14 @@ function sync(){
  const s=get(),model=manifest.models[s.quality]
  $('qualityBadge').textContent=(s.quality==='v112'?'V11.2':'V11.3')+' · '+qualityNames[s.quality]
  $('stats').textContent=model.triangles.toLocaleString('en-US')+' 三角面  ·  '+model.bones+' 骨骼  ·  '+model.morphs+' 面部通道'
- $('undo').disabled=!stateHistory.canUndo;$('redo').disabled=!stateHistory.canRedo
- $('save').disabled=$('publish').disabled=false
+ const hold=reviewing()
+ $('undo').disabled=hold||!stateHistory.canUndo;$('redo').disabled=hold||!stateHistory.canRedo
+ $('save').disabled=$('publish').disabled=$('loop').disabled=$('key').disabled=hold
+ for(const id of ['tools','steps','sequence'])$(id).inert=hold
+ $('work').dataset.review=session.review?.mode||''
+ $('compare-badge').hidden=!hold
+ $('compare-badge').value=hold?(session.review.mode==='after'?'B · 建议预览':'A · 原工程'):''
+ document.querySelector('footer a').inert=hold
  $('clip').textContent=s.motion?label(MOTIONS,s.motion):label(POSES,s.pose)
  mark($('loop'),s.loop);mark($('orbit'),turntable)
  timeline(s);renderMarkers();sequenceView?.render(s);stage.schedule()
@@ -107,12 +118,29 @@ function sync(){
 function seek(t){
  actor.pause();actor.seek(t);sync();persist();renderPanels()
 }
-function saveEdit(before,redraw=true){
+function saveEdit(before,redraw=true,committed=false){
+ if(reviewing())throw Error('请先接受或拒绝当前建议。')
+ if(!committed){
+  try{session.sync(get(),names[tab]+' · 手动编辑')}
+  catch(e){void actor.restoreState(before.state);problem(e);sync();renderPanels();return}
+ }
  stateHistory.remember(before);sync()
  clearTimeout(autoSave);autoSave=setTimeout(persist,150)
  if(redraw)renderPanels()
 }
+function manual(commands,summary,before=snapshot()){
+ if(reviewing()||busy)return
+ try{
+  session.sync(before.state,'定位编辑帧')
+  const doc=session.human(Array.isArray(commands)?commands:[commands],summary)
+  void actor.restoreState(doc.state).catch(problem)
+  saveEdit(before,true,true)
+ }catch(e){
+  void actor.restoreState(before.state);sync();renderPanels();problem(e)
+ }
+}
 function apply(patch,{live=false,keyed=false}={}){
+ if(reviewing())return
  const s=get(),before=snapshot()
  try{
   if(keyed&&(s.keyframes.length||s.timeline)){actor.pause();void actor.restoreState(applyFramePatch({...s,playing:false},patch)).catch(problem)}
@@ -122,8 +150,12 @@ function apply(patch,{live=false,keyed=false}={}){
  }catch(e){problem(e)}
 }
 function liveStart(){if(!touchBase)touchBase=snapshot()}
-function liveEnd(){
+function liveEnd(commands){
  if(!touchBase)return
+ if(Array.isArray(commands)&&commands.length){
+  const before=touchBase;touchBase=null
+  manual(commands,'画布 · '+joint,before);return
+ }
  const addedIK=Object.keys(sampleState(get()).targets).length!==Object.keys(sampleState(touchBase.state).targets).length
  saveEdit(touchBase,false);touchBase=null
  if(addedIK||get().keyframes.length||get().timeline||tab==='rig'){
@@ -141,15 +173,17 @@ function lights(patch,live=false){
  if(!live)saveEdit(before)
 }
 async function run(message,operation){
- if(busy)return
+ if(busy||reviewing())return
  const before=snapshot();lock(message);stage.suspend(true)
- try{await operation(before)}
+ try{await operation(before);session.sync(get(),'工作室 · '+message.replace(/…$/,''))}
  catch(e){problem(e)}
  finally{lock('');stage.suspend(false);sync();renderPanels();persist()}
 }
 async function restore(rec){
  const p=readProject(rec,manifest)
+ openSession(p.state,p.collaboration)
  await actor.restoreState(p.state)
+ recordScene(p.state,p.collaboration,'恢复工程')
  light=safeLight(rec.light);stage.lightSetup(light)
 }
 function switchLOD(quality){
@@ -165,6 +199,7 @@ function travel(undo){
  if(!busy)void run('正在恢复…',before=>stateHistory.apply(undo,before,restore))
 }
 function saveAs(kind='character'){
+ if(reviewing())return
  if(kind==='motion'&&!hasMotion(get())){notice('请先选动作或添加关键帧。');return}
  saveKind=kind;$('saveTitle').textContent='保存'+kindNames[kind]
  $('presetName').value=(kind==='character'?'Alan':kindNames[kind])+' · '+(presets.length+1)
@@ -181,10 +216,17 @@ function confirmSave(e){
 }
 function recall(p){
  void run('正在恢复'+kindNames[p.kind]+'…',async before=>{
-  await actor.restoreState(applyPreset(before.state,p))
-  if(p.kind==='character'){light=safeLight(p.light);stage.lightSetup(light)}
+  await restorePreset(before,p)
   stateHistory.remember(before);notice('已恢复「'+p.name+'」')
  })
+}
+async function restorePreset(before,p){
+ if(p.kind==='character')return restore(p)
+ const next=applyPreset(before.state,p)
+ const metadata=p.kind==='motion'?{...session.metadata(),scene:p.collaboration?.scene??{}}:session.metadata()
+ openSession(next,metadata)
+ await actor.restoreState(next)
+ recordScene(next,metadata,'恢复'+kindNames[p.kind])
 }
 function forget(p){
  if(confirm('从此浏览器删除「'+p.name+'」？')&&storePresets(presets.filter(k=>k!==p)))renderPanels()
@@ -195,12 +237,12 @@ function download(blob,title){
 }
 function saveJSON(value,name){download(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}),name+'.json')}
 async function pack(){
- if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(releaseVersion)){notice('版本号示例：1.1.0',true);return}
+ if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(releaseVersion)){notice('版本号示例：1.2.0',true);return}
  await run('正在校验原模型、角色和独立动画…',async()=>{
   actor.pause()
   const {exportReleaseZIP}=await import('../../packages/alan-character-export/index.mjs')
   const fps=get().timeline?.fps
-  const buffer=await exportReleaseZIP(actor,{version:releaseVersion,fps:[12,24,30,60].includes(fps)?fps:30})
+  const buffer=await exportReleaseZIP(actor,{version:releaseVersion,sceneData:session.scene,fps:[12,24,30,60].includes(fps)?fps:30})
   download(new Blob([buffer],{type:'application/zip'}),'Alan-'+releaseVersion+'-'+get().quality+'-release.zip')
   notice('离线包已生成。该文件含原始模型，请妥善保管。')
  })
@@ -210,7 +252,7 @@ async function exportGLB(animation){
  await run('烘焙动画并校验 GLB…',async()=>{
   actor.pause()
   const api=await import('../../packages/alan-character-export/index.mjs')
-  const buffer=await (animation?api.exportAnimationGLB(actor):api.exportCharacterGLB(actor))
+  const buffer=await (animation?api.exportAnimationGLB(actor,{sceneData:session.scene}):api.exportCharacterGLB(actor,{sceneData:session.scene}))
   const report=await api.inspectRelease(buffer)
   download(new Blob([buffer],{type:'model/gltf-binary'}),'Alan-'+get().quality+'-'+(animation?'animation':'character')+'.glb')
   notice('已校验 GLB · SHA-256 '+report.sha256.slice(0,12)+'…')
@@ -223,6 +265,7 @@ async function importAsset(file){
    if(file.size>70*1024*1024)throw Error('离线包不得超过 70 MiB。')
    const {restoreReleaseZIP}=await import('../../packages/alan-character-export/index.mjs')
    const {manifest:info,sha256:hash}=await restoreReleaseZIP(actor,await file.arrayBuffer())
+   recordScene(get(),{scene:info.sceneData},'载入离线包')
    stateHistory.remember(before)
    notice('已恢复 '+(info.characterId||'Alan')+' · '+(info.version||'旧版发布包')+' · SHA-256 '+hash.slice(0,10)+'…')
    return
@@ -232,7 +275,7 @@ async function importAsset(file){
    if(file.size>2*1024*1024)throw Error('方案文件过大。')
    const data=JSON.parse(await file.text())
    const p=readProject(data,manifest)
-   if(p.kind&&p.kind!=='character')await actor.restoreState(applyPreset(before.state,p))
+   if(p.kind&&p.kind!=='character')await restorePreset(before,p)
    else await restore(p)
   }else{
    const buffer=await file.arrayBuffer(),sha=await sha256(buffer)
@@ -240,7 +283,9 @@ async function importAsset(file){
    if(tier)await actor.setQuality(tier)
    else{
     const {restoreRelease}=await import('../../packages/alan-character-export/index.mjs')
-    await restoreRelease(actor,buffer)
+    const receipt=await restoreRelease(actor,buffer)
+    if(receipt.kind!=='animation')recordScene(get(),{scene:receipt.sceneData},'载入 GLB')
+    else recordScene(get(),{scene:{},locks:session.document.locks},'载入独立动画')
    }
   }
   stateHistory.remember(before);notice('校验通过，已载入角色。')
@@ -257,11 +302,16 @@ function drawer(v,hide=false){
  $('expand').setAttribute('aria-label',hide?'展开面板':'收起面板')
 }
 function selectTab(v){
- const old=tab;tab=v;drawer('library')
+ if(reviewing())return
+ const old=tab;tab=v;drawer(v==='director'?'inspector':'library')
+ $('work').dataset.tab=v
+ const mobileLabels=v==='director'?['场景与锁定','导演','分轨']:['选择','调整','分轨']
+ ;[...$('drawer').querySelectorAll('[data-side]')].forEach((b,i)=>{b.textContent=mobileLabels[i]})
  for(const b of $('tools').children)mark(b,b.dataset.tab===tab)
  for(const [i,b] of [...$('steps').children].entries())mark(b,i===(tab==='model'?0:tab==='assets'?4:tab==='wardrobe'?1:2))
- if(sequenceView)sequenceView.choose(({wardrobe:'wardrobe',face:'face',rig:'hands',motion:'body'})[tab]||'body',true)
+ if(sequenceView&&v!=='director')sequenceView.choose(({wardrobe:'wardrobe',face:'face',rig:'hands',motion:'body'})[tab]||'body',true)
  if(old!==tab){
+  if(old==='director')director.cancel()
   $('library').scrollTop=$('inspector').scrollTop=0
   if(tab==='rig'){
    rig=true;actor.pause();turntable=false;stage.setOrbit(false);joint='LeftHand';stage.useRig(true,joint)
@@ -273,6 +323,7 @@ function selectTab(v){
 }
 function renderPanels(){
  const rev=++savedRevision
+ if(tab==='director'){director.render();return}
  const tasks=[]
  const advance=()=>{
   if(rev!==savedRevision||busy||!tasks.length)return
@@ -303,7 +354,7 @@ function renderPanels(){
  panels({
   library:$('library'),inspector:$('inspector'),actor,manifest,light,tab,joint,rig,activity,group,side,
   lastQuality,presets,kindNames,s:sampleState(get()),raw:get(),liveStart,liveEnd,
-  apply,lights,change,switchLOD,saveAs,recall,forget,selectTab,seek,drawer,notice,thumb,
+  apply,manual,locks:session.document.locks,toggleLock:director.toggleLock,lights,change,switchLOD,saveAs,recall,forget,selectTab,seek,drawer,notice,thumb,
   chooseActivity(v){activity=v;group='';renderPanels()},
   chooseGroup(v){group=v;renderPanels()},
   setRig,openSequence:()=>openSequence(true),schedule:()=>stage.schedule(),search,filter:v=>{search=v},
@@ -353,6 +404,12 @@ function setup(){
  $('capture').onclick=screenshot;$('reset').onclick=()=>{turntable=false;stage.setOrbit(false);mark($('orbit'),false);stage.focus('front',false)}
  document.addEventListener('keydown',e=>{
   if(busy||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+  if(reviewing()){
+   if(e.key==='Escape'){e.preventDefault();director.reject()}
+   else if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();$('play').click()}
+   else if((e.metaKey||e.ctrlKey)&&['s','z'].includes(e.key.toLowerCase()))e.preventDefault()
+   return
+  }
   sequenceView?.shortcuts(e)
   if(e.defaultPrevented)return
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travel(!e.shiftKey)}
@@ -361,7 +418,8 @@ function setup(){
  })
  document.addEventListener('click',e=>{
   if(!e.target.closest('[data-bridge]')||!actor)return
-  try{sessionStorage.setItem('alan-studio-bridge-v1',JSON.stringify(get()));persist()}
+  if(reviewing()){e.preventDefault();return}
+  try{sessionStorage.setItem('alan-studio-scene-v1',JSON.stringify(session.scene));sessionStorage.setItem('alan-studio-bridge-v1',JSON.stringify(get()));persist()}
   catch{e.preventDefault();notice('浏览器禁止暂存，无法传递当前角色。',true)}
  })
 }
@@ -376,24 +434,40 @@ async function boot(){
  let restored=false
  const draft=storage(stateKey)
  if(draft){
-  try{const rec=readProject(draft,manifest);s=rec.state;light=safeLight(rec.light);restored=true}
+  try{const rec=readProject(draft,manifest);session=openSession(rec.state,rec.collaboration);s=rec.state;light=safeLight(rec.light);restored=true}
   catch{notice('旧草稿与当前版本不兼容，已载入默认角色。',true)}
  }
  presets=readPresets(storage(presetKey),manifest)
+ session??=openSession(s)
  actor=await loadCharacter({manifest,state:s,quality:s.quality})
  sequenceView=sequence({get,apply,seek,notice,problem,scrub:t=>{actor.pause();actor.seek(t);timeline(get());stage.schedule()}})
  sequenceView.render(get())
  mark($('toggle-sequence'),!isPhone())
  stage=createStage({actor,canvas:$('model'),onFrame:timeline,onAngle,onError:failure,
-  rigCallbacks:{notice,problem,begin:liveStart,end:changed=>{
-   if(changed)liveEnd()
+  getScene:()=>session.scene,onContact:(data,s)=>director?.contact(data,s),
+  onProp:id=>{if(reviewing()||!session.scene.objects[id])return;director.pick(id);selectTab('director');drawer('library')},
+  rigCallbacks:{notice,problem,begin:liveStart,end:(changed,commands)=>{
+   if(changed)liveEnd(commands)
    else{touchBase=null;sync()}
   }},
   onJoint:name=>{
    setRig(true,name)
   }})
+ director=createDirector({session,actor,stage,sequenceView,snapshot,saveEdit,manual,notice,problem,sync,renderPanels,drawer,
+  seek,persist,saveJSON,run,joint:()=>joint,editJoint:name=>{selectTab('rig');setRig(true,name)},
+  current:()=>tab==='director',stale:()=>foreignDraft,isPhone})
+ window.addEventListener('storage',e=>{
+  if(e.key!==stateKey||!e.newValue)return
+  foreignDraft=true
+  $('stored').textContent='其他窗口已保存 · 此处暂停自动保存'
+  director.cancel()
+  notice('其他窗口已保存新版本。请导出本页工程备份，然后刷新加载新版本。',true)
+  if(tab==='director')director.render()
+ })
  matchMedia('(orientation: landscape)').addEventListener('change',()=>drawer(side))
- stage.lightSetup(light);lock('');selectTab('model')
+ stage.lightSetup(light);lock('')
+ const requested=new URLSearchParams(location.search).get('studio')
+ selectTab(path.includes(requested)?requested:'director')
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
  window.addEventListener('pagehide',e=>{persist();if(!e.persisted){disposeVoice();stage.dispose()}})
 }

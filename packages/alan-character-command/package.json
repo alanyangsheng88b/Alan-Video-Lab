@@ -1,0 +1,8 @@
+{
+  "name":"alan-character-command",
+  "type":"module",
+  "version":"1.2.0",
+  "sideEffects":false,
+  "exports":{".":{"types":"./index.d.mts","import":"./index.mjs"}},
+  "files":["index.mjs","index.d.mts","schema.mjs","apply.mjs","transactions.mjs","scope.mjs"]
+}

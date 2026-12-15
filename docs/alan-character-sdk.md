@@ -49,3 +49,22 @@ release.dispose();
 A V1.1 portable package is owner-local and **not encrypted**. Its receipt pins exact original asset bytes, payload lengths and SHA-256 digests. The offline loader reconstructs and independently verifies the selected authorized source asset before decoding it. Keep the package private; an integrity digest is not a signature. A package contains the selected LOD for offline use, not an unprotected entitlement to other tiers. V1.0 project imports retain old keys, and old V1 releases that depend on the authorized original are reported explicitly.
 
 Use `actor.setTimeline(...)` for six authored lanes and `actor.getFrame()` for the evaluated playhead. `viseme.generateMandarin(...)` estimates Mandarin mouth-shape timing from text; an audio reference and hand retiming do not make it acoustic forced alignment. In the independent AirHarp example, MIDI can be supplied by a local SMF or optional Web MIDI input. The IoT example accepts validated, ordered `alan.device.event/1` JSON; it does not connect to hardware. The native Video Lab branch has an opt-in `?sdk=studio` local ZIP source import; its video timeline is kept native and is not replaced by the imported character's editing project.
+
+## V1.2 collaboration SDK
+The SDK retains the V1.0 and V1.1 surfaces. New package subpaths are `/command`, `/director`, `/interaction`, `/acting`, `/composer`, `/library` and `/tools`. The core executor does not depend on provider APIs. Offline preview/export needs no additional model weights, commercial key, or previously open page.
+
+```js
+import { command, createCharacterToolSession } from 'alan-character-sdk';
+const engine = command.createCommandEngine(actor.getState(), { scene, locks });
+const grant = createCharacterToolSession(engine, { permission: 'edit' });
+// Hand the model only the whitelisted definitions and a bound call handler,
+// never the tool session's human approval methods.
+const draft = await grant.call('character.propose', {
+  expectedVersion: engine.snapshot().version,
+  commands: validatedProposal
+});
+// Only after a human accepts this exact diff in the embedding application:
+grant.approveProposal(draft.proposalId);
+await grant.call('character.apply', { proposalId: draft.proposalId });
+```
+The host owns authentication and selects its grant. There is deliberately no anonymous remote write listener or MCP server. Lock/scope checks and preview revision checks use the same in-process transaction semantics. Publishing is a separate version-bound human approval with an injected export adapter. Roles do not come from the model's JSON. Imported action library entries are drafts; a local verified/published label requires host verification and explicit approval, not a value from the imported file.

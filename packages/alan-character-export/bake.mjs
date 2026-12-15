@@ -1,4 +1,4 @@
-// Bake only the authorised avatar. No scene camera, light, UI, playback
+// Bake only the authorised avatar and optional validated procedural props. No camera, light, UI, playback
 // clock or other application nodes leak into the interoperable GLB.
 import {Matrix4,Quaternion,Vector3} from 'three';
 import {appendData, check} from './codec.mjs';
@@ -50,7 +50,7 @@ function morphNode(model,node,count){
   return mesh;
 }
 
-export function bake(source,actor,meta){
+export function bake(source,actor,meta,writeProps,plan){
   const {json:raw,bin}=source, full=meta.kind==='character';
   const joints=raw.skins[0].joints, arm=raw.scenes[raw.scene].nodes[0];
   check(joints.length===65 && raw.nodes[arm].name==='Armature' && !raw.animations?.length);
@@ -58,7 +58,7 @@ export function bake(source,actor,meta){
   const writer=appendData(g,full?bin:new Uint8Array());
   const root=full?arm:0;
   if(full)costume(g,writer,actor.model,g.nodes[root]);
-  g.asset.generator='Alan Character Studio 1.1.0';
+  g.asset.generator=meta.sceneData?'Alan Character Studio 1.2.0':'Alan Character Studio 1.1.0';
   (g.asset.extras??={}).alanRelease=meta;
   const times=Float32Array.from({length:meta.frames},(_,i)=>meta.duration*i/(meta.frames-1));
   const tracks=[];
@@ -69,36 +69,41 @@ export function bake(source,actor,meta){
     g.nodes[id][path]=values.slice();
     tracks.push({id,path,size,get,data:new Float32Array(size*times.length)});
   }
-  const getRoot=rootSample(actor);
-  channel(root,'translation',3,()=>getRoot().position.toArray());
-  channel(root,'rotation',4,()=>getRoot().quaternion.toArray());
-  channel(root,'scale',3,()=>getRoot().scale.toArray());
-
-  for(const [index,id] of joints.entries()){
-    const bone=actor.bones.get(key(raw.nodes[id].name));
-    check(bone?.isBone,'未找到骨骼：'+raw.nodes[id].name);
-    const target=full?id:index+1;
-    channel(target,'rotation',4,()=>bone.quaternion.clone().normalize().toArray());
-    channel(target,'translation',3,()=>bone.position.toArray());
-  }
-  if(full)for(const [i,n] of g.nodes.entries()){
-    const count=g.meshes[n.mesh]?.extras?.targetNames?.length;
-    if(!count)continue;
-    const mesh=morphNode(actor.model,n,count);
-    if(!mesh.visible)continue;
-    // The glTF cut and cap are fixed at the authored frame. If we animate
-    // the cap-only groom morph without its matching visibility key the hair
-    // collapses to the scalp while no hat is present. Freeze that one weight,
-    // leaving every facial morph live and timed wardrobe intact in the SDK.
-    const cap=mesh.morphTargetDictionary?.wardrobeCapCompression;
-    const compression=mesh.morphTargetInfluences[cap];
-    channel(i,'weights',count,()=>cap==null ? mesh.morphTargetInfluences :
-      mesh.morphTargetInfluences.map((value,index)=>index===cap?compression:value));
-  }
-
+  // Sample the exact same constrained rig for motion-only and complete GLBs.
+  // Only full releases include authored fixture geometry or prop channels.
+  const props=plan?writeProps(full?g:null,full?writer:null,full?channel:null,actor,plan):null;
   try{
+    const getRoot=rootSample(actor);
+    channel(root,'translation',3,()=>getRoot().position.toArray());
+    channel(root,'rotation',4,()=>getRoot().quaternion.toArray());
+    channel(root,'scale',3,()=>getRoot().scale.toArray());
+
+    for(const [index,id] of joints.entries()){
+      const bone=actor.bones.get(key(raw.nodes[id].name));
+      check(bone?.isBone,'未找到骨骼：'+raw.nodes[id].name);
+      const target=full?id:index+1;
+      channel(target,'rotation',4,()=>bone.quaternion.clone().normalize().toArray());
+      channel(target,'translation',3,()=>bone.position.toArray());
+    }
+    if(full)for(const [i,n] of g.nodes.entries()){
+      const count=g.meshes[n.mesh]?.extras?.targetNames?.length;
+      if(!count)continue;
+      const mesh=morphNode(actor.model,n,count);
+      if(!mesh.visible)continue;
+      // The glTF cut and cap are fixed at the authored frame. If we animate
+      // the cap-only groom morph without its matching visibility key the hair
+      // collapses to the scalp while no hat is present. Freeze that one weight,
+      // leaving every facial morph live and timed wardrobe intact in the SDK.
+      const cap=mesh.morphTargetDictionary?.wardrobeCapCompression;
+      const compression=mesh.morphTargetInfluences[cap];
+      channel(i,'weights',count,()=>cap==null ? mesh.morphTargetInfluences :
+        mesh.morphTargetInfluences.map((value,index)=>index===cap?compression:value));
+    }
+
     for(const [i,t] of times.entries()){
-      actor.seek(t * meta.state.speed);
+      const seconds=i===times.length-1 ? meta.state.duration : t*meta.state.speed;
+      actor.seek(seconds);
+      props?.sample(seconds);
       for(const {data,size,path,get} of tracks){
         const values=get(), offset=i*size;
         if(path==='rotation' && i>0){
@@ -109,7 +114,7 @@ export function bake(source,actor,meta){
         data.set(values,offset);
       }
     }
-  }finally{actor.seek(meta.state.time)}
+  }finally{props?.dispose();actor.seek(meta.state.time)}
 
   const input=writer.add(times,'SCALAR',undefined,true);
   const animation={name:'Alan_'+(meta.state.motion || meta.state.pose),channels:[],samplers:[]};

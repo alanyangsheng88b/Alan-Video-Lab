@@ -73,7 +73,8 @@ export function normalizeState(input?:CharacterSeed):CharacterState;
 export const createState:typeof normalizeState;
 export function makeKeyframe(state:CharacterState,time?:number):CharacterKeyframe;
 export interface SampledFrame extends CharacterState {
-  speech?:SpeechValue;
+  /** Sample-only, intensity-weighted surfaces: aa, ee, oh, ou, mbp, fv. */
+  speech?:SpeechValue & {visemeWeights:[number,number,number,number,number,number]};
   expressionControls?:Record<string,number>;
   expressionLayers?:Array<{id:string;intensity:number}>;
   motionLayers?:MotionLayer[];

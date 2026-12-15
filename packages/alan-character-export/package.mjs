@@ -19,7 +19,8 @@ const instructions = `# Alan Character Studio · 个人离线包 2
 - motion.glb：独立骨骼动作，不含网格或标准面部权重。可在完整角色上播放。
 - release.json：发布记录、两个 GLB 的校验值、来源与各档位锁定摘要。
 - catalog.json 和 source.delta：用于离线还原原始授权档位。没有网络授权凭据。
-- 只发布角色和动作，不含音频文件、灯光、镜头、撤销历史或其他工程素材。
+- 包含交互道具时请用 SDK 1.2 及以上版本；道具动画也烘焙到了完整 GLB。
+- 不含音频文件、灯光、镜头、撤销历史或其他工程素材。
   如需继续制作，请另存可编辑工程并保留原始音频。
 `;
 const encoder=new TextEncoder(), decoder=new TextDecoder('utf-8',{fatal:true});
@@ -48,7 +49,7 @@ function basicManifest(full,a,b){
     triangles:info.triangles,materials:json.materials.map(m=>m.name),
     textures:json.textures.map(t=>({image:t.source,mimeType:json.images[t.source].mimeType})),
     clip:{name:json.animations[0].name,seconds:a.state.duration/a.state.speed,frames:a.frames,fps:a.fps},
-    state:a.state,files:[file('character.glb',a),file('motion.glb',b)]
+    state:a.state,...(a.sceneData?{sceneData:a.sceneData}:{}),files:[file('character.glb',a),file('motion.glb',b)]
   };
 }
 
@@ -69,7 +70,7 @@ async function publication(basic,full,catalog,entries,version){
     ...basic,format:current,characterId:catalog.id,version:validateVersion(version),
     source:{...catalog.source,release:catalog.version,revision:catalog.revision,
       catalogSha256:MANIFEST_SHA256,selected:tier},models,
-    compatibility:{...basic.compatibility,sdk:'>=1.1.0 <2.0.0'},
+    compatibility:{...basic.compatibility,sdk:basic.sceneData?'>=1.2.0 <2.0.0':'>=1.1.0 <2.0.0'},
     coordinates:catalog.space,rig:catalog.rig,
     wardrobe:{...catalog.wardrobe,reservedSlots:['handheld','eyewear','headset']},
     presets:{expressions:catalog.expressions,poses:catalog.motion.poses,motions:catalog.motion.actions},
@@ -112,6 +113,7 @@ export async function openPackage(buffer,inspectRelease,{expectedSha256,signal}=
   const full=await inspectRelease(character), animation=await inspectRelease(motion);
   const basic=basicManifest(character,full,animation);
   if(old){
+    check(!basic.sceneData,'不兼容的道具清单');
     // Preserve V1 imports even when the current normalizer adds default fields.
     const state=read(character).json.asset.extras.alanRelease.state;
     check(same(doc,{...basic,state}),'旧版清单与 GLB 不匹配');

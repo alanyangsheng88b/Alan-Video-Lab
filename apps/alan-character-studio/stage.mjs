@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createInteraction} from '../../packages/alan-character-interaction/index.mjs'
 import {jointHandles} from './joint-handles.mjs'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {makeStudioEnvironment} from '../../src/pbr-materials.js'
@@ -31,7 +32,7 @@ function shadowMesh(){
  return mesh
 }
 
-export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCallbacks}){
+export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCallbacks,getScene,onProp,onContact}){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(23,1,.01,50)
  const orbit=new OrbitControls(camera,canvas)
@@ -53,6 +54,12 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
  let frame=0,prev=0,disposed=false,suspended=false,auto=false,adjusting=false,needsSize=true
  let lastWidth=0,lastHeight=0,paused=false
  const schedule=()=>{if(!disposed&&!frame&&!suspended&&!document.hidden)frame=requestAnimationFrame(tick)}
+ const fixtures=createInteraction(scene,actor)
+ const raycaster=new T.Raycaster(),pickPoint=new T.Vector2()
+ const updateProps=state=>{
+  const diagnostics=fixtures.update(getScene(),state.time)
+  onContact(diagnostics,state)
+ }
  const handles=jointHandles({canvas,camera,actor,schedule,...rigCallbacks})
  const lightSetup=s=>{
   light=safeLight(s)
@@ -114,7 +121,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
     const state=actor.getState(),running=state.playing||auto
     if(paused===running){paused=!running;needsSize=true}
     if(needsSize)resize()
-    floor()
+    floor();updateProps(state)
     if(auto&&dt){offset.copy(camera.position).sub(orbit.target).applyAxisAngle(new T.Vector3(0,1,0),dt*.52);camera.position.copy(orbit.target).add(offset)}
     orbit.update()
     renderer.render(scene,camera)
@@ -135,11 +142,18 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
  // Tap targets are projected into CSS pixels so a retina panel has
  // the same picking tolerance as a standard-resolution one.
  let press=null
- const begin=e=>{press=rig&&e.isPrimary?[e.clientX,e.clientY]:null}
+ const begin=e=>{press=e.isPrimary?[e.clientX,e.clientY]:null}
  const pick=e=>{
-  if(!press||!rig||suspended||Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)return
+  if(!press||suspended||Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)return
   press=null
   const rect=canvas.getBoundingClientRect(),pos=new T.Vector3()
+  if(!rig){
+   pickPoint.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
+   raycaster.setFromCamera(pickPoint,camera)
+   const hit=raycaster.intersectObject(fixtures.root,true).find(h=>h.object.userData.propId&&h.object.visible)
+   if(hit)onProp(hit.object.userData.propId)
+   return
+  }
   let selected=null,distance=e.pointerType==='touch'?22:13
   for(const [name,bone] of actor.bones){
    bone.getWorldPosition(pos).project(camera)
@@ -174,7 +188,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
     g.addColorStop(0,stops[0]);g.addColorStop(1,stops[1]);ctx.fillStyle=g;ctx.fillRect(0,0,width,height)
    }
    try{
-    renderer.setSize(width,height,false);floor();renderer.render(scene,camera);ctx.drawImage(canvas,0,0)
+    renderer.setSize(width,height,false);floor();updateProps(actor.getState());renderer.render(scene,camera);ctx.drawImage(canvas,0,0)
    }finally{needsSize=true;schedule()}
    return new Promise((resolve,reject)=>target.toBlob(b=>b?resolve(b):reject(Error('截图失败，请降低显示精度。')),'image/png'))
   },
@@ -185,7 +199,8 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
    // requesting another model. Restore the working take before presenting.
    if(expression)void actor.restoreState({quality:source.quality,pose:'attention',expression,intensity:1,
     wardrobe:look?.wardrobe??actor.getFrame().wardrobe,material:look?.material??actor.getFrame().material,time:.88}).catch(onError)
-   const wasRig=skeleton?.visible,wasMarker=marker.visible
+   const wasRig=skeleton?.visible,wasMarker=marker.visible,wasProps=fixtures.root.visible
+   if(expression)fixtures.root.visible=false
    marker.visible=false
    if(skeleton)skeleton.visible=false
    const cam=new T.PerspectiveCamera(23,1,.01,50)
@@ -203,7 +218,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
     target.dataset.rendered='true'
    }finally{
     if(expression)void actor.restoreState(source).catch(onError)
-    marker.visible=wasMarker;if(skeleton)skeleton.visible=wasRig
+    fixtures.root.visible=wasProps;marker.visible=wasMarker;if(skeleton)skeleton.visible=wasRig
     renderer.setScissorTest(false);renderer.setViewport(0,0,canvas.width,canvas.height)
     renderer.render(scene,camera)
    }
@@ -213,7 +228,7 @@ export function createStage({canvas,actor,onFrame,onError,onAngle,onJoint,rigCal
    canvas.removeEventListener('pointerdown',begin);canvas.removeEventListener('pointerup',pick)
    document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('webglcontextlost',lost)
    for(const mesh of [...shadows,marker]){mesh.geometry.dispose();mesh.material.dispose()}
-   skeleton?.dispose();environment?.dispose();renderer.dispose();actor.dispose()
+   fixtures.dispose();skeleton?.dispose();environment?.dispose();renderer.dispose();actor.dispose()
   }
  }
 }

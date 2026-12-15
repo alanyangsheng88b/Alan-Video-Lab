@@ -1,0 +1,83 @@
+/* V1.2 uses the same viewport, transport, library & inspector as manual edits. */
+#tools [data-tab=director]{color:#89f1e9;background:linear-gradient(145deg,#15383e,#182d43);border:1px solid #345262}
+#tools [data-tab=director][aria-pressed=true]{color:#092b31;background:#84ebe0}
+.panel[data-tab=director] .wide{white-space:normal;text-align:left;line-height:1.45;padding-block:6px}
+.panel[data-tab=director] :is(input[type=number],textarea){display:block;width:100%;color:var(--ink);font:inherit;background:#0b1725;border:1px solid #374d67;border-radius:9px;padding:8px 10px;min-width:0}
+.panel[data-tab=director] input[type=text]{width:70%}
+.panel[data-tab=director] input[type=number]{font-size:12px;padding:6px 3px 6px 7px}
+.panel[data-tab=director] input[type=checkbox]{width:17px;height:17px;accent-color:var(--active)}
+.panel[data-tab=director] input:invalid{border-color:#ffba94}
+.panel[data-tab=director] .line{font-size:12px}
+.panel[data-tab=director] .line select{font-size:12px;padding-inline:5px}
+.panel[data-tab=director] .line input{font-size:12px}
+.panel[data-tab=director] pre{max-height:210px;overflow:auto;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,monospace;background:#0a1523;color:#bed3e5;border-radius:7px}
+.panel[data-tab=director] summary{overflow-wrap:anywhere}
+.panel[data-tab=director] details[open] summary{color:#baf7ef}
+.director-title{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.director-title h2{margin:0}
+.director-title span{border:1px solid #324962;border-radius:6px;color:#a0b9cd;font:12px/1.4 ui-monospace,monospace;padding:3px 7px}
+.director-caption{font-size:12px;color:#a6bcd1;margin:9px 0}
+.director-note,.director-residual{display:block;white-space:pre-line;line-height:1.6;font-size:12px;color:#acc3d7;margin:7px 0 14px;overflow-wrap:anywhere}
+.director-residual{border-radius:10px;background:#0b1828;padding:10px;color:#b3f4ec}
+.director-note.failed,.director-warning{color:#ffd897;background:#422f26;border-radius:8px;padding:8px}
+.director-summary{color:#bbf6ec;font-size:13px;overflow-wrap:anywhere}
+.director-joint,.director-actions,.director-template,.director-range,.director-pins,.director-objects{display:flex;align-items:center;gap:5px;margin-bottom:10px}
+.director-joint select{flex:1;max-width:60%;font-size:12px;padding-inline:6px}
+.director-joint button,.director-actions button:not(.primary),.director-pins button,.director-samples button,.director-template button,.director-objects button{font-size:12px;background-color:var(--field);padding:5px;gap:3px;line-height:1.3}
+.director-joint button svg,.director-pins svg,.director-objects svg{width:15px;height:15px}
+.director-pins{flex-wrap:wrap}
+.director-pins input{flex:1}
+.director-pins button,.director-objects button{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.director-pins button{flex:1 1 28%;min-width:45px}
+.director-objects button{flex-direction:column}
+.director-pins button[aria-pressed=true]{color:#ffddad;background-color:#452f26;border-color:#9b623b}
+.director-template button:first-child{flex:1;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start;text-align:left}
+.director-range,.director-transform{font-size:12px;color:#a5bcd2;white-space:nowrap}
+.director-transform label{display:block;margin-bottom:5px}
+.director-actions button{flex:1;min-height:39px}
+.director-ab{margin:0 0 8px}
+.director-samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:10px 0}
+.director-samples button[aria-pressed=true],.director-objects button[aria-pressed=true]{background:var(--wash)}
+.director-samples button:hover,.director-pins button:hover,.director-joint button:hover,.director-objects button:hover{filter:brightness(1.25)}
+.director-compose textarea{min-height:91px;max-height:38dvh;resize:vertical;line-height:1.6}
+#director-preview{justify-content:center;margin:8px 0;min-height:40px}
+.director-phase{display:grid;grid-template-columns:auto 1fr;align-items:center;grid-row-gap:2px}
+.director-phase svg{grid-row:1/3;align-self:center}
+.director-phase small{font-family:ui-monospace,monospace;font-size:11px;grid-column:2;color:#99b5ca}
+#compare-badge{position:absolute;left:14px;top:55px;z-index:1;pointer-events:none;background:#102033ed;border:1px solid #85ffeb5e;color:#c6ffed;padding:4px 9px;border-radius:7px;font-size:12px}
+#work[data-review=before] #compare-badge{color:#ffe3ac;border-color:#ffd59459}
+#work[data-review=after] #viewport{box-shadow:inset 0 0 0 2px #68e8d995}
+#work[data-review=before] #viewport{box-shadow:inset 0 0 0 2px #ffc76b95}
+#check-performance{margin-top:14px}
+#director-log details{border-color:#223345}
+#director-log details summary{font-size:12px}
+@media(min-width:801px) and (max-width:980px){
+ .director-joint button svg{display:none}
+ .director-joint button{padding-inline:3px}
+ .director-samples button{padding-inline:1px}
+ .director-pins button{font-size:11px}
+}
+@media(max-width:800px),(max-height:500px){
+ .panel[data-tab=director] .director-title{display:none}
+ .panel[data-tab=director] .line{margin:2px 0 5px}
+ .panel[data-tab=director] button{min-height:39px}
+ .panel[data-tab=director] textarea,.panel[data-tab=director] .line select,.panel[data-tab=director] input[type=number],.panel[data-tab=director] .line input{font-size:16px}
+ .panel[data-tab=director] summary{min-height:42px}
+ #compare-badge{left:8px;top:40px;font-size:11px;padding:3px 6px}
+ #tools [data-tab=director]{margin-inline:2px}
+}
+@media(max-width:800px) and (orientation:portrait){
+ .director-samples{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:4px 0 6px}
+ .director-samples button{font-size:12px;padding-inline:1px;white-space:normal}
+ .director-compose{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:6px;align-items:stretch}
+ .director-compose #director-preview{margin:0;padding:4px 8px;text-align:center;flex-direction:column}
+ .director-compose textarea{height:80px;min-height:77px}
+ .director-note{margin-top:5px;font-size:11px}
+ #work[data-review=before] #inspector,#work[data-review=after] #inspector{padding-top:7px}
+ .director-ab,.director-actions{margin-bottom:5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .director-compose textarea{height:90px;min-height:60px}
+ .director-samples{margin:4px 0 6px}
+ #cameraBar{max-width:100%}
+}

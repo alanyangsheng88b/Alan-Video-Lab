@@ -347,5 +347,12 @@ export function sequence({get,apply,seek,notice,problem,scrub}){
   else if(e.key==='Escape'){selection=[];highlight()}
  }
  magnify(1)
- return {render,update,choose,shortcuts,insert:guard(()=>key())}
+ function context(){
+  const entries=all(tl).filter(i=>selection.includes(i.id))
+  const tracks=LANES.filter(l=>tl.tracks[l].some(k=>selection.includes(k.id))||
+   (l==='body'&&tl.clips.some(c=>selection.includes(c.id))))
+  const range=entries.length?[Math.min(...entries.map(i=>i.time??i.start)),Math.max(...entries.map(i=>i.time??i.start+i.duration))]:null
+  return {lane,tracks,range}
+ }
+ return {render,update,choose,context,shortcuts,insert:guard(()=>key())}
 }

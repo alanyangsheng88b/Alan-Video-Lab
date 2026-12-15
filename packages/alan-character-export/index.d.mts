@@ -1,9 +1,11 @@
 import type {Character, CharacterState} from '../alan-character-sdk/index.mjs';
 
-export type ExportOptions = {fps?:12|24|30|60;version?:string};
+import type {InteractionScene} from '../alan-character-interaction/index.mjs';
+export type ExportOptions = {fps?:12|24|30|60;version?:string;sceneData?:InteractionScene};
 export interface ReleaseReceipt {
   kind:'character'|'animation';
   state:CharacterState;
+  sceneData?:InteractionScene;
   sha256:string;
   sourceSha256:string;
   bytes:number;
@@ -35,6 +37,7 @@ export interface Publication {
   scope:'owner-only';
   redistribution:false;
   state:CharacterState;
+  sceneData?:InteractionScene;
   files:{name:string;bytes:number;sha256:string;kind?:'character'|'animation'}[];
   rig:{sha256:string;joints:{name:string;parent:string|null}[]};
   channels:string[];

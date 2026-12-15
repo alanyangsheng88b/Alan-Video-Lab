@@ -5,11 +5,19 @@ import {bake} from './bake.mjs';
 import {archive,openPackage,validateVersion} from './package.mjs';
 import {closeLocalCatalog} from '../alan-character-assets/index.mjs';
 import {loadCharacter} from '../alan-character-runtime/index.mjs';
+import {Group} from 'three';
 
 const FORMAT='alan-character-release/1', rigName=n=>n?.replace(/^mixamorig[:_]?/,'');
 const fpsValues=[12,24,30,60];
 
-async function write(actor,kind,{fps=30}={}){
+// A bounded declarative recipe, never a URI or imported scene graph.
+// Keep legacy actor-only publications byte/shape compatible.
+async function readScene(input,duration){
+  const {normalizeScene}=await import('../alan-character-command/index.mjs');
+  return normalizeScene(input,duration);
+}
+
+async function write(actor,kind,{fps=30,sceneData}={}){
   check(fpsValues.includes(fps),'支持 12、24、30 或 60 帧/秒');
   const bytes=actor.getSourceBytes();
   const sourceSha256=await sha256(bytes);
@@ -21,7 +29,16 @@ async function write(actor,kind,{fps=30}={}){
   const meta={format:FORMAT,kind,sourceSha256,rig:RIG,state,duration,fps,
     frames:Math.ceil(duration*fps)+1};
   check(meta.frames<=3601,'片段过长，请缩短时长或降低采样帧率');
-  const result=bake(read(bytes),actor,meta);
+  let writeProps,plan;
+  if(sceneData!==undefined){
+    const recipe=await readScene(sceneData,state.duration);
+    if(Object.keys(recipe.objects).length){
+      plan=recipe;
+      if(kind==='character')meta.sceneData=recipe;
+      ({writeProps}=await import('../alan-character-interaction/index.mjs'));
+    }
+  }
+  const result=bake(read(bytes),actor,meta,writeProps,plan);
   const buffer=await seal(result.g,result.bin);
   // Check the precise downloadable artifact, not just the working rig.
   await inspectRelease(buffer);
@@ -75,12 +92,18 @@ export async function inspectRelease(buffer){
   check(meta.state?.schemaVersion===1 && meta.sourceSha256===RELEASE[state.quality] &&
     meta.duration===state.duration/state.speed && fpsValues.includes(meta.fps) &&
     meta.frames===Math.ceil(meta.duration*meta.fps)+1 && meta.frames<=3601,'资产版本或动作时长不兼容');
+  let sceneData;
+  if(meta.sceneData!==undefined){
+    check(meta.kind==='character','独立动作不能包含道具');
+    sceneData=await readScene(meta.sceneData,state.duration);
+    check(Object.keys(sceneData.objects).length,'无效的空道具清单');
+  }
   validateClip(json,meta);
   // A clip-only GLB intentionally has neither a mesh nor a skin. Its 65
   // named targets are not misreported as a skinned character or 52 shapes.
   const facts=inspectGLB(buffer);
   if(meta.kind==='character')check(facts.bones===65 && facts.morphs===52,'角色蒙皮或面部通道不兼容');
-  return {kind:meta.kind,state,sha256:await sha256(buffer),sourceSha256:meta.sourceSha256,
+  return {kind:meta.kind,state,...(sceneData?{sceneData}:{}),sha256:await sha256(buffer),sourceSha256:meta.sourceSha256,
     bytes:buffer.byteLength,bones:facts.bones,morphs:facts.morphs,triangles:facts.triangles,
     clips:facts.animations,animatedJoints:65,frames:meta.frames,fps:meta.fps};
 }
@@ -109,7 +132,7 @@ export async function restoreRelease(actor,buffer){
 export async function exportReleaseZIP(actor,opts){
   // A host must freeze edits/transport until the Promise settles. Validate
   // both views below so a racing source switch cannot silently mix releases.
-  const version=validateVersion(opts?.version??'1.1.0');
+  const version=validateVersion(opts?.version??(opts?.sceneData?'1.2.0':'1.1.0'));
   const full=await exportCharacterGLB(actor,opts), clip=await exportAnimationGLB(actor,opts);
   return archive(full,clip,await inspectRelease(full),await inspectRelease(clip),
     actor.getSourceBytes(),actor.manifest,version);
@@ -130,13 +153,29 @@ export async function restoreReleaseZIP(actor,buffer,options){
 export async function loadCharacterPackage(buffer,{scene,expectedSha256,signal}={}){
   const {manifest,sha256,catalog}=await openPackage(buffer,inspectRelease,{expectedSha256,signal});
   check(catalog,'V1.0 旧包不含离线源，请在有权访问原模型的工作室导入后重新发布');
+  // Group the actor and props under a single portable root. External scenes
+  // can place that root as usual; no dependency on the studio or its clock.
+  const group=manifest.sceneData ? new Group() : null;
+  let actor,fixtures;
+  function sync(){if(fixtures)fixtures.update(manifest.sceneData,actor.getState().time)}
+  function dispose(){
+    fixtures?.dispose();fixtures=null;
+    actor?.dispose();group?.removeFromParent();closeLocalCatalog(catalog);
+  }
   try{
-    const actor=await loadCharacter({scene,manifest:catalog,state:{...manifest.state,playing:false},signal});
-    return {root:actor.root,manifest,sha256,actor,play:()=>actor.resume(),
-      pause:()=>actor.pause(),seek:t=>actor.seek(t),update:dt=>actor.update(dt),
-      dispose(){actor.dispose();closeLocalCatalog(catalog)}};
+    actor=await loadCharacter({scene:group??scene,manifest:catalog,state:{...manifest.state,playing:false},signal});
+    if(group){
+      const {createInteraction}=await import('../alan-character-interaction/index.mjs');
+      signal?.throwIfAborted();
+      fixtures=createInteraction(group,actor);
+      sync();
+      scene?.add(group);
+    }
+    return {root:group??actor.root,manifest,sha256,actor,
+      play(){actor.resume();sync()},pause:()=>actor.pause(),
+      seek(t){actor.seek(t);sync()},update(dt){actor.update(dt);sync()},dispose};
   }catch(error){
-    closeLocalCatalog(catalog);
+    dispose();
     throw error;
   }
 }

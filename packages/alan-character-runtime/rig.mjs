@@ -1,3 +1,4 @@
+import {createArticulator} from '../alan-character-acting/articulation.mjs';
 import {createRigEditor} from '../alan-character-rig/solver.mjs';
 import {createPresenter} from '../../src/presenter.js';
 import {v11ActingScene} from '../../src/v11-acting.mjs';
@@ -43,6 +44,7 @@ export function bindRig(lease) {
         !rig.faceCapabilities.reconstructedV11 || rig.wardrobe.parts.length!==5)
       throw Error('Alan: 角色缺少兼容的骨骼、表情或服装绑定');
     rig.wardrobe.useStableMask();
+    const articulate=createArticulator(moving);
     const editor=createRigEditor(rig,bones,STAGE);
 
     function capture() {
@@ -123,6 +125,7 @@ export function bindRig(lease) {
           blend(previous,total/(total+weight));
           total+=weight;
         }
+        articulate(s.speech?.visemeWeights);
         editor.applyFK(s.bones);
         if (fade) blend(fade.snapshot, fade.weight);
         editor.finish(s,targets);

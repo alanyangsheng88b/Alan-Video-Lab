@@ -4,7 +4,7 @@ import type {
 } from '../alan-character-core/index.mjs';
 export * from '../alan-character-core/index.mjs';
 
-export const SDK_VERSION: '1.1.0';
+export const SDK_VERSION: '1.2.0';
 import type {CharacterTimeline} from '../alan-character-timeline/index.mjs';
 export * as timeline from '../alan-character-timeline/index.mjs';
 export * as viseme from '../alan-character-viseme/index.mjs';
@@ -79,3 +79,11 @@ export interface Character {
   dispose():void;
 }
 export function loadCharacter(options?:CharacterOptions):Promise<Character>;
+
+export * as command from '../alan-character-command/index.mjs';
+export * as director from '../alan-character-director/index.mjs';
+export * as interaction from '../alan-character-interaction/index.mjs';
+export * as composer from '../alan-character-composer/index.mjs';
+export * as acting from '../alan-character-acting/index.mjs';
+export * as motionLibrary from '../alan-character-library/index.mjs';
+export {CHARACTER_TOOLS,createCharacterToolSession} from '../alan-character-tools/index.mjs';

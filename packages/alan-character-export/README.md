@@ -95,3 +95,30 @@ skinned vertex positions and eye, tongue and facial weights at sampled times,
 retargets the motion to the full actor, and rejects corrupted bytes. The
 second command with --examples creates only the verified 4-second greeting
 GLBs and their checksums. It requires a new directory outside the checkout.
+
+## Version 1.2: constrained props in a publication
+
+```js
+const opts = {version:'1.2.0', fps:30, sceneData:approvedProject.scene};
+const full = await exportCharacterGLB(actor, opts);
+const clip = await exportAnimationGLB(actor, opts);
+const zip = await exportReleaseZIP(actor, opts);
+```
+
+Pass the **same authorized scene recipe** at all three entry points. No host
+camera, shell, DOM, arbitrary mesh, script or external URL is included. A
+bounded vocabulary of interaction objects and time-stamped events is checked
+against the command schema before baking. Full GLB includes the procedural
+meshes, their sampled TRS and the validated scene recipe. The mesh-free clip
+contains the same constrained joint samples but no prop geometry or scene.
+Use the full GLB or ZIP to restore a Studio project with props, not a bare
+clip retarget. The approved source asset pin, GLB integrity stamp, manifest
+file digests and offline delta validation apply unchanged.
+
+Read `receipt.sceneData` on full GLB import, or `receipt.manifest.sceneData`
+on ZIP import. Legacy actor-only takes have neither. In a new host use
+`loadCharacterPackage`, mount **player.root** (which also owns props), and
+call the player's `seek`, `play` and `update` methods rather than advancing its
+actor directly. The player replays whitelisted procedural definitions from
+verified metadata, not an untrusted glTF scene. The SDK compatibility floor
+is 1.2.0 when the package includes such a recipe.

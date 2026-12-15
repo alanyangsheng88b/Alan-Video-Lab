@@ -1,3 +1,4 @@
+import {sampleVisemes} from '../alan-character-acting/articulation.mjs';
 import {LANES, EPSILON, clamp, bounded, member, boneLane, speechChannel, normalizeValue} from './schema.mjs';
 
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -123,6 +124,7 @@ function solveSpeech(out,a,b,t){
   const controls=map(a.faceControls,b.faceControls,(x=0,y=0)=>lerp(x*a.intensity,y*b.intensity,t));
   speech.faceControls=Object.fromEntries(Object.entries(controls).map(([name,v])=>
     [name,speech.intensity>0?clamp(v/speech.intensity,0,1):0]));
+  speech.visemeWeights=sampleVisemes(a,b,t);
   out.speech=speech;
   out.expressionControls=out.faceControls;
   const result=out.faceControls={...out.expressionControls};

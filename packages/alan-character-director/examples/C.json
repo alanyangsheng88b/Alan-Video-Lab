@@ -1,0 +1,81 @@
+{
+  "baseVersion": 3,
+  "summary": "左手靠近PCB · 胸廓轻转，保留双脚位置 · 柔化表情",
+  "steps": [
+    {
+      "start": 3.766667,
+      "end": 3.766667,
+      "label": "左手靠近PCB"
+    },
+    {
+      "start": 3.766667,
+      "end": 3.766667,
+      "label": "胸廓轻转，保留双脚位置"
+    },
+    {
+      "start": 3.766667,
+      "end": 3.766667,
+      "label": "柔化表情"
+    }
+  ],
+  "previewTime": 3.7666666666666666,
+  "commands": [
+    {
+      "op": "motion.key",
+      "lane": "hands",
+      "time": 3.7666666666666666,
+      "value": {
+        "targets": {
+          "LeftHand": [
+            0.1578,
+            0.5449999999999999,
+            0.1655
+          ]
+        }
+      },
+      "ease": "smooth"
+    },
+    {
+      "op": "motion.key",
+      "lane": "body",
+      "time": 3.7666666666666666,
+      "value": {
+        "bones": {
+          "Spine": [
+            0.00868,
+            -0.01995,
+            0
+          ],
+          "Spine1": [
+            0.00532,
+            -0.03705,
+            0
+          ]
+        }
+      },
+      "ease": "smooth"
+    },
+    {
+      "op": "motion.key",
+      "lane": "face",
+      "time": 3.7666666666666666,
+      "value": {
+        "expression": "smile",
+        "intensity": 0.2739,
+        "faceControls": {
+          "browDownLeft": 0.02905,
+          "browDownRight": 0.0332,
+          "browInnerUp": 0.0747,
+          "eyeSquintLeft": 0.05395,
+          "eyeSquintRight": 0.04565,
+          "mouthSmileLeft": 0.1909,
+          "mouthSmileRight": 0.166,
+          "cheekSquintLeft": 0.1328,
+          "cheekSquintRight": 0.1162,
+          "jawOpen": 0.02075
+        }
+      },
+      "ease": "smooth"
+    }
+  ]
+}

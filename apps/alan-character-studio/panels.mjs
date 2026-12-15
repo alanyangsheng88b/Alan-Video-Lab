@@ -84,6 +84,9 @@ export function panels(ui){
   }
   box.append(btn(rig?'隐藏骨骼':'显示骨骼',()=>ui.setRig(!rig),'pose','wide',rig),
    select('关节',opts,joint,v=>ui.setRig(true,v)))
+  const pinned=ui.locks.bones.includes(joint)
+  box.append(btn(pinned?'允许导演调整此关节':'锁定关节 · 禁止导演修改',()=>ui.toggleLock('bones',joint),'lock','wide',pinned),
+   btn('继续到 AI 导演',()=>selectTab('director'),'director','wide'))
   if(rig)box.append(note('点选画布关节，拖动 X / Y / Z 旋转。拖十字移动目标，拖 P 调肘膝方向。'))
   if(c?.target){
    const out=txt('p',(!c.reachable||c.limited||c.poleLimited?'已达约束限制':c.grounded?'脚底接触地面':'目标已锁定')+' · 偏差 '+(c.error*1000).toFixed(1)+' mm','constraint')
@@ -197,7 +200,7 @@ export function panels(ui){
   L.append(note('点眼睛显示或隐藏单件，切换原色和工作室材质。'))
   for(const {id,label} of SLOTS){
    const n=div('garment'),value=s.wardrobe[id],show=value!==false
-   const visible=btn(label,()=>change(()=>actor.setWardrobe({[id]:!show})),id,'toggle',show)
+   const visible=btn(label,()=>ui.manual({op:'wardrobe.set',wardrobe:{[id]:!show}},'换装 · '+label),id,'toggle',show)
    visible.append(icon(show?'eye':'off'));visible.dataset.slot=id
    n.append(visible)
    if(show)n.append(tabs({base:'原色',studio:'工作室'},value==='studio'?'studio':'base',v=>change(()=>actor.setWardrobe({[id]:v==='base'?true:'studio'}))))
@@ -213,7 +216,7 @@ export function panels(ui){
  if(tab==='face'){
   const grid=div('gallery')
   for(const {id,label} of EXPRESSIONS){
-   const b=btn(label,()=>keyEdit({expression:id,expressionBlend:null}),null,'card',s.expression===id)
+   const b=btn(label,()=>ui.manual({op:'face.expression',id,intensity:s.intensity},'表情 · '+label),null,'card',s.expression===id)
    b.dataset.expression=id
    const img=image(150);b.prepend(img);grid.append(b);thumb(img,'front',true,id)
   }
@@ -245,7 +248,7 @@ export function panels(ui){
   const owner=s.motionLayers?.filter(layer=>layer.clipId).at(-1)?.clipId
   const active=owner&&raw.timeline?.clips.find(clip=>clip.id===owner)
   function chooseRecipe(id,label){
-   if(!active)return change(()=>motion?actor.playMotion(id,{fade:.24}):actor.setPose(id))
+   if(!active)return motion?change(()=>actor.playMotion(id,{fade:.24})):ui.manual({op:'pose.preset',id},'姿势 · '+label)
    if(!motion){
     notice('当前位置由动作片段控制。请移到片段外选择姿势，或先调整片段。')
     return
@@ -301,10 +304,10 @@ export function panels(ui){
   version.id='release-version';version.setAttribute('aria-label','发布版本');version.oninput=()=>ui.setVersion(version.value)
   const line=txt('label','发布版本','line');line.append(version)
   R.append(btn('导出方案 JSON',()=>ui.saveJSON(ui.snapshot(),'Alan-project'),'save','wide'),
-   note('保留分轨、关键帧和参数。外部声音文件请另存。'),
+   note('保留分轨、道具、锁定和协作记录。外部声音文件请另存。'),
    title('个人离线包'),line,zip,note('含所选原模型，未加密。仅限授权使用。服装变化需用配套 SDK 播放。'),
    btn('导出完整角色 GLB',()=>ui.exportGLB(false),'download','wide emphasis'),
-   note('包含角色、骨骼、面部形变和当前表演。'),
+   note('包含角色、骨骼、形变、当前表演和场景道具。'),
    btn('导出骨骼动画 GLB',()=>ui.exportGLB(true),'motion','wide'),
    note('GLB 烘焙当前穿搭及表演，不包含动态换装。'),
    btn('导出资产清单',()=>ui.saveJSON(manifest,'Alan-manifest'),'download','wide'),

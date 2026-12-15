@@ -1,5 +1,6 @@
 // Compact 24-unit icon set. All labels remain accessible outside the vectors.
 const paths={
+ director:'M10 4q1.5 7 8 8-6.5 1-8 8-1.5-7-8-8 6.5-1 8-8ZM19 2v5m-2.5-2.5h5M19 17v5m-2.5-2.5h5',
  tracks:'M3 5h18M3 12h18M3 19h18M7 3v4m10 3v4M9 17v4',
  prev:'M5 5v14M19 5 8 12l11 7Z',next:'M19 5v14M5 5l11 7-11 7Z',
  adjust:'M3 7h8m6 0h4M3 17h3m6 0h9M11 4h6v6h-6ZM6 14h6v6H6Z',

@@ -7,12 +7,13 @@
   <meta name="theme-color" content="#0c1421">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>Alan 3D · 角色工作室 1.1</title>
+  <title>Alan 3D · 角色工作室 1.2</title>
   <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./director.css">
 </head>
 <body>
   <header>
-    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#68eee2" d="M2 35 18 4h6L9 35Z"/><path fill="#429fce" d="m23 12 15 23h-9l-8-17Z"/><path fill="#acfff8" d="m17 25-4 8h12l-4-8Z"/></svg><strong>Alan<span> 3D</span></strong><i></i><b>角色工作室</b><small>1.1</small></div>
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#68eee2" d="M2 35 18 4h6L9 35Z"/><path fill="#429fce" d="m23 12 15 23h-9l-8-17Z"/><path fill="#acfff8" d="m17 25-4 8h12l-4-8Z"/></svg><strong>Alan<span> 3D</span></strong><i></i><b>角色工作室</b><small>1.2</small></div>
     <nav id="steps" aria-label="创作步骤"></nav>
     <div class="actions">
       <button id="undo" data-icon="undo" aria-label="撤销" title="撤销 (⌘/Ctrl Z)" disabled></button>
@@ -30,6 +31,7 @@
         <div id="live"><span></span><b id="qualityBadge"></b></div>
         <div id="tools3d"><button data-icon="orbit" aria-label="自动旋转" title="自动旋转" id="orbit"></button><button data-icon="reset" aria-label="重置视角" title="重置视角" id="reset"></button><button data-icon="capture" aria-label="高清截图" title="高清 PNG 截图" id="capture"></button></div>
         <div id="cameraBar"><div id="views" class="seg"></div><button id="lens">面部</button></div>
+        <output id="compare-badge" hidden></output>
         <div id="message" role="status" aria-live="polite"></div>
       </div>
       <div id="transport">
