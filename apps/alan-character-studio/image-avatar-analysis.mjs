@@ -290,7 +290,7 @@ export function analyzeImage(image,options={}){
   // V2.1 reads the same decoded frame synchronously. Pass only the filtered
   // point accessor, never rejected face landmarks or an extra stored bitmap.
   options.onIdentityInput?.({image,mask,box,headTop,headPixels,headSpan,faceCX,bodyCX,
-    frontal:!!frontal,f,bs,expressive,neck,read,method,style,framing,palette,props});
+    frontal:!!frontal,p,f,bs,expressive,neck,read,method,style,framing,palette,props});
   options.onMask?.({width:w,height:h,data:mask});
   return {style,framing,palette,proportions:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,round(v)])),
     features:{...features,hasHat,hairLength:sideHair?.34:.19},warnings,inferred,observations,confidence,

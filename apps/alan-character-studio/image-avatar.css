@@ -213,3 +213,99 @@ body:has(#image-avatar) {display:block;height:100vh;height:100dvh;overflow:hidde
  #image-avatar .av-stage-header #avatar-stats {font-size:11px}
  #avatar-status {grid-column:2}
 }
+
+/* V2.4 guides the first run by use rather than exposing geometry settings. */
+#image-avatar .av-guidance {
+ display:grid;gap:5px;border-radius:var(--r);padding:10px;border:1px solid #2a5661;background:#102a37;
+}
+#image-avatar .av-usage-label {color:var(--ink);font-weight:625}
+#image-avatar #avatar-purpose {border-color:#3c7c83;color:var(--ink)}
+#image-avatar #avatar-recommendation {display:block;color:#bbd4e5;line-height:1.45}
+#image-avatar #avatar-quality-check {
+ display:block;border-radius:var(--r);background:var(--bg);color:var(--dim);
+ padding:6px 9px;line-height:1.45;
+}
+#image-avatar #avatar-quality-check:empty {display:none}
+#image-avatar #avatar-quality-check:is([data-level=warn],[data-level=poor],[data-state=warning]) {color:#f4d29f}
+#image-avatar .av-subheading {
+ margin:0;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600;line-height:1.35;
+}
+#image-avatar .av-subheading svg {width:15px;height:15px;color:var(--active)}
+#image-avatar .av-parameter-grid {display:grid;gap:10px}
+#image-avatar .av-parameter-grid [data-custom-tiers] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#image-avatar #avatar-reset-settings {margin-top:2px;color:var(--active)}
+#image-avatar[data-source=model] :is(.av-guidance,#avatar-quality-check) {display:none}
+#image-avatar .av-stage-actions {display:flex;gap:5px;align-items:center;flex:none}
+#image-avatar #avatar-optimize {
+ min-height:34px;border-color:#2c6774;color:var(--active);font-size:12px;background:#143445;white-space:nowrap;
+}
+#image-avatar #avatar-optimize:hover:not(:disabled) {background:#234f5f}
+#image-avatar[data-ready=false] #avatar-optimize {display:none}
+#image-avatar[data-ready=false] .av-stage-header {justify-content:space-between}
+#image-avatar[data-ready=false] .av-stage-actions {display:none}
+#image-avatar #avatar-fit-panel {
+ display:grid;gap:8px;padding:11px;background:#102b38;border:1px solid #2f6573;border-radius:var(--r);min-width:0;
+}
+#image-avatar #avatar-fit-panel :is(h2,h3) {margin:0;color:var(--ink);font-size:14px;line-height:1.4}
+#image-avatar #avatar-fit-panel :is(p,li,output,figcaption) {
+ font-size:12px;color:#c4d9e8;line-height:1.45;overflow-wrap:anywhere;
+}
+#image-avatar #avatar-fit-panel .av-fit-images {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#image-avatar #avatar-fit-panel figure {margin:0;display:grid;gap:3px}
+#image-avatar #avatar-fit-panel figure img {
+ display:block;width:100%;aspect-ratio:1.13;object-fit:contain;border:1px solid #37586d;border-radius:var(--r);background:var(--bg);
+}
+#image-avatar #avatar-fit-panel[data-fit-status=unsupported] {border-color:#766041;background:#28231f}
+#image-avatar #avatar-undo-fit {justify-self:start}
+@media(max-width:1150px) {
+ #image-avatar #avatar-optimize svg {display:none}
+}
+@media(max-width:960px),(max-height:500px) {
+ #image-avatar .av-guidance {padding:6px 8px;gap:4px}
+ #image-avatar .av-stage-actions {gap:4px}
+ #image-avatar #avatar-optimize {min-height:var(--studio-touch);padding:4px 7px}
+ #image-avatar .av-stage-header #avatar-stats {text-align:left;overflow:hidden;text-overflow:ellipsis}
+ #image-avatar .av-parameter-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #image-avatar .av-parameter-grid [data-custom-tiers] {grid-column:1/-1}
+ #image-avatar .av-basics select,#image-avatar #avatar-purpose {font-size:16px}
+}
+#image-avatar #avatar-fit-scores {display:flex;gap:6px}
+#image-avatar #avatar-fit-scores>span {
+ flex:1;background:#122334;border:1px solid #2b4e5f;border-radius:7px;padding:4px 7px;
+ font-size:12px;color:var(--dim);white-space:nowrap;
+}
+#image-avatar #avatar-fit-scores output {color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+#image-avatar #avatar-fit-panel[data-fit-status=improved] [data-fit-after] {color:var(--active)}
+#image-avatar[data-source=model] .av-subheading,
+#image-avatar[data-source=model] #avatar-effective-settings {display:none}
+#image-avatar .av-stop-fit {display:none}
+#image-avatar[data-fit-busy=true] #avatar-optimize {display:none}
+#image-avatar[data-fit-busy=true] .av-stop-fit {display:inline-flex;border-color:#527b8b;min-height:34px;white-space:nowrap}
+@media(max-width:960px),(max-height:500px) {
+ #image-avatar[data-fit-busy=true] .av-stop-fit {min-height:var(--studio-touch);padding:4px 7px}
+}
+#image-avatar .av-history>div[data-studio-pro] .av-check {grid-column:auto;min-width:0}
+/* On a short landscape screen, use the viewport's photo hint until we have
+   image measurements, so the selected use and recommendation stay above CTA. */
+@media(max-height:500px) and (orientation:landscape) {
+ #image-avatar:has(#avatar-empty[data-await-source=true]) #avatar-quality-check {display:none}
+}
+@media(max-height:630px) and (orientation:portrait) {
+ #image-avatar[data-ready=true] .av-board {grid-template-rows:minmax(0,1fr) clamp(138px,30dvh,185px)}
+ #image-avatar[data-ready=true][data-collapsed=true] .av-board {grid-template-rows:minmax(0,1fr)}
+}
+#image-avatar #avatar-fit-images>button {grid-column:1/-1}
+#image-avatar .av-fit-dialog {
+ width:min(93vw,900px);max-height:calc(100dvh - 28px);inset:0;padding:12px;
+ border:1px solid #3b6879;border-radius:var(--studio-card-radius);background:var(--surface);
+ color:var(--ink);overflow:auto;overscroll-behavior:contain;
+}
+#image-avatar .av-fit-dialog::backdrop {background:#080f1bc9}
+#image-avatar .av-fit-dialog-bar {display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px}
+#image-avatar .av-fit-dialog .av-fit-images {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+#image-avatar .av-fit-dialog figure {margin:0;min-width:0;background:var(--bg);border-radius:var(--r);overflow:hidden}
+#image-avatar .av-fit-dialog img {display:block;width:100%;height:min(62dvh,475px);object-fit:contain}
+#image-avatar .av-fit-dialog figcaption {padding:4px 8px;color:var(--dim);font-size:12px;text-align:center}
+@media(max-width:960px),(max-height:500px) {
+ #image-avatar .av-fit-dialog button {min-height:var(--studio-touch)}
+}

@@ -5,6 +5,7 @@
  */
 import {analyzeImage,analyzeImageFile} from './image-avatar-analysis.mjs';
 import {buildSourceAppearance} from './gaussian-appearance.mjs';
+import {buildIdentityObservation} from './identity-observation.mjs';
 
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 const quant=(list,f=.5,fallback=0)=>list.length?list.sort((a,b)=>a-b)[Math.floor((list.length-1)*f)]:fallback;
@@ -146,11 +147,12 @@ function inkFeatures(ctx,b,contrast=.7){
   if(!pair)return contrast>.54?inkFeatures(ctx,b,contrast-.09):{};
   const [a,z]=pair,eyeY=(a.dy+z.dy)/2;
   const iris=read(a.x,a.y,a.w*.36,a.h*.36,c=>lum(c)<lum(skin)*.72);
-  const features={eyeSpacing:z.dx-a.dx,eyeWidth:(a.w+z.w)/(2*W),
+  const box=m=>({x:m.x-m.w*.5,y:m.y-m.h*.5,w:m.w,h:m.h});
+  const features={eyeBoxes:[box(a),box(z)],eyeSpacing:z.dx-a.dx,eyeWidth:(a.w+z.w)/(2*W),
     eyeOpen:(a.h+z.h)/(a.w+z.w),eyeY,irisColor:iris&&hex(iris)};
   const mouth=marks.filter(m=>Math.abs(m.dx)<.091&&m.dy>eyeY+.07&&m.dy>.678&&m.w>.10*W)
     .sort((a,b)=>b.w-a.w)[0];
-  if(mouth)Object.assign(features,{lipWidth:mouth.w/W,lowerLip:1-mouth.dy,
+  if(mouth)Object.assign(features,{mouthBox:box(mouth),lipWidth:mouth.w/W,lowerLip:1-mouth.dy,
     mouthOpen:clamp((mouth.h-Math.abs(mouth.arch)-.085*mouth.w)/H,0,.18),
     smile:clamp(7.5*(mouth.arch/mouth.w-.045))});
   const brow=marks.find(m=>Math.abs(m.dx-a.dx)<.073&&m.dy<eyeY-.048&&m.w>m.h*1.4);
@@ -161,10 +163,10 @@ function inkFeatures(ctx,b,contrast=.7){
   return features;
 }
 
-function faceFit(ctx,b,evidence){
+function faceFit(ctx,b,evidence,ink){
   const {style,frontal,f,bs,expressive,palette}=ctx,{width:W,height:H,top}=b;
   const q=style==='chibi',art=style!=='real';
-  const ink=!frontal?inkFeatures(ctx,b):{};
+
   const span=(i,j)=>frontal&&f(i)&&f(j)?separation(f(i),f(j))/W:null;
   const left=span(33,133),right=span(362,263);
   const measuredEyes=left>.06&&right>.06&&Math.min(left,right)/Math.max(left,right)>.58;
@@ -228,6 +230,37 @@ function hairFit(ctx,b){
   const roughness=quant(tops,.89)-quant(tops,.12);
   return {length:clamp(.09+(side-.39)*.64,.06,1),fringe:clamp((quant(center,.83)-.15)*2.1+variation*1.7),
     volume:clamp(.21+(outer/W-1)*1.34+roughness*.68),curl:clamp(variation*1.9+roughness*.78),part};
+}
+
+// Seven small bands across the forehead. A skin transition counts only
+// after a sustained observed hair run and before the eyes. Clipped strands,
+// accessories and side views are left null rather than mirrored or invented.
+function foreheadCurve(ctx,b,face,eyesEvidence){
+  if(!['landmarks','landmarks+contrast','contrast'].includes(eyesEvidence)||
+     ctx.method==='crop'||b.width<28||b.height<32||(!ctx.frontal&&!b.measured))return null;
+  const hair=rgb(ctx.palette.hair),skin=b.skin;
+  if(diff(hair,skin)<45)return null;
+  const upper=clamp(face.eyeY-face.eyeOpen*face.eyeWidth*b.width/b.height*.42-.043,.19,.56);
+  const hairlike=c=>c&&!b.skinMatch(c)&&diff(c,hair)<clamp(diff(hair,skin)*.49,31,64);
+  const hairlineAt=x=>{
+    let dark=0,skin=0,first=0,split=1;
+    for(let t=.06;t<=upper;t+=.008){
+      const c=ctx.pixel(x,b.top+b.height*t);
+      if(hairlike(c)){dark++;skin=0;split=0;continue}
+      if(c&&b.skinMatch(c)&&dark>=4&&split<=3){
+        if(!skin)first=t;
+        skin++;if(skin===5)return first;
+      }else {skin=0;split++;if(split>3)dark=0}
+    }
+    return null;
+  };
+  const values=range(7,k=>{
+    const center=(k-3)*.10;
+    const ss=[-.013,0,.013].map(o=>hairlineAt(b.cx+b.width*(center+o))).filter(Number.isFinite);
+    return ss.length>=2?round(quant(ss.slice())):null;
+  });
+  return values.filter(Number.isFinite).length>=4&&Number.isFinite(values[3])&&
+    values.slice(0,3).some(Number.isFinite)&&values.slice(4).some(Number.isFinite)?values:null;
 }
 
 // A diagonal stripe alone is not a bag: require a wider end patch on the
@@ -360,10 +393,11 @@ function shape(ctx,b){
     projection:profile?winner.value:0,noseY:profile?winner.t:0,profile};
 }
 
-function fit(input,onAppearance){
+function fit(input,onAppearance,observe=false){
   const ctx=frame(input),evidence={};
   let b=headBounds(ctx);
-  const face=faceFit(ctx,b,evidence);
+  let inkData=ctx.frontal?{}:inkFeatures(ctx,b);
+  const face=faceFit(ctx,b,evidence,inkData);
   // Human landmarks can be geometrically consistent and still underestimate
   // anime irises, crown height or smile. Cross-check stable *pairs* in the
   // authored silhouette against the observed eye centres; do not reuse an
@@ -376,7 +410,7 @@ function fit(input,onAppearance){
       Math.abs(alt.top+ink.eyeY*alt.height-(b.top+face.eyeY*b.height))<.095*alt.height;
     if(agree){
       const measuredOpen=face.eyeOpen,old=b;
-      b=alt;
+      b=alt;inkData=ink;
       face.widthHeight=clamp(b.width/b.height,.65,1.12);
       face.eyeSpacing=clamp((face.eyeSpacing*old.width/b.width+ink.eyeSpacing)*.5,.265,.54);
       face.eyeY=clamp(ink.eyeY,.405,.695);
@@ -398,8 +432,23 @@ function fit(input,onAppearance){
   }
   const appearance=typeof onAppearance==='function'?{}:null;
   const hair=hairFit(ctx,b),clothing=clothes(ctx,b,evidence,appearance);
+  const forehead=foreheadCurve(ctx,b,face,evidence.eyes);
+  if(forehead){hair.foreheadProfile=forehead;hair.observedFringe=hair.fringe;evidence.hairline='local-forehead-transitions'}
   if(appearance)onAppearance(buildSourceAppearance(input,{...appearance,bounds:b,face,evidence}));
-  return {face,hair,clothing,evidence,shape:shape(ctx,b),headRatio:b.height/input.box.height,
+  const sh=shape(ctx,b);
+  let observation;
+  if(observe){
+    const landmarksBox=(ids,minY=1)=>{
+      if(ids.some(i=>!ctx.f(i)))return undefined;
+      const pp=ids.map(ctx.f),x=Math.min(...pp.map(p=>p.x)),y=Math.min(...pp.map(p=>p.y));
+      return {x,y,w:Math.max(...pp.map(p=>p.x))-x,h:Math.max(minY,Math.max(...pp.map(p=>p.y))-y)};
+    };
+    const eyes=evidence.eyes==='landmarks'?
+      [landmarksBox([33,133,145,159]),landmarksBox([263,362,374,386])]:inkData.eyeBoxes;
+    const mouth=inkData.mouthBox??(ctx.frontal&&ctx.f(61)&&ctx.f(291)?landmarksBox([61,291,13,14],1.5):undefined);
+    observation=buildIdentityObservation(input,{bounds:b,eyeBoxes:eyes,mouthBox:mouth,shape:sh,evidence,clothing,forehead});
+  }
+  return {face,hair,clothing,evidence,shape:sh,headRatio:b.height/input.box.height,observation,
     frontalWidth:b.width,framing:input.framing,expressive:input.expressive||face.smile>.32,artFusion:evidence.eyes==='landmarks+contrast'};
 }
 export function referenceReasonText({reason}={}){
@@ -538,7 +587,7 @@ async function sameBytes(a,b,signal){
 
 export function analyzeIdentity(image,options={}){
   let front;
-  const result=analyzeImage(image,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
+  const result=analyzeImage(image,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance,typeof options.onObservation==='function')}});
   const context={}, files=[['side',options.sideImage],['detail',options.faceDetailImage]];
   for(const [role,other] of files){
     if(!other)continue;
@@ -552,12 +601,14 @@ export function analyzeIdentity(image,options={}){
         }});
     }catch{context[role+'Status']=rejected('invalid-image')}
   }
-  return finish(result,front,context);
+  const analysis=finish(result,front,context);
+  if(typeof options.onObservation==='function')options.onObservation(front.observation??null);
+  return analysis;
 }
 
 export async function analyzeIdentityFile(file,options={}){
   let front;
-  const result=await analyzeImageFile(file,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance)}});
+  const result=await analyzeImageFile(file,{...options,onIdentityInput:input=>{front=fit(input,options.onAppearance,typeof options.onObservation==='function')}});
   const {sideFile,faceDetailFile,signal,onProgress}=options;
   const context={};
   for(const [role,other] of [['side',sideFile],['detail',faceDetailFile]]){
@@ -591,5 +642,7 @@ export async function analyzeIdentityFile(file,options={}){
     }
   }
   signal?.throwIfAborted();
-  return finish(result,front,context);
+  const analysis=finish(result,front,context);
+  if(typeof options.onObservation==='function')options.onObservation(front.observation??null);
+  return analysis;
 }

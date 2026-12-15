@@ -79,7 +79,7 @@ test('auto-region budget counts real triangles; pinned regions are not silently 
  assert.equal(b.settings.lod.face,'high');active(b);
  for(const v of [a,b])disposeAvatar(v.root);
 });
-test('fabric charts preserve skinning and vertex positions per triangle; detail is shared and released on replacement',()=>{
+test('fabric charts preserve skinning and vertex positions per triangle; detail is reused on local replacement and released on model disposal',()=>{
  const a=avatar({}),b=avatar({textureSize:512,roughness:1.2});
  const textile=b.parts.shirt[0].material.normalMap;
  assert.equal(textile.image.width,512);assert.equal(textile.image.height,512);
@@ -102,10 +102,12 @@ test('fabric charts preserve skinning and vertex positions per triangle; detail 
  }
  let freed=0;textile.addEventListener('dispose',()=>freed++);
  b.updateOutfit({top:'jacket',bottom:'trousers'});
- assert.equal(freed,1);
- assert.notEqual(b.parts.shirt[0].material.normalMap,textile);
+ assert.equal(freed,0);
+ assert.equal(b.parts.shirt[0].material.normalMap,textile);
+ assert.equal(b.parts.bag[0].material.normalMap,textile);
  assert.equal(b.parts.shirt[0].material.normalMap.image.width,512);
  for(const v of [a,b])disposeAvatar(v.root);
+ assert.equal(freed,1);
 });
 test('generation provider passes options and honors user cancellation before mesh construction',async()=>{
  const c=new AbortController(),provider=newIdentityProvider();

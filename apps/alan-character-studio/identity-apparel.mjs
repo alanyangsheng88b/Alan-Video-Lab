@@ -110,6 +110,22 @@ class Shell {
   }
 }
 
+// Observed arc from frontal hair/skin transitions. Coordinates are fractions
+// of the visible head, not measured hidden 3D hair. Unknown sample locations
+// keep the old tapered silhouette; interpolation never invents a side/back.
+export function sampleForeheadCurve(values,x){
+  if(!Array.isArray(values)||values.length!==7||abs(x)>.324)return null;
+  const observed=v=>Number.isFinite(v)&&v>=.12&&v<=.56;
+  if(values.filter(observed).length<4||!observed(values[3])||!values.slice(0,3).some(observed)||!values.slice(4).some(observed))return null;
+  const u=clamp(3+10*x,0,6),a=Math.floor(u),b=Math.ceil(u),k=u-a;
+  if(a===b)return observed(values[a])?values[a]:null;
+  if(observed(values[a])&&observed(values[b]))return mix(values[a],values[b],k);
+  // A masked cell contributes no guessed target; feather that sample later.
+  if(k<.35&&observed(values[a]))return values[a];
+  if(k>.65&&observed(values[b]))return values[b];
+  return null;
+}
+
 // +Y up, +Z front, chin -.5, skull crown .5. Only the head's parent
 // carries scale and pose. The part, temple falloff and nape are continuous
 // functions of the hair measurements, not a short/long asset selection.
@@ -123,10 +139,21 @@ export function makeIdentityHair(T,input,{quality='medium',metrics,seed=0}={}){
   const {radiusX:rx,radiusZ:rz,browY:brow,eyeY:eye,eyeHeight}=metrics??identityHeadMetrics(input);
   const eyeTop=eye+.5*eyeHeight;
   const scallop=a=>.012*sin(7*a+part*4)+.006*sin(11*a);
+  function observedTip(a){
+    if(cos(a)<.68)return null;
+    const x=.458*sin(a);
+    const y=sampleForeheadCurve(h.foreheadProfile,x);
+    if(y===null)return null;
+    const strength=smooth(.305,.324,abs(x))*.44;
+    const fringeDelta=fringe-finite(h.observedFringe,fringe);
+    return {weight:1-strength,y:max(eyeTop+.019,.5-y-.151*fringeDelta)};
+  }
   const edges=a=>{
     const front=cos(a),temple=1-smooth(.24,.67,front),nape=1-smooth(-.44,.03,front);
     const bang=max(brow+.067,.25-fringe*.106)+.052*Math.exp(-((sin(a)-sidePart)**2)/.047);
-    return clamp(mix(bang,-.018-.085*length,temple)-nape*(.153+.1*length)+scallop(a),-.39,.37);
+    const tip=observedTip(a);
+    const inferred=mix(bang,-.018-.085*length,temple)-nape*(.153+.1*length)+scallop(a);
+    return clamp(tip?mix(inferred,tip.y+.018,tip.weight*.87):inferred,-.39,.41);
   };
   const fall=smooth(.208,.557,length);
   // Invert the image-side length descriptor to a vertical stop expressed
@@ -165,7 +192,12 @@ export function makeIdentityHair(T,input,{quality='medium',metrics,seed=0}={}){
     const spread=TAU/n*(.793+.194*wave);
     const sweep=clamp((sin(a)-sidePart)*2,-1,1);
     const drop=(.052+.037*wave+.022*interleave)*(.65+fringe)*(.407+.66*front);
-    const edge=nape(a)-drop;
+    const tip=observedTip(a);
+    const old=nape(a)-drop;
+    // Two sculpted layers retain a little irregularity, while their visible
+    // fringe endpoints follow the subject's asymmetric line rather than
+    // the same angular teeth on every head.
+    const edge=tip?mix(old,tip.y+.010*wave,tip.weight*.89):old;
     const guard=max(eyeTop+.019,brow-.026);
     const stop=mix(edge,max(guard,edge),smooth(.48,.79,f));
     const end=layer===1?mix(stop,.45,.46+.095*wave):stop;
@@ -221,13 +253,13 @@ function torsoWeight(P) {
 
 // Construct the torso, hems and fold ridges in the same space. Accessory
 // paths query this underlying surface too, instead of floating in one plane.
-function upper(ctx) {
+function upper(ctx,create=true) {
   const {T,res,R,group,rig,top,P,torso,pal,c,s,h,hip,clav,depth}=ctx;
   const hoodie=top==='hoodie', jacket=top==='jacket', bulky=hoodie||jacket;
   const shirt=hex(pal.shirt,'#46a8a9'),blocks=c.colorBlocks??[];
   const hood=hex(blocks[2],shirt),trim=hex(blocks[3],hood);
   const hem=hip-.126*s, collar=clav+.249*s, height=collar-hem;
-  const width=finite(c.hemWidth,.5);
+  const width=finite(c.hemWidth,.5),shirtWidth=finite(c.shirtWidthScale,1,.87,1.21);
   const lowX=max(h*1.226,s*(.92+.12*width)), lowZ=max(h*.634*max(depth,.98),s*.54*depth);
   const shell=new Shell(T,res);
   function station(t){
@@ -238,12 +270,18 @@ function upper(ctx) {
       [.914,s*1.071,s*.578*depth],[.96,s*.933,s*.498*depth],
       [1,s*.38,s*.345*depth]
     ],t);
-    return [x*(bulky?1.059:1),z*(bulky?1.11:1)];
+    // The lower shirt width can follow a source silhouette, but collar and
+    // shoulder remain attached to the fitted rig. For narrow garments keep
+    // a conservative allowance around the skinned torso instead of slicing it.
+    const fit=mix(shirtWidth,1,smooth(.68,.94,t));
+    const clearance=.84*s*smooth(0,.36,t)*(1-smooth(.91,1,t));
+    return [(fit===1?x:max(clearance,x*fit))*(bulky?1.059:1),z*(bulky?1.11:1)];
   }
   function front(x,y,offset=0){
     const t=clamp((y-hem)/height),[rx,rz]=station(t);
     return rz*sqrt(max(.017,1-(x/rx)**2))+offset*s-.006*(1-t);
   }
+  if(!create)return {hem,collar,height,front};
   function chest(t,a){
     const [sx,sz]=station(t),wave=.021*cos(7*a+1.46*sin(7*t))+.012*sin(13*a+t*4);
     const folds=wave*(.71+.3*sin(11*t))+.019*sin(29*t+sin(5*a)*1.7)*(bulky?1:.46);
@@ -336,7 +374,8 @@ function lower(ctx){
   const dye=hex(pal.pants,'#486590'),waist=new Shell(T,res),slack=finite(c.hemWidth,.54);
   const knee=P('LeftLeg').y,low=skirt?mix(knee,hip,.036):hip-min(.31*h,(hip-knee)*.45);
   const trimRing=Math.ceil(R/8)*8;
-  const seatAngle=a=>[h*1.193*superpow(sin(a),.87),h*.611*superpow(cos(a),.905)*max(depth,.98)-.006];
+  const pantWidth=finite(c.pantWidthScale,1,.82,1.27),waistWidth=mix(1,pantWidth,.42);
+  const seatAngle=a=>[h*1.193*superpow(sin(a),.87)*waistWidth,h*.611*superpow(cos(a),.905)*max(depth,.98)-.006];
   const high=hip+h*.325;
   const hipPoint=(t,a)=>{
     if(!skirt){
@@ -345,7 +384,7 @@ function lower(ctx){
     }
     const [x,z]=[1.09+.54*(1-t),.62+.286*(1-t)];
     const r=1+(skirt?.051*(1-t):.018)*cos(12*a+.34*t);
-    return [h*x*r*sin(a),mix(low,high,t),h*z*r*cos(a)*max(depth,.946)-.006];
+    return [h*x*r*sin(a)*mix(pantWidth,waistWidth,t),mix(low,high,t),h*z*r*cos(a)*max(depth,.946)-.006];
   };
   waist.loft(9+res*3,skirt?R*2:trimRing*1.5,hipPoint,dye,(t,a)=>.98-.084*t+.034*cos(12*a),skirt);
   waist.loft(3,R*2,(v,a)=>{
@@ -375,7 +414,11 @@ function lower(ctx){
       const [dx,dz]=seatAngle(arc),inner=clamp((angle-PI*1.5)/(.5*PI));
       const sx=outer?sgn*dx:0,sz=outer?dz:mix(seatAngle(PI)[1],seatAngle(0)[1],inner);
       const u=smooth(max(.38,1-.61*h/max(end-start,.01)),1,t);
-      return [mix(q.x+r*sin(a),sx,u),y-(outer?0:.088*h*sin(inner*PI)*u),mix(q.z+r*.994*cos(a),sz,u)];
+      // Keep thickness and knee position; width acts on the cross-section,
+      // not the centres. A narrow cut preserves room for the underlying leg.
+      const skinR=mix(.43,.48,smooth(.42,1,t));
+      const rw=pantWidth===1?r:max(h*(skinR+.013),r*pantWidth);
+      return [mix(q.x+rw*sin(a),sx,u),y-(outer?0:.088*h*sin(inner*PI)*u),mix(q.z+r*.994*cos(a),sz,u)];
     };
     cloth.loft(15+res*7,trimRing,(t,a)=>legPoint(t,a),dye,(t,a)=>.941+.047*cos(a)+.023*sin(6*a+t*7),false);
     cloth.loft(4,R,(u,a)=>legPoint(u*.055,a,.022),dye,()=>denim?1.325:.87);
@@ -414,10 +457,11 @@ function lower(ctx){
   });
 }
 
-function shoes(ctx) {
+function shoes(ctx,slots) {
   const {T,res,R,group,rig,P,pal,c,h}=ctx;
   const dyes=c.shoeColors??[],main=hex(dyes[0],hex(pal.shoes,'#275783')),accent=hex(dyes[1],main),sole=hex(dyes[2],'#f3ecdd');
   for(const [sign,side] of [[1,'Left'],[-1,'Right']]){
+    if(slots&&!slots.has(sign===1?'leftShoe':'rightShoe'))continue;
     const F=P(side+'Foot'),toe=P(side+'ToeBase'),shoe=new Shell(T,res);
     const len=max(h*1.815,(toe.z-F.z)*1.88);
     const heel=F.z-h*.475;
@@ -486,7 +530,7 @@ function satchel(ctx,cut){
   bag.finish(group,'Identity_CrossbodyBag','bag',rig,torso,.68);
 }
 
-export function makeIdentityApparel(T,input,{quality='medium',bones,skeleton}={}) {
+export function makeIdentityApparel(T,input,{quality='medium',bones,skeleton,slots}={}) {
   if(!bones?.get||!skeleton?.bones)throw TypeError('独立服装需要有效的绑定骨架。');
   // Inverse bind matrices, not the current animation frame, define the
   // garment. Regenerating a sleeve while waving must not bake the wave.
@@ -506,7 +550,10 @@ export function makeIdentityApparel(T,input,{quality='medium',bones,skeleton}={}
   group.userData={top,bottom,method:'measured profile + inferred tailoring',simulated:false};
   const ctx={T,res,R:[12,18,26,34][res],group,rig:{bones,skeleton},P,torso:torsoWeight(P),pal:p.palette,
     s,h,hip:P('LeftUpLeg').y,clav:P('LeftArm').y,depth:finite(p.body?.depthScale,1,.68,1.42),c,top,bottom};
-  const cut=upper(ctx);
-  lower(ctx);shoes(ctx);satchel(ctx,cut);
+  const want=k=>!slots||slots.has(k);
+  const cut=want('shirt')||want('bag')?upper(ctx,want('shirt')):null;
+  if(want('pants'))lower(ctx);
+  if(want('leftShoe')||want('rightShoe'))shoes(ctx,slots);
+  if(want('bag'))satchel(ctx,cut);
   return group;
 }

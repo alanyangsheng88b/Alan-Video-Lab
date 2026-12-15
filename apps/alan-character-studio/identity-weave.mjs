@@ -61,8 +61,8 @@ export function wovenNormalMap(T,size) {
  return tex;
 }
 
-export function applyClothSurface(T,apparel,{roughness,textureSize}){
- let detail;
+export function applyClothSurface(T,apparel,{roughness,textureSize},sharedMap){
+ let detail=sharedMap;
  apparel.traverse(o=>{
   if(!o.isMesh||!['shirt','pants','bag'].includes(o.userData.slot))return;
   const m=o.material;
@@ -80,18 +80,22 @@ export function applyClothSurface(T,apparel,{roughness,textureSize}){
 }
 
 /** Drop replaced parts, not their shared skeleton or another part's maps. */
-export function disposeRegion(nodes){
+export function disposeRegion(nodes,{preserve}={}){
  const release=new Set();
- for(const node of nodes){
-  node.removeFromParent();
+ function resources(node,set){
   node.traverse(o=>{
    if(!o.isMesh)return;
-   release.add(o.geometry);
+   set.add(o.geometry);
    for(const material of Array.isArray(o.material)?o.material:[o.material]){
-    if(material?.normalMap)release.add(material.normalMap);
-    if(material)release.add(material);
+    if(material?.normalMap)set.add(material.normalMap);
+    if(material)set.add(material);
    }
   });
+ }
+ for(const node of nodes){node.removeFromParent();resources(node,release)}
+ if(preserve){
+  const kept=new Set();resources(preserve,kept);
+  for(const resource of kept)release.delete(resource);
  }
  for(const resource of release)resource.dispose();
 }

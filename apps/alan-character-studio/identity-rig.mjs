@@ -2,6 +2,7 @@ import {FACE_CONTROLS,JOINTS} from '../../packages/alan-character-core/catalog.m
 import {makeActions} from './image-avatar-builder.mjs';
 import {MESH_QUALITIES,MESH_REGIONS,normalizeGenerationSettings,applyGenerationStyle} from './generation-settings.mjs';
 import {applyClothSurface,disposeRegion} from './identity-weave.mjs';
+import {mergeAppearanceOverrides,APPEARANCE_SCOPE} from './identity-appearance.mjs';
 import {makeIdentityHead} from './identity-head.mjs';
 import {makeIdentityApparel,makeIdentityHair} from './identity-apparel.mjs';
 
@@ -9,6 +10,37 @@ const num=(v,d,a,b)=>typeof v==='number'&&Number.isFinite(v)?Math.min(b,Math.max
 const channels=FACE_CONTROLS.map(x=>x.id);
 const swatches={skin:'#e9af8a',hair:'#342720',shirt:'#4ea0a7',pants:'#354f6e',shoes:'#465d7e',eyes:'#5f4030',hat:'#313035'};
 const safeHex=(v,f)=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v)?v:f;
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+// GLTF tracks bind to a named Object3D and also to its existing influence
+// array/index. Reuse both while swapping a validated mesh's geometry and
+// material. Only the selected region's buffers and their own resources move.
+function compareRegion(current,next){
+ const fresh=new Map(next.children.map(o=>[o.name,o]));
+ if(fresh.size!==current.children.length)throw Error('局部调整改变了已绑定的网格列表。');
+ return current.children.map(o=>{
+  const q=fresh.get(o.name);
+  if(!q||q.type!==o.type)throw Error('无法保持现有网格动画绑定。');
+  const oldKeys=Object.keys(o.morphTargetDictionary??{}),dict=q.morphTargetDictionary??{};
+  if(oldKeys.length!==Object.keys(dict).length||oldKeys.some(k=>!Object.hasOwn(dict,k)))
+   throw Error('局部调整超出可安全保留的面部形变范围。');
+  if(oldKeys.length)for(const [attr,values] of Object.entries(q.geometry.morphAttributes))
+   q.geometry.morphAttributes[attr]=oldKeys
+    .sort((a,b)=>o.morphTargetDictionary[a]-o.morphTargetDictionary[b]).map(k=>values[dict[k]]);
+  return [o,q];
+ });
+}
+function replaceRegions(T,pairs,preserveTint){
+ const old=[];
+ for(const [o,q] of pairs){
+  old.push(new T.Mesh(o.geometry,o.material));
+  if(preserveTint)q.material.color?.copy(o.material.color);
+  o.geometry=q.geometry;o.material=q.material;o.userData=q.userData;
+  // Three's property bindings continue pointing to the existing meshes.
+  // Do not call updateMorphTargets(), which would replace these arrays.
+ }
+ return old;
+}
 
 export function identityDimensions(a) {
  const p=a.proportions??{},style=a.style??'cartoon';
@@ -155,9 +187,19 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
  const analysis=applyGenerationStyle(input,request);
  const d=identityDimensions(analysis);
  const palette=Object.fromEntries(Object.entries(swatches).map(([k,v])=>[k,safeHex(analysis.palette?.[k],v)]));
- const p=analysis.profile, profile={...p,style:analysis.style,palette,proportions:analysis.proportions,features:analysis.features};
- const outfitState={...(outfitOverrides??{})};
- profile.clothing={...p.clothing,...outfitState};
+ const p=analysis.profile;
+ const base={...p,style:analysis.style,palette,proportions:analysis.proportions,features:analysis.features};
+ // Existing preset callers supply top, bottom and/or bag. These become
+ // reversible edits over the measured source, not new source measurements.
+ let appearance=mergeAppearanceOverrides({},outfitOverrides?{clothing:outfitOverrides}:{});
+ const outfitState={...appearance.clothing};
+ function effective(overrides) {
+  const face={...base.face,...overrides.face};
+  if(overrides.palette?.eyes&&!overrides.face?.irisColor)face.irisColor=overrides.palette.eyes;
+  return {...base,face,hair:{...base.hair,...overrides.hair},
+   clothing:{...base.clothing,...overrides.clothing},palette:{...base.palette,...overrides.palette}};
+ }
+ let profile=effective(appearance);
  const root=new T.Group();root.name='AlanIndependentIdentity';
  root.userData.identity={schema:1,provider:'identity-cpu-mesh',source:'fresh-parametric-topology',axes:'Y-up, Z-front, normalized meters',quality,
    hiddenGeometry:'estimated',photoTexture:false,clothPhysics:false};
@@ -195,7 +237,7 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
  const [head]=meshes.face;head.name='IdentityHead';head.scale.setScalar(d.head);
  const [hair]=meshes.hair;hair.scale.setScalar(d.head);hair.name='IdentityHair';
  neckJoint.add(head,hair);
- let [apparel]=meshes.apparel;
+ const [apparel]=meshes.apparel;
  applyClothSurface(T,apparel,applied);
  apparel.name='IdentityApparel';root.add(apparel);
  root.updateMatrixWorld(true);
@@ -238,15 +280,21 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
  if(faceTracks.length)actions.push(new T.AnimationClip('viseme-demo',1.44,faceTracks));
  const stats={bones:bones.size,morphs:reportChannels.length,triangles:0,vertices:0,actions:actions.length};
  const recount=()=>{stats.triangles=0;stats.vertices=0;root.traverseVisible(o=>{if(o.isMesh){stats.triangles+=Math.floor((o.geometry.index?.count??o.geometry.attributes.position.count)/3);stats.vertices+=o.geometry.attributes.position.count;}})};
+ const outfitVisible={};
+ const getAppearanceOverrides=()=>structuredClone(appearance);
+ const inspectAppearance=()=>structuredClone({face:profile.face,hair:profile.hair,clothing:profile.clothing,palette:profile.palette});
  function setPartVisible(name,on){
   if(name==='skin'||name==='eyes'||!parts[name])throw RangeError('该部件不能隐藏。');
-  for(const o of parts[name])o.visible=!!on;recount();
+  for(const o of parts[name])o.visible=!!on;
+  if(Object.hasOwn(APPEARANCE_SCOPE,name))outfitVisible[name]=!!on;
+  if(name==='shoes')outfitVisible.leftShoe=outfitVisible.rightShoe=!!on;
+  recount();
  }
  function setPartColor(name,v){
   if(!safeHex(v,null)||!parts[name])return;
   const materials=new Set();
   for(const o of parts[name])o.traverse(m=>{if(m.isMesh)for(const q of Array.isArray(m.material)?m.material:[m.material])if(q?.color)materials.add(q)});
-  const c=new T.Color(v), ref=new T.Color(safeHex(name==='bag'?(p.clothing?.bagColor??'#dd7322'):palette[name],v));
+  const c=new T.Color(v), ref=new T.Color(safeHex(name==='bag'?(profile.clothing?.bagColor??'#dd7322'):profile.palette[name],v));
   for(const m of materials){
    if(!m.vertexColors)m.color.copy(c);
    else m.color.setRGB(...['r','g','b'].map(k=>Math.min(2.8,c[k]/Math.max(.018,ref[k]))));
@@ -256,28 +304,72 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
   for(const o of controls)for(const [name,i] of Object.entries(o.morphTargetDictionary))
     o.morphTargetInfluences[i]=num(weights[name],0,0,1);
  }
- function updateOutfit(next={}){
-  const fitted=makeIdentityApparel(T,{...profile,clothing:{...p.clothing,...next}},{quality:lod.apparel,bones,skeleton});
-  applyClothSurface(T,fitted,applied);
-  fitted.name='IdentityApparel';
-  const garmentSlots=['shirt','pants','leftShoe','rightShoe','bag'];
-  const wasVisible=Object.fromEntries(garmentSlots.map(key=>[key,parts[key].every(o=>o.visible)]));
-  disposeRegion([apparel]);
-  apparel=fitted;root.add(apparel);
-  for(const key of garmentSlots)parts[key].length=0;
-  parts.shoes.length=0;
-  apparel.traverse(o=>{
-   if(!o.isMesh)return;
-   const key=o.userData.slot;
-   if(!garmentSlots.includes(key))return;
-   o.visible=wasVisible[key];parts[key].push(o);
+ function updateAppearance(patch,options) {
+  const overrides=mergeAppearanceOverrides(appearance,patch,options), next=effective(overrides);
+  const changes=[];
+  const faceChanged=!same(next.face,profile.face)||next.palette.skin!==profile.palette.skin;
+  const hairChanged=!same(next.hair,profile.hair)||next.palette.hair!==profile.palette.hair;
+  const garmentSlots=Object.keys(APPEARANCE_SCOPE).filter(slot=>{
+   const colorKey=slot==='leftShoe'||slot==='rightShoe'?'shoes':slot;
+   return next.palette[colorKey]!==profile.palette[colorKey]||
+    APPEARANCE_SCOPE[slot].some(k=>!same(next.clothing[k],profile.clothing[k]));
   });
-  parts.shoes.push(...parts.leftShoe,...parts.rightShoe);
-  for(const k of Object.keys(outfitState))delete outfitState[k];Object.assign(outfitState,next);
-  recount();
+  const candidates=[],retired=[];
+  let headSwap,hairSwap,garments;
+  try{
+   if(faceChanged){
+    const candidate=makeIdentityHead(T,{...next,palette:{...next.palette,hair:base.palette.hair}},{quality:lod.face});
+    candidates.push(candidate);headSwap=compareRegion(head,candidate);
+   }
+   if(hairChanged){
+    // An isolated haircut stays calibrated against the original cranium.
+    // Face edits never secretly shift another still-locked mesh or region.
+    const candidate=makeIdentityHair(T,{...next,face:base.face},{quality:lod.hair,seed:request.seed});
+    candidates.push(candidate);hairSwap=compareRegion(hair,candidate);
+   }
+   if(garmentSlots.length){
+    garments=makeIdentityApparel(T,next,{quality:lod.apparel,bones,skeleton,slots:new Set(garmentSlots)});
+    // Reuse the same per-model fabric map. It is local procedural data,
+    // not a new payload or GPU texture allocation for every refresh.
+    const sharedMap=apparel.children.find(o=>o.material.normalMap)?.material.normalMap;
+    candidates.push(garments);applyClothSurface(T,garments,applied,sharedMap);
+   }
+  }catch(error){disposeRegion(candidates,{preserve:root});throw error}
+  if(headSwap){retired.push(...replaceRegions(T,headSwap,next.palette.skin===profile.palette.skin));changes.push('face')}
+  if(hairSwap){retired.push(...replaceRegions(T,hairSwap,next.palette.hair===profile.palette.hair));changes.push('hair')}
+  if(faceChanged&&next.palette.skin!==profile.palette.skin)exposed[0].material.color.set(next.palette.skin);
+  if(garments){
+   const visibility=Object.fromEntries(garmentSlots.map(key=>[key,outfitVisible[key]??parts[key].every(o=>o.visible)]));
+   const tint=Object.fromEntries(garmentSlots.map(key=>[key,parts[key][0]?.material.color.clone()]));
+   for(const key of garmentSlots){
+    for(const old of parts[key]){old.removeFromParent();retired.push(old)}
+    parts[key].length=0;
+   }
+   // Groups currently have no transforms; preserve local offsets. New
+   // garments were weighted from inverse rest matrices, not today's pose.
+   for(const o of [...garments.children]){
+    const k=o.userData.slot;
+    o.visible=visibility[k];parts[k].push(o);apparel.add(o);
+    const colorKey=k==='leftShoe'||k==='rightShoe'?'shoes':k;
+    if(tint[k]&&profile.palette[colorKey]===next.palette[colorKey]&&
+       (k!=='bag'||profile.clothing.bagColor===next.clothing.bagColor))o.material.color.copy(tint[k]);
+   }
+   parts.shoes.splice(0,parts.shoes.length,...parts.leftShoe,...parts.rightShoe);
+   Object.assign(apparel.userData,garments.userData);
+   changes.push('clothing');
+  }
+  disposeRegion(retired,{preserve:root});
+  profile=next;appearance=overrides;
+  for(const k of Object.keys(outfitState))delete outfitState[k];Object.assign(outfitState,appearance.clothing);
+  if(changes.length){root.updateMatrixWorld(true);recount()}
+  return {changed:changes,overrides:getAppearanceOverrides()};
+ }
+ function updateOutfit(next={}){
+  const patch={top:null,bottom:null,bag:null,...next};
+  return updateAppearance({clothing:patch});
  }
  recount();
  return {root,bones,absolute,dimensions:d,actions,parts,stats,channels:reportChannels,settings:applied,
-  fittedFace:p.face,
-  outfitOverrides:outfitState,updateOutfit,setPartVisible,setPartColor,setExpression};
+  get fittedFace(){return structuredClone(profile.face)},
+  outfitOverrides:outfitState,updateOutfit,updateAppearance,getAppearanceOverrides,inspectAppearance,setPartVisible,setPartColor,setExpression};
 }

@@ -48,7 +48,7 @@ export async function exportIdentityAvatar(model,{analysis,imageSha256,sideImage
   });
   if(!skinned||maxWeightError>2e-5)throw Error('导出蒙皮权重未通过回读。');
  }finally{disposeAvatar(check.scene)}
- const a=analysis.profile, slots=Object.entries(model.parts).filter(([part,nodes])=>part!=='skin'&&nodes.some(x=>x.visible)).map(([k])=>k);
+ const a=analysis.profile, local=model.inspectAppearance?.(), slots=Object.entries(model.parts).filter(([part,nodes])=>part!=='skin'&&nodes.some(x=>x.visible)).map(([k])=>k);
  return {bytes,receipt:{spec:IDENTITY_RECEIPT,provider:IDENTITY_PROVIDER,template:null,quality:model.quality,settings:model.settings,
   glbSha256:await sha256(bytes),imageSha256,...(sideImageSha256?{sideImageSha256}:{}),channels:model.channels,
   stats:{triangles:info.triangles,bones:info.bones,morphs:info.morphs,animations:info.animations,materials:info.materials,textures:info.textures,bytes:info.bytes,maxWeightError},
@@ -56,7 +56,7 @@ export async function exportIdentityAvatar(model,{analysis,imageSha256,sideImage
   geometryEvidence:a.evidence,referenceEvidence:a.references,
   budgetAtExport:model.settings?.maxTriangles?{maxTriangles:model.settings.maxTriangles,visibleTriangles:info.triangles,met:info.triangles<=model.settings.maxTriangles}:null,
   inferred:a.inferred??analysis.inferred,warnings:a.warnings??analysis.warnings,
-  fitReport:{dimensions:model.dimensions,face:model.fittedFace??a.face,hair:a.hair,clothing:{...a.clothing,...model.outfitOverrides},ownerCorrections:model.outfitOverrides,slots},
+  fitReport:{dimensions:model.dimensions,face:local?.face??model.fittedFace??a.face,hair:local?.hair??a.hair,clothing:local?.clothing??{...a.clothing,...model.outfitOverrides},ownerCorrections:model.outfitOverrides,appearanceCorrections:model.getAppearanceOverrides?.(),slots},
   limits:['独立 CPU 参数几何；不是神经网格或身份扫描','不可见表面由规则补全','骨骼语义兼容而非逐动作同姿态复刻','演示口型无语音时序；新服装未接入布料仿真']
  }};
 }

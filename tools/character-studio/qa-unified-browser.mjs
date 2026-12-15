@@ -4,6 +4,7 @@
 // --comparison ABS_V22_REPORT_DIRECTORY; --desktop-only skips touch viewport emulation.
 // --samples-only verifies upload and export only; --mobile-only checks just touch layout.
 // --regression-only tests legacy routes; --replay-dir ABS is a previously captured export set.
+// --fit verifies V2.4 purpose and retained silhouette candidates using true browser renders.
 import {chromium,expect} from '@playwright/test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -19,7 +20,7 @@ import {RELEASE,MANIFEST_SHA256,inspectGLB} from '../../packages/alan-character-
 process.umask(0o077)
 const {values:a}=parseArgs({options:{
  dist:{type:'string'},assets:{type:'string'},out:{type:'string'},cases:{type:'string'},executable:{type:'string'},
- comparison:{type:'string'},vision:{type:'string'},regression:{type:'boolean'},'desktop-only':{type:'boolean'},'samples-only':{type:'boolean'},'mobile-only':{type:'boolean'},'regression-only':{type:'boolean'},'replay-dir':{type:'string'}
+ comparison:{type:'string'},vision:{type:'string'},regression:{type:'boolean'},'desktop-only':{type:'boolean'},'samples-only':{type:'boolean'},'mobile-only':{type:'boolean'},'regression-only':{type:'boolean'},'replay-dir':{type:'string'},fit:{type:'boolean'},'fit-edits':{type:'boolean'},'fit-fast':{type:'boolean'}
 }})
 
 const repo=await realpath(fileURLToPath(new URL('../../',import.meta.url)))
@@ -255,7 +256,7 @@ async function exportAndCheck(c,result,expected){
  if(['partial','portrait'].includes(c.framing))assert.ok(receipt.inferred.some(w=>/身体|比例|腿长/.test(w)))
  Object.assign(result,{stats:receipt.stats,style:receipt.style,framing:receipt.framing,observations:receipt.observations,
    warnings:receipt.warnings,proportions:receipt.proportions,inferred:receipt.inferred,
-   fitReport:receipt.fitReport,geometryEvidence:receipt.geometryEvidence})
+   fitReport:receipt.fitReport,geometryEvidence:receipt.geometryEvidence,visibleFidelity:receipt.visibleFidelity})
  console.log('Exported',c.id,result.framing,result.observations.engine)
  const info=result.reload=await reload(path)
  assert.ok(info.skinned>0&&info.weightedVertices>1000&&info.maxWeightError<.001&&info.nonfinite===0)
@@ -532,6 +533,198 @@ async function desktop(c,index){
  assert.equal(assetRequests,originalAssets,'independent CPU generation unexpectedly loaded a private G4')
  r.ok=true
 }
+async function fitStill(id,c,label){
+ const image=el('fit-'+id+'-image')
+ await expect(image).toBeVisible()
+ const url=await image.getAttribute('src')
+ assert.match(url??'',/^data:image\/jpeg;base64,/)
+ const bytes=Buffer.from(url.split(',')[1],'base64')
+ assert.ok(!bytes.includes(await readFile(c.file)),'render embeds source pixels in original encoding')
+ const decoded=sharp(bytes)
+ const {width,height,format}=await decoded.metadata()
+ const {channels}=await decoded.stats()
+ assert.ok(width>=120&&height>=120&&format==='jpeg'&&channels.some(x=>x.stdev>8),'inspection render is blank')
+ await writeFile(file(c.id+'-fit-'+label+'.jpg'),bytes)
+ return {width,height,sha256:sha(bytes)}
+}
+async function clickFit(){
+ const b=el('optimize')
+ await expect(b).toBeVisible();await expect(b).toBeEnabled()
+ // Establish actual pointer actionability, then queue activation so Chrome's
+ // click acknowledgement is not serialized behind software GPU raster work.
+ await b.click({trial:true})
+ await b.evaluate(node=>{setTimeout(()=>node.click(),0)})
+}
+async function readFit(c,tag){
+ const panel=el('fit-panel')
+ await expect(panel).toBeVisible({timeout:120000})
+ await expect(panel).toHaveAttribute('data-fit-status',/^(improved|unchanged|unsupported)$/,{timeout:120000})
+ await expect(el('optimize')).toBeEnabled()
+ const status=await panel.getAttribute('data-fit-status')
+ const result={status,view:await panel.innerText()}
+ assert.match(result.view,/不是身份相似率|不是身份|不代表身份/)
+ if(status==='unsupported'){
+   await expect(el('fit-scores')).toBeHidden()
+   await expect(el('fit-images')).toBeHidden()
+   return result
+ }
+ for(const field of ['before','after']){
+  const output=panel.locator('[data-fit-'+field+']')
+  const raw=await output.getAttribute('data-score')??await output.innerText()
+  const shown=Number(raw.trim().replace(/%$/,''))
+  assert.ok(Number.isFinite(shown)&&shown>=0&&shown<=100)
+  result[field]=shown
+ }
+ assert.ok(result.after+1e-9>=result.before,'quality regression was retained')
+ const before=await fitStill('before',c,tag+'-before'),after=await fitStill('after',c,tag+'-after')
+ assert.equal(after.width,before.width);assert.equal(after.height,before.height)
+ if(status==='unchanged'){assert.equal(result.after,result.before);assert.equal(after.sha256,before.sha256)}
+ else assert.notEqual(after.sha256,before.sha256,'an improved candidate cannot be a duplicate render')
+ result.sameInspectionCameraImages={before,after}
+ return result
+}
+async function setMeasuredPose(){
+ await step('motion').click()
+ await el('action').selectOption('wave')
+ await el('playhead').evaluate(seek=>{seek.value='.65';seek.dispatchEvent(new Event('input',{bubbles:true}))})
+ await expect(el('play-toggle')).toContainText('播放')
+ await step('face').click()
+ await el('expression').selectOption('laugh')
+ await step('rig').click()
+ await el('rig').check()
+ await page.locator('[data-view="quarter"]').click()
+}
+async function measurePose(){
+ return {
+  action:await el('action').inputValue(),
+  expression:await el('expression').inputValue(),
+  paused:(await el('play-toggle').innerText()).trim()==='播放',
+  time:Number(await el('playhead').inputValue()),
+  rig:await el('rig').isChecked(),
+  view:await page.locator('[data-view][aria-pressed=true]').getAttribute('data-view')
+ }
+}
+async function assertPreservedPose(before){
+ const after=await measurePose()
+ assert.deepEqual(after,before,'fit changed camera selection, rig, paused playback or expression')
+}
+async function localizedFitEdits(c,r){
+ await step('model').click()
+ await expect(el('edit-command')).toBeVisible()
+ const cmd=async text=>{await el('edit-command').fill(text);await el('edit-apply').click()}
+ const initial=r.before
+ await el('face-lock').check()
+ await cmd('眼睛再大一点')
+ await expect(el('status')).toHaveAttribute('data-error','true')
+ await expect(el('status')).toContainText('锁定')
+ await el('face-lock').uncheck()
+ await cmd('眼睛再大一点')
+ await status(/已微调眼部几何/)
+ await el('hair-lock').check()
+ await cmd('刘海不要遮住眼睛')
+ await expect(el('status')).toHaveAttribute('data-error','true')
+ await expect(el('status')).toContainText('锁定')
+ await el('hair-lock').uncheck()
+ await cmd('刘海不要遮住眼睛')
+ await status(/已抬高刘海/)
+ await el('outfit-lock').check()
+ await cmd('裤子再宽松一点')
+ await expect(el('status')).toHaveAttribute('data-error','true')
+ await expect(el('status')).toContainText('锁定')
+ await el('outfit-lock').uncheck()
+ await cmd('裤子再宽松一点')
+ await status(/已微调当前裤腿宽度/)
+ const edited=await takeExports(c,c.id+'-local-edits')
+ const f=edited.fitReport,i=initial.fitReport
+ assert.ok(f.face.eyeWidth>i.face.eyeWidth||f.face.eyeOpen>i.face.eyeOpen,'eye hold was falsely marked accepted')
+ assert.ok(f.hair.fringe<i.hair.fringe)
+ assert.ok(f.clothing.pantWidthScale>(i.clothing.pantWidthScale??1))
+ assert.equal(i.clothing.top,f.clothing.top)
+ assert.equal(i.clothing.bag,f.clothing.bag)
+ assert.deepEqual(Object.keys(initial.reload.clips),Object.keys(edited.reload.clips))
+ await step('model').click();await el('undo').click()
+ await status(/已恢复这一步的局部编辑/)
+ const reverted=await takeExports(c,c.id+'-local-edit-undo')
+ assert.equal(reverted.fitReport.clothing.pantWidthScale??1,i.clothing.pantWidthScale??1)
+ assert.equal(reverted.fitReport.hair.fringe,f.hair.fringe)
+ assert.equal(reverted.fitReport.face.eyeWidth,f.face.eyeWidth)
+ r.localEdits={eyeBefore:i.face.eyeWidth,eyeAfter:f.face.eyeWidth,fringeBefore:i.hair.fringe,fringeAfter:f.hair.fringe,pantsBefore:i.clothing.pantWidthScale??1,pantsAfter:f.clothing.pantWidthScale,threeLocksReject:true,undoPantsOnly:true}
+}
+async function fitDesktop(c,index) {
+ const r={id:c.id,kind:c.kind}
+ report.cases.push(r)
+ const allowedAssets=assetRequests
+ await page.goto(workbenchUrl)
+ await assertSelectedMode('simple')
+ await expect(el('purpose')).toBeVisible()
+ await expect(el('purpose')).toHaveValue('motion')
+ await expect(el('generation-mode')).toBeHidden()
+ await expect(el('tier')).toBeHidden()
+ await expect(el('seed')).toBeHidden()
+ await expect(el('optimize')).toBeDisabled()
+ await el('purpose').selectOption('quick')
+ await expect(el('recommendation')).toContainText(/轻网格|较轻网格|轻量网格/)
+ await el('purpose').selectOption(c.quality==='low'?'quick':'motion')
+ await el('photo').setInputFiles(c.file)
+ await expect(el('quality-check')).toContainText(/\d+\s*[×x]\s*\d+/,{timeout:9000})
+ if(c.style&&c.style!=='auto'){
+  await switchMode('pro').click()
+  await chooseOption('style',c.style)
+  await switchMode('simple').click()
+ }
+ r.generation=await generation('intent')
+ await expect(el('optimize')).toBeEnabled()
+ let pose
+ if(!a['fit-fast']){
+  r.before=await takeExports(c,c.id+'-before')
+  await switchMode('pro').click()
+  await setMeasuredPose()
+  pose=await measurePose()
+  assert.deepEqual({...pose,time:Math.round(pose.time*100)/100},{action:'wave',expression:'laugh',paused:true,time:.65,rig:true,view:'quarter'})
+ }
+ await clickFit()
+ r.fit=await readFit(c,'run1')
+ if(pose)await assertPreservedPose(pose)
+ if(c.expectFit==='improve')assert.equal(r.fit.status,'improved')
+ if(c.expectFit==='unsupported')assert.equal(r.fit.status,'unsupported')
+ if(r.fit.status!=='unsupported'){
+  if(!a['fit-fast'])await page.screenshot({path:file(c.id+'-fit-panel.png'),fullPage:true,timeout:45000})
+  r.after=await takeExports(c,c.id+'-after')
+  const head=o=>o.reload.meshInfo.Identity_Skin?.geometry
+  const measured=r.after.visibleFidelity
+  assert.ok(measured?.supported&&measured.camera?.projection==='orthographic'&&measured.camera.pixelsPerUnit>0)
+  assert.ok(Math.abs(measured.before-r.fit.before)<=.051&&Math.abs(measured.after-r.fit.after)<=.051)
+  assert.equal(measured.active,r.fit.status==='improved');
+  let retained=measured.before
+  for(const round of measured.rounds){
+   assert.ok(Number.isFinite(round.score)&&round.score>=0&&round.score<=100)
+   if(round.accepted){assert.ok(round.score>retained);retained=round.score}
+  }
+  assert.equal(measured.after,retained)
+  assert.doesNotMatch(JSON.stringify(measured),/data:|blob:|base64|imageSha256|landmarks["]|mask["]/)
+  if(r.before)assert.deepEqual(Object.keys(r.before.reload.clips),Object.keys(r.after.reload.clips))
+  if(r.before&&r.fit.status==='unchanged')assert.equal(head(r.before),head(r.after))
+  if(r.before&&r.fit.status==='improved'){
+   await step('model').click()
+   await expect(el('undo-fit')).toBeEnabled()
+   await el('undo-fit').click()
+   await expect(el('fit-panel')).toHaveAttribute('data-fit-status','reverted')
+   const reverted=await takeExports(c,c.id+'-reverted')
+   assert.deepEqual(reverted.reload.meshInfo,r.before.reload.meshInfo,'undo did not restore generated mesh geometry')
+   assert.equal(reverted.visibleFidelity?.active,false)
+   r.undoMeshRestored=true
+  }
+ }
+ // Optional second run checks optimize doesn't lower the retained primary score.
+ if(index===0&&c.repeat&&r.fit.status!=='unsupported'){
+  await clickFit()
+  r.repeat=await readFit(c,'run2')
+  assert.ok(r.repeat.after>=r.repeat.before)
+ }
+ if(index===0&&a['fit-edits']&&r.fit.status!=='unsupported')await localizedFitEdits(c,r)
+ assert.equal(assetRequests,allowedAssets,'independent fit loaded private G4')
+ r.ok=true
+}
 async function mobile(c,width,height){
  const m=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block',locale:'zh-CN'})
  try {
@@ -549,9 +742,11 @@ async function mobile(c,width,height){
    await switchMode('pro',p).tap()
    await assertSelectedMode('pro',p)
    await step('generate',p).tap()
+   if(a.fit){await expect(at('purpose')).toBeVisible();await at('purpose').selectOption('quick')}
    await at('photo').setInputFiles(c.file)
    await at('generate').tap()
    await expect(at('status')).toContainText(/角色已生成/,{timeout:65000})
+   if(a.fit)await expect(at('optimize')).toBeVisible()
    const start=await shot('mobile-'+width+'-front',p)
    await p.locator('[data-view="quarter"]').tap()
    const rotated=changed(start,await shot('mobile-'+width+'-quarter',p))
@@ -576,7 +771,7 @@ try {
    await localImport(c,r,join(input,c.id+'-medium-1024.glb'))
    r.ok=true
  }
- if(!a['replay-dir']&&!a['mobile-only']&&!a['regression-only'])for(const [index,c] of cases.entries())await desktop(c,index)
+ if(!a['replay-dir']&&!a['mobile-only']&&!a['regression-only'])for(const [index,c] of cases.entries())await (a.fit?fitDesktop(c,index):desktop(c,index))
  if(!a['replay-dir']&&!a['desktop-only']&&!a['samples-only']&&!a['regression-only']){
   report.checks.touchPortrait=await mobile(cases[0],390,844)
   report.checks.touchLandscape=await mobile(cases[0],844,390)

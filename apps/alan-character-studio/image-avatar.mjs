@@ -11,6 +11,9 @@ import {createHybridAvatarEngine} from './gaussian-engine.mjs';
 import {createGaussianPackage,loadGaussianPackage,inspectLocalStudioGLB,MAX_GAUSSIAN_ZIP_BYTES} from './gaussian-package.mjs';
 import {mountStudioWorkflow} from './studio-workflow.mjs';
 import {createStudioHistory,parseStudioEdit,normalizeStudioRecipe} from './studio-edits.mjs';
+import {parseFidelityEdit} from './studio-fidelity-edit.mjs';
+import {recommendAvatar} from './studio-recommendation.mjs';
+import {refineIdentity} from './identity-refinement.mjs';
 import './image-avatar.css';
 
 const views={front:[0,0,1],quarter:[1,.07,1],side:[1,0,0],back:[0,0,-1]};
@@ -38,16 +41,19 @@ export function startImageAvatar(){
  const root=document.createElement('div');
  root.id='image-avatar';
  root.innerHTML=`
-<header class="av-top"><a href="${standalone?V21:'/?studio=director'}">← ${standalone?'V2.1 工作室':'角色工作室'}</a><strong>Alan 3D <span>／ 人物创作工作台</span></strong><span class="av-badge">V2.3 Alpha</span></header>
+<header class="av-top"><a href="${standalone?V21:'/?studio=director'}">← ${standalone?'V2.1 工作室':'角色工作室'}</a><strong>Alan 3D <span>／ 人物创作工作台</span></strong><span class="av-badge">V2.4 Alpha</span></header>
 <main class="av-main">
- <section class="av-intro"><h1>让照片里的角色动起来</h1><p>选一张人物照，生成可换装、可做表情和动作的 3D 角色。照片仅本机处理，未拍到的部分仍是估计。</p></section>
+ <section class="av-intro"><h1>让照片里的角色动起来</h1><p>上传照片、选用途、生成角色，再用本地渲染对照优化看得见的轮廓。照片不上传，没拍到的部分不计分。</p></section>
  <section class="av-board">
   <aside class="av-panel av-input">
    <h2><span>01</span> 选择输入</h2>
    <label for="avatar-photo" class="av-drop"><strong>上传一张人物图片</strong><small>JPG、PNG、WebP · 最多 20 MiB</small><input id="avatar-photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
    <div class="av-demo"><button id="avatar-demo" type="button" ${standalone?'hidden':''}>试用旧版 Q 图</button><button id="avatar-hood-demo" type="button">试用合成连帽衫</button></div>
    <label data-studio-pro>生成引擎<select id="avatar-provider"><option value="independent" selected>本地独立几何（V2.3）</option>${standalone?'':'<option value="g4">G4 参数拟合（V2 对照）</option>'}</select></label>
-   <label>生成模式<select id="avatar-generation-mode"><option value="quick">快速生成</option><option value="animation" selected>动画优先 · 推荐</option><option value="detail">局部细节优先</option><option value="custom">专业自定义</option></select></label>
+   <label>用途<select id="avatar-purpose"><option value="quick">快速预览</option><option value="motion" selected>动画视频 · 推荐</option><option value="fidelity">高度还原</option><option value="quality">高清制作</option></select></label>
+   <output id="avatar-recommendation">按用途自动推荐网格和纹理设置。</output>
+   <output id="avatar-quality-check" role="status" aria-live="polite">建议用正面、无遮挡、光线均匀的照片。</output>
+   <label data-studio-pro>生成模式<select id="avatar-generation-mode"><option value="quick">快速生成</option><option value="animation" selected>动画优先 · 推荐</option><option value="detail">局部细节优先</option><option value="custom">专业自定义</option></select></label>
    <label data-studio-pro>输入方式<select id="avatar-source-mode"><option value="single">单图</option><option value="multi">补充多视角</option><option value="model">打开已有角色 GLB</option></select></label>
    <label class="av-secondary" data-studio-pro data-source-slot="model">兼容角色 GLB<input id="avatar-local-glb" type="file" accept=".glb,model/gltf-binary"></label>
    <label class="av-secondary" data-studio-pro data-source-slot="multi">侧面参考（可选）<input id="avatar-side" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
@@ -65,11 +71,12 @@ export function startImageAvatar(){
     <div data-custom-tiers hidden>${['face','hair','apparel','body'].map((k,i)=>`<label>${['面部','发型','服装','身体'][i]}网格<select id="avatar-${k}-quality"><option value="auto">跟随推荐</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>`).join('')}</div>
    </div>
    <div class="av-generation-actions"><button id="avatar-generate" type="button" disabled>生成角色</button><button id="avatar-cancel" type="button" hidden>取消</button></div>
+   <button id="avatar-reset-settings" type="button" data-studio-pro>恢复推荐配置</button>
    <output id="avatar-effective-settings" data-studio-pro>生成后显示实际应用的参数。</output>
    <p class="av-safe">照片只在当前浏览器处理。原图不随 GLB 导出，也不会保存到工作室。</p>
   </aside>
   <section class="av-stage" aria-label="实时三维角色">
-   <div class="av-stage-header"><h2><span>02</span> 检查三维角色</h2><span id="avatar-stats">等待图片</span><button id="avatar-compare" type="button" aria-pressed="false" disabled>并排原图</button></div>
+   <div class="av-stage-header"><h2><span>02</span> 检查三维角色</h2><span id="avatar-stats">等待图片</span><button id="avatar-optimize" type="button" disabled>进一步优化相似度</button><button id="avatar-compare" type="button" aria-pressed="false" disabled>并排原图</button></div>
    <div class="av-space"><figure id="avatar-source-large" hidden><img alt="仅本机显示的原图对照"><figcaption>原图姿势未对齐</figcaption></figure><canvas id="avatar-canvas" aria-label="三维角色画布：拖动旋转，滚轮或捏合缩放"></canvas><div id="avatar-empty"><span aria-hidden="true">◎</span><strong>选好照片，点击「生成角色」</strong><small>优先选择光线均匀、单人、轮廓清晰的图片。</small></div></div>
    <div class="av-gaussian" aria-label="高斯显示">
     <div class="av-gaussian-controls">
@@ -99,8 +106,16 @@ export function startImageAvatar(){
     <label>裤装<select id="avatar-outfit-bottom"><option value="auto">按原图线索</option><option value="jeans">长牛仔裤</option><option value="trousers">长裤</option><option value="shorts">短裤</option><option value="skirt">裙子</option></select></label>
     <label>斜挎包<select id="avatar-outfit-bag"><option value="auto">按原图线索</option><option value="on">有橙色斜挎包</option><option value="off">无</option></select></label>
    </details><div id="avatar-parts"></div><div id="avatar-palette"></div></details>
-   <div id="avatar-history-tools" class="av-history"><button id="avatar-undo" type="button" disabled>撤销</button><button id="avatar-redo" type="button" disabled>恢复</button><label class="av-check"><input id="avatar-outfit-lock" type="checkbox" disabled> 锁定服装</label><div data-studio-pro><button id="avatar-save-recipe" type="button" disabled>保存本机修改方案</button><button id="avatar-load-recipe" type="button" disabled>恢复本机方案</button></div></div>
-   <div id="avatar-edit-tools" class="av-local-edit" data-studio-pro><label>局部修改<input id="avatar-edit-command" type="text" maxlength="72" placeholder="如：上衣换成夹克"></label><button id="avatar-edit-apply" type="button" disabled>应用指令</button><small>本地识别服装和部件指令，不调用外部模型。</small></div>
+   <section id="avatar-fit-panel" data-fit-status="idle" hidden aria-labelledby="avatar-fit-heading">
+    <h3 id="avatar-fit-heading">可见轮廓匹配</h3>
+    <p id="avatar-fit-message" role="status" aria-live="polite"></p>
+    <div id="avatar-fit-scores" hidden><span>原始 <output data-fit-before>—</output></span><span>保留 <output data-fit-after>—</output></span></div>
+    <div class="av-fit-images" id="avatar-fit-images" hidden><figure><img id="avatar-fit-before-image" alt="优化前的真实 3D 渲染"><figcaption>调整前</figcaption></figure><figure><img id="avatar-fit-after-image" alt="保留版本的真实 3D 渲染"><figcaption>保留版本</figcaption></figure></div>
+    <small id="avatar-fit-scope">评分只看可测的正面几何，不是身份相似率；不计背面、材质或侧脸。</small>
+    <button id="avatar-undo-fit" type="button" disabled>撤回相似度调整</button>
+   </section>
+   <div id="avatar-history-tools" class="av-history"><button id="avatar-undo" type="button" disabled>撤销</button><button id="avatar-redo" type="button" disabled>恢复</button><label class="av-check"><input id="avatar-outfit-lock" type="checkbox" disabled> 锁定服装</label><div data-studio-pro><label class="av-check"><input id="avatar-face-lock" type="checkbox" disabled> 锁定面部</label><label class="av-check"><input id="avatar-hair-lock" type="checkbox" disabled> 锁定头发</label><button id="avatar-save-recipe" type="button" disabled>保存本机修改方案</button><button id="avatar-load-recipe" type="button" disabled>恢复本机方案</button></div></div>
+   <div id="avatar-edit-tools" class="av-local-edit" data-studio-pro><label>局部修改<input id="avatar-edit-command" type="text" maxlength="72" placeholder="如：眼睛再大一点"></label><button id="avatar-edit-apply" type="button" disabled>应用指令</button><small>支持眼睛、刘海、裤腿和部件指令，不调用外部模型。</small></div>
    <button id="avatar-export" type="button" disabled>下载可动画 GLB</button>
    <button id="avatar-gaussian-export" data-gaussian-export type="button" disabled>下载 GLB＋高斯包</button>
    <label class="av-secondary">打开已有高斯包<input id="avatar-gaussian-import" data-gaussian-import type="file" accept=".zip,application/zip"></label><button id="avatar-receipt" type="button" disabled>下载配套验收记录</button>
@@ -109,7 +124,7 @@ export function startImageAvatar(){
  <p id="avatar-status" role="status" aria-live="polite">等待选择图片。</p>
  <section class="av-evidence"><div><h2>这张图提供了什么</h2><ul id="avatar-observed"><li>分析后列出实际读取到的线索。</li></ul></div><div><h2>哪些仍属于推断</h2><ul id="avatar-inferred"><li>背面、遮挡部位和衣服内侧以规则补全。</li><li>独立几何不等于照片身份扫描。</li></ul></div></section>
 </main>
-<footer class="av-footer"><a href="${standalone?V2:'/?studio=cloth'}">${standalone?'打开原 V2（G4 对照）':'Blender 与布料工作台'} ↗</a><a href="/identity-evidence/">V2.3 实渲染对照与资产 ↗</a></footer>`;
+<footer class="av-footer"><a href="${standalone?V2:'/?studio=cloth'}">${standalone?'打开原 V2（G4 对照）':'Blender 与布料工作台'} ↗</a><a href="/identity-evidence/">V2.4 实渲染对照与资产 ↗</a></footer>`;
  document.body.replaceChildren(root);
  const $=id=>root.querySelector('#avatar-'+id);
  if(matchMedia('(max-width:760px)').matches)$('tier').value='low';
@@ -140,20 +155,80 @@ export function startImageAvatar(){
  let bounds=initialBounds,closeFace=false,modeAnalyzed;
  const history=createStudioHistory({});
  let edits={colors:{},visibility:{}}, wardrobeLocked=false, clipPaused=false, applyingHistory=false;
+ let faceLocked=false,hairLocked=false;
  let detailPhoto, analysisCache, materialOriginals=new WeakMap();
+ let sourceObservation,tunedAnalysis,fitBefore,fitReport,fitStills=[],fitChoice;
+ const recommendationEnv=()=>({coarse:isMobile,cores:navigator.hardwareConcurrency,ram:navigator.deviceMemory,
+  width:$('source').naturalWidth,height:$('source').naturalHeight});
+ const reportPanel=$('fit-panel'), reportPictures=$('fit-images');
+ function describeRecommendation(apply=false){
+  const p=recommendAvatar($('purpose').value,recommendationEnv());
+  if(apply){
+   $('generation-mode').value=p.mode;$('tier').value=p.quality;$('texture-size').value=String(p.textureSize);
+   $('triangle-budget').value=String(p.maxTriangles);$('roughness').value=1;$('seed').value=0;
+   for(const k of ['face','hair','apparel','body'])$(k+'-quality').value='auto';
+   $('color-priority').value='photo';
+  }
+  const sizes={low:'较轻网格',medium:'中等网格',high:'高细节网格',ultra:'Ultra 实验高预算'};
+  text($('recommendation'),(apply?'已应用：':'推荐：')+sizes[p.quality]+' · '+(p.textureSize? p.textureSize+' px 布料纹理':'无额外布纹')+(p.constrained?' · 轻量预算':''));
+  const e=recommendationEnv();
+  text($('quality-check'),e.width>0&&e.height>0?e.width+' × '+e.height+' px。'+(p.qualityWarnings[0]??'正面、完整轮廓更容易比较。'):'建议选正面、无遮挡、光线均匀的照片。');
+  return p;
+ }
+ function clearFitReport(){
+  tunedAnalysis=fitBefore=fitReport=fitChoice=undefined;fitStills=[];
+  reportPanel.hidden=true;reportPanel.dataset.fitStatus='idle';reportPictures.hidden=true;
+  for(const id of ['fit-before-image','fit-after-image'])$(id).removeAttribute('src');
+ }
+ function recordFitReport(value,state){
+  fitReport=value;reportPanel.hidden=false;reportPanel.dataset.fitStatus=state;
+  $('fit-scores').hidden=!(Number.isFinite(value.before)&&Number.isFinite(value.after));
+  if(!$('fit-scores').hidden){
+   reportPanel.querySelector('[data-fit-before]').textContent=value.before.toFixed(1);
+   reportPanel.querySelector('[data-fit-after]').textContent=value.after.toFixed(1);
+  }
+  const noEvidence=state==='unsupported';
+  const words=noEvidence?(value.reason||'这张图没有足够可靠的正面轮廓。保留了当前角色；建议换正面、少遮挡的照片。'):
+   state==='reverted'?'已撤回本轮自动调整，保留这份前后记录供对照。':
+   state==='improved'?'保留轮廓分最高的候选。前后模型使用相同的检查镜头；原图姿势未复刻。':
+   '本轮没有找到可验证的改进，已保留当前角色。';
+  text($('fit-scope'),value.scope||'评分只看可测的正面几何，不是身份相似率；不计背面、材质或侧脸。');
+  text($('fit-message'),words+(Number.isInteger(value.bestRound)?' 最佳轮次：'+value.bestRound+'。':''));
+ }
+ function checkStill(shot){
+  const priorPosition=camera.position.clone(), priorTarget=controls.target.clone(), priorGround=ground.position.y;
+  const size=renderer.getSize(new THREE.Vector2()), aspect=camera.aspect,ratio=renderer.getPixelRatio();
+  const orbit=controls.autoRotate;const oldHelper=helper?.visible;
+  const wires=new Set();avatar?.root.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.wireframe){m.wireframe=false;wires.add(m)}});
+
+  if(helper)helper.visible=false;
+  controls.autoRotate=false;camera.position.copy(shot.position);controls.target.copy(shot.target);ground.position.y=shot.ground;
+  camera.aspect=shot.aspect;camera.updateProjectionMatrix();renderer.setPixelRatio(1);renderer.setSize(shot.width,shot.height,false);
+  camera.lookAt(shot.target);camera.updateMatrixWorld(true);
+  try{gaussian.update(camera,{mode:'mesh'});renderer.render(scene,camera);return renderer.domElement.toDataURL('image/jpeg',.87);}
+  finally{for(const m of wires)m.wireframe=true;controls.autoRotate=orbit;camera.position.copy(priorPosition);controls.target.copy(priorTarget);camera.lookAt(priorTarget);camera.aspect=aspect;camera.updateProjectionMatrix();renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);ground.position.y=priorGround;if(helper)helper.visible=oldHelper;changed=true;}
+ }
+ function applyFitStills(){
+  reportPictures.hidden=fitStills.length!==2||fitStills.some(u=>!u?.startsWith('data:image/'));
+  if(!reportPictures.hidden){$('fit-before-image').src=fitStills[0];$('fit-after-image').src=fitStills[1]}
+ }
  const lockParts=new Set(['shirt','pants','shoes','bag','hat']);
  const actionLabels={wave:'挥手',walk:'行走',explain:'讲解',squat:'深蹲',grasp:'抓握','viseme-demo':'口型形变演示（无语音）'};
  const status=(s,error=false)=>{text($('status'),s);$('status').dataset.error=String(error)};
  const ui=()=>{
   $('generate').disabled=busy||exporting||!photo||$('source-mode').value==='model';
   $('cancel').hidden=!busy||!task;
+  $('purpose').disabled=busy||exporting;
+  $('reset-settings').disabled=busy||exporting;
+  $('optimize').disabled=busy||exporting||avatar?.provider!=='identity-cpu-mesh'||!sourceObservation;
+  $('undo-fit').disabled=busy||exporting||!fitBefore||!tunedAnalysis;
   const source=$('source-mode').value;
   $('photo').closest('label').hidden=source==='model';
   for(const slot of root.querySelectorAll('[data-source-slot]'))slot.hidden=slot.dataset.sourceSlot!==source;
   root.querySelector('[data-custom-tiers]').hidden=$('generation-mode').value!=='custom';
   for(const id of ['source-mode','local-glb','facial-detail','generation-mode','color-priority','roughness','texture-size','seed','triangle-budget','face-quality','hair-quality','apparel-quality','body-quality'])$(id).disabled=busy||exporting;
   const edit=!!avatar?.updateOutfit&&!busy&&!exporting;
-  for(const id of ['outfit-lock','edit-command','edit-apply'])$(id).disabled=!edit;
+  for(const id of ['outfit-lock','face-lock','hair-lock','edit-command','edit-apply'])$(id).disabled=!edit;
   const storageAvailable=edit&&!!imageHash;
   $('save-recipe').disabled=!storageAvailable;
   $('load-recipe').disabled=!storageAvailable||!storedRecipe();
@@ -312,7 +387,7 @@ export function startImageAvatar(){
   ...Object.fromEntries(['face','hair','apparel','body'].map(k=>[k+'Quality',$('generation-mode').value==='custom'?$(k+'-quality').value:'auto'])),
   textureSize:Number($('texture-size').value),seed:Number($('seed').value),roughness:Number($('roughness').value),maxTriangles:Number($('triangle-budget').value),
  });
- const snapshot=()=>({outfit:['top','bottom','bag'].map(k=>$('outfit-'+k).value),edits:structuredClone(edits),locked:wardrobeLocked});
+ const snapshot=()=>({outfit:['top','bottom','bag'].map(k=>$('outfit-'+k).value),edits:structuredClone(edits),locked:wardrobeLocked,faceLocked,hairLocked,appearance:avatar?.getAppearanceOverrides?.()});
  function recipeKey(){return imageHash?'alan-studio-refinement-v1:'+imageHash:null}
  function storedRecipe(){const key=recipeKey();if(!key)return null;try{return localStorage.getItem(key)}catch{return null}}
  const remember=()=>{if(avatar?.updateOutfit&&!applyingHistory)history.push(snapshot());ui()};
@@ -334,6 +409,12 @@ export function startImageAvatar(){
     for(const [i,k] of ['top','bottom','bag'].entries())$('outfit-'+k).value=state.outfit[i];
     avatar.updateOutfit(readOutfit());
    }
+   if(state.appearance&&avatar.updateAppearance){
+    const old=avatar.getAppearanceOverrides?.()??{};
+    if(JSON.stringify(old)!==JSON.stringify(state.appearance))avatar.updateAppearance(state.appearance,{replace:true});
+   }
+   faceLocked=state.faceLocked??faceLocked;hairLocked=state.hairLocked??hairLocked;
+   $('face-lock').checked=faceLocked;$('hair-lock').checked=hairLocked;
    for(const k of Object.keys(labels))for(const material of partMaterials(k)){
     const base=materialOriginals.get(material);if(base)material.color.copy(base);
    }
@@ -388,8 +469,8 @@ export function startImageAvatar(){
   renderParts();
   if(preserve){camera.position.copy(view);controls.target.copy(target);controls.update()}else fl(currentView);
   if(oldRig){$('rig').checked=true;$('rig').dispatchEvent(new Event('change'))}
-  if(action&&m.actions.some(x=>x.name===action)){$('action').value=action;play(action);mixer.update(t)}
   face();
+  if(action&&m.actions.some(x=>x.name===action)){$('action').value=action;play(action);mixer.update(t)}
   if(!preserve&&m.updateOutfit)history.reset(snapshot());
   const actual=m.settings;
   text($('effective-settings'),actual?('已应用 · '+m.quality+' · '+fmt(m.stats.triangles)+' 三角面 · '+(actual.textureSize?actual.textureSize+' px 衣料贴图':'无额外贴图')+' · '+actual.mode+(actual.maxTriangles?' · 三角面预算 '+fmt(actual.maxTriangles)+(actual.budgetMet?' 已满足':' 未达到（可放宽预算，或让固定部件跟随推荐）'):'') ):'已载入现有角色，未重新生成几何。');
@@ -405,27 +486,29 @@ export function startImageAvatar(){
   const onStage=s=>{if(task===local)status(s+'…')};
   try{
    const name=$('provider').value;
+   if(root.dataset.mode==='simple'&&name==='independent')describeRecommendation(true);
    const prefs=readSettings();
    const selectedStyle=prefs.style==='anime'?'cartoon':prefs.style==='realistic'?'real':prefs.style;
    const framing=$('framing').value;
    const side=name==='independent'&&photographMode()==='multi'?sidePhoto:undefined;
    const detail=name==='independent'&&photographMode()==='multi'?detailPhoto:undefined;
-   let a,h;
+   let a,h,raw;
    if(analysisCache?.photo===photo&&analysisCache.side===side&&analysisCache.detail===detail&&analysisCache.name===name&&analysisCache.style===selectedStyle&&analysisCache.framing===framing){
-    ({a,h,appearance:sourceAppearance,sideHash}=analysisCache);onStage('重用本次会话的图片测量');
+    ({a,h,appearance:sourceAppearance,observation:sourceObservation,sideHash}=analysisCache);onStage('重用本次会话的图片测量');
    }else{
     onStage('在本机解码和分析图片');await tick();local.signal.throwIfAborted();
     const analyze=name==='g4'?analyzeImageFile:analyzeIdentityFile;
-    let appearance;
-    a=await analyze(photo,{style:selectedStyle,framing,sideFile:side,faceDetailFile:detail,onProgress:onStage,signal:local.signal,onAppearance:result=>{appearance=result}});
+    let appearance,observation;
+    a=await analyze(photo,{style:selectedStyle,framing,sideFile:side,faceDetailFile:detail,onProgress:onStage,signal:local.signal,onAppearance:result=>{appearance=result},onObservation:result=>{observation=result}});
     local.signal.throwIfAborted();
     h=await sha256(await photo.arrayBuffer());
     sideHash=side?await sha256(await side.arrayBuffer()):undefined;
     local.signal.throwIfAborted();
-    analysisCache={photo,side,detail,name,style:selectedStyle,framing,a,h,appearance,sideHash};
-    sourceAppearance=appearance;
+    analysisCache={photo,side,detail,name,style:selectedStyle,framing,a,h,appearance,observation,sideHash};
+    sourceAppearance=appearance;sourceObservation=observation;clearFitReport();
    }
    local.signal.throwIfAborted();
+   raw=a;if(tunedAnalysis&&name==='independent')a=tunedAnalysis;
    renderEvidence(a);analysis=a;imageHash=h;modeAnalyzed=name;
    const outfitOverrides=readOutfit();
    const mode=$('provider').value==='g4'?provider:independent;
@@ -433,6 +516,7 @@ export function startImageAvatar(){
    const m=await mode.generate(a,{quality:name==='g4'&&tier==='ultra'?'high':tier,settings:prefs,signal:local.signal,onStage,outfitOverrides});
    if(task!==local||local.signal.aborted){disposeAvatar(m.root);return}
    loadedPair=false;setAvatar(m,reuse||!!avatar);
+   if(fitChoice&&fitChoice!==raw){clearFitReport();}
    status('角色已生成。可以切换视角、试播动作，或下载带骨骼的 GLB。');
   }catch(err){if(task===local&&!local.signal.aborted){if(!avatar){clearAvatar();$('empty').hidden=false;text($('stats'),'拟合未完成')}else $('tier').value=avatar.quality;status(err.message??'无法生成。',true);}}
   finally{if(task===local){task=undefined;busy=false;ui()}}
@@ -441,8 +525,78 @@ export function startImageAvatar(){
   const url=URL.createObjectURL(new Blob([data],{type:mime}));
   const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),45000);
  };
+ async function optimizeCurrent(){
+  if(busy||exporting||avatar?.provider!=='identity-cpu-mesh'||!sourceObservation||!analysis)return;
+  const manual=avatar.getAppearanceOverrides?.()??{};
+  const directGeometry=Object.keys(manual.face??{}).length+Object.keys(manual.hair??{}).length+
+   Object.keys(manual.clothing??{}).filter(k=>!['top','bottom','bag'].includes(k)).length;
+  if(directGeometry){status('保留了手动几何调整。要做自动相似度比较，请先撤销本轮五官、发型或裤腿的手动调整。',true);return;}
+  const previous=analysis, original=avatar, preferences=avatar.settings??readSettings(), quality=avatar.quality;
+  const frameSize=renderer.getSize(new THREE.Vector2());
+  const photoScale=Math.min(1,600/Math.max(frameSize.x,frameSize.y));
+  const shot={position:camera.position.clone(),target:controls.target.clone(),ground:ground.position.y,aspect:camera.aspect,width:Math.max(2,Math.round(photoScale*frameSize.x)),height:Math.max(2,Math.round(photoScale*frameSize.y))};
+  status('开始比较可见轮廓，准备同机位实渲染…');
+  const wasPaused=clipPaused;
+  const local=new AbortController();local.restorePause=wasPaused;task=local;busy=true;clipPaused=true;root.dataset.fitBusy='true';ui();
+  let pending;
+  try {
+   await tick();local.signal.throwIfAborted();
+   const before=checkStill(shot);
+   await tick();local.signal.throwIfAborted();
+   const began=performance.now();
+   const reportResult=await refineIdentity(THREE,previous,{
+    observation:sourceObservation,quality,settings:preferences,outfitOverrides:readOutfit(),
+    locks:{outfit:wardrobeLocked,body:wardrobeLocked,face:faceLocked,hair:hairLocked},visibility:edits.visibility,signal:local.signal,iterations:isMobile?2:3,
+    onProgress:step=>{if(task===local)status('正在重渲染并比较可见轮廓 · '+(step.round??0)+'／'+(step.total??(isMobile?2:3))+'…')},
+   });
+   local.signal.throwIfAborted();
+   if(task!==local||avatar!==original)return;
+   const report=reportResult.report;
+   if(report)report.elapsedMs=Math.round(performance.now()-began);
+   if(!report?.supported){fitStills=[];applyFitStills();recordFitReport(report??{},'unsupported');status('保留了当前角色，未给这张图生成分数。');return}
+   if(!(Number.isFinite(report.before)&&Number.isFinite(report.after)))throw Error('本轮没有成对的轮廓测量。');
+   if(report.after>report.before+1e-4&&reportResult.analysis){
+    pending=await independent.generate(reportResult.analysis,{quality,settings:preferences,outfitOverrides:readOutfit(),signal:local.signal});
+    local.signal.throwIfAborted();
+    if(task!==local||avatar!==original)return;
+    fitBefore=previous;tunedAnalysis=reportResult.analysis;fitChoice=analysisCache?.a;analysis=tunedAnalysis;
+    setAvatar(pending,true);pending=null;clipPaused=true;
+    fitStills=[before,checkStill(shot)];applyFitStills();recordFitReport(report,'improved');
+    status('已保留更接近可见轮廓的候选。可继续试动作，或撤回这次调整。');
+   }else{
+    fitStills=[before,before];applyFitStills();recordFitReport(report,'unchanged');
+    status('没有测得可靠改善，原角色不变。');
+   }
+  }catch(e){if(task===local&&!local.signal.aborted)status(e.message??'无法完成相似度优化。',true)}
+  finally{
+   if(pending)disposeAvatar(pending.root);
+   if(task===local){task=undefined;busy=false;root.dataset.fitBusy='false';clipPaused=wasPaused;changed=true;ui()}
+  }
+ }
+ async function revertFit(){
+  if(busy||exporting||!fitBefore||!tunedAnalysis||avatar?.provider!=='identity-cpu-mesh')return;
+  const currentAppearance=avatar.getAppearanceOverrides?.(),wasPaused=clipPaused;
+  const local=new AbortController();task=local;busy=true;ui();
+  let m;
+  try{
+   m=await independent.generate(fitBefore,{quality:avatar.quality,settings:avatar.settings??readSettings(),outfitOverrides:readOutfit(),signal:local.signal});
+   if(currentAppearance)m.updateAppearance?.(currentAppearance);
+   local.signal.throwIfAborted();
+   if(task!==local)return;
+   analysis=fitBefore;
+   tunedAnalysis=analysis===analysisCache?.a?undefined:analysis;
+   fitBefore=undefined;setAvatar(m,true);m=undefined;clipPaused=wasPaused;
+   recordFitReport(fitReport,'reverted');status('已撤回本轮相似度调整。');
+  }catch(e){if(task===local&&!local.signal.aborted)status(e.message??'无法恢复。',true)}
+  finally{if(m)disposeAvatar(m.root);if(task===local){task=undefined;busy=false;ui()}}
+ }
+ $('optimize').addEventListener('click',optimizeCurrent);
+ $('undo-fit').addEventListener('click',revertFit);
+ $('purpose').addEventListener('change',()=>{describeRecommendation(true);ui()});
+ $('reset-settings').addEventListener('click',()=>{$('style').value='auto';describeRecommendation(true);status('已恢复所选用途的推荐配置。下次生成时使用。');ui()});
+ $('source').addEventListener('load',()=>describeRecommendation(!busy&&root.dataset.mode==='simple'));
  function choose(file){
-  task?.abort();task=undefined;busy=false;analysis=imageHash=sourceAppearance=analysisCache=undefined;loadedPair=false;edits={colors:{},visibility:{}};wardrobeLocked=false;$('outfit-lock').checked=false;clearAvatar();changed=true;
+  task?.abort();task=undefined;busy=false;clearFitReport();analysis=imageHash=sourceAppearance=sourceObservation=analysisCache=undefined;loadedPair=false;edits={colors:{},visibility:{}};wardrobeLocked=faceLocked=hairLocked=false;$('outfit-lock').checked=$('face-lock').checked=$('hair-lock').checked=false;clearAvatar();changed=true;
   $('empty').hidden=false;text($('stats'),'等待生成');
   if(imageUrl)URL.revokeObjectURL(imageUrl);
   photo=file;sidePhoto=sideHash=detailPhoto=undefined;$('side').value='';$('facial-detail').value='';$('jaw').value=0;
@@ -484,8 +638,11 @@ export function startImageAvatar(){
  $('source-mode').addEventListener('change',ui);
  $('generation-mode').addEventListener('change',ui);
  $('color-priority').addEventListener('change',invalidateGaussian);
- $('cancel').addEventListener('click',()=>{if(task){task.abort();task=undefined;busy=false;status('生成已取消，之前的角色保持不变。');ui()}});
+ $('cancel').addEventListener('click',()=>{if(task){task.abort();if(typeof task.restorePause==='boolean')clipPaused=task.restorePause;task=undefined;busy=false;root.dataset.fitBusy='false';changed=true;status('任务已取消，之前的角色保持不变。');ui()}});
  $('outfit-lock').addEventListener('change',e=>setWardrobeLock(e.target.checked));
+ $('face-lock').addEventListener('change',e=>{faceLocked=e.target.checked;remember()});
+ $('hair-lock').addEventListener('change',e=>{hairLocked=e.target.checked;remember()});
+
  $('save-recipe').addEventListener('click',()=>{
   if(!avatar?.updateOutfit||!recipeKey())return;
   try{localStorage.setItem(recipeKey(),JSON.stringify(normalizeStudioRecipe(snapshot())));status('已在本机保存服装、颜色和显隐方案，不保存原图。');ui()}
@@ -501,6 +658,22 @@ export function startImageAvatar(){
  $('edit-apply').addEventListener('click',()=>{
   if(!avatar?.updateOutfit||busy||exporting)return;
   try {
+   const parsed=parseFidelityEdit($('edit-command').value,avatar.inspectAppearance?.()??analysis?.profile);
+   if(parsed){
+    if(parsed.scope==='fit'){void optimizeCurrent();return}
+    if((wardrobeLocked&&['clothing','restore-shirt'].includes(parsed.scope))||(faceLocked&&parsed.scope==='face')||(hairLocked&&parsed.scope==='hair'))
+     throw Error('该部件已锁定。先解锁，再应用局部修改。');
+    if(parsed.scope==='restore-shirt'){
+     if(!analysis?.palette?.shirt)throw Error('原图未提供可靠的上衣颜色。');
+     for(const m of partMaterials('shirt')){const v=materialOriginals.get(m);if(v)m.color.copy(v)}
+     delete edits.colors.shirt;renderParts();
+    }else{
+     if(!avatar.updateAppearance)throw Error('当前模型不支持可编辑的局部网格。');
+     avatar.updateAppearance(parsed.patch);
+     changed=true;renderParts();
+    }
+    invalidateGaussian();clearReceipt();remember();status('已'+parsed.label+'，其他部件和当前动作保留。');return;
+   }
    const c=parseStudioEdit($('edit-command').value);
    if(c.channel==='outfitLock'){setWardrobeLock(c.value);status(c.value?'服装已锁定。':'服装已解锁。');return}
    if(wardrobeLocked&&(c.channel==='outfit'||lockParts.has(c.part)))throw Error('服装已锁定。先解锁，再修改这个部件。');
@@ -548,7 +721,8 @@ export function startImageAvatar(){
    status('打包 GLB 并本机回读校验…');play('');await tick();
    const exp=exported.provider==='identity-cpu-mesh'?exportIdentityAvatar:exportAvatar;
    const result=await exp(exported,{analysis,imageSha256:imageHash,sideImageSha256:sideHash});
-   save(exported.provider==='identity-cpu-mesh'?'Alan-V2.3-identity.glb':'Alan-G4-fitted.glb',result.bytes,'model/gltf-binary');receipt=result.receipt;
+   if(fitReport?.supported)result.receipt.visibleFidelity={...fitReport,active:!!tunedAnalysis};
+   save(exported.provider==='identity-cpu-mesh'?'Alan-V2.4-identity.glb':'Alan-G4-fitted.glb',result.bytes,'model/gltf-binary');receipt=result.receipt;
    status('GLB 已导出当前可见服装，回读确认蒙皮、表情和动作。验收记录可单独下载。');
   }catch(e){status(e.message??'无法导出。',true)}
   finally{exporting=false;if(avatar===exported)play(choice);ui()}
@@ -564,7 +738,7 @@ export function startImageAvatar(){
    const zip=await createGaussianPackage(result.bytes,surface.encode(),{count:surface.count,quality:gaussianQuality()});
    const check=await loadGaussianPackage(zip);
    check.binding.dispose();disposeAvatar(check.root);
-   save('Alan-V2.3-gaussian.zip',zip,'application/zip');
+   save('Alan-V2.4-gaussian.zip',zip,'application/zip');
    status('GLB 与高斯包已导出，本机回读通过。原图未打包。');
   }catch(e){status(e.message??'无法导出高斯包。',true)}
   finally{exporting=false;if(avatar===original)play(choice);ui()}
@@ -616,11 +790,11 @@ export function startImageAvatar(){
    status(e.message??'无法打开高斯包。',true)
   }finally{busy=false;ui()}
  });
- $('receipt').addEventListener('click',()=>{if(receipt)save(avatar?.provider==='identity-cpu-mesh'?'Alan-V2.3-identity.receipt.json':'Alan-G4-fitted.receipt.json',JSON.stringify(receipt,null,2)+'\n','application/json')});
+ $('receipt').addEventListener('click',()=>{if(receipt)save(avatar?.provider==='identity-cpu-mesh'?'Alan-V2.4-identity.receipt.json':'Alan-G4-fitted.receipt.json',JSON.stringify(receipt,null,2)+'\n','application/json')});
  addEventListener('pagehide',e=>{
   if(e.persisted)return;task?.abort();cancelAnimationFrame(frame);ro.disconnect();clearAvatar();
   if(imageUrl)URL.revokeObjectURL(imageUrl);controls.dispose();ground.geometry.dispose();ground.material.dispose();env.dispose();renderer.dispose();
  },{once:true});
- ui();
+ describeRecommendation(true);ui();
  mountStudioWorkflow(root,playback);
 }

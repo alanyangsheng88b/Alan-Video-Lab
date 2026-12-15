@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { makeIdentityApparel, makeIdentityHair } from './identity-apparel.mjs';
+import { makeIdentityApparel, makeIdentityHair, sampleForeheadCurve } from './identity-apparel.mjs';
 
 function bindRig() {
   const bones = new Map();
@@ -100,4 +100,24 @@ test('geometry detail is tiered while preserving the outfit',()=>{
     assert.equal(outfit.slots.size,5);
     triangles=outfit.triangles+hair.triangles;
   }
+});
+
+test('a measured asymmetric forehead arc shapes actual hair geometry without raising the opposite side',()=>{
+  const trace=[.371,.356,.328,.298,.25,.244,.255];
+  assert.ok(Math.abs(sampleForeheadCurve(trace,-.15)-.342)<1e-6);
+  assert.equal(sampleForeheadCurve([.21,null,.26,.28,.29,.30,null],-.2),null);
+  assert.equal(sampleForeheadCurve(trace,.42),null);
+  const h={...chibi.hair,foreheadProfile:trace,observedFringe:chibi.hair.fringe};
+  const mesh=(profile=h)=>makeIdentityHair(T,{...chibi,hair:profile},{quality:'medium'});
+  const current=mesh(),mirrored=mesh({...h,foreheadProfile:[...trace].reverse()});
+  const p=o=>o.getObjectByName('IdentityHair_Base').geometry.attributes.position;
+  // Bottom rim, first radial ring. At +/- .22 face widths, the longer
+  // measured fringe must extend below the mirror by at least 4% head height.
+  const positive=3,negative=42-positive;
+  assert.ok(p(current).getY(positive)>p(mirrored).getY(positive)+.045);
+  assert.ok(p(current).getY(negative)<p(mirrored).getY(negative)-.045);
+  // Back centre is not derived from the picture.
+  assert.equal(p(current).getY(21),p(mirrored).getY(21));
+  const grown=mesh({...h,fringe:Math.min(1,h.observedFringe+.15)});
+  assert.ok(p(grown).getY(positive)<p(current).getY(positive)-.01);
 });

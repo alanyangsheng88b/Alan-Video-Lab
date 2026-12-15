@@ -51,6 +51,27 @@ function transport(opts, action) {
  return {bar,sync};
 }
 
+// A local lightbox keeps both shots at the same scale and does not refit the camera.
+function fitGallery(root, container) {
+ if(!container || typeof globalThis.HTMLDialogElement?.prototype?.showModal!=='function')return;
+ const figures=[...container.querySelectorAll('figure')];
+ const dialog=element('dialog','av-fit-dialog');
+ const title=element('h2','','同镜头对照');title.id='avatar-fit-gallery-title';
+ dialog.setAttribute('aria-labelledby',title.id);
+ const shots=element('div','av-fit-images');
+ const close=button('关闭','cross',()=>dialog.close());
+ dialog.append(element('div','av-fit-dialog-bar',title,close),shots,
+  element('small','','比较的是前后的 3D 网格。原图可见轮廓以外的内容不计入评估。'));
+ root.append(dialog);
+ const open=button('放大前后对照','eye',()=>{
+  shots.replaceChildren(...figures.map(figure=>figure.cloneNode(true)));
+  for(const node of shots.querySelectorAll('[id]'))node.removeAttribute('id');
+  dialog.showModal();
+ });
+ container.append(open);
+ dialog.addEventListener('close',()=>shots.replaceChildren());
+}
+
 /** Reorganize the existing editor without copying controls or owning avatar state. */
 export function mountStudioWorkflow(root,opts={}) {
  const q=s=>root.querySelector(s), by=id=>q('#avatar-'+id), label=id=>by(id)?.closest('label');
@@ -96,7 +117,22 @@ export function mountStudioWorkflow(root,opts={}) {
  });
  empty.querySelector('strong').replaceWith(prompt);
  emptyArt.replaceChildren(icon('model'));
- const ref=by('reference'), comparison=by('compare');
+ const ref=by('reference'), comparison=by('compare'), fit=by('fit-panel'), optimize=by('optimize');
+ const stageActions=element('div','av-stage-actions',comparison,optimize);
+ header.append(stageActions);
+ if(optimize){
+  optimize.prepend(icon('adjust'));
+  optimize.setAttribute('aria-controls','avatar-fit-panel');
+  // Mirror the host's real cancel command next to the running optimization.
+  // A separate button avoids sharing IDs or mutating generation-control state.
+  const stopFit=button('取消优化','cross',()=>by('cancel').click());
+  stopFit.className='av-stop-fit';
+  stageActions.append(stopFit);
+ }
+ const undoFit=by('undo-fit');undoFit?.prepend(icon('undo'));
+ fitGallery(root,by('fit-images'));
+ const reportTitle=fit?.querySelector('h2,h3');
+ if(reportTitle)reportTitle.tabIndex=-1;
  // Show the local source itself until a model is ready. No stock model or empty WebGL sphere.
  const sourcePreview=element('img','av-source-pending');
  sourcePreview.alt='待生成的本机原图';
@@ -114,8 +150,20 @@ export function mountStudioWorkflow(root,opts={}) {
   file.addEventListener('change',()=>rotate(false));
  }
  const tier=label('tier'), mode=label('generation-mode');
+ const use=label('purpose'), advice=by('recommendation'), qualityCheck=by('quality-check'), reset=by('reset-settings');
+ if(use){
+  use.classList.add('av-usage-label');
+  if(advice)by('purpose').setAttribute('aria-describedby',advice.id);
+ }
+ if(qualityCheck)file.setAttribute('aria-describedby',qualityCheck.id);
+ if(reset)reset.dataset.studioPro='';
  const basics=element('div','av-basics',mode,tier);
- q('.av-demo').after(basics);
+ if(use){basics.dataset.studioPro='';mode.dataset.studioPro='';tier.dataset.studioPro='';}
+ const guidance=element('div','av-guidance',use,advice);
+ // Keep the uploaded file, selected purpose, and model in the same document.
+ // The purpose select is the sole source of truth, never a duplicated UI preset.
+ q('.av-demo').after(...(use?[guidance,basics]:[basics]));
+ if(qualityCheck)drop.after(qualityCheck);
  const primary=q('.av-generation-actions');
  primary.classList.add('av-primary');
  by('undo')?.prepend(icon('undo'));by('redo')?.prepend(icon('redo'));
@@ -136,6 +184,13 @@ export function mountStudioWorkflow(root,opts={}) {
  const parameters=q('.av-generation-parameters');
  const custom=q('[data-custom-tiers]');
  parameters.prepend(custom);
+ if(use) {
+  const advancedHeading=element('h3','av-subheading',icon('adjust'),'专业参数');
+  advancedHeading.dataset.studioPro='';
+  const paramFields=element('div','av-parameter-grid',...parameters.children);
+  parameters.replaceChildren(element('h3','av-subheading',icon('render'),'拓扑、纹理与外观'),paramFields,reset||'');
+  parameters.before(advancedHeading,basics);
+ }
  const criteria=by('source-summary');criteria.before(...sourceTools);
  source.addEventListener('change',sync);
  by('edit-command')?.addEventListener('keydown',e=>{
@@ -152,7 +207,7 @@ export function mountStudioWorkflow(root,opts={}) {
  const buttonMap=new Map();
  const helper=(s)=>element('small','av-help',s);
  const content={
-  model:[by('history-tools'),extras,by('edit-tools')],
+  model:[fit,by('history-tools'),extras,by('appearance-tools'),by('edit-tools')],
   material:[q('.av-gaussian'),by('palette')],
   rig:[label('rig'),label('weights'),helper('勾选骨骼叠加，再播放动作检查关节。')],
   face:[label('strength'),label('jaw')],
@@ -192,6 +247,13 @@ export function mountStudioWorkflow(root,opts={}) {
   }));
  }
  by('action').addEventListener('change',updateMotions);
+ const fitReportMonitor=fit && new MutationObserver(records=>{
+  if(fit.hidden || !records.some(record=>record.attributeName==='data-fit-status'||(record.attributeName==='hidden'&&record.oldValue!==null)))return;
+  const hadFocus=document.activeElement===optimize;
+  step('model');
+  if(hadFocus)reportTitle?.focus({preventScroll:true});
+ });
+ fitReportMonitor?.observe(fit,{attributes:true,attributeFilter:['hidden','data-fit-status'],attributeOldValue:true});
  function layout(){
   mobileLabel.textContent=small.matches?'模型':'模型编辑';
   if(small.matches){
@@ -217,6 +279,7 @@ export function mountStudioWorkflow(root,opts={}) {
   }
   for(const el of modeButtons)el.setAttribute('aria-pressed',String(el.dataset.workflowMode===mode));
   if(mode==='pro'&&small.matches&&root.dataset.stage==='generate')step('generate');
+  opts.onMode?.(mode);
   setCollapsed(false);
  }
  function step(id,user=false){
@@ -241,6 +304,8 @@ export function mountStudioWorkflow(root,opts={}) {
  function sync(){
   const ready=empty.hidden, was=root.dataset.ready==='true';
   const useModel=source.value==='model';
+  empty.dataset.awaitSource=String(!ready&&!useModel&&ref.hidden);
+
   root.dataset.source=source.value;
   root.dataset.ready=String(ready);
   for(const [id,el] of buttonMap)el.disabled=!ready&&id!=='generate';
@@ -251,6 +316,7 @@ export function mountStudioWorkflow(root,opts={}) {
    if(ref.hidden)sourcePreview.removeAttribute('src');
    else if(sourcePreview.src!==by('source').src)sourcePreview.src=by('source').src;
    prompt.lastElementChild.textContent=useModel?'打开兼容角色 GLB':ref.hidden?'选择一张人物图片':'用这张图生成角色';
+
    prompt.disabled=useModel?by('local-glb').disabled:ref.hidden?file.disabled:by('generate').disabled;
    empty.querySelector('small').textContent=useModel?'选择已绑定的 Alan 角色文件。':ref.hidden?'建议使用光线均匀、轮廓清晰的单人图片。':'待生成 · 本机原图';
    if(was)step('generate');
