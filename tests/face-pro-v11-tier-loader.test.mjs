@@ -80,3 +80,59 @@ test('cold starts do not claim a default; failed imports never populate the cach
  await tiers.select('high');
  assert.equal(requests,3);
 });
+
+test('closing a studio cancels its fetch, clears the busy gate and cannot cache stale data',async()=>{
+ const session=new AbortController();
+ let attempts=0,installed=0;
+ const tiers=createCharacterTiers(manifest,{base:'https://owner.test/',digest,
+  async request(url,opts){
+   attempts++;
+   if(attempts===1)return new Promise((resolve,reject)=>{
+    opts.signal.addEventListener('abort',()=>reject(Error('network cancelled')),{once:true});
+   });
+   return net(url,opts);
+  },
+  load:async()=>{installed++}
+ });
+ const pending=tiers.select('low',{signal:session.signal});
+ session.abort();
+ await assert.rejects(pending,/network cancelled/);
+ await assert.rejects(tiers.select('low',{signal:session.signal}),/取消/);
+ assert.equal(tiers.current(),'high');assert.equal(installed,0);
+ assert.equal(await tiers.select('low'),'low');
+ assert.equal(attempts,2);assert.equal(installed,1);
+});
+
+test('do not start a decoder after its native dialog closes before the close event',async()=>{
+ let open=true;
+ const tiers=createCharacterTiers(manifest,{base:'https://owner.test/',request:net,
+  digest:bytes=>{open=false;return digest(bytes)},
+  load:async()=>assert.fail('stale file passed to decoder')
+ });
+ await assert.rejects(tiers.select('low',{isOpen:()=>open}),/取消/);
+ assert.equal(tiers.current(),'high');
+});
+
+test('an older decoder may not commit over a new local actor or a closed dialog',async()=>{
+ for(const stale of ['revision','close']){
+  let revision=7,installed=0,attempts=0;
+  const session=new AbortController();
+  const tiers=createCharacterTiers(manifest,{base:'https://owner.test/',digest,
+   revision:()=>revision,request:(url,opts)=>{attempts++;return net(url,opts)},
+   async load(bytes,{canInstall}){
+    assert.equal(canInstall(),true);
+    await Promise.resolve();
+    if(attempts===1){
+     if(stale==='revision')revision++;else session.abort();
+    }
+    // As in usePresenterAsset, qualify immediately before atomic install.
+    if(!canInstall())throw Error('stale actor');
+    revision++;installed++;
+   }
+  });
+  await assert.rejects(tiers.select('ultra',{signal:session.signal}),/stale actor/);
+  assert.equal(tiers.current(),'high');assert.equal(installed,0);
+  assert.equal(await tiers.select('ultra'),'ultra');
+  assert.equal(attempts,2);assert.equal(installed,1);
+ }
+});

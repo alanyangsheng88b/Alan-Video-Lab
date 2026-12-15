@@ -131,6 +131,9 @@ export function rebuildContours(attributes,indices,tier) {
    const [x,y,z]=point(P,i);
    // Leave the V10 orbital seat and lip-contact strips uncut.
    if(name==='head'&&(z<-.069||y>.75||(Math.abs(x)<.062&&y>.658&&y<.723&&z>.045)))continue;
+   // The reconstructed mouth has a dense conforming FEM chart. Its tangential
+   // solve depends on its whole boundary, not just the 33 coincident stations.
+   if(P.length/3===15399 && name==='head'&&Math.abs(x)<.093&&y>.618&&y<.740&&z>.035)continue;
    flags[i]=name==='nose'?2:name==='head'?1:3;
  }
  let a={...attributes,POSITION:sculpt.positions,NORMAL:sculpt.normals},t=indices,f=flags;

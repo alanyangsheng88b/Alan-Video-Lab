@@ -21,9 +21,9 @@ export function validateCharacterTiers(raw){
  return Object.freeze({version:1,default:raw.default,rig:raw.rig,tiers:Object.freeze(rows)});
 }
 const hexBytes=bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
-export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load,preloaded=true}={}){
+export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load,preloaded=true,revision=()=>0}={}){
  const m=validateCharacterTiers(raw);
- if(typeof request!=='function'||typeof load!=='function')fail('角色精度装载器不可用');
+ if(typeof request!=='function'||typeof load!=='function'||typeof revision!=='function')fail('角色精度装载器不可用');
  const origin=new URL(base);
  if(origin.protocol!=='https:'&&!(origin.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(origin.hostname)))fail('角色精度资源需要安全站点');
  const entries=new Map(m.tiers.map(r=>[r.id,r]));
@@ -38,12 +38,19 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
  return {
   choices:m.tiers.map(r=>Object.freeze({id:r.id,label:labels[r.id]})),
   current:()=>active,
-  async select(id){
+  async select(id,{signal,isOpen=()=>true}={}){
    if(!entries.has(id))fail('无此角色精度档');
    if(busy)fail('正在切换角色，请稍候');
+   if(signal?.aborted||!isOpen())fail('角色切换已取消');
    if(id===active)return active;
+   // A dialog can be closed while a tier is downloading or while GLTFLoader
+   // is decoding. Neither case may overwrite a subsequently imported actor.
+   const before=revision(),controller=new AbortController();
+   const cancel=()=>controller.abort();
+   const canInstall=()=>!controller.signal.aborted&&!signal?.aborted&&isOpen()&&revision()===before;
+   signal?.addEventListener('abort',cancel,{once:true});
    busy=true;
-   const row=entries.get(id),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+   const row=entries.get(id),timer=setTimeout(cancel,25000);
    try{
     let bytes=verified.get(id);
     if(!bytes){
@@ -70,12 +77,15 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
     // Caller owns atomic import and rig checks; the loader sees only verified bytes.
     // A decoder may mutate or transfer its ArrayBuffer. Retain a private
     // copy and only update LRU order after the rig actually installs.
-    await load(bytes.slice(0),{id,expectedRig:m.rig});
+    if(!canInstall())fail('角色切换已取消或原模型已变化');
+    // The importer checks canInstall again at its synchronous commit point,
+    // not after an accepted install (which itself changes the revision).
+    await load(bytes.slice(0),{id,expectedRig:m.rig,canInstall});
     verified.delete(id);
     verified.set(id,bytes);
     if(verified.size>2)verified.delete(verified.keys().next().value);
     active=id;return active;
-   }finally{clearTimeout(timer);busy=false}
+   }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);busy=false}
   }
  };
 }

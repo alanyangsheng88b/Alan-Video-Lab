@@ -12,6 +12,8 @@ import {alanMouthDeltas} from '../src/facial-rig.mjs';
 import {rebuildContours} from '../src/alan-v11-contours.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const ownerV10='43a36af72a8f85b20aeda972daa6e8ad5759493c7ce5a01bf597e285a6a1841a';
+const checkedV10='c351a9e8be1749981d5b626983eec808a635fb09cca382bca908c73058fa8f2e';
+const isOwner=d=>d===ownerV10||d===checkedV10;
 const fixture='92e39ec7df35bb588fc6a4087f9e97078ad4aeef';
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const types={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
@@ -118,7 +120,7 @@ export async function buildFaceGlb(bytes,tier){
  check(Object.hasOwn(tierWidth,tier),'Unknown contour tier');
  const pub=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')===fixture;
  const source=digest(bytes);
- check(pub||source===ownerV10,'Expected original public Alan or exact owner V10');
+ check(pub||isOwner(source),'Expected original public Alan or exact owner V10');
  const db=archive(bytes),{g,get,put,add,blocks}=db;
  const mesh=g.meshes[0],prim=mesh.primitives[0],initial=g.accessors[prim.attributes.POSITION].count;
  check(pub?initial===9796:initial===15399&&mesh.extras?.alanFacialRevision===10,'Unrecognized topology');
@@ -168,7 +170,7 @@ async function main([input,output,tier,...extra]){
  const parent=await realpath(dirname(resolve(output)));
  check(outside(parent)&&parent===dirname(resolve(output)),'Choose a real output folder outside the repository');
  const bytes=await readFile(input);
- if(digest(bytes)===ownerV10)check(outside(await realpath(input)),'Private inputs must be outside the repository');
+ if(isOwner(digest(bytes)))check(outside(await realpath(input)),'Private inputs must be outside the repository');
  const {model,summary}=await buildFaceGlb(bytes,tier);
  await writeFile(output,model,{mode:0o600,flag:'wx'});
  console.log(JSON.stringify(summary));

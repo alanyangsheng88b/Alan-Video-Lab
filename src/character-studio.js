@@ -61,6 +61,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
  function open(){
   if(!guard()||document.getElementById('characterStudio'))return notice('请先结束录制或导出。');
   pause();
+  const lifecycle=new AbortController();
   const dialog=el('dialog');dialog.id='characterStudio';dialog.setAttribute('aria-label','Alan 角色工作室');
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   const heading=el('div','cs-heading'),title=el('strong','','角色工作室'),model=el('span','cs-model');
@@ -124,7 +125,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   };
   canvas.onlostpointercapture=e=>{if(pointer?.pointerId===e.pointerId)pointer=null};
   canvas.onwheel=e=>{e.preventDefault();view.zoom(e.deltaY>0?.9:1.11)};
-  dialog.addEventListener('close',()=>{view.dispose();dialog.remove()},{once:true});
+  dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();dialog.remove()},{once:true});
 
   function refresh(next,at){
    try{
@@ -180,7 +181,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
       for(const b of tabs.children)b.disabled=true;
       info('正在切换模型…');
       try{
-       await models.select(id);
+       await models.select(id,{signal:lifecycle.signal,isOpen:()=>dialog.open});
        if(dialog.open)await view.load(characterTake(state));
       }catch(e){
        if(!dialog.open)return;
