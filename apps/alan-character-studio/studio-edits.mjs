@@ -34,7 +34,7 @@ export function createStudioHistory(initial, limit=40) {
 }
 
 const validOutfits=[
- ['auto','hoodie','shirt','tee','jacket'],
+ ['auto','hoodie','shirt','tee','jacket','longSleeve'],
  ['auto','jeans','trousers','shorts','skirt'],
  ['auto','on','off']
 ];

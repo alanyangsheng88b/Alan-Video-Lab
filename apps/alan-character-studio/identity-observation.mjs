@@ -141,6 +141,11 @@ export function buildIdentityObservation(input,fit={}){
   features.pants={width:round(row.width*scale),y:round(row.y*scale+oy)};
   features.evidence.pants='foreground-colour-span';
  }
+ const shirt=frontal&&!dark?fit.shirtObservation:null;
+ if(shirt){
+  features.shirt={width:round(shirt.width*scale),y:round(shirt.y*scale+oy)};
+  features.evidence.shirt='segmented-torso-color-span';
+ }
  return {width:WIDTH,height:HEIGHT,mask:out,bounds,framing,method,pose,features,
-   alignment:frontal?'frontal':'ambiguous',trusted:frontal&&!dark&&!clipped,reasons};
+   alignment:frontal?'frontal':'ambiguous',trusted:frontal&&!dark&&!clipped,reasons,sourceGarments:fit.clothingEvidence};
 }

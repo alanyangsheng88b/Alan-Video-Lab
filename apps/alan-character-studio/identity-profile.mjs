@@ -6,6 +6,7 @@
 import {analyzeImage,analyzeImageFile} from './image-avatar-analysis.mjs';
 import {buildSourceAppearance} from './gaussian-appearance.mjs';
 import {buildIdentityObservation} from './identity-observation.mjs';
+import {measureIdentityGarments,unknownClothingEvidence} from './identity-garments.mjs';
 
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v));
 const quant=(list,f=.5,fallback=0)=>list.length?list.sort((a,b)=>a-b)[Math.floor((list.length-1)*f)]:fallback;
@@ -297,7 +298,8 @@ function clothes(ctx,b,evidence,observation){
     colorBlocks:[palette.shirt,palette.shirt,palette.shirt],sleeveLength:.4,hemWidth:.54,
     shoeColors:[palette.shoes,palette.shoes,'#e6e2da']};
   evidence.clothing='prior';evidence.bag='unobserved';
-  if(framing!=='full'||ctx.method==='crop'||box.height<60)return inferred;
+  if(framing!=='full'||ctx.method==='crop'||box.height<60)
+    return {clothing:inferred,clothingEvidence:unknownClothingEvidence()};
   const y0=b.top+b.height;
   const Y=t=>box.y+t*box.height;
   const toEnd=box.y+box.height-y0;
@@ -316,7 +318,7 @@ function clothes(ctx,b,evidence,observation){
     }
   }
   const torso=hip-y0;
-  if(torso<box.height*.086||width<12)return inferred;
+  if(torso<box.height*.086||width<12)return {clothing:inferred,clothingEvidence:unknownClothingEvidence('torso-not-isolated','uncertain')};
   const at=(x,t)=>pixel(cx+width*x,y0+torso*t);
   const sleeveBands=range(16,i=>{
     const y=y0+torso*(.2+i*.054);
@@ -353,9 +355,11 @@ function clothes(ctx,b,evidence,observation){
   evidence.clothing='colour-bands';
   evidence.bag=bag?'diagonal-and-patch':'unobserved';
   evidence.waist=round((hip-box.y)/box.height);
-  return {...inferred,top,bottom,bag:!!bag,bagSide:bag?.side===-1?'right':'left',
+  const previous={...inferred,top,bottom,bag:!!bag,bagSide:bag?.side===-1?'right':'left',
     bagColor:bag?.color??inferred.bagColor,sleeveLength,hemWidth:clamp((hem?.width??width*.54)/width),
     colorBlocks:[left,right,hex(collar||shirt)],shoeColors:[palette.shoes,hex(trimShoe||shoe),sole?hex(sole):'#e6e2da']};
+  return measureIdentityGarments(ctx,b,{cx,top:y0,hip,width,previous,bag,legacyBare:bare,legacyHem:hem,
+    frontal:['landmarks','landmarks+contrast','contrast'].includes(evidence.eyes)});
 }
 
 function shape(ctx,b){
@@ -431,10 +435,11 @@ function fit(input,onAppearance,observe=false){
     }
   }
   const appearance=typeof onAppearance==='function'?{}:null;
-  const hair=hairFit(ctx,b),clothing=clothes(ctx,b,evidence,appearance);
+  const hair=hairFit(ctx,b),{clothing,clothingEvidence,shirtObservation}=clothes(ctx,b,evidence,appearance);
   const forehead=foreheadCurve(ctx,b,face,evidence.eyes);
   if(forehead){hair.foreheadProfile=forehead;hair.observedFringe=hair.fringe;evidence.hairline='local-forehead-transitions'}
-  if(appearance)onAppearance(buildSourceAppearance(input,{...appearance,bounds:b,face,evidence}));
+  const coreShirt=clothingEvidence.palette?.torso;
+  if(appearance)onAppearance(buildSourceAppearance(coreShirt?{...input,palette:{...input.palette,shirt:coreShirt}}:input,{...appearance,bounds:b,face,evidence}));
   const sh=shape(ctx,b);
   let observation;
   if(observe){
@@ -446,9 +451,9 @@ function fit(input,onAppearance,observe=false){
     const eyes=evidence.eyes==='landmarks'?
       [landmarksBox([33,133,145,159]),landmarksBox([263,362,374,386])]:inkData.eyeBoxes;
     const mouth=inkData.mouthBox??(ctx.frontal&&ctx.f(61)&&ctx.f(291)?landmarksBox([61,291,13,14],1.5):undefined);
-    observation=buildIdentityObservation(input,{bounds:b,eyeBoxes:eyes,mouthBox:mouth,shape:sh,evidence,clothing,forehead});
+    observation=buildIdentityObservation(input,{bounds:b,eyeBoxes:eyes,mouthBox:mouth,shape:sh,evidence,clothing,clothingEvidence,shirtObservation,forehead});
   }
-  return {face,hair,clothing,evidence,shape:sh,headRatio:b.height/input.box.height,observation,
+  return {face,hair,clothing,clothingEvidence,evidence,shape:sh,headRatio:b.height/input.box.height,observation,
     frontalWidth:b.width,framing:input.framing,expressive:input.expressive||face.smile>.32,artFusion:evidence.eyes==='landmarks+contrast'};
 }
 export function referenceReasonText({reason}={}){
@@ -515,7 +520,7 @@ function fitSide(raw){
   return {...shape(ctx,b),bilateral:!!orientation.eyeWidth};
 }
 function finish(result,fit,ex={}){
-  const {face,hair,clothing,evidence,headRatio,shape:front}=fit;
+  const {face,hair,clothing,clothingEvidence,evidence,headRatio,shape:front}=fit;
   const warnings=[...result.warnings],inferred=[...result.inferred],body={depthScale:1};
   const {side,detail}=ex;
   const references={side:ex.sideStatus??missing(),faceDetail:ex.detailStatus??missing()};
@@ -554,7 +559,7 @@ function finish(result,fit,ex={}){
   if(evidence.face!=='landmarks')inferred.push('眼睑、眉形和鼻部立体结构');
   if(evidence.eyes==='contrast')warnings.push('眼睛由成对暗色轮廓估算，不是面部关键点检测。');
   if(evidence.eyes==='landmarks+contrast')warnings.push('卡通眼部由左右色块与关键点共同估算，眼睛大小按可见轮廓复核。');
-  if(evidence.clothing!=='prior')warnings.push('袖长、裤型及背包按可见色块和带状轮廓猜测，请复核。');
+  if(evidence.clothing!=='prior')warnings.push('服装类别仅依据可见袖口、领口和轮廓，未识别的类别请手动确认。');
   inferred.push('不可见的发束、服装版型、图案背面和附件结构');
   const proportions={...result.proportions};
   if((evidence.face==='skin-boundary'||evidence.eyes==='landmarks+contrast'||evidence.eyes==='front-detail-fusion'&&fit.artFusion)&&front.full){
@@ -566,9 +571,12 @@ function finish(result,fit,ex={}){
     proportions.torsoLength=1-proportions.headHeight-proportions.legLength;
   }
   if(evidence.eyes!=='prior')proportions.eyeSpacing=face.eyeSpacing;
-  const shared={style:result.style,proportions:rounded(proportions),palette:{...result.palette,eyes:face.irisColor},warnings,inferred};
+  const garments=clothingEvidence.palette,pal={...result.palette,eyes:face.irisColor};
+  if(garments.torso)pal.shirt=garments.torso;
+  if(clothingEvidence.bottom.category==='long-pants'&&garments.pants)pal.pants=garments.pants;
+  const shared={style:result.style,proportions:rounded(proportions),palette:pal,warnings,inferred};
   return {...result,...shared,profile:{...shared,face:rounded(face),hair:rounded(hair),body:rounded(body),
-    clothing:rounded(clothing),evidence,references}};
+    clothing:rounded(clothing),clothingEvidence,evidence,references}};
 }
 
 // Compare possible duplicate references in fixed-size chunks without

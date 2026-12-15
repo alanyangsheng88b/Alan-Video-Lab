@@ -1,0 +1,22 @@
+name: V2.5 Avatar Causality and Fidelity
+on:
+  push:
+    branches: ['feature/alan-v2.5-logic-fidelity-repair']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test apps/alan-character-studio/avatar-provenance.test.mjs apps/alan-character-studio/identity-*.test.mjs apps/alan-character-studio/gaussian*.test.mjs
+      - run: npm run character:build
+      - run: test -f dist/character-studio/avatar/index.html
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/character-studio/qa-gaussian-renderer.mjs

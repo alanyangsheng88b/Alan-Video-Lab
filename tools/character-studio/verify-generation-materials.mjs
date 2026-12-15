@@ -63,9 +63,9 @@ try {
    gl.readPixels(0,0,640,512,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
    const materialData=[];
    reloaded.root.traverse(o=>{
-    if(o.isMesh&&o.material.normalMap){
-     const {width,height}=o.material.normalMap.image;
-     materialData.push({width,height,slot:o.userData.slot,roughness:o.material.roughness});
+    if(o.isMesh&&['shirt','pants','bag'].includes(o.userData.slot)){
+     const {width,height}=o.material.normalMap?.image??{};
+     materialData.push({name:o.name,width,height,slot:o.userData.slot,roughness:o.material.roughness});
     }
    });
    snapshots.push({textureSize,textiles:materialData,viewportSHA:await sha256(pixels),...receipt.stats});
@@ -82,7 +82,7 @@ try {
   assert.equal(r.textures,1);
   assert.ok(r.textiles.length>=4);
   for(const m of r.textiles){
-   const base=m.slot==='bag'?.68:.78;
+   const base=m.name==='Identity_Hood'?.82:m.slot==='bag'?.68:.78;
    assert.ok(Math.abs(m.roughness-base*.85)<1e-6);
    assert.equal(m.width,r.textureSize);assert.equal(m.height,r.textureSize);
   }

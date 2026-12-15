@@ -251,13 +251,72 @@ function torsoWeight(P) {
   };
 }
 
+const validScale=v=>Number.isFinite(v)&&v>=.82&&v<=1.23;
+// Fit only the portion of the front outline the measurements actually
+// cover. A missing row decays gently to the previous tailoring prior.
+export function torsoWidthAt(profile,y){
+  if(!Array.isArray(profile)||profile.length!==5||profile.filter(validScale).length<3||y<0||y>1)return 1;
+  const knots=[0,.2,.35,.5,.65,.8,1];
+  const scales=[1,...profile.map(x=>validScale(x)?x:1),1];
+  const j=knots.findIndex(t=>t>=y);
+  if(j<=0)return 1;
+  return mix(scales[j-1],scales[j],smooth(knots[j-1],knots[j],y));
+}
+const sleeveLengthFor=(c,top,side)=>{
+  const measured=c.sleeveBySide?.[side.toLowerCase()];
+  if(Number.isFinite(measured)&&measured>=.17&&measured<=1)return {value:measured,fromReference:true};
+  const short=top==='shirt'||top==='tee';
+  // Never copy a visible opposite sleeve onto an occluded arm. Category
+  // design prior stays separate from measured cuff position in the mesh.
+  const prior=c.sleeveBySide?undefined:c.sleeveLength;
+  return {value:short?finite(prior,.36,.22,.53):finite(prior,.951,.77,1),fromReference:false};
+};
+const tintOf=(c,kind,fallback)=>hex(c.garmentColors?.[kind],fallback);
+
+function makeFoldedHood(ctx,color,trim){
+  const {T,res,R,group,rig,torso,c,s,clav,depth}=ctx;
+  // A separate folded garment part, not a collar texture. The loft rolls
+  // back down into a recessed lined opening instead of capping the bowl.
+  const shape=new Shell(T,res);
+  const scaleY=finite(c.hoodHeightScale,1,.83,1.20);
+  const scaleZ=finite(c.hoodDepthScale,1,.84,1.21);
+  const frame=t=>segmentAt([
+    [0,.085,.076,-.646,-.592], [.11,.341,.190,-.581,-.646],
+    [.28,.579,.298,-.333,-.631], [.46,.744,.357,-.070,-.588],
+    [.63,.755,.325,.184,-.513], [.72,.664,.277,.308,-.460],
+    [.78,.618,.245,.301,-.458], [.84,.579,.216,.246,-.465],
+    [.94,.466,.171,.038,-.546], [1,.150,.070,-.349,-.598]
+  ],t);
+  function point(t,a,lip=0){
+    const [w,z,y,centre]=frame(t);
+    const fold=.036*sin(4*a-.5)+.018*sin(7*a+2*t);
+    const q=.076*max(0,-cos(a))-.110*max(0,cos(a));
+    return [s*sin(a)*(w+lip)*(1+fold),
+      clav+s*(y*scaleY+q*smooth(.17,.64,t)+.043*sin(3*a)*sin(PI*t)),
+      s*depth*(centre+(z+lip)*cos(a))*scaleZ];
+  }
+  shape.loft(16+res*6,R*2,(t,a)=>point(t,a),t=>t<.792?color:trim,(t,a)=>
+    t<.792?.86+.13*cos(a)*cos(a)+.085*t:.65+.12*(1-smooth(.84,1,t)),false);
+  const piping=Array.from({length:25},(_,i)=>point(.743,TAU*i/24,.010));
+  shape.trim(piping,s*.022,trim,[0,1,0],s*.018,25+res*6);
+  // Two stitch reliefs belong to the hood panel, not the present body pose.
+  for(const a of [-1.22,1.22]){
+    const points=Array.from({length:9},(_,i)=>point(.16+i*.071,a,.009));
+    shape.trim(points,s*.0095,trim,[-sin(a),0,cos(a)],s*.006,12+res*4);
+  }
+  const o=shape.finish(group,'Identity_Hood','shirt',rig,torso,.82);
+  o.userData.garmentRegion='hood';
+  o.userData.shape='folded hood / rolled rim / recessed lining';
+  o.userData.visibleReference='front shoulder collar; rear construction inferred';
+}
 // Construct the torso, hems and fold ridges in the same space. Accessory
 // paths query this underlying surface too, instead of floating in one plane.
 function upper(ctx,create=true) {
   const {T,res,R,group,rig,top,P,torso,pal,c,s,h,hip,clav,depth}=ctx;
   const hoodie=top==='hoodie', jacket=top==='jacket', bulky=hoodie||jacket;
-  const shirt=hex(pal.shirt,'#46a8a9'),blocks=c.colorBlocks??[];
-  const hood=hex(blocks[2],shirt),trim=hex(blocks[3],hood);
+  const shirt=tintOf(c,'torso',hex(pal.shirt,'#46a8a9')),blocks=c.colorBlocks??[];
+  const hood=tintOf(c,'hood',hex(blocks[2],shirt)),trim=hex(blocks[3],hood);
+  const waistDye=tintOf(c,'waistband',bulky?trim:shirt);
   const hem=hip-.126*s, collar=clav+.249*s, height=collar-hem;
   const width=finite(c.hemWidth,.5),shirtWidth=finite(c.shirtWidthScale,1,.87,1.21);
   const lowX=max(h*1.226,s*(.92+.12*width)), lowZ=max(h*.634*max(depth,.98),s*.54*depth);
@@ -273,7 +332,7 @@ function upper(ctx,create=true) {
     // The lower shirt width can follow a source silhouette, but collar and
     // shoulder remain attached to the fitted rig. For narrow garments keep
     // a conservative allowance around the skinned torso instead of slicing it.
-    const fit=mix(shirtWidth,1,smooth(.68,.94,t));
+    const fit=mix(shirtWidth,1,smooth(.68,.94,t))*torsoWidthAt(c.torsoWidthProfile,1-t);
     const clearance=.84*s*smooth(0,.36,t)*(1-smooth(.91,1,t));
     return [(fit===1?x:max(clearance,x*fit))*(bulky?1.059:1),z*(bulky?1.11:1)];
   }
@@ -292,7 +351,7 @@ function upper(ctx,create=true) {
   // Ribs on the turned-up waist.
   shell.loft(3,R*2,(t,a)=>{
     const v=chest(.06*t,a);v[0]*=1.019;v[2]*=1.023;return v;
-  },bulky?trim:shirt,(t,a)=>.84+.042*cos(a*R));
+  },waistDye,(t,a)=>.84+.042*cos(a*R));
   const neck=[];
   for(let i=0;i<=22;i++) {
     const a=TAU*i/22;
@@ -300,22 +359,18 @@ function upper(ctx,create=true) {
   }
   shell.trim(neck,.051*s,hood,[0,1,0],.048*s,22+res*8);
   if(hoodie){
-    // Folded hood: broad pouch behind the neck, curled rim, rope ties,
-    // welted kangaroo pocket shaped to conform to torso curvature.
-    shell.loft(8+res*4,R*2,(t,a)=>{
-      const [wx,wz]=segmentAt([[0,.115,.085],[.23,.505,.263],[.64,.769,.345],[.94,.664,.32],[1,.61,.279]],t);
-      return [wx*s*sin(a),clav+s*(-.652+.959*t+.044*sin(3*a)*t),(-.562+wz*cos(a))*s*depth];
-    },hood,(t,a)=>.80+.25*t+.05*sin(6*a+t*5));
+    // Drawstrings and shoulder seam remain with the front torso when
+    // the separately skinned hood rim moves in a pose.
     for(const sign of [-1,1]){
       const tie=[[-.76,.056,-.53],[-.66,.235,-.32],[-.51,.258,.074],[-.39,.178,.348],[-.26,.066,.485],[-.036,-.066,.651]];
-      shell.trim(tie.map(([x,y,z])=>[-x*s*sign,clav+s*y,z*s*depth]),s*.108,hood,[1,0,0],.087*s);
+      shell.trim(tie.map(([x,y,z])=>[-x*s*sign,clav+s*y,z*s*depth]),s*.083,hood,[1,0,0],.069*s);
       const cord=[[.238,.856],[.217,.787],[.258,.728],[.24,sign===1?.56:.602]].map(([a,b])=>{
         const x=a*sign*s,y=hem+b*height;
         return [x,y,front(x,y,.068)];
       });
-      shell.trim(cord,.022*s,'#fff2db');
+      shell.trim(cord,.017*s,'#fff2db');
       const [x,y,z]=cord.at(-1);
-      shell.trim([[x,y+.048*s,z],[x,y-.011*s,z]],.029*s,'#eec592');
+      shell.trim([[x,y+.048*s,z],[x,y-.011*s,z]],.021*s,'#eec592');
     }
     const pocket=(q,v,offset)=>{
       const width=mix(.62,.367,v);
@@ -338,11 +393,14 @@ function upper(ctx,create=true) {
         [sign*.241*s,clav-.278*s,.665*s*depth]],.117*s,trim,[0,0,1],.038*s);
     }
   }
-  shell.finish(group,'Identity_'+top,'shirt',rig,torso);
+  const body=shell.finish(group,'Identity_'+top,'shirt',rig,torso);
+  body.userData.garmentRegion='torso';
+  body.userData.widthProfile=Array.isArray(c.torsoWidthProfile)&&c.torsoWidthProfile.length===5?c.torsoWidthProfile.map(x=>validScale(x)?x:null):null;
   for(const [sign,side] of [[1,'Left'],[-1,'Right']]){
     const arm=P(side+'Arm'),elbow=P(side+'ForeArm'),wrist=P(side+'Hand');
-    const fill=hex(blocks[sign===1?0:1],shirt),sleeve=new Shell(T,res);
-    const len=top==='shirt'||top==='tee'?finite(c.sleeveLength,.36,.22,.53):finite(c.sleeveLength,.951,.77,1);
+    const fill=tintOf(c,'sleeve'+side,hex(blocks[sign===1?0:1],shirt)),sleeve=new Shell(T,res);
+    const cuff=tintOf(c,'cuff'+side,bulky?trim:fill);
+    const measured=sleeveLengthFor(c,top,side),len=measured.value;
     const cap=-.385*s,reach=abs(wrist.x-arm.x)*len;
     const seam=abs((elbow.x-arm.x)/(wrist.x-arm.x));
     const sleevePoint=(u,a,rib=0)=>{
@@ -357,14 +415,23 @@ function upper(ctx,create=true) {
       return [arm.x+sign*along,p.y-sign*r*sin(a)-s*.013*(1-v),p.z+r*cos(a)];
     };
     sleeve.loft(11+res*7,R,(u,a)=>sleevePoint(u,a),
-      u=>bulky&&blocks[4]&&u>.58&&u<.825?hex(blocks[4],fill):fill,(u,a)=>.94+.046*cos(4*a+u*4));
-    sleeve.loft(3,R,(t,a)=>sleevePoint(mix(.926,1,t),a,.009),bulky?trim:fill,(u,a)=>.83+.054*cos(R*a*.5));
-    sleeve.finish(group,'Identity_'+side+'Sleeve','shirt',rig,(x)=>{
+      u=>bulky&&blocks[4]&&u>.58&&u<.825?hex(blocks[4],fill):fill,(u,a)=>.94+.046*cos(4*a+u*4),false);
+    // Rolled open cuff, no disk sealing the sleeve over the wearer's hand.
+    sleeve.loft(7,R,(t,a)=>{
+      const [u,rib]=segmentAt([[0,.919,.005],[.59,.989,.013],[.76,1,.009],
+        [.90,1,-.006],[1,.982,-.009]],t);
+      return sleevePoint(u,a,rib);
+    },cuff,(t,a)=>.85+.064*cos(R*a*.5)-.19*smooth(.74,1,t),false);
+    const armMesh=sleeve.finish(group,'Identity_'+side+'Sleeve','shirt',rig,(x)=>{
       const v=(x-arm.x)/(wrist.x-arm.x);
       if(v<0)return ['Spine2',side+'Arm',smooth(cap/abs(wrist.x-arm.x),0,v)];
       return [side+'Arm',side+'ForeArm',clamp((v-.31)/.42)];
     });
+    armMesh.userData.garmentRegion=side.toLowerCase()+'-sleeve';
+    armMesh.userData.lengthFromShoulder=len;
+    armMesh.userData.lengthEvidence=measured.fromReference?'frontal-cuff':'category-prior';
   }
+  if(hoodie)makeFoldedHood(ctx,hood,trim);
   return {hem,collar,height,front};
 }
 

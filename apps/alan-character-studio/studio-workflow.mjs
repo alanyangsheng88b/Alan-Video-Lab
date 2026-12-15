@@ -98,7 +98,15 @@ export function mountStudioWorkflow(root,opts={}) {
  const links=q('.av-footer');
  links.prepend(top.querySelector('a'));
  const notes=element('details','av-notes',element('summary','','识别依据与限制'),intro,evidence);
- const file=by('photo'), drop=q('.av-drop');
+ const file=by('photo'), drop=q('.av-drop'), analyze=by('analyze'), confirmation=by('analysis-confirm');
+ const directGLB=by('local-glb');
+ const origin=by('source-origin');
+ // Provenance belongs next to the viewport, including while Model is open on a phone.
+ if(origin){
+  const stageMeta=element('div','av-stage-meta',origin,by('stats'));
+  header.append(stageMeta);
+  by('reference').classList.add('av-reference-state');
+ }
  drop.prepend(icon('publish'));
  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('av-drag')});
  drop.addEventListener('dragleave',()=>drop.classList.remove('av-drag'));
@@ -113,7 +121,8 @@ export function mountStudioWorkflow(root,opts={}) {
  const prompt=button('选择一张人物图片','',()=>{
   if(by('source-mode').value==='model')by('local-glb').click();
   else if(ref.hidden)file.click();
-  else by('generate').click();
+  else if(confirmation&&!confirmation.hidden)reviewInput(true);
+  else (analyze||by('generate')).click();
  });
  empty.querySelector('strong').replaceWith(prompt);
  emptyArt.replaceChildren(icon('model'));
@@ -162,10 +171,33 @@ export function mountStudioWorkflow(root,opts={}) {
  const guidance=element('div','av-guidance',use,advice);
  // Keep the uploaded file, selected purpose, and model in the same document.
  // The purpose select is the sole source of truth, never a duplicated UI preset.
- q('.av-demo').after(...(use?[guidance,basics]:[basics]));
+ const demo=q('.av-demo');
+ demo.after(...(use?[guidance,basics]:[basics]));
+ const example=by('hood-demo');
+ if(example&&analyze){
+  example.textContent='使用内置连帽衫样图';
+  example.title='加载内置示例照片，不会读取你上传的照片';
+ }
+ const sourceActions=directGLB&&analyze?element('div','av-source-actions'):null;
+ const enterGLB=sourceActions&&button('打开已有 GLB','assets',()=>directGLB.click());
+ const backPhoto=sourceActions&&button('返回照片生成','reset',()=>{
+  const sourceInput=by('source-mode');
+  sourceInput.value='single';
+  sourceInput.dispatchEvent(new Event('change',{bubbles:true}));
+  step('generate');input.scrollTop=0;
+ });
+ if(sourceActions){
+  sourceActions.append(enterGLB,backPhoto);
+ }
  if(qualityCheck)drop.after(qualityCheck);
  const primary=q('.av-generation-actions');
  primary.classList.add('av-primary');
+ if(analyze){
+  analyze.prepend(icon('box'));
+  analyze.setAttribute('aria-controls','avatar-analysis-confirm');
+  primary.prepend(analyze);
+ }
+ if(confirmation)confirmation.tabIndex=-1;
  by('undo')?.prepend(icon('undo'));by('redo')?.prepend(icon('redo'));
  by('generation-mode').addEventListener('change',e=>{
   if(e.target.value==='custom')setMode('pro');
@@ -173,14 +205,17 @@ export function mountStudioWorkflow(root,opts={}) {
  by('generate').prepend(icon('director'));
  by('export').prepend(icon('download'));
  const sourceTools=['gaussian-import','local-glb'].map(label).filter(el=>el&&tools.contains(el));
- input.append(...sourceTools,notes,links,primary);
+ input.append(...sourceTools,notes,links,...(confirmation?[confirmation]:[]),primary);
  for(const id of ['provider','source-mode','side','facial-detail','framing','style','texture-size','color-priority','gaussian-import','local-glb']){
   const el=label(id);if(el)el.dataset.studioPro='';
  }
  by('source-summary').dataset.studioPro='';
  const source=by('source-mode');
  drop.before(label('source-mode'));
- q('.av-demo').after(label('local-glb'),label('side'),label('facial-detail'));
+ const localInputs=[label('local-glb'),label('side'),label('facial-detail')].filter(Boolean);
+ const inputAnchor=sourceActions?element('div','av-source-shortcuts'):demo;
+ if(sourceActions){demo.before(inputAnchor);inputAnchor.append(demo,sourceActions)}
+ inputAnchor.after(...localInputs);
  const parameters=q('.av-generation-parameters');
  const custom=q('[data-custom-tiers]');
  parameters.prepend(custom);
@@ -274,12 +309,13 @@ export function mountStudioWorkflow(root,opts={}) {
  }
  function setMode(mode){
   root.dataset.mode=mode;
-  if(mode==='simple'&&by('source-mode').value==='model'&&!by('source-mode').disabled){
+  if(!analyze&&mode==='simple'&&by('source-mode').value==='model'&&!by('source-mode').disabled){
    by('source-mode').value='single';by('source-mode').dispatchEvent(new Event('change'));
   }
   for(const el of modeButtons)el.setAttribute('aria-pressed',String(el.dataset.workflowMode===mode));
   if(mode==='pro'&&small.matches&&root.dataset.stage==='generate')step('generate');
   opts.onMode?.(mode);
+  if(enterGLB)enterGLB.hidden=mode==='pro';
   setCollapsed(false);
  }
  function step(id,user=false){
@@ -301,6 +337,12 @@ export function mountStudioWorkflow(root,opts={}) {
   else tools.scrollTop+=selected.getBoundingClientRect().top-tools.getBoundingClientRect().top-12;
   if(user)opts.onStage?.(id);
  }
+ function reviewInput(moveFocus=false){
+  step('generate');
+  if(!confirmation||confirmation.hidden)return;
+  input.scrollTop+=confirmation.getBoundingClientRect().top-input.getBoundingClientRect().top-12;
+  if(moveFocus)confirmation.focus({preventScroll:true});
+ }
  function sync(){
   const ready=empty.hidden, was=root.dataset.ready==='true';
   const useModel=source.value==='model';
@@ -308,6 +350,13 @@ export function mountStudioWorkflow(root,opts={}) {
 
   root.dataset.source=source.value;
   root.dataset.ready=String(ready);
+  root.dataset.analysisReady=String(Boolean(confirmation&&!confirmation.hidden));
+  if(enterGLB){
+   enterGLB.hidden=root.dataset.mode==='pro';
+   enterGLB.disabled=directGLB.disabled||root.dataset.studioBusy==='true';
+   backPhoto.hidden=!useModel;
+   backPhoto.disabled=root.dataset.studioBusy==='true';
+  }
   for(const [id,el] of buttonMap)el.disabled=!ready&&id!=='generate';
   rigStats.textContent=by('stats').textContent;
   if(!ready){
@@ -315,10 +364,11 @@ export function mountStudioWorkflow(root,opts={}) {
    emptyArt.hidden=!sourcePreview.hidden;
    if(ref.hidden)sourcePreview.removeAttribute('src');
    else if(sourcePreview.src!==by('source').src)sourcePreview.src=by('source').src;
-   prompt.lastElementChild.textContent=useModel?'打开兼容角色 GLB':ref.hidden?'选择一张人物图片':'用这张图生成角色';
+   const canReview=confirmation&&!confirmation.hidden;
+   prompt.lastElementChild.textContent=useModel?'打开兼容角色 GLB':ref.hidden?'选择一张人物图片':canReview?'核对识别结果':analyze?'分析这张照片':'用这张图生成角色';
 
-   prompt.disabled=useModel?by('local-glb').disabled:ref.hidden?file.disabled:by('generate').disabled;
-   empty.querySelector('small').textContent=useModel?'选择已绑定的 Alan 角色文件。':ref.hidden?'建议使用光线均匀、轮廓清晰的单人图片。':'待生成 · 本机原图';
+   prompt.disabled=useModel?by('local-glb').disabled:ref.hidden?file.disabled:canReview?root.dataset.studioBusy==='true':(analyze||by('generate')).disabled;
+   empty.querySelector('small').textContent=useModel?'选择兼容的已绑定角色文件。':ref.hidden?'建议使用轮廓清晰、正面、无遮挡的单人图片。':canReview?'核对上衣、裤装和配件，再生成角色。':'这张图是当前输入。先分析，再确认生成。';
    if(was)step('generate');
   }else if(!was){
    sourcePreview.removeAttribute('src');
@@ -332,6 +382,13 @@ export function mountStudioWorkflow(root,opts={}) {
  monitor.observe(by('stats'),{childList:true});
  monitor.observe(by('action'),{childList:true});
  monitor.observe(root,{attributes:true,attributeFilter:['data-studio-busy','data-avatar-ready']});
+ if(confirmation){
+  const confirmMonitor=new MutationObserver(()=>{
+   sync();
+   if(!confirmation.hidden)reviewInput();
+  });
+  confirmMonitor.observe(confirmation,{attributes:true,attributeFilter:['hidden']});
+ }
  small.addEventListener('change',layout);
  setMode('simple');layout();sync();
  return {step,setMode,refresh:sync};

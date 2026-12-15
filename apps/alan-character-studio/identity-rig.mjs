@@ -196,8 +196,16 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
  function effective(overrides) {
   const face={...base.face,...overrides.face};
   if(overrides.palette?.eyes&&!overrides.face?.irisColor)face.irisColor=overrides.palette.eyes;
-  return {...base,face,hair:{...base.hair,...overrides.hair},
-   clothing:{...base.clothing,...overrides.clothing},palette:{...base.palette,...overrides.palette}};
+  const clothing={...base.clothing,...overrides.clothing};
+  if(overrides.palette?.shirt&&clothing.garmentColors?.torso)
+   clothing.garmentColors={...clothing.garmentColors,torso:overrides.palette.shirt};
+  if(overrides.clothing?.top&&clothing.top!==base.clothing?.top){
+   // An intentional category correction must not carry another garment's
+   // inferred sleeve lengths or hood/rim configuration into the new cut.
+   for(const prop of ['sleeveBySide','torsoWidthProfile','garmentColors','hoodHeightScale','hoodDepthScale'])
+    if(!Object.hasOwn(overrides.clothing,prop))delete clothing[prop];
+  }
+  return {...base,face,hair:{...base.hair,...overrides.hair},clothing,palette:{...base.palette,...overrides.palette}};
  }
  let profile=effective(appearance);
  const root=new T.Group();root.name='AlanIndependentIdentity';
@@ -294,7 +302,7 @@ export function buildIdentityAvatar(T,input,{quality='medium',outfitOverrides,se
   if(!safeHex(v,null)||!parts[name])return;
   const materials=new Set();
   for(const o of parts[name])o.traverse(m=>{if(m.isMesh)for(const q of Array.isArray(m.material)?m.material:[m.material])if(q?.color)materials.add(q)});
-  const c=new T.Color(v), ref=new T.Color(safeHex(name==='bag'?(profile.clothing?.bagColor??'#dd7322'):profile.palette[name],v));
+  const c=new T.Color(v), ref=new T.Color(safeHex(name==='bag'?(profile.clothing?.bagColor??'#dd7322'):name==='shirt'?(profile.clothing?.garmentColors?.torso??profile.palette.shirt):profile.palette[name],v));
   for(const m of materials){
    if(!m.vertexColors)m.color.copy(c);
    else m.color.setRGB(...['r','g','b'].map(k=>Math.min(2.8,c[k]/Math.max(.018,ref[k]))));

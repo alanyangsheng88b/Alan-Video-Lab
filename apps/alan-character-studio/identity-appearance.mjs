@@ -8,6 +8,11 @@ const option=(...values)=>v=>values.includes(v);
 const color=v=>typeof v==='string'&&/^#[a-f\d]{6}$/i.test(v);
 const colorArray=max=>v=>Array.isArray(v)&&v.length<=max&&v.every(color);
 const bool=v=>typeof v==='boolean';
+const plain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&[Object.prototype,null].includes(Object.getPrototypeOf(o));
+const recordOf=(keys,check)=>value=>plain(value)&&Object.keys(value).length>0&&Object.keys(value).every(k=>keys.includes(k)&&check(value[k]));
+const trace=v=>Array.isArray(v)&&v.length===5&&v.every(x=>x===null||numeric(.82,1.23)(x));
+const sleeves=recordOf(['left','right'],numeric(.17,1));
+const fabrics=recordOf(['torso','sleeveLeft','sleeveRight','hood','cuffLeft','cuffRight','waistband'],color);
 const own=(o,k)=>Object.hasOwn(o,k);
 const shape={
  face:{
@@ -21,12 +26,12 @@ const shape={
  clothing:{
   top:option('shirt','tee','hoodie','longSleeve','jacket'),bottom:option('jeans','shorts','skirt','trousers'),
   bag:bool,bagSide:option('left','right'),bagColor:color,sleeveLength:numeric(.22,1),hemWidth:numeric(0,1),
-  pantWidthScale:numeric(.82,1.27),shirtWidthScale:numeric(.87,1.21),colorBlocks:colorArray(6),shoeColors:colorArray(3)
+  pantWidthScale:numeric(.82,1.27),shirtWidthScale:numeric(.87,1.21),colorBlocks:colorArray(6),shoeColors:colorArray(3),
+  sleeveBySide:sleeves,torsoWidthProfile:trace,garmentColors:fabrics,hoodHeightScale:numeric(.83,1.20),hoodDepthScale:numeric(.84,1.21)
  },
  palette:{skin:color,hair:color,eyes:color,shirt:color,pants:color,shoes:color}
 };
 const paletteScope={skin:'face',eyes:'face',hair:'hair',shirt:'clothing',pants:'clothing',shoes:'clothing'};
-const plain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&[Object.prototype,null].includes(Object.getPrototypeOf(o));
 
 /** Validate first, before allocating meshes or perturbing the current rig.
  * An explicit null restores that field; replace:true restores omitted fields.
@@ -45,14 +50,14 @@ export function mergeAppearanceOverrides(current,patch,{replace=false,locked=[]}
    const specified=plain(changes)&&own(changes,key);
    if(specified&&changes[key]!==null&&!valid(changes[key]))throw RangeError('参数超出可用范围：'+key);
    const value=frozen?before[key]:specified?changes[key]:replace||changes===null?undefined:before[key];
-   if(value!==undefined&&value!==null)next[key]=Array.isArray(value)?[...value]:value;
+   if(value!==undefined&&value!==null)next[key]=value&&typeof value==='object'?structuredClone(value):value;
   }
   if(Object.keys(next).length)out[scope]=next;
  }
  return out;
 }
 export const APPEARANCE_SCOPE=Object.freeze({
- shirt:Object.freeze(['top','sleeveLength','hemWidth','shirtWidthScale','colorBlocks']),
+ shirt:Object.freeze(['top','sleeveLength','hemWidth','shirtWidthScale','sleeveBySide','torsoWidthProfile','garmentColors','hoodHeightScale','hoodDepthScale','colorBlocks']),
  pants:Object.freeze(['bottom','hemWidth','pantWidthScale']),
  leftShoe:Object.freeze(['shoeColors']),
  rightShoe:Object.freeze(['shoeColors']),

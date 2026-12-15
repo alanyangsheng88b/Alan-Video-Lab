@@ -5,6 +5,8 @@
 // --samples-only verifies upload and export only; --mobile-only checks just touch layout.
 // --regression-only tests legacy routes; --replay-dir ABS is a previously captured export set.
 // --fit verifies V2.4 purpose and retained silhouette candidates using true browser renders.
+// --input-provenance tests V2.5 analyze/confirm/generate plus same-name A/B/A handoff.
+// --input-race tests actual in-flight worker cancellation and upload replacement.
 import {chromium,expect} from '@playwright/test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -20,7 +22,7 @@ import {RELEASE,MANIFEST_SHA256,inspectGLB} from '../../packages/alan-character-
 process.umask(0o077)
 const {values:a}=parseArgs({options:{
  dist:{type:'string'},assets:{type:'string'},out:{type:'string'},cases:{type:'string'},executable:{type:'string'},
- comparison:{type:'string'},vision:{type:'string'},regression:{type:'boolean'},'desktop-only':{type:'boolean'},'samples-only':{type:'boolean'},'mobile-only':{type:'boolean'},'regression-only':{type:'boolean'},'replay-dir':{type:'string'},fit:{type:'boolean'},'fit-edits':{type:'boolean'},'fit-fast':{type:'boolean'}
+ comparison:{type:'string'},vision:{type:'string'},regression:{type:'boolean'},'desktop-only':{type:'boolean'},'samples-only':{type:'boolean'},'mobile-only':{type:'boolean'},'regression-only':{type:'boolean'},'replay-dir':{type:'string'},fit:{type:'boolean'},'fit-edits':{type:'boolean'},'fit-fast':{type:'boolean'},'input-provenance':{type:'boolean'},'input-race':{type:'boolean'},'input-mobile':{type:'boolean'},'input-fit':{type:'boolean'}
 }})
 
 const repo=await realpath(fileURLToPath(new URL('../../',import.meta.url)))
@@ -84,7 +86,7 @@ await ctx.routeWebSocket('**/*',blockSocket)
 const page=await ctx.newPage()
 page.setDefaultTimeout(45000)
 ctx.on('page',p=>p.on('pageerror',e=>report.errors.push('reload: '+e.message)))
-page.on('pageerror',e=>{console.error('PAGE',e.message);report.errors.push(e.message)})
+page.on('pageerror',e=>{console.error('PAGE',e.stack??e.message);report.errors.push(e.message)})
 page.on('console',m=>{
  if(m.type()!=='error')return
  // MediaPipe's CPU backend writes this INFO to stderr on delegate setup.
@@ -256,7 +258,7 @@ async function exportAndCheck(c,result,expected){
  if(['partial','portrait'].includes(c.framing))assert.ok(receipt.inferred.some(w=>/身体|比例|腿长/.test(w)))
  Object.assign(result,{stats:receipt.stats,style:receipt.style,framing:receipt.framing,observations:receipt.observations,
    warnings:receipt.warnings,proportions:receipt.proportions,inferred:receipt.inferred,
-   fitReport:receipt.fitReport,geometryEvidence:receipt.geometryEvidence,visibleFidelity:receipt.visibleFidelity})
+   fitReport:receipt.fitReport,geometryEvidence:receipt.geometryEvidence,visibleFidelity:receipt.visibleFidelity,inputTrace:receipt.inputTrace})
  console.log('Exported',c.id,result.framing,result.observations.engine)
  const info=result.reload=await reload(path)
  assert.ok(info.skinned>0&&info.weightedVertices>1000&&info.maxWeightError<.001&&info.nonfinite===0)
@@ -725,6 +727,209 @@ async function fitDesktop(c,index) {
  assert.equal(assetRequests,allowedAssets,'independent fit loaded private G4')
  r.ok=true
 }
+
+const sourceMime={'.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'}
+async function sameNameUpload(c,p=page){
+ const ext=extname(c.file).toLowerCase(),mimeType=sourceMime[ext];assert.ok(mimeType)
+ // Deliberately repeat file name across different subjects to catch
+ // filename-based caches and stale input/job provenance.
+ await p.locator('#avatar-photo').setInputFiles({name:'same-name'+ext,mimeType,buffer:await readFile(c.file)})
+}
+async function expectDraft(c,p=page,{auto=false,kind='photo'}={}){
+ const sel=id=>p.locator('#avatar-'+id)
+ const confirm=sel('analysis-confirm')
+ await expect(sel('source-origin')).toHaveAttribute('data-source-kind',kind)
+ await expect(sel('export')).toBeDisabled()
+ if(!auto){
+  await expect(sel('generate')).toBeDisabled()
+  await expect(sel('analyze')).toBeEnabled()
+  await sel('analyze').click()
+ }
+ await expect(confirm).toHaveAttribute('data-input-sha',c.digest,{timeout:90000})
+ await expect(confirm).toBeVisible()
+ await expect(sel('export')).toBeDisabled()
+ await expect(sel('generate')).toBeEnabled()
+ return confirm
+}
+const knownConfirm={hood:{top:'hoodie',bottom:'jeans',bag:'on'},short:{top:'shirt',bottom:'shorts',bag:'off'}}
+async function confirmClothing(c,p=page){
+ const expected=c.confirm??knownConfirm[c.id]
+ if(!expected)return
+ for(const [key,value] of Object.entries(expected)){
+  const input=p.locator('#avatar-confirm-'+key)
+  await expect(input).toBeVisible()
+  const aliases=key==='bag'?(value==='on'?['on','true','yes','bag']:['off','false','no','none']):[value]
+  const available=await input.locator('option').evaluateAll(opts=>opts.map(o=>o.value))
+  const selected=aliases.find(v=>available.includes(v))
+  assert.ok(selected,'expected confirmation unavailable: '+key+' '+value)
+  await input.selectOption(selected)
+  await expect(input).toHaveValue(selected)
+ }
+}
+async function assertTrace(c,r,{kind='photo'}={}){
+ const t=r.inputTrace
+ assert.equal(t?.schema,'alan-input-trace/1')
+ assert.equal(t?.inputSha256,c.digest,'export receipt does not identify the actual upload bytes')
+ assert.equal(t.sourceKind,kind)
+ assert.ok(['number','string'].includes(typeof t.jobId)&&String(t.jobId).length>0,'job not recorded')
+ for(const k of ['analysisSha256','settingsSha256'])assert.match(t[k],/^[0-9a-f]{64}$/)
+ for(const k of ['geometrySha256','materialSha256','textureSha256','glbSha256'])assert.match(t.actualOutput?.[k],/^[0-9a-f]{64}$/)
+ if(t.actualOutput.vertexColorsSha256!==undefined)assert.match(t.actualOutput.vertexColorsSha256,/^[0-9a-f]{64}$/)
+ assert.equal(t.actualOutput.glbSha256,sha(await readFile(file(r.id+'.glb'))))
+ assert.equal(r.stats.bones,65);assert.equal(r.stats.morphs,52)
+ assert.ok(r.stats.animations>=6)
+}
+async function generateConfirmed(c,label,{kind='photo'}={}){
+ const before=performance.now()
+ await el('generate').click()
+ await Promise.race([status(/角色已生成/),uiError()])
+ const generationMs=Math.round(performance.now()-before)
+ await expect(el('source-origin')).toHaveAttribute('data-source-kind',kind)
+ const r=await takeExports(c,label)
+ await assertTrace(c,r,{kind})
+ const expected=c.confirm??knownConfirm[c.id]
+ if(expected){
+  const clothing=r.fitReport.clothing
+  for(const key of ['top','bottom'])assert.equal(clothing[key],expected[key],'confirmed clothing did not reach GLB receipt')
+  assert.equal(clothing.bag,expected.bag==='on')
+  const hood=r.reload.meshInfo.Identity_Hood
+  if(expected.top==='hoodie')assert.ok(hood?.skinned,'confirmed hoodie has no skinned hood mesh')
+  else assert.equal(hood,undefined,'hood mesh is incorrectly present in a non-hoody outfit')
+ }
+ return {...r,generationMs,ok:true}
+}
+async function provenanceDesktop(){
+ const beforeAssets=assetRequests
+ const a=cases[0],b=cases[1],out=[]
+ await page.goto(workbenchUrl)
+ await assertSelectedMode('simple')
+ await expect(el('analyze')).toBeDisabled()
+ await expect(el('generate')).toBeDisabled()
+ if(a.quality==='low')await el('purpose').selectOption('quick')
+ if(a.style&&a.style!=='auto'){
+  await switchMode('pro').click();await step('generate').click()
+  await chooseOption('style',a.style)
+  await switchMode('simple').click()
+ }
+ const selections=b?[['first',a],['different',b],['first-again',a]]:[['first',a]]
+ for(const [label,c] of selections){
+   await step('generate').click()
+   await sameNameUpload(c)
+   await expectDraft(c);await confirmClothing(c)
+   const r=await generateConfirmed(c,c.id+'-'+label)
+   out.push(r);report.cases.push(r)
+ }
+ if(b){
+  const [one,two,again]=out,F=r=>r.inputTrace
+  assert.notEqual(F(one).analysisSha256,F(two).analysisSha256,'different images reused the same measured profile')
+  for(const k of ['geometrySha256','materialSha256'])assert.notEqual(F(one).actualOutput[k],F(two).actualOutput[k],'different photos reused output '+k)
+  assert.equal(F(one).inputSha256,F(again).inputSha256)
+  assert.equal(F(one).analysisSha256,F(again).analysisSha256)
+  assert.equal(F(one).settingsSha256,F(again).settingsSha256)
+  for(const k of ['geometrySha256','materialSha256','textureSha256'])assert.equal(F(one).actualOutput[k],F(again).actualOutput[k],'replay changed deterministic '+k)
+  assert.equal(new Set(out.map(r=>String(F(r).jobId))).size,3,'distinct generations do not get distinct job IDs')
+  if(F(one).actualOutput.vertexColorsSha256){
+   assert.notEqual(F(one).actualOutput.vertexColorsSha256,F(two).actualOutput.vertexColorsSha256)
+   assert.equal(F(one).actualOutput.vertexColorsSha256,F(again).actualOutput.vertexColorsSha256)
+  }
+  const pHead=r=>r.reload.meshInfo.Identity_Skin?.geometry
+  assert.notEqual(pHead(one),pHead(two),'different source images reused head geometry')
+  assert.equal(pHead(one),pHead(again),'repeated source did not restore the same generated head')
+  const p=async r=>sharp(await readFile(file(r.id+'-front.png'))).ensureAlpha().flatten({background:'#142831'}).removeAlpha().raw().toBuffer()
+  const [img1,img2,img3]=await Promise.all(out.map(p))
+  const visualDelta=changed(img1,img2),repeatDelta=changed(img1,img3)
+  assert.ok(visualDelta>700,'different clothing/source does not visibly change independent WebGL output')
+  assert.ok(repeatDelta<12,'replayed source does not restore the same fixed-view pixels')
+  report.checks.sameFilenameABA={fixedFrontPixelsChanged:visualDelta,replayChangedPixels:repeatDelta,threeDistinctJobs:true,traceDigestsVerified:true}
+ }
+ if(a['input-fit']){
+  const c=b?a:cases[0],before=out.at(-1)
+  await clickFit()
+  const fit=await readFit(c,'postconfirm')
+  const after=await takeExports(c,c.id+'-postfit')
+  await assertTrace(c,after)
+  assert.equal(before.inputTrace.jobId,after.inputTrace.jobId,'fit lost provenance of confirmed generation')
+  if(fit.status==='improved')assert.notEqual(before.inputTrace.actualOutput.geometrySha256,after.inputTrace.actualOutput.geometrySha256)
+  report.cases.push({...after,fit,ok:true})
+ }
+ await step('generate').click()
+ await el('photo').setInputFiles({name:'same-name.webp',mimeType:'image/webp',buffer:Buffer.from('not a webp image')})
+ await expect(el('export')).toBeDisabled()
+ if(await el('analyze').isEnabled())await el('analyze').click()
+ await expect(el('status')).toHaveAttribute('data-error','true',{timeout:45000})
+ await expect(el('generate')).toBeDisabled()
+ await expect(el('export')).toBeDisabled()
+ report.checks.invalidUploadCannotExportStaleActor=true
+ assert.equal(assetRequests,beforeAssets,'independent photo modeling unexpectedly loaded G4')
+}
+async function sampleProvenance(){
+ const c=cases.find(x=>x.id==='hood');if(!c)return
+ await page.goto(workbenchUrl)
+ await expect(el('hood-demo')).toBeEnabled()
+ await el('hood-demo').click()
+ await expectDraft(c,page,{auto:true,kind:'sample'})
+ await confirmClothing(c)
+ // The sample clicks Analyze, not Generate. The Analyze status alone
+ // must not expose a GLB that the user has not yet asked to create.
+ assert.equal(await el('export').isEnabled(),false)
+ const r=await generateConfirmed(c,'sample-verified',{kind:'sample'})
+ report.cases.push(r)
+ report.checks.demoAnalysisDoesNotAutoGenerate=true
+}
+async function provenanceRace({cancel}){
+ const [first,latest]=cases;assert.ok(latest,'race requires two different fixtures')
+ const b=await browser.newContext({acceptDownloads:true,viewport:{width:1200,height:870},serviceWorkers:'block',locale:'zh-CN'})
+ let gateSeen,unblock,used=false
+ const seen=new Promise(r=>{gateSeen=r}),gate=new Promise(r=>{unblock=r})
+ try{
+  await b.route('**/*',async route=>{
+   if(!used&&new URL(route.request().url()).pathname==='/vision/vision-worker.mjs'){
+    used=true;gateSeen()
+    await gate
+   }
+   await routeAllowed(route)
+  })
+  await b.routeWebSocket('**/*',blockSocket)
+  const p=await b.newPage(),sel=id=>p.locator('#avatar-'+id)
+  p.on('pageerror',e=>report.errors.push(String(e)))
+  await p.goto(workbenchUrl)
+  await sameNameUpload(first,p)
+  await expect(sel('analyze')).toBeEnabled()
+  await sel('analyze').click()
+  let timer
+  try{await Promise.race([seen,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('actual Vision worker resource was not requested')),35000)})])}
+  finally{clearTimeout(timer)}
+  await expect(sel('generate')).toBeDisabled()
+  await expect(sel('export')).toBeDisabled()
+  if(cancel){
+   await sel('cancel').click()
+   await expect(sel('status')).toContainText(/取消/)
+   await expect(sel('generate')).toBeDisabled()
+  }
+  await expect(sel('photo')).toBeEnabled()
+  await sameNameUpload(latest,p)
+  unblock()
+  await expectDraft(latest,p)
+  await confirmClothing(latest,p)
+  await sel('generate').click()
+  await expect(sel('status')).toHaveText(/角色已生成/,{timeout:90000})
+  await expect(sel('analysis-confirm')).toHaveAttribute('data-input-sha',latest.digest)
+  await step('export',p).click()
+  const [g]=await Promise.all([p.waitForEvent('download',{timeout:65000}),sel('export').click()])
+  const name=cancel?'cancel-latest':'replaced-latest'
+  await g.saveAs(file(name+'.glb'))
+  const [receipt]=await Promise.all([p.waitForEvent('download',{timeout:65000}),sel('receipt').click()])
+  await receipt.saveAs(file(name+'.json'))
+  const parsed=JSON.parse(await readFile(file(name+'.json'),'utf8'))
+  const bytes=await readFile(file(name+'.glb'))
+  assert.equal(parsed.inputTrace?.sourceKind,'photo')
+  assert.equal(parsed.inputTrace?.inputSha256,latest.digest)
+  assert.notEqual(parsed.inputTrace?.inputSha256,first.digest)
+  assert.equal(parsed.inputTrace?.actualOutput?.glbSha256,sha(bytes))
+  assert.ok(!bytes.includes(await readFile(latest.file)))
+  return {interceptedRealVisionRequest:used,priorSourceNeverExported:true,latestSourceAndGLBHashesVerified:true}
+ }finally{unblock();await b.close()}
+}
 async function mobile(c,width,height){
  const m=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block',locale:'zh-CN'})
  try {
@@ -744,6 +949,15 @@ async function mobile(c,width,height){
    await step('generate',p).tap()
    if(a.fit){await expect(at('purpose')).toBeVisible();await at('purpose').selectOption('quick')}
    await at('photo').setInputFiles(c.file)
+   if(a['input-mobile']){
+     await expect(at('generate')).toBeDisabled()
+     await expect(at('source-origin')).toHaveAttribute('data-source-kind','photo')
+     await at('analyze').tap()
+     await expect(at('analysis-confirm')).toHaveAttribute('data-input-sha',c.digest,{timeout:90000})
+     await expect(at('analysis-confirm')).toBeVisible()
+     await expect(at('generate')).toBeEnabled()
+     await expect(at('export')).toBeDisabled()
+   }
    await at('generate').tap()
    await expect(at('status')).toContainText(/角色已生成/,{timeout:65000})
    if(a.fit)await expect(at('optimize')).toBeVisible()
@@ -762,6 +976,8 @@ async function mobile(c,width,height){
  }finally{await m.close()}
 }
 try {
+ if(a['input-provenance']){await provenanceDesktop();if(cases.length>1)await sampleProvenance()}
+ if(a['input-race']){report.checks.replaceInFlight=await provenanceRace({cancel:false});report.checks.explicitCancel=await provenanceRace({cancel:true})}
  if(a['replay-dir']){
    const input=await realpath(a['replay-dir'])
    assert.ok([repo,dist,vision,assets,out].every(p=>outside(p,input)))
@@ -771,8 +987,8 @@ try {
    await localImport(c,r,join(input,c.id+'-medium-1024.glb'))
    r.ok=true
  }
- if(!a['replay-dir']&&!a['mobile-only']&&!a['regression-only'])for(const [index,c] of cases.entries())await (a.fit?fitDesktop(c,index):desktop(c,index))
- if(!a['replay-dir']&&!a['desktop-only']&&!a['samples-only']&&!a['regression-only']){
+ if(!a['input-provenance']&&!a['input-race']&&!a['input-mobile']&&!a['replay-dir']&&!a['mobile-only']&&!a['regression-only'])for(const [index,c] of cases.entries())await (a.fit?fitDesktop(c,index):desktop(c,index))
+ if(!a['input-provenance']&&!a['input-race']&&!a['replay-dir']&&!a['desktop-only']&&!a['samples-only']&&!a['regression-only']){
   report.checks.touchPortrait=await mobile(cases[0],390,844)
   report.checks.touchLandscape=await mobile(cases[0],844,390)
  }
