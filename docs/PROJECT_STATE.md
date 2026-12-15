@@ -1,5 +1,10 @@
 # Project state — 2026-12-13
 
+## Alan Character Studio V2 · Image-to-character CPU alpha (2026-12-15)
+
+Independent route `/?studio=image`, branch `feature/alan-image-to-3d-character-pro` from `c8ef8937f3a40fb5088686500199d121690e15e6`. This increment adds browser-local image analysis, G4 fitting, animated GLB and native Blender inspection. The G4 original, main, and existing live previews remain unchanged. See [implementation, benchmarks and scope](alan-image-to-3d.md).
+
+
 ## Alan Character Studio 1.3 — Video Capture
 
 Independent branch `feature/alan-character-studio-v1.3-motion-capture`, based on V1.2 `c754ebc`. Start at [capture operation and verified scope](qa/alan-character-studio-v13.md), [OpenSpec](../openspec/changes/alan-character-studio-v1.3/tasks.md), and GitHub exact SHA CI. V1.2 and earlier Sites, main and production are not part of the rollout. Keep all recognizable source imagery, private G4 GLBs, project media and credentials out of source control.

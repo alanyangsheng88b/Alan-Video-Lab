@@ -1,5 +1,11 @@
 # Changelog
 
+## Alan 3D Character Studio 2.0.0-alpha.1
+
+- Separate image workspace: locally analyze JPG/PNG/WebP, fit private pinned G4 proportions and palette, review real meshes, test face/motion, and export rigged GLB with provenance.
+- CPU alpha, not a photorealistic identity or unseen garment reconstruction. Existing G4 director, cloth, capture and main release are unchanged.
+
+
 ## Character Studio 1.3.0 — Video capture
 
 - Added local, timestamp-aware MP4/MOV/WebM analysis and real MediaPipe body, hands and face detection.

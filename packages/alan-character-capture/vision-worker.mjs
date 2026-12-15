@@ -43,7 +43,7 @@ async function verifiedBytes(part){
   notify('verified',part,bytes,bytes,labels[part]+'已校验');
   return buf;
 }
-async function init({parts,threshold}){
+async function init({parts,threshold,segmentation=false}){
   if(ready||detectors.length)throw Error('Already initialized');
   if(typeof OffscreenCanvas==='undefined')throw Error('浏览器不支持后台画布，请使用新版本浏览器。');
   const {PoseLandmarker,HandLandmarker,FaceLandmarker,FilesetResolver}=await import('./vision_bundle.mjs');
@@ -51,7 +51,7 @@ async function init({parts,threshold}){
   const files=await FilesetResolver.forVisionTasks(new URL('.',self.location.href).href.slice(0,-1),true);
   const classes={body:PoseLandmarker,hands:HandLandmarker,face:FaceLandmarker};
   const options={
-    body:{numPoses:1,outputSegmentationMasks:false,minPoseDetectionConfidence:threshold,minPosePresenceConfidence:threshold},
+    body:{numPoses:1,outputSegmentationMasks:segmentation===true,minPoseDetectionConfidence:threshold,minPosePresenceConfidence:threshold},
     hands:{numHands:2,minHandDetectionConfidence:threshold,minHandPresenceConfidence:threshold},
     face:{numFaces:1,minFaceDetectionConfidence:threshold,minFacePresenceConfidence:threshold,
       outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true}
@@ -75,19 +75,33 @@ async function init({parts,threshold}){
   return {...VISION_SOURCE,parts,threshold,ms:performance.now()-start,
     assets:['wasm',...parts].map(k=>VISION_ASSETS[k])};
 }
-function detect({image,t}){
+function detect({image,t,faceOnly}){
   if(!ready)throw Error('请先加载检测模型。');
   const start=performance.now();
   const frame={};
   previous=verifyTimestamp(t,previous);
   const stamp=Math.round(t*1e6)/1e3;
-  for(const [part,landmarker] of detectors)frame[part]=landmarker.detectForVideo(image,stamp);
-  return {...normalizeVisionFrame(frame,t,image.width,image.height),inferenceMs:performance.now()-start};
+  for(const [part,landmarker] of detectors){
+    if(faceOnly&&part!=='face')continue;
+    frame[part]=landmarker.detectForVideo(image,stamp);
+  }
+  // Still-image reconstruction only: copy a single byte per pixel before
+  // releasing MediaPipe-owned buffers. Ordinary video capture has no mask.
+  const masks=frame.body?.segmentationMasks??[];
+  try {
+    const result={...normalizeVisionFrame(frame,t,image.width,image.height),inferenceMs:performance.now()-start};
+    const mask=masks[0];
+    if(mask){
+      const data=Uint8Array.from(mask.getAsFloat32Array(),p=>Math.round(Math.min(1,Math.max(0,p))*255));
+      result.segmentation={width:mask.width,height:mask.height,data};
+    }
+    return result;
+  } finally {for(const mask of masks) mask.close()}
 }
 self.onmessage=async({data})=>{
   try{
     const value=data.type==='init'?await init(data):detect(data);
-    self.postMessage({type:'result',value});
+    self.postMessage({type:'result',value},value.segmentation?[value.segmentation.data.buffer]:[]);
   }catch(error){
     self.postMessage({type:'error',message:String(error?.message??error).slice(0,400)});
   }finally{data.image?.close()}

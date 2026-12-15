@@ -6,9 +6,11 @@ const cancelled=()=>new DOMException('已取消捕捉。','AbortError');
  * immediately, releasing all task heaps and graphics contexts via Worker termination.
  * Use a new engine after seeking backwards, changing shots or selecting a new subject.
  * subject is an optional normalized crop; keep fixed across the entire take. */
-export async function createVision({parts,signal,onProgress,threshold=.45,subject}={}){
+export async function createVision({parts,signal,onProgress,threshold=.45,subject,segmentation=false}={}){
   signal?.throwIfAborted();
   parts=selectedParts(parts);
+  if(segmentation&&(subject||!parts.includes('body')))
+    throw Error('人物分割需要完整画面和身体检测。');
   if(!Number.isFinite(threshold)||threshold<.1||threshold>.95)throw Error('检测阈值须在 0.1 到 0.95 之间。');
   if(subject&&(![subject.x,subject.y,subject.width,subject.height].every(Number.isFinite)
     ||subject.x<0||subject.y<0||subject.width<.05||subject.height<.05||subject.x+subject.width>1||subject.y+subject.height>1))
@@ -49,8 +51,8 @@ export async function createVision({parts,signal,onProgress,threshold=.45,subjec
     }catch(error){shutdown(error);throw error}
     finally{clearTimeout(timer)}
   }
-  const info=await request({type:'init',parts,threshold});
-  async function detect(source,t){
+  const info=await request({type:'init',parts,threshold,segmentation});
+  async function detect(source,t,{faceOnly=false}={}){
     if(ended)throw cancelled();
     if(busy)throw Error('当前帧仍在处理中。');
     verifyTimestamp(t,previous);
@@ -61,7 +63,7 @@ export async function createVision({parts,signal,onProgress,threshold=.45,subjec
       const h=source.videoHeight||source.displayHeight||source.naturalHeight||source.height;
       const crop=subject?[Math.round(subject.x*w),Math.round(subject.y*h),Math.round(subject.width*w),Math.round(subject.height*h)]:[];
       image=await createImageBitmap(source,...crop);
-      const frame=await request({type:'detect',image,t},[image]);
+      const frame=await request({type:'detect',image,t,faceOnly},[image]);
       // Restore landmark positions in original, uncropped video space for overlays.
       if(subject){
         for(const group of [frame.pose,...frame.hands,frame.face])if(group)for(const p of group.landmarks){

@@ -376,6 +376,8 @@ function renderPanels(){
 function setup(){
  document.querySelectorAll('[data-icon]').forEach(b=>b.prepend(icon(b.dataset.icon)))
  for(const k of path){const b=button(names[k],()=>selectTab(k),k==='capture'?'captureStudio':k);b.dataset.tab=k;$('tools').append(b)}
+ const avatarTool=button('AI 人物生成',()=>{if(!reviewing()){persist();location.assign('/?studio=image')}},'model');
+ $('tools').prepend(avatarTool);
  for(const [i,k] of ['model','wardrobe','face','save','assets'].entries()){
   const b=button(['选择角色','编辑外观','表情与动作','保存工程','发布'][i],()=>k==='save'?saveAs():selectTab(k))
   const n=document.createElement('span');n.textContent=i+1;b.prepend(n);$('steps').append(b)
@@ -478,9 +480,12 @@ async function boot(){
  stage.lightSetup(light);lock('')
  const requested=new URLSearchParams(location.search).get('studio')
  selectTab(path.includes(requested)?requested:'director')
+ const avatarLink=document.createElement('a');avatarLink.href='/?studio=image';avatarLink.textContent='图片生成角色 ↗';document.querySelector('footer')?.append(avatarLink);
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
  window.addEventListener('pagehide',e=>{persist();if(!e.persisted){captureStudio.dispose();disposeVoice();stage.dispose()}})
 }
-if(new URLSearchParams(location.search).get('studio')==='cloth'){
+if(new URLSearchParams(location.search).get('studio')==='image'){
+ import('./image-avatar.mjs').then(({startImageAvatar})=>startImageAvatar()).catch(failure)
+}else if(new URLSearchParams(location.search).get('studio')==='cloth'){
  import('./cloth-workbench.mjs').then(({startCloth})=>startCloth()).catch(failure)
 }else boot().catch(failure)
