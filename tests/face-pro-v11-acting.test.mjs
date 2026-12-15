@@ -8,6 +8,8 @@ import {v11PerformanceAt,prepareV11Layers} from '../src/v11-performance.mjs';
 import {ARKIT_CHANNELS,VISEME_CHANNELS,V9_ORAL_CORRECTIVES,driveFaceChannels,v11GazeAxes} from '../src/face-channels.mjs';
 import {facePresets,expressionSupport} from '../src/face-expressions.mjs';
 import {faceSegmentWeight} from '../src/face-pro-segments.mjs';
+import {motionLibraryIR} from '../src/motion-library-take.mjs';
+import {sampleTake,phaseAnchor} from '../src/motion-controller.mjs';
 import {validateScene} from '../src/scene-ir.mjs';
 
 test('V11 acting compiles to native editable SceneIR; only joint/curve data counts as unique',()=>{
@@ -82,6 +84,37 @@ test('V11 expression timing advances the brow before the jaw without bleeding co
  assert.equal(set.size,12);
 });
 
+test('V11 pivot meets both shoe anchors at the cut; the legacy turn remains a free-running score',()=>{
+ const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+ const old=motionLibraryIR({action:'turn',duration:4,speed:1,loop:true}).presenter.take;
+ assert.ok(Math.abs(old.at(-1).yaw-78.75*Math.PI/180)<1e-8);
+ const once=v11ActingScene({action:'pivot',duration:4,loop:false}).presenter.take;
+ assert.deepEqual(once.map(f=>f.yaw),motionLibraryIR({action:'turn',duration:4,loop:false}).presenter.take.map(f=>f.yaw));
+ for(const [duration,speed,count] of [[3.1,1,1],[3.2,1,1],[3.3,1,1],[4,1,1],[4,1.75,2],[7.9,1,2],[30,2,18],[4,.5,0],[1,.25,0]]){
+  const take=v11ActingScene({action:'pivot',duration,speed}).presenter.take;
+  const at=t=>sampleTake(take,t);
+  const frames=[0,1/120,duration/2,duration-1/120,duration];
+  const expected=frames.map(at);
+  for(let j=frames.length-1;j>=0;j--)assert.deepEqual(at(frames[j]),expected[j]);
+  assert.equal(at(duration).yaw,at(0).yaw);
+  assert.ok(Number.isInteger(at(duration).phase));
+  for(const offset of [0,.5]){
+   const initial=phaseAnchor(take,0,offset),last=phaseAnchor(take,duration,offset);
+   assert.deepEqual(initial.position,last.position);
+   assert.equal(last.yaw,initial.yaw);
+  }
+  let total=0,peak=0;
+  for(let i=1;i<=duration*120;i++){
+   const step=delta(at((i-1)/120).yaw,at(i/120).yaw);
+   if(count)assert.ok(step>=-1e-9,'full loop reverses at '+i/120);
+   peak=Math.max(peak,Math.abs(step));total+=step;
+  }
+  assert.ok(peak>0&&peak<.06,'angular discontinuity: '+peak);
+  assert.ok(Math.abs(total-2*Math.PI*count)<1e-8);
+  assert.ok(Math.abs(delta(at(duration-1/120).yaw,at(1/120).yaw))<.06);
+ }
+});
+
 // Use the actual repository bind matrices, skeleton and all skin weights.
 // Only strip image references in memory; the CPU check is not a render.
 test('V11 templates drive the 65-joint production rig; compare real poses and deterministic contact',async t=>{
@@ -110,14 +143,26 @@ test('V11 templates drive the 65-joint production rig; compare real poses and de
    if(kind==='pose')poses.add(JSON.stringify(a.bones.map(b=>b.position.map(v=>+v.toFixed(5)))));
    else assert.notDeepEqual(a.bones,b.bones,id);
    if(id==='pivot'){
-    let peakSlip=0,samples=0;
+    const toe=(pose,side)=>pose.bones.find(b=>b.name===side+'ToeBase').position;
+    const start=at(0),end=at(4);
+    for(const side of ['Left','Right']){
+     const a=toe(start,side),b=toe(end,side);
+     assert.ok(Math.hypot(...a.map((v,i)=>v-b[i]))<1e-5,'toe at loop cut: '+side);
+    }
+    let peakSlip=0,peakToe=0,samples=0,last=null;
     for(let i=0;i<241;i++){
      const current=at(i/60);
-     for(const foot of Object.values(current.footSlip)){
-      if(foot.slipSpeed!=null){samples++;peakSlip=Math.max(peakSlip,foot.slipSpeed)}
+     for(const [side,foot] of Object.entries(current.footSlip)){
+      if(foot.slipSpeed!=null){
+       samples++;peakSlip=Math.max(peakSlip,foot.slipSpeed);
+       const a=toe(current,side),b=toe(last,side);
+       peakToe=Math.max(peakToe,Math.hypot(a[0]-b[0],a[2]-b[2])*60);
+      }
      }
+     last=current;
     }
-    t.diagnostic('pivot: '+samples+' locked samples, peak slip '+peakSlip+' world units/s');
+    t.diagnostic('pivot: '+samples+' locked samples, peak ankle slip '+peakSlip+', toe '+peakToe+' world units/s');
+    assert.ok(peakToe<.001,'toe slip: '+peakToe);
     assert.ok(samples>120);
     assert.ok(peakSlip<.08,'pivot locked slip: '+peakSlip);
    }

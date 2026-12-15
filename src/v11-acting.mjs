@@ -163,9 +163,37 @@ function createPose(ir,params){
   id:'v11-held',preset:emotion,start:0,duration:ir.duration,intensity:1,entry:0,exit:0,group:'all'
  }]};
 }
-function createAction(ir,params){
+// Fit complete planted turns to a loop. A short/slow clip looks around
+// and comes back rather than teleporting from a partial turn on replay.
+// Leave the final half-stride for the trailing shoe to catch up; both feet
+// then have an actual zero-heading phaseAnchor at the cut.
+function loopPivot(p){
+ const frames=p.take,n=frames.length-1;
+ let angleTravel=0;
+ for(let i=1;i<=n;i++){
+  const step=frames[i].yaw-frames[i-1].yaw;
+  angleTravel+=Math.abs(Math.atan2(Math.sin(step),Math.cos(step)));
+ }
+ const turns=angleTravel/(2*Math.PI);
+ const full=Math.floor(turns+.16);
+ const cycles=full?6*full:Math.max(1,Math.round(turns*6));
+ const stop=n-Math.max(1,Math.round(n*.5/cycles));
+ const ramp=Math.min(.18,Math.max(.06,.1+.2*(turns-full)));
+ const progress=x=>(x<ramp?x*x/(2*ramp):x>1-ramp?1-ramp-(1-x)**2/(2*ramp):x-ramp/2)/(1-ramp);
+ for(let i=0;i<=n;i++){
+  const f=frames[i],x=Math.min(1,i/stop);
+  const angle=full?full*progress(x)*2*Math.PI:
+   turns*Math.PI*(1-Math.cos(2*Math.PI*x))*.5;
+  f.mode='walk';
+  f.yaw=i>=stop?0:Math.atan2(Math.sin(angle),Math.cos(angle));
+  f.phase=i<stop?(cycles-.5)*x:cycles-.5+.5*(i-stop)/(n-stop);
+ }
+ for(const track of p.boneTracks)track.keys.at(-1).value=track.keys[0].value.slice();
+}
+function createAction(ir,params,loop){
  const [sequence,beats,emotion,profile]=params,p=ir.presenter,d=ir.duration;
- if(sequence[0]==='turn'){
+ if(sequence[0]==='turn'&&loop)loopPivot(p);
+ else if(sequence[0]==='turn'){
   // The stock turn spins on two planted shoes. Give each foot a swing
   // interval so the existing per-stance world-space anchors can pivot.
   let phase=0,previous=0;
@@ -205,7 +233,7 @@ export function v11ActingScene({pose,action,duration=4,speed=1,loop=true}={}){
  const sequence=still?[]:row.params[0];
  const ir=motionLibraryIR({action:sequence[0]??'idle',sequence,duration,speed,loop});
  ir.title='Alan · '+row.entry.label;
- if(still)createPose(ir,row.params);else createAction(ir,row.params);
+ if(still)createPose(ir,row.params);else createAction(ir,row.params,loop);
  ir.review=['真实骨骼与可编辑曲线。器件动作是手势示意，未自动添加器件或创建接触约束。'];
  normalizeKeys(ir.presenter);
  return validateScene(ir);
