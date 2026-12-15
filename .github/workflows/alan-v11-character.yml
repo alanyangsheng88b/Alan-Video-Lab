@@ -17,7 +17,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run assets:preview
-      - run: node --test tests/face-pro-v11-*.test.mjs
+      - run: node --test tests/face-pro-v11-*.test.mjs tests/alan-v11-face.test.mjs tests/cinematic-v11-portrait.test.mjs
       - name: Record real public fixture geometry, not private artist acceptance
         run: node tools/alan-v11/audit-tiers.mjs public/models/Alan_textured.glb > alan-v11-public-fixture.json
       - uses: actions/upload-artifact@v6

@@ -1,0 +1,47 @@
+name: Character V11 public browser
+on:
+  push:
+    branches: [feature/alan-v11-character-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  character-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Select the integrated route or pre-integration baseline explicitly
+        id: route
+        run: |
+          if grep -Eq 'openCharacterStudio|installCharacterStudio|character-studio|studio=character' src/editor.js; then
+            echo "mode=public" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=baseline" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Public model only, without private sample or test fixture
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -eu
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:4173/ >/dev/null
+          node scripts/verify-character-v11.mjs ${{ steps.route.outputs.mode }}
+      - name: Public render evidence only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: public-character-webgl-${{ steps.route.outputs.mode }}
+          path: ${{ runner.temp }}/alan-character-*
+          if-no-files-found: warn
+          retention-days: 7
