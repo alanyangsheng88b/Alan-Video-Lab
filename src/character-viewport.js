@@ -56,11 +56,17 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
   if(!view.isConnected)return;
   const edge=mobile?140:180;
   const ir=scene();
-  const shot=face?rt.renderFace(ir,at,edge,edge,{card:true}):
+  // Thin closed lips occupy a fraction of a pixel at card sizes. Render the
+  // face into the existing idle drawing buffer before downsampling; do not
+  // resize the hero target, allocate a second GL context or retain larger cards.
+  const raster=face?Math.max(edge,Math.min(mobile?224:360,canvas.width,canvas.height)):edge;
+  const shot=face?rt.renderFace(ir,at,raster,raster,{card:true}):
    rt.renderPortrait(ir,at,'turn',edge);
-  const side=shot.edge??edge;
+  const side=shot.edge??raster;
   view.width=edge;view.height=edge;
-  view.getContext('2d',{alpha:false}).drawImage(shot.canvas,0,shot.canvas.height-side,side,side,0,0,edge,edge);
+  const dst=view.getContext('2d',{alpha:false});
+  if(face)dst.imageSmoothingQuality='high';
+  dst.drawImage(shot.canvas,0,shot.canvas.height-side,side,side,0,0,edge,edge);
   Object.assign(view.dataset,{rendered:'true',time:at.toFixed(4),frame:String((+view.dataset.frame||0)+1)});
  }
  function tick(now){

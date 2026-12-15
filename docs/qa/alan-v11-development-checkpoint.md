@@ -2,7 +2,7 @@
 
 ## Product flow
 
-Real Chromium software WebGL on the **public** development atlas checked front, 45°, profile and rear views, five individual clothing states, exact restoration, audition without changing the project, native insert/undo/redo, save/reopen, and a decoded 1 s 1280×720 WebM. The public asset supports only two core face cards; ten were correctly withheld. [Public Chromium and WebKit evidence](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/jobs/152159179388) reflects an engineering check, not release signoff. WebKit touch-layout checks saw a rendered hero and all six tabs in emulated 390×844 and 844×390, not physical iPhone/Mac verification.
+Real Chromium software WebGL on the **public** development atlas checked front, 45°, profile and rear views, five individual clothing states, exact restoration, audition without changing the project, native insert/undo/redo, save/reopen, and a decoded 1 s 1280×720 WebM. The public asset supports only two core face cards; ten were correctly withheld. [Public Chromium and WebKit evidence](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/49431984093) reflects an engineering check, not release signoff. WebKit touch-layout checks saw a rendered hero and all six tabs in emulated 390×844 and 844×390, not physical iPhone/Mac verification.
 
 ## Private model evaluation
 
@@ -13,3 +13,11 @@ The original 65-joint rig and all three studies accepted all 60 pose and 30 moti
 ## Release gates
 
 V11 remains a work in progress. Review true owner-model facial deltas against the chosen design at an identical camera/lens, then verify eyelid/contact, lip/teeth/tongue behavior, finger/garment deformation, close-up fit, private project roundtrip and full video output. Do not mark WebGPU, physical-device FPS, VRAM, cinema-level assets, natural speech capture or 52 accepted visual controls as verified by this checkpoint.
+
+## Latest observed defects
+
+Private production-render review compared 39 captures, including four matching angles, oral close-ups and movement. The sharper sculpt moderately rounded the jaw, but differences between the first two refined geometry budgets were small; a denser file alone does not qualify a film tier. The V10 upper dental row occupies only about 42% of the visible laugh opening in this setup; the wider experimental row revealed a dark gumline gap, while the sculpted laugh retained sharp corner wedges. The left nasal dark crescent was visible only with the model atlas; chin pinpricks and angular lip lines remained in flat material mode and require geometry/normal work. These are hold reasons, not known-fixed items.
+
+As checked at `4690f6b`, the complete local test specification returned 313 passed with Vite typecheck and a provenance-stamped build. The native Node test import alternative runs the same test list when the local executor prevents the tsx CLI from creating IPC sockets. The public Chromium/WebKit workflow at `13d018c` separately exercised the full character flow. Macro-level WebGL timings are workload-specific software samples and not iPhone/Mac expectations.
+
+A standalone skin-following fingernail prototype exists as an engineering experiment; it is not installed in the editor pending visual and performance review.
