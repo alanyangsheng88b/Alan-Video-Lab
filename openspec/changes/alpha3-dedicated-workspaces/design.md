@@ -1,0 +1,2 @@
+# Design
+Alpha 3 is selected on the bare root or explicit layout=alpha3. Existing legacy editor entry remains available. The route stores only the workbench ID in the URL, never private project data. Each view calls the existing human editor command path and preserves the mounted native project, render monitor and history. You can leave dirty drafts only after confirmation; stale or locked changes cannot be committed. Prefer physical device proof separately from viewport emulation. Release requires matching build SHA and owner-only model gating.

@@ -11,7 +11,7 @@ function button(id,label,action){
  const n=node('button',id,label);n.type='button';n.onclick=action;return n;
 }
 export function installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,
- renderThumbnail,resume,closeDrawer,playFromStart,showMotion}){
+ renderThumbnail,resume,closeDrawer,playFromStart,showMotion,openDedicated}){
  const panel=node('section','oneGuidePanel'),tabs=node('div','oneGuideTabs');
  const heading=node('strong','oneGuideTitle'),detail=node('small','oneGuideDetail');
  const actions=node('div','oneGuideActions'),status=node('small','oneGuideStatus');
@@ -277,6 +277,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
    openTool(()=>{if(close)closeDrawer();target.click()});
   });
  }
+ function dedicated(id,label){add(null,label,()=>openTool(()=>{closeDrawer();openDedicated(id)}));}
  function inspector(rows,label){
   if(!rows.length)return;
   const select=node('select','oneGuideClip');select.setAttribute('aria-label','选择片段');
@@ -338,8 +339,11 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
    case 1:
     if(!studio.open||!snapshot.script.length){inspector(snapshot.script,'编辑字幕');native('addSubtitle','新增字幕')}
     break;
-   case 2: inspector(snapshot.scenes,'编辑场景');native('oneMaterials','素材库',false);native('scultaLaunch','科学 CAD');break;
-   case 3: if(studio.open)add('oneGuideMotion','添加动效',()=>openTool(showMotion));inspector(snapshot.actors,'编辑表演');native('openMotionLibrary','场景与动作');native('openFacePro','表情与口型');break;
+   case 2: if(openDedicated)dedicated('scene','进入场景工作台');inspector(snapshot.scenes,'编辑场景');native('oneMaterials','素材库',false);native('scultaLaunch','科学 CAD');break;
+   case 3:
+    if(openDedicated){dedicated('character','进入人物工作台');dedicated('motion','进入动效工作台')}
+    else {if(studio.open)add('oneGuideMotion','添加动效',()=>openTool(showMotion));inspector(snapshot.actors,'编辑表演');native('openMotionLibrary','场景与动作');native('openFacePro','表情与口型')}
+    break;
    case 4:
     if(snapshot.script.length)add('oneGuideNarrate','匹配本地标准配音',()=>audio(5));
     upload('oneGuideVoice',5,'导入整片旁白 · 自动匹配口型');upload('oneGuideMusic',6,'导入配乐');

@@ -1,0 +1,116 @@
+/* Same visual tokens as the task kit and the native Alpha 3 rail. Keep the
+   underlying inspector and library mounted so keyboard and undo still work. */
+#app.cine-shell[data-a3-catalog] > :is(#studioLibrary,.workspace-nav,main,.timeline,footer) {display:none!important}
+#app.cine-shell[data-a3-catalog] > #alpha3Catalog{grid-row:4;grid-column:1/-1}
+#alpha3Catalog[hidden],#alpha3Catalog [hidden],#alpha3Catalog #oneExportClose{display:none!important}
+#alpha3Catalog{
+ --ac-bg:#0b1220;--ac-panel:#101b2d;--ac-surface:#17253a;--ac-line:#263954;
+ --ac-ink:#eaf1ff;--ac-fade:#a6b9d6;--ac-focus:#35d6e7;
+ box-sizing:border-box;padding:12px clamp(10px,1.4vw,24px) 20px;
+ color:var(--ac-ink);background:var(--ac-bg);width:100%;min-width:0;min-height:calc(100dvh - 124px);
+ overflow-wrap:anywhere;line-height:1.45;font-size:14px;color-scheme:dark
+}
+#alpha3Catalog :is(.ac-heading,.ac-step){display:flex;align-items:center;justify-content:space-between;gap:10px}
+#alpha3Catalog .ac-heading{margin-bottom:12px}
+#alpha3Catalog h1{font-size:22px;font-weight:650;letter-spacing:.02em;margin:0}
+#alpha3Catalog h2{font-size:15px;margin:0 0 3px;color:var(--ac-ink);font-weight:600}
+#alpha3Catalog :is(button,summary,select){cursor:pointer}
+#alpha3Catalog :is(input:not([type=checkbox]),textarea,select,button){
+ max-width:100%;min-width:0;margin:0;min-height:42px;border:1px solid var(--ac-line);border-radius:8px;
+ background:var(--ac-surface);color:var(--ac-ink);box-sizing:border-box;padding:8px 10px;
+ font-size:14px;font-family:inherit;white-space:normal;line-height:1.4
+}
+#alpha3Catalog input:not([type=checkbox]),#alpha3Catalog :is(select,textarea){width:100%;background:#0b1627}
+#alpha3Catalog input[type=range]{padding:0;accent-color:#59b1ff;cursor:pointer}
+#alpha3Catalog textarea{resize:vertical;min-height:92px}
+#alpha3Catalog textarea#irEditor{height:240px;font-family:ui-monospace,monospace;font-size:12px}
+#alpha3Catalog :focus-visible{outline:2px solid var(--ac-focus);outline-offset:1px}
+#alpha3Catalog :is(button[aria-pressed=true],button:hover:not(:disabled)){border-color:#559bff;background:#193860}
+#alpha3Catalog :is(button.ac-main,#oneExportRun):not(:disabled){background:#215fd6;color:white;border-color:#4c7dff;font-weight:650}
+#alpha3Catalog :disabled{opacity:.55;cursor:not-allowed}
+#alpha3Catalog :is(.ac-hint,small,#oneExportPanel p,#properties label,#sceneObjects label){font-size:13px;color:var(--ac-fade);margin:0;line-height:1.6}
+#alpha3Catalog :is(.ac-directory,.ac-layout,.ac-sets){display:grid;gap:12px}
+#alpha3Catalog .ac-directory{grid-template-columns:repeat(4,minmax(0,1fr));max-width:1320px;margin:clamp(12px,6vh,80px) auto 0}
+#alpha3Catalog .ac-directory section{display:grid;gap:10px;align-content:start;min-width:0}
+#alpha3Catalog .ac-directory h2{padding-left:6px;color:var(--ac-fade)}
+#alpha3Catalog .ac-directory button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--ac-panel);border-radius:12px;padding:16px 14px;min-height:108px;text-align:left}
+#alpha3Catalog .ac-directory button>span{font-size:22px;color:#92b9ec}
+#alpha3Catalog .ac-directory button strong{font-size:17px}
+#alpha3Catalog .ac-directory button svg{width:28px;height:28px;color:#74c1ff}
+#alpha3Catalog .ac-directory section:nth-child(2) svg{color:#35d6e7}
+#alpha3Catalog .ac-directory section:nth-child(3) svg{color:#a8a0ff}
+#alpha3Catalog .ac-directory section:nth-child(4) svg{color:#73dbc1}
+#alpha3Catalog .ac-layout{grid-template-columns:clamp(205px,20vw,312px) minmax(0,1fr) clamp(266px,23vw,380px);align-items:start}
+#alpha3Catalog .ac-layout>div{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;box-sizing:border-box;
+ border:1px solid var(--ac-line);border-radius:12px;background:var(--ac-panel);max-height:max(360px,calc(100dvh - 223px));overflow:auto;scrollbar-width:thin}
+#alpha3Catalog .ac-layout>.ac-center{max-height:none;overflow:visible;min-height:clamp(180px,30vh,320px)}
+#alpha3Catalog .ac-stack,#alpha3Catalog :is(#properties,#sceneObjects,#templates,#assets,#contextActions,#oneExportPanel,.ac-field){
+ display:flex;flex-direction:column;gap:9px;min-width:0;max-width:100%;margin:0
+}
+#alpha3Catalog .ac-layout :is(.ac-stack:empty,#assets:empty,#contextActions:empty){display:none}
+#alpha3Catalog :is(#properties,#sceneObjects) :is(input:not([type=checkbox]),select){margin:3px 0}
+#alpha3Catalog .ac-directory .ac-stack{gap:4px}
+#alpha3Catalog .ac-clip{display:flex;flex-direction:column;gap:3px;text-align:left}
+#alpha3Catalog .ac-clip small{color:#81d6f7;font-variant-numeric:tabular-nums}
+#alpha3Catalog .ac-sets{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#alpha3Catalog :is(summary,.ac-field){line-height:1.6}
+#alpha3Catalog summary{color:#88c9ff;padding:9px 0}
+#alpha3Catalog .ac-step{text-align:left}
+#alpha3Catalog .ac-step small{margin-left:auto;text-align:right}
+#alpha3Catalog .ac-step::before{content:"";width:7px;height:7px;border-radius:50%;background:#687788;flex:none}
+#alpha3Catalog .ac-step[data-done=true]::before{background:#73dbc1}
+#alpha3Catalog .ac-wave{width:100%;background:var(--ac-bg);border-radius:8px}
+#alpha3Catalog .ac-monitor{display:grid;min-width:0;gap:8px}
+#alpha3Catalog .stage{display:grid;place-items:center;position:relative;width:100%;height:auto;min-width:0;min-height:0;background:#060b14;border-radius:8px;overflow:hidden}
+#alpha3Catalog .stage #screen{display:block;width:100%;height:auto;max-width:100%;max-height:54dvh;object-fit:contain}
+#alpha3Catalog .transport{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0;padding:0;height:auto;min-width:0}
+#alpha3Catalog .transport #clock{flex:0 0 auto;font-size:12px;font-variant-numeric:tabular-nums}
+#alpha3Catalog .transport #seek{flex:1 0 92px;min-width:60px}
+#alpha3Catalog .transport button{min-width:44px;min-height:42px;flex:0 0 auto;padding:6px;font-size:13px}
+#alpha3Catalog #a3-catalog-status:not(:empty){color:#a2d9ff;padding:4px 0 10px}
+#alpha3Catalog #a3-catalog-status[data-error=true]{color:#ff9797}
+@media(max-width:1100px){
+ #alpha3Catalog .ac-directory{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+ #alpha3Catalog .ac-directory button{min-height:78px;padding:10px}
+ #alpha3Catalog .ac-layout{grid-template-columns:minmax(160px,22vw) minmax(0,1fr) minmax(204px,26vw);gap:7px}
+ #alpha3Catalog .ac-layout>div{padding:9px}
+ #alpha3Catalog .transport #seek{order:5;flex-basis:100%;min-height:24px}
+}
+@media(max-width:740px) and (orientation:portrait),(max-width:650px){
+ #alpha3Catalog{padding:8px}
+ #alpha3Catalog .ac-heading{margin-bottom:8px}
+ #alpha3Catalog h1{font-size:19px}
+ #alpha3Catalog .ac-directory{grid-template-columns:minmax(0,1fr)}
+ #alpha3Catalog .ac-directory button{min-height:64px}
+ #alpha3Catalog .ac-layout{display:flex;flex-direction:column;align-items:stretch}
+ #alpha3Catalog .ac-layout>.ac-center{order:-1;min-height:0}
+ #alpha3Catalog .ac-layout>div{max-height:none;overflow:visible}
+ #alpha3Catalog :is(button,select,input:not([type=checkbox])){min-height:44px}
+ #alpha3Catalog .stage #screen{max-height:36dvh}
+ #alpha3Catalog #seek{min-height:32px}
+ #alpha3Catalog .transport{gap:4px}
+ #alpha3Catalog .transport button{padding-inline:5px}
+ #alpha3Catalog .transport #clock{font-size:11px}
+}
+@media(max-height:520px) and (orientation:landscape) and (min-width:651px){
+ #alpha3Catalog{padding:5px 7px}
+ #alpha3Catalog .ac-heading{margin-bottom:4px}
+ #alpha3Catalog h1{font-size:16px}
+ #alpha3Catalog .ac-layout>div{max-height:calc(100dvh - 130px);padding:7px}
+ #alpha3Catalog .stage #screen{max-height:41dvh}
+ #alpha3Catalog .transport button{min-height:36px}
+ #alpha3Catalog .transport{gap:3px}
+}
+/* The original viewport carries extra phone gizmo rails. Only the Three
+   workbench exposes object edits; do not put mobile rails over the player. */
+#app.cine-shell #alpha3Catalog .stage>.studio-rail{display:none!important}
+#app.cine-shell #alpha3Catalog .transport{display:flex!important;flex-wrap:wrap!important;overflow:visible;max-width:100%}
+#app.cine-shell #alpha3Catalog .transport #seek{min-width:40px}
+#alpha3Catalog[data-view=writing] .ac-inspector[data-caption=true] #properties label:has(input[data-param=text]){display:none}
+#alpha3Catalog[data-view=writing] .stage #screen{max-height:clamp(170px,calc(100dvh - 495px),520px)}
+#alpha3Catalog .ac-inline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#alpha3Catalog .ac-inline>button{flex:1}
+@media(max-width:1024px),(max-height:500px){
+ #app.cine-shell #alpha3Catalog .transport #seek{order:5;flex:1 1 100%;width:100%;height:26px;min-height:26px}
+ #app.cine-shell #alpha3Catalog .transport button{min-width:43px}
+}

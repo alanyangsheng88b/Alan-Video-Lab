@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-alpha.3 (development)
+
+- Route directly into dedicated editing, character, motion and specialist workspaces on one native project. Preserve explicit legacy routes and the original history.
+
 ## 2.0.0-alpha.1
 
 - Shared professional navigation and beginner flow in the active editor.

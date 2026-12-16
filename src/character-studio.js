@@ -46,8 +46,17 @@ function slider(id,title,min,max,step,active,format,change){
 const set=(node,txt)=>{if(node.textContent!==txt)node.textContent=txt};
 const isPhone=()=>matchMedia('(max-width:850px), (max-height:500px)').matches;
 
+// Attach the dedicated entry to the installed studio, not to a parallel
+// character model. A removed editor must not retain its project or renderer.
+const installed = new WeakMap();
+export function openCharacterWorkspace(session) {
+ const launcher = document.getElementById('openCharacterStudio');
+ if (launcher) installed.get(launcher)?.(session);
+}
+
 export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,notice,models,reviewAssets,leasePreview,currentTake}){
- const launch=button('角色工作室',open);launch.id='openCharacterStudio';
+ const launch=button('角色工作室',()=>open());launch.id='openCharacterStudio';
+ installed.set(launch,open);
  launch.prepend(icon(areas[0][2]));launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-controls','characterStudio');
  nav.insertBefore(launch,nav.querySelector('#openMotionLibrary'));
  const route=new URLSearchParams(location.search).get('studio')==='character';
@@ -65,7 +74,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   };
   place();roomy.addEventListener('change',place);
  });
- if(!sample){Promise.resolve(ready).then(open);return}
+ if(!sample){Promise.resolve(ready).then(()=>open());return}
  const loaded=()=>!app.inert&&['ready','local'].includes(app.dataset.sampleState);
  if(loaded())open();
  else new MutationObserver((_,watcher)=>{
@@ -73,7 +82,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   else if(app.dataset.sampleState==='failed')watcher.disconnect();
  }).observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});
 
- function open(){
+ function open(session){
   if(!guard()||document.getElementById('characterStudio'))return notice('请先结束录制或导出。');
   pause();
   const lifecycle=new AbortController();
@@ -83,7 +92,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   const close=button('返回剪辑',()=>dialog.close(),'cs-close');close.id='characterClose';
   const review=reviewAssets?.(),baselineVersion=review?.comparisonVersion,refit=baselineVersion==='V11.2';
   const currentVersion=refit?'V11.3':'V11';
-  const target=route?null:currentTake?.();
+  const target=route&&!session?null:currentTake?.({preserveFrame:!!session});
   let editing=!!target&&!target.unavailable;
   const costume=target?.source.presenter.wardrobe??{};
   const previous=target?.source.presenter.face?.clips?.find(c=>c.id==='character-pose');
@@ -104,16 +113,27 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     wardrobe:changedCostume?draft.wardrobe:undefined});
   }
   // Do not stringify a full CAD mesh for every slider event.
-  const editable=ir=>JSON.stringify([ir.presenter,ir.camera,ir.cinema]);
+  const editable=ir=>JSON.stringify([ir.duration,ir.presenter,ir.camera,ir.cinema]);
   const initial=editing?editable(target.source):null;
+  // Switching the edit destination in the dedicated workspace is destructive
+  // only after explicit discard. Keep the unmodified append take clean.
+  const pristine=session?{...drafts}:null;
+  const cleanAppend=session?editable(characterTake(drafts.append)):null;
   let audition=compile(state);
   const hasChange=()=>!editing||editable(audition)!==initial;
   const scope=select('characterTarget','应用位置',[
    ...(editing?[{id:'current',label:'当前 · '+target.range}]:[]),{id:'append',label:'新增至片尾'}
   ],mode(),id=>{
-   view.pause();drafts[mode()]=state;editing=id==='current';state=drafts[id];
-   light=Object.keys(lights).find(k=>lights[k][1]===state.light)??'keep';
-   refresh({},.88);resetGallery();
+   const switchTo=()=>{
+    view.pause();
+    drafts[mode()]=session?pristine[mode()]:state;
+    editing=id==='current';state=drafts[id];destination.value=id;
+    light=Object.keys(lights).find(k=>lights[k][1]===state.light)??'keep';
+    refresh({},.88);resetGallery();
+   };
+   if(!session)return switchTo();
+   destination.value=mode();
+   if(id!==mode())session.confirmDiscard(switchTo,true);
   });
   scope.hidden=!editing;
   const destination=scope.querySelector('select');
@@ -165,15 +185,15 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    try{
     if(!guard()||pending||!view.ready)throw Error('模型尚未准备好，请稍后再试');
     if(!hasChange())throw Error('请先选择预设或调整参数。');
-    if(editing)target.commit(audition);else insert(audition);
-    dialog.close();notice(editing?'已更新人物 · '+target.range+'，可撤销。':'已将角色、服装和表演一起添加到片尾，可撤销。');
+    if(editing)target.commit(audition);else insert(audition,{preserveFrame:!!session});
+    dialog.close('applied');notice(editing?'已更新人物 · '+target.range+'，可撤销。':'已将角色、服装和表演一起添加到片尾，可撤销。');
    }catch(e){fail(e)}
   });
   apply.id='characterApply';apply.disabled=true;foot.append(status,scope,apply);
   dialog.append(heading,tabs,stage,panel,foot);document.body.append(dialog);
   let panMode=false,baseline=null,referenceUrl=null;
 
-  let tab=route?'model':'face',framing='face',page=0,group='',pending=true,parts=[],caps,pose,light=editing?'keep':'studio',tier=isPhone()?'edit':'preview';
+  let tab=route&&!session?'model':'face',framing='face',page=0,group='',pending=true,parts=[],caps,pose,light=editing?'keep':'studio',tier=isPhone()?'edit':'preview';
   const info=s=>set(status,s);
   const fail=e=>{info(e?.message||'预览失败');if(!view?.ready){apply.disabled=true;pending=false}};
   const view=createCharacterViewport({canvas,onError:fail,
@@ -183,7 +203,8 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     parts=(pose.wardrobeParts??[]).filter(p=>Object.hasOwn(garments,p));
     pending=false;apply.disabled=!hasChange();destination.disabled=false;seek.max=audition.duration;
     for(const b of tabs.children)b.disabled=false;
-    set(model,app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:'Alan'));
+    set(model,app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:session?'基础模型':'Alan'));
+    if(session&&!parts.length)set(model,model.textContent+' · 此模型不支持换装');
     show();
    },
    onFrame({time,playing,angle,lens:current}){
@@ -194,15 +215,26 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     for(const b of panel.querySelectorAll('[data-cs-lens]'))b.setAttribute('aria-pressed',String(b.dataset.csLens===current));
    }
   });
-  let pointer=null;
-  canvas.onpointerdown=e=>{if(pointer)return;canvas.setPointerCapture(e.pointerId);pointer=e};
+  const pointers=new Map();
+  canvas.onpointerdown=e=>{
+   if(pointers.size>=(session?2:1))return;
+   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);
+  };
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointermove=e=>{
-   if(pointer?.pointerId!==e.pointerId)return;
+   const pointer=pointers.get(e.pointerId);
+   if(!pointer)return;
+   pointers.set(e.pointerId,e);
    const dx=e.clientX-pointer.clientX,dy=e.clientY-pointer.clientY;
-   if(panMode||e.shiftKey||(e.buttons&6))view.pan(dx,dy);else view.orbit(dx,dy);pointer=e;
+   if(pointers.size===2){
+    const other=[...pointers.values()].find(p=>p!==e);
+    const span=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
+    if(span(pointer)>8&&span(e)>8)view.zoom(span(e)/span(pointer));
+    view.pan(dx/2,dy/2);
+   }else if(panMode||e.shiftKey||(e.buttons&6))view.pan(dx,dy);
+   else view.orbit(dx,dy);
   };
-  canvas.onlostpointercapture=e=>{if(pointer?.pointerId===e.pointerId)pointer=null};
+  canvas.onpointercancel=canvas.onpointerup=canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
   canvas.onwheel=e=>{e.preventDefault();view.zoom(e.deltaY>0?.9:1.11)};
   dialog.addEventListener('close',()=>{lifecycle.abort();view.dispose();baseline?.dispose();if(referenceUrl)URL.revokeObjectURL(referenceUrl);dialog.remove()},{once:true});
 
@@ -251,8 +283,10 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
 
   function refresh(next,at){
    try{
-    const draft={...state,...next},ir=compile(draft);audition=ir;apply.disabled=!hasChange();
+    const draft={...state,...next},ir=compile(draft);audition=ir;
+    const changed=hasChange();apply.disabled=!changed;
     state=draft;seek.max=ir.duration;view.change(ir,at);
+    if(session)dialog.dataset.dirty=String(editing?changed:editable(ir)!==cleanAppend);
     const chosen=state.acting?.pose??state.acting?.action;
     const body=(state.acting?.pose?v11Poses:v11Actions).find(p=>p.id===chosen);
     const mood=facePresets.find(p=>p.id===state.expression);
@@ -280,7 +314,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   }
   function resetGallery(){page=0;group='';show()}
   for(const [id,label,path] of [areas[2],areas[3],areas[4],areas[1],areas[0],areas[5]]){
-   const b=button(label,()=>{
+   const b=button(session&&id==='wardrobe'?'服装':label,()=>{
     view.pause();tab=id;view.useLens(id==='face'||id==='wardrobe'&&parts[0]==='cap'?'face':id==='model'?framing:'body');resetGallery();
    });
    b.dataset.csTab=id;b.prepend(icon(path));b.disabled=true;
@@ -290,7 +324,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    const queue=[];
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.csTab===tab));
    dialog.dataset.section=tab;
-   set(apply,editing?'应用到当前片段':'添加到片尾');
+   set(apply,editing?'应用到当前片段':session?'添加 Alan 到片尾':'添加到片尾');
    picker.replaceChildren(gotoTools);tools.replaceChildren();panel.scrollTop=picker.scrollTop=inspector.scrollTop=0;
    if(target?.unavailable)tools.append(el('p','cs-tip',target.unavailable));
    const subtitle=txt=>tools.append(el('h3','',txt));
@@ -336,7 +370,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     }
     picker.append(row);note('拖动旋转，滚轮缩放，按住 Shift 拖动或点十字按钮平移。观察视角不改变成片镜头。');
     if(baselineVersion)note('「查看 '+baselineVersion+'」保持相同面部视角、时刻和灯光。最高档是特写候选，不是正式 Ultra。');
-    info('点「换装」或「表情」试一试');
+    info(session?'点「服装」或「表情」试一试':'点「换装」或「表情」试一试');
    }
    if(tab==='wardrobe'){
     section('服装与配件');
@@ -366,10 +400,22 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     const start=editing?previous?.start??0:0,span=editing?previous?.duration??state.duration:state.duration;
     const peakTime=id=>start+Math.min(id==='wink'?.36:.88,span*.5);
     const asPercent=x=>Math.round(x*100)+'%';
-    const intensity=slider('characterIntensity','表情强度',0,1,.01,state.intensity,asPercent,value=>{
-     view.pause();refresh({intensity:value},peakTime(state.expression));
+    // A first drag can audition a smile immediately. Merely opening a
+    // workspace must never overwrite an existing character's performance.
+    const suggestSmile=!!session&&!state.expression&&supported.smile?.enabled;
+    const intensity=slider('characterIntensity',suggestSmile?'试调微笑强度':'表情强度',0,1,.01,suggestSmile?0:state.intensity,asPercent,value=>{
+     const expression=state.expression??'smile';
+     view.pause();refresh({intensity:value,expression},peakTime(expression));
+     if(session)syncIntensity();
     });
-    intensity.querySelector('input').disabled=!state.expression;tools.append(intensity);
+    intensity.querySelector('input').disabled=!state.expression&&!suggestSmile;tools.append(intensity);
+    function syncIntensity(){
+     intensity.querySelector('input').disabled=false;
+     intensity.firstChild.textContent='表情强度';
+     intensity.querySelector('input').value=state.intensity;
+     set(intensity.querySelector('output'),asPercent(state.intensity));
+     for(const input of advanced.querySelectorAll('.cs-slider input'))input.disabled=false;
+    }
     if(caps.arkitChannels?.includes('jawOpen')){
      if(!jawIsAuthored(sourceFace)){
       tools.append(slider('characterJaw','下颌开合',0,1,.01,state.jaw??sourceFace?.controls?.jawOpen?.[0]?.value??0,
@@ -404,7 +450,8 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      const peak=id==='wink'?.36:.88;
      card(g,label,{csExpression:id},()=>characterTake({...still,expression:id}),()=>{
       view.pause();view.useLens('face');refresh({expression:id},peakTime(id));
-      for(const input of [intensity,...advanced.querySelectorAll('.cs-slider')])input.querySelector('input').disabled=false;
+      if(session)syncIntensity();
+      else for(const input of [intensity,...advanced.querySelectorAll('.cs-slider')])input.querySelector('input').disabled=false;
      },true,peak);
     }
     info('选预设看效果，返回剪辑可逐帧微调。');
@@ -471,6 +518,13 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     info('景别、灯光和时长会写入片段');
    }
    mark();view.cards(queue);
+  }
+  if(session){
+   dialog.dataset.alpha3View='character';
+   dialog.dataset.dirty='false';
+   session.element=dialog;
+   session.suspend=active=>view.suspend(active);
+   session.dirty=()=>dialog.dataset.dirty==='true';
   }
   dialog.showModal();
   Promise.resolve(leasePreview?.(lifecycle.signal)).then(()=>{
