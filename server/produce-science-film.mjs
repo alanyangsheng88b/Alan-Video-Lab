@@ -8,7 +8,7 @@ import {createScienceFilm} from '../src/science-film.mjs';
 import {guideSeconds,planGuidedFilm} from '../src/guided-science.mjs';
 import {validateScene} from '../src/scene-ir.mjs';
 import {stockVoice,narrationDraft,prepareStockSpeech,masterStockVoice} from './mandarin-voice.mjs';
-import {voiceConfig,synthesizeVoice} from './minimax-voice.mjs';
+import {voiceConfig,synthesizeVoice,assertVoiceBilling} from './minimax-voice.mjs';
 import {visemeTimeline} from '../src/facial-rig.mjs';
 import {narrationCues,applyNarrationCue} from '../src/narration-cues.mjs';
 // Keep the legacy directory-first, multi-word prompt and asset-only default.
@@ -25,7 +25,7 @@ const voice=stockVoice(provider),exclusive=render||Boolean(voice);
 if(exclusive&&(prompt.length>240||[target,source].some(path=>path&&/^(?:[a-z][\w+.-]*:\/\/|[\\/]{2})/i.test(path))))
  throw Error('--render accepts local paths and a prompt up to 240 characters');
 const cfg=provider==='minimax'?voiceConfig():null;
-if(provider==='minimax'&&(!cfg.key||!cfg.voiceId))throw Error('MiniMax credentials and authorized voice ID required');
+if(provider==='minimax')assertVoiceBilling(cfg);
 let project;
 if(source){
  if(exclusive&&words.length)throw Error('Choose a prompt or ALAN_PROJECT_PATH, not both');

@@ -11,10 +11,14 @@ export AI_MODEL=YOUR_AUTHORIZED_MODEL
 export AI_API_KEY=YOUR_LOCAL_KEY
 export MINIMAX_API_KEY=YOUR_LOCAL_MINIMAX_KEY
 export MINIMAX_VOICE_ID=YOUR_AUTHORIZED_CUSTOM_VOICE_ID
-export MINIMAX_REGION=cn  # omit for international endpoint
+export MINIMAX_REGION=cn  # explicitly choose cn or global; never try both with one credential
 export ALLOWED_ORIGINS=https://feature-video-lab-v1-3-physi.alan-video-lab.pages.dev
 npm run ai:local
 ```
+Private read-only check: run `node server/probe-minimax-voice.mjs` locally or send an empty JSON object to `POST /voice/status` on the local bridge. This sends only a list request and checks the exact configured ID locally. `listed` is not a paid synthesis test, and `not_listed` is not proof of deletion: an unused clone can be absent. Never upload or clone on a miss. The broker does not disclose the list or ID. Keep credentials in trusted process configuration, not project files or browser code.
+
+The server defaults to **no MiniMax spending** even with credentials. After explicit owner budget approval only, launch it with the process-scoped setting `ALAN_MINIMAX_ALLOW_PAID=1`. Each browser `POST /voice` request also requires `confirmPaid:true` for the reviewed text. Never use that route to test a key or a connection. Choosing MiniMax for the batch CLI requires the same server-side opt-in; every caption may incur a charge. Don't auto-retry a timeout. See [CN voice inventory](https://platform.minimax.cn/docs/api-reference/voice-management-get), [global voice inventory](https://platform.minimax.io/docs/api-reference/voice-management-get) and [activation / audition billing](https://platform.minimax.cn/docs/api-reference/voice-cloning-clone).
+
 For local-only LLM, set AI_PROVIDER=ollama with a locally installed model; the local bridge permits only explicit allowlisted browser origins. The service does not auto-enroll or clone voices. The user must own or have permission to use the voice ID. Real cloud calls may cost money. Chrome/Safari can block public HTTPS to local HTTP; if so open npm run dev on localhost instead.
 
 ## 一句话离线成片（Alpha 14）
@@ -46,7 +50,8 @@ npm run film:produce -- ./gan-film "用八秒讲清氮化镓的工作原理" --r
 ## 3. Batch narration and export
 Install ffmpeg/ffprobe (Mac: brew install ffmpeg espeak-ng). Offline mode requires espeak-ng. MiniMax mode requires the two voice credentials and explicit opt-in; no silent offline fallback.
 ```sh
-ALAN_VOICE_PROVIDER=minimax ALAN_RATIO=4:3 ALAN_FPS=60 npm run film:produce -- science-output "制作60秒 GaN 科普"
+# Billable example only after explicit approval of the full script and budget:
+ALAN_MINIMAX_ALLOW_PAID=1 ALAN_VOICE_PROVIDER=minimax ALAN_RATIO=4:3 ALAN_FPS=60 npm run film:produce -- science-output "制作60秒 GaN 科普"
 # Or set ALAN_PROJECT_PATH=/absolute/path/to/AI-exported-project.json
 npm run render:local -- science-output/science60.json science-output/silent.mp4 1080 mp4
 ffmpeg -i science-output/silent.mp4 -i science-output/science60-narration.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -t 60 science-output/final.mp4

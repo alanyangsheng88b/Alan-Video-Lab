@@ -1,0 +1,6 @@
+# Acceptance
+- Real local test: inherited/reference asset fingerprint, accelerator and exact checkpoint, elapsed time, actual seconds, clipping/silence, peak process RSS, no network voice transfer. 10/30/60 s targets must show actual duration, no repeated or silent padding.
+- Qualitative review: identity against permitted recording, natural delivery, named RC/PWM/MOSFET pronunciation, timing; identical script across providers. Old MiniMax MP3 does not prove live synthesis. No score without human listening or suitable evidence.
+- Alignment: measured audio/text token spans with explicit provenance, reject invalid or non-monotonic ranges; do not advertise estimated mouth timing as forced alignment. Confirm adjoined video frames against audio landmarks before claiming precise synchronization.
+- Product: private engine artifacts; generated WAV must pass actual existing Audio importer and render/undo, retain source tracks. Tests use synthetic fixtures. Preview not called connected unless authenticated local provider launch and browser use pass. Mac/CI/emulated devices separated.
+- Security: zero background synthesis charges; no credentials, customer voice IDs or reference audio committed; no public upload or injectable command. Local active and billable cloud statuses are separate.

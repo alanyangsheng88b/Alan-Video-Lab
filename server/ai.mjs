@@ -2,7 +2,7 @@ import http from 'node:http';
 import {instruction,validateRequest,validateIntent} from '../src/one-ai-assistant.mjs';
 import {validateScene,IR_SPEC} from '../src/scene-ir.mjs';
 import {FILM_SPEC,compileFilm} from '../src/film-director.mjs';
-import {voiceConfig,synthesizeVoice} from './minimax-voice.mjs';
+import {voiceConfig,synthesizeVoice,probeExistingVoice} from './minimax-voice.mjs';
 const provider=process.env.AI_PROVIDER||'openai',key=process.env.AI_API_KEY||'';
 const model=process.env.AI_MODEL||({openai:'gpt-4o-mini',compatible:'gpt-4o-mini',ollama:'qwen2.5',claude:'claude-sonnet-4-6',gemini:'gemini-2.5-flash'}[provider]);
 if(!model||!['openai','compatible','ollama','claude','gemini'].includes(provider))throw Error('Unsupported AI_PROVIDER');
@@ -47,16 +47,24 @@ const server=http.createServer(async(req,res)=>{
  if(!allowed.has(origin)||!['localhost:8787','127.0.0.1:8787'].includes(req.headers.host)){return send(res,403,{error:'Origin or host rejected'})}
  res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Access-Control-Allow-Private-Network','true');
  if(req.method==='OPTIONS'){res.writeHead(204).end();return}
- if(req.method!=='POST'||!['/generate','/status','/film','/voice'].includes(req.url))return send(res,404,{error:'Not found'});
+ if(req.method!=='POST'||!['/generate','/status','/film','/voice','/voice/status'].includes(req.url))return send(res,404,{error:'Not found'});
  }
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,{error:'JSON required'});
- if(req.url==='/status')return send(res,200,{provider,model,configured:aiConfigured,voiceConfigured:!!(voiceConfig().key&&voiceConfig().voiceId)});
+ if(req.url==='/status')return send(res,200,{provider,model,configured:aiConfigured,voiceConfigured:!!(voiceConfig().key&&voiceConfig().voiceId),voicePaidEnabled:voiceConfig().paidEnabled});
+ if(req.url==='/voice'&&!voiceConfig().paidEnabled)return send(res,403,{error:'MiniMax billing disabled'});
  if(busy)return send(res,429,{error:'One generation at a time'});
  busy=true;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),assistant?30000:90000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),assistant?30000:req.url==='/voice/status'?10000:90000);
  res.on('close',()=>{if(!res.writableEnded)controller.abort()});
  try{
-  const p=JSON.parse(await bounded(req,assistant?4096:350000));
+  const p=JSON.parse(await bounded(req,assistant||req.url==='/voice/status'?4096:350000));
+  if(req.url==='/voice/status'){
+   if(!p||Array.isArray(p)||typeof p!=='object'||Object.keys(p).length)return send(res,400,{error:'Empty object required'});
+   const status=await probeExistingVoice(voiceConfig(),controller.signal);
+   if(!res.destroyed)send(res,200,status);
+   return;
+  }
+  if(req.url==='/voice'&&p?.confirmPaid!==true)return send(res,403,{error:'Explicit paid confirmation required'});
   if(assistant){
    try{validateRequest(p)}catch{return send(res,400,{error:'Invalid assistant request'})}
    const command=await generate(p.prompt,null,controller.signal,'',null,true);

@@ -1,3 +1,4 @@
+import {voiceHandoff} from './voice-engine-handoff.js';
 import {EDITOR_MODULES} from './editor-contract.mjs';
 import {cinematicSets} from './cinematic-sets.mjs';
 import './alpha3-catalog.css';
@@ -245,8 +246,12 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
     if(item)return run(()=>importAudio(item,track));
    });
    left.prepend(subtitle(kind+'片段'),file,btn('导入'+kind,()=>file.click(),'ac-main'),hint(isVoice?'整轨旁白最多 24 MB，不超过影片时长。':'整轨配乐最多 64 MB，超长时裁到片尾。'));
-   if(isVoice)left.append(btn('匹配本地旁白',()=>run(replace=>production.narrate({revision:production.describe().revision,replace}))),
-    hint('只支持本机已收录的标准字幕，不使用云端语音。'));
+   if(isVoice){
+    const handoff=voiceHandoff({revision:()=>production.describe().revision,apply:file=>run(()=>importAudio(file,track))});
+    restore.push(handoff.dispose);
+    left.append(handoff.panel,btn('匹配本地旁白',()=>run(replace=>production.narrate({revision:production.describe().revision,replace}))),
+     hint('只支持本机已收录的标准字幕，不使用云端语音。'));
+   }
    else left.append(hint('导入后可单独试听或与人声混合播放。暂不支持节拍编曲。'));
    const show=clipProps(),tools=stack();params.after(tools);borrow(by('contextActions'),tools);
    const wave=el('canvas');wave.width=900;wave.height=80;wave.setAttribute('aria-label','所选音频实际波形');
