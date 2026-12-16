@@ -18,7 +18,11 @@ try{
  dir=await mkdtemp(join(tmpdir(),'alan-frames-'));
  const narration=wav?await prepareWav(wav,dir,ctrl.signal):null;
  server=await preview({configFile:false,preview:{host:'127.0.0.1',port:4175,strictPort:true,open:false}});
- browser=await chromium.launch({headless:true,args:process.platform==='linux'?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});const page=await browser.newPage();
+ browser=await chromium.launch({headless:true,executablePath:process.env.ALAN_RENDER_CHROMIUM||undefined,args:process.platform==='linux'?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});const page=await browser.newPage();
+ if(process.env.ALAN_RENDER_DEBUG==='1'){
+  page.on('requestfailed',r=>console.error('Asset unavailable:',new URL(r.url()).pathname,r.failure()?.errorText));
+  page.on('pageerror',e=>console.error('Page error:',e.message));
+ }
  await page.route('**/*',route=>{const u=new URL(route.request().url());return u.origin==='http://127.0.0.1:4175'?route.continue():route.abort()});
  await page.goto('http://127.0.0.1:4175/?alan-render=1');await page.waitForFunction(()=>Boolean(window.__alanRender));
  const info=await page.evaluate(p=>window.__alanRender.prepare(p),picture);

@@ -1,3 +1,4 @@
+import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
 import {selectProfile,sampleRate,frameSamples,mixSpan} from './browser-export-plan.mjs';
 
@@ -9,9 +10,16 @@ async function mixAudio(clips,assets,total,signal){
   const offline=new OfflineAudioContext(2,total,sampleRate);
   for(const clip of clips){
     check(signal);
-    const file=assets.get(clip.asset)?.file;
-    if(!file)throw Error('音频素材缺失，请重新导入原录音');
-    const buffer=await offline.decodeAudioData(await file.arrayBuffer());
+    let buffer;
+    if(clip.ir?.motion){
+      const pcm=motionPcm(clip.ir);
+      if(!pcm||clip.offset>=pcm.length/sampleRate)continue;
+      buffer=offline.createBuffer(1,pcm.length,sampleRate);buffer.copyToChannel(pcm,0);
+    }else{
+      const file=assets.get(clip.asset)?.file;
+      if(!file)throw Error('音频素材缺失，请重新导入原录音');
+      buffer=await offline.decodeAudioData(await file.arrayBuffer());
+    }
     const span=mixSpan(clip,buffer.length,total);
     const source=offline.createBufferSource(),gain=offline.createGain();
     source.buffer=buffer;gain.gain.value=span.gain;
@@ -26,7 +34,7 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
   if(![30,60].includes(fps))throw Error('Invalid fps');
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
   if(duration>60)throw Error('首版本地导出限制 60 秒');
-  const audioClips=clips.filter(c=>c.kind==='audio');
+  const audioClips=clips.filter(c=>c.kind==='audio'||c.ir?.motion&&motionPcm(c.ir)?.length);
   const profile=await selectProfile(format,audioClips.length>0,{
     video:codec=>canEncodeVideo(codec,{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:fps}),
     audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})

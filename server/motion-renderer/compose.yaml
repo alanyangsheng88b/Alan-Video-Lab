@@ -1,0 +1,29 @@
+name: alan-motion
+services:
+  cpu:
+    build:
+      context: ../..
+      dockerfile: server/motion-renderer/Dockerfile
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 140
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=1280m,mode=1777
+    ports:
+      - '127.0.0.1:8794:8794'
+    environment:
+      ALAN_MOTION_ORIGIN: "${ALAN_MOTION_ORIGIN:?canonical HTTPS origin required}"
+    volumes:
+      - type: bind
+        source: "${ALAN_MOTION_DIGESTS:?absolute path to a protected SHA-256 digest file}"
+        target: /run/secrets/motion-digests
+        read_only: true
+        bind:
+          create_host_path: false

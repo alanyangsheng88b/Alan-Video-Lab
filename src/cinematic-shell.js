@@ -23,7 +23,7 @@ function seek(frame){
 function installScale(icon){
  const ruler=by('ruler'),lanes=by('lanes'),scale=element('div','cineScale');
  const native=by('app').dataset.oneWorkspace==='true';
- const trackNames=['实拍','画面','动画','标注','字幕','旁白','音乐','Alan'];
+ const trackNames=['实拍','画面','动效','标注','字幕','旁白','音乐','Alan'];
  if(native){
   const all=element('button','oneAllTracks'),label=element('span',null,'全部轨');
   all.type='button';all.append(icon('timeline'),label);
@@ -38,8 +38,9 @@ function installScale(icon){
   by('studioTimelineExtra').append(all);
   // Imported media still has a drop target before its first insertion.
   by('assets').addEventListener('dragstart',()=>lanes.classList.add('media-drag'));
-  document.addEventListener('dragend',()=>lanes.classList.remove('media-drag'));
-  document.addEventListener('drop',()=>lanes.classList.remove('media-drag'));
+  document.addEventListener('dragstart',e=>{if(e.target.closest?.('[data-native-motion]'))lanes.classList.add('native-motion-drag')});
+  document.addEventListener('dragend',()=>lanes.classList.remove('media-drag','native-motion-drag'));
+  document.addEventListener('drop',()=>lanes.classList.remove('media-drag','native-motion-drag'));
  }
  scale.tabIndex=0;scale.setAttribute('role','slider');scale.setAttribute('aria-label','时间标尺 · 按帧定位');
  scale.setAttribute('aria-valuemin','0');

@@ -24,6 +24,7 @@
     "character:sdk": "node tools/character-studio/package-sdk.mjs"
   },
   "dependencies": {
+    "@fontsource/noto-sans-sc": "5.3.2",
     "@mediapipe/tasks-vision": "1.4.0",
     "mediabunny": "^1.0.0",
     "occt-import-js": "0.0.23",

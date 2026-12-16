@@ -1,0 +1,162 @@
+[
+  {
+    "name": "type-landscape",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 652048,
+    "sha256": "3ff46dd19030c532f55680f9090d8b16a4d81b77c1b7edad43a09c961f602a17",
+    "renderMs": 11695,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999982
+  },
+  {
+    "name": "type-portrait",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 604517,
+    "sha256": "9ad49b9cebf1d37372326053645fbdb27d0f2f7529a42ce618b7d3260d523aa1",
+    "renderMs": 12050,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999982
+  },
+  {
+    "name": "ui-landscape",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 509777,
+    "sha256": "672df277f5703516febb7becd1de88f6121a346dc4072620570d7b02a48a2096",
+    "renderMs": 10712,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999982
+  },
+  {
+    "name": "ui-portrait",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 551227,
+    "sha256": "04fd777832e3018886a9d19619221a238c9a2af450dce7a5c6780cc36c96f54f",
+    "renderMs": 11702,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999982
+  },
+  {
+    "name": "science-landscape",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 286604,
+    "sha256": "2bf3b65134fd6ac18fea9ab2fae16fcf26e8903b3cc7133eb97e1cf427bd67fb",
+    "renderMs": 10561,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999984
+  },
+  {
+    "name": "science-portrait",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 254351,
+    "sha256": "c307b68c319af279455f7905276a452fa502fc3198036584dcbbdcdfd198bffd",
+    "renderMs": 15493,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999984
+  },
+  {
+    "name": "cinema-landscape",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 988375,
+    "sha256": "aa7592b5fa8a7ee20a38175b942d83d6d793edeec3345ba64dad6ba01687fcd3",
+    "renderMs": 13839,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999989
+  },
+  {
+    "name": "cinema-portrait",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 180,
+    "bytes": 794496,
+    "sha256": "94be71a1b0a6b918257da89c01a7221c8baa7eddf0c9d4447bb3c5ca405f31c6",
+    "renderMs": 14951,
+    "decodedFrames": 180,
+    "sampleFrames": [
+      0,
+      24,
+      90,
+      120,
+      179
+    ],
+    "distinctSamples": 5,
+    "pcmZeroLagNcc": 0.999989
+  }
+]

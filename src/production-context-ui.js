@@ -188,7 +188,7 @@ export function createContextInspector(host){
   const {clip}=state;quick.replaceChildren();syncCue=null;bindFace=null;
   if(!clip)return;
   if(clip.kind==='audio'){syncCue=audio.mount(quick);return}
-  if(!clip.ir)return;
+  if(!clip.ir||clip.ir.motion&&!clip.ir.objects.length)return;
   if(clip.ir.presenter&&(detail.scope==='clip'||detail.objectId==='@presenter'))actorActions(state);
   if(detail.scope==='clip'){
    if(clip.track!==7)quick.append(button('contextObjects',clip.ir.cad?'选择部件':'编辑对象',()=>switchTo('object')));
@@ -236,7 +236,7 @@ export function createContextInspector(host){
   panel.dataset.hasScene=String(!!state.clip?.ir);
   clipTab.setAttribute('aria-pressed',String(detail.scope==='clip'));
   objectTab.setAttribute('aria-pressed',String(detail.scope==='object'));
-  objectTab.disabled=!state.clip?.ir;
+  objectTab.disabled=!state.clip?.ir||!!state.clip?.ir.motion&&!state.clip.ir.objects.length;
   objectTab.title=objectTab.disabled?'请先选择三维片段':'编辑画面中的部件、人物或镜头';
   showPath(detail,state);actions(detail,state);arrangeClip();
   if(reset)top();

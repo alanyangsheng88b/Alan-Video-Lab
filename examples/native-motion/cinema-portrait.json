@@ -1,0 +1,89 @@
+{
+  "motionProjectVersion": 1,
+  "ratio": "9:16",
+  "fps": 30,
+  "clips": [
+    {
+      "id": "native-motion",
+      "kind": "scene",
+      "scene": "generated",
+      "track": 2,
+      "name": "科技 HUD 与粒子",
+      "start": 0,
+      "duration": 6,
+      "offset": 0,
+      "ir": {
+        "version": 2,
+        "title": "科技 HUD 与粒子",
+        "duration": 6,
+        "background": "#081326",
+        "camera": {
+          "position": [
+            4,
+            3,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "fov": 42
+        },
+        "motion": {
+          "version": 1,
+          "orientation": "portrait",
+          "safeArea": 0.06,
+          "transparent": false,
+          "layers": [
+            {
+              "id": "mg1",
+              "kind": "cinema",
+              "title": "捕捉不可见",
+              "subtitle": "THE SIGNAL OBSERVATORY",
+              "start": 0,
+              "end": 6,
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotation": 0,
+              "opacity": 1,
+              "color": "#f8cd90",
+              "font": "sans",
+              "intensity": 1,
+              "speed": 1,
+              "volume": 0.85,
+              "blend": "source-over",
+              "mask": "none",
+              "hidden": false,
+              "keys": [],
+              "approach": [
+                0,
+                126
+              ],
+              "iris": [
+                158,
+                179
+              ],
+              "audioCues": [
+                16,
+                76,
+                145
+              ],
+              "particleCount": 90
+            }
+          ]
+        },
+        "objects": [],
+        "tracks": [],
+        "captions": [],
+        "signals": [],
+        "review": [
+          "关键帧驱动的设计示意；非物理仿真。"
+        ],
+        "labels": [],
+        "operators": []
+      }
+    }
+  ]
+}
