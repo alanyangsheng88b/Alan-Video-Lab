@@ -1,4 +1,5 @@
 const ACCEPT=['image/png','image/jpeg','image/webp'];
+const QUALITIES=['standard','source-preview'];
 const STATUS=['queued','running','succeeded','failed'];
 const CONSENT='process-v1', ARTIFACT_LIMIT=96*1024*1024, JSON_LIMIT=64*1024;
 const HEX=/^[a-f0-9]{64}$/i, ID=/^[a-f0-9-]{16,64}$/i;
@@ -19,7 +20,7 @@ export function normalizeCapabilities(value){
     typeof value.requiresAlpha!=='boolean')return Object.freeze({available:false});
  const accept=ACCEPT.filter(x=>value.accept.includes(x)&&!(value.requiresAlpha&&x==='image/jpeg'));
  if(!accept.length)return Object.freeze({available:false});
- return Object.freeze({available:true,provider:'TripoSR',qualities:Object.freeze(['standard']),retentionSeconds:value.retentionSeconds,
+ return Object.freeze({available:true,provider:'TripoSR',qualities:Object.freeze(QUALITIES.filter(q=>value.qualities.includes(q))),retentionSeconds:value.retentionSeconds,
   accept:Object.freeze(accept),maxBytes:value.maxBytes,maxPixels:value.maxPixels,requiresAlpha:value.requiresAlpha,
   consent:CONSENT,rigging:false,expressions:false,gaussian:false});
 }
@@ -102,7 +103,7 @@ async function json(res){
 }
 function job(value,requested){
  if(!ID.test(value?.id??'')||(requested&&requested!==value.id)||!STATUS.includes(value.status)||
-    value.quality!=='standard'||!HEX.test(value.sourceSha256??''))fail('invalid-job');
+    !QUALITIES.includes(value.quality)||!HEX.test(value.sourceSha256??''))fail('invalid-job');
  const out={id:value.id,status:value.status,stage:tidyCode(value.stage),quality:value.quality,error:value.error==null?null:tidyCode(value.error)};
  if(value.status==='succeeded'){
   const artifact=value.artifact;

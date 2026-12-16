@@ -1,9 +1,9 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Alan V3.0 · 神经重建实验室</title><link rel="stylesheet" href="./evidence.css"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Alan V3.1 · 人物重建同图验收</title><link rel="stylesheet" href="./evidence.css"></head><body>
 <main>
-<header><p class="kicker">ALAN CHARACTER STUDIO · V3.0</p><h1>神经重建实验室</h1><p class="lead">查看同一张图经过 CPU 推理后得到的网格、纹理和实渲染结果。</p><p class="notice"><strong>独立验收预览</strong>。这里不会上传图片，也不连接长期在线推理。单图背面是推断，输出是未绑定的静态网格，不是带表情和动画的数字人。</p></header>
+<header><p class="kicker">ALAN CHARACTER STUDIO · V3.1</p><h1>人物重建同图验收</h1><p class="lead">同一张图，看清楚哪一处更像、哪一处仍然走样。</p><p class="notice"><strong>独立验收预览</strong>。目前不开放在线上传。新图片生成在独立私有服务器上验证；这里可查看实际模型、渲染和动画候选。单图背面不是原图真值。</p></header>
 <section aria-labelledby="results-head"><h2 id="results-head">实测案例</h2><p id="state" role="status">正在读取验收记录。</p><div id="results"></div><p id="report-link" hidden></p></section>
 <section class="notice"><h2>如何读对照</h2><p>对照看轮廓、服装、图案和配件是否真的出现在网格上，不用一个分数代替目视结果。Blender 角度图展示的是导出的模型，侧面与背面没有原图真值。</p></section>
-<footer><a id="code" href="https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/feature/alan-v3.0-neural-gaussian-avatar">实验分支与独立部署说明</a></footer>
+<footer><p><a href="./neural/">查看上传界面（在线 Worker 尚未连接）</a></p><a id="code" href="https://github.com/alanyangsheng88b/Alan-Video-Lab/tree/feature/alan-v3.1-neural-fidelity">实验分支与独立部署说明</a></footer>
 </main>
 <dialog id="viewer"><div class="dialog-head"><div><h2>旋转查看实际网格</h2><p id="view-status" role="status">等待载入。</p></div><form method="dialog"><button>关闭</button></form></div>
-<canvas aria-label="已导入的三维网格"></canvas><p>拖动旋转，滚轮或双指缩放。模型没有骨骼或动画。</p></dialog><script type="module" src="./evidence.mjs"></script></body></html>
+<div id="clips" class="links" hidden></div><canvas aria-label="已导入的三维网格"></canvas><p>拖动旋转，滚轮或双指缩放。这里以静态模式查看真实 GLB，动作候选另有 Blender 检查。</p></dialog><script type="module" src="./evidence.mjs"></script></body></html>

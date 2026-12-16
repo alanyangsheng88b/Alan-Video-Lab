@@ -23,7 +23,7 @@ from starlette.routing import Route
 from assets import MAX_BYTES, MAX_PIXELS, MIMES, inspect_glb, normalize, sha256
 
 CHECKPOINT = "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee"
-STAGES = ("segmentation", "inference", "meshing", "texture", "export")
+STAGES = ("segmentation", "inference", "meshing", "texture", "export", "reference_texture")
 JOB = re.compile(r"job-[0-9a-f]{32}")
 MAX_RESIDENT = 8
 
@@ -39,13 +39,15 @@ class Config:
     ttl: int = 3600
     capacity: int = 3
     seconds: int = 600
+    source_preview: bool = False
 
     @classmethod
     def load(cls):
         key = Path(os.environ["ALAN_TOKEN_FILE"]).read_text().strip()
         return cls(key, Path(os.getenv("ALAN_JOB_ROOT","/tmp/alan-reconstruction-v3")),
                    Path(os.environ["ALAN_PROVIDER"]), Path(os.environ["ALAN_PROVIDER_PYTHON"]),
-                   Path(os.environ["ALAN_TRIPOSR_WEIGHTS"]))
+                   Path(os.environ["ALAN_TRIPOSR_WEIGHTS"]),
+                   source_preview=os.getenv("ALAN_V31_SOURCE_PREVIEW") == "1")
 
 
 def error(code, status):
@@ -59,10 +61,10 @@ def child_env(cfg, base):
             "OMP_NUM_THREADS":"4", "MKL_NUM_THREADS":"4", "OPENBLAS_NUM_THREADS":"1"}
 
 
-async def child(cfg, base, args, status=None):
+async def child(cfg, base, args, status=None, *, provider=None):
     """No shell, forwarded secrets, raw log retention, fake timer or implicit fallback."""
     command = [sys.executable, str(Path(__file__).with_name("guard.py")), str(cfg.python),
-               "-u", str(cfg.provider), *args]
+               "-u", str(provider or cfg.provider), *args]
     spawn = asyncio.create_task(asyncio.create_subprocess_exec(*command, cwd=base, env=child_env(cfg,base),
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL, start_new_session=True))
@@ -109,6 +111,7 @@ class Queue:
         self.jobs = {}
         self.serial = asyncio.Semaphore(1)
         self.available = False
+        self.qualities = ["standard"]
         self.incoming = 0
 
     async def remove(self, job_id):
@@ -135,6 +138,7 @@ class Queue:
     @contextlib.asynccontextmanager
     async def lifecycle(self, app):
         cfg = self.cfg
+        self.qualities = ["standard"]
         cfg.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if cfg.root.is_symlink() or cfg.root.stat().st_uid != os.getuid() or cfg.root.stat().st_mode & 0o077:
             raise RuntimeError("Use a dedicated, owner-only job directory (0700)")
@@ -149,8 +153,14 @@ class Queue:
                 if cfg.provider.is_file() and cfg.python.is_file() and cfg.weights.is_file() and (
                     await asyncio.to_thread(sha256, cfg.weights)) == cfg.digest:
                     self.available = await child(cfg,cfg.root,["--probe"]) == 0
+                    projector = cfg.provider.with_name("fidelity_bake.py")
+                    if self.available and cfg.source_preview and projector.is_file() and (
+                        await child(cfg,cfg.root,["--help"],provider=projector)
+                    ) == 0:
+                        self.qualities.append("source-preview")
             except (OSError, TimeoutError, ValueError):
-                self.available = False
+                # An optional projector startup failure must not disable a working standard model.
+                pass
             reaper = asyncio.create_task(self.cleanup())
             try:
                 yield
@@ -172,30 +182,55 @@ class Queue:
             async with self.serial:
                 state.update(status="running",stage="starting")
                 start = time.monotonic()
+                profile = "high" if state["quality"] == "source-preview" else "standard"
                 source = await asyncio.to_thread(sha256,work/"normalized.png")
                 rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
                                                 "--receipt",str(work/"receipt.json"),
                                                 "--output",str(work/"model.glb"),
-                                                "--quality",state["quality"]],state)
+                                                "--quality",profile],state)
                 state["providerSeconds"] = round(time.monotonic()-start,3)
                 if rc:
                     return
                 why = "invalid_result"
                 state["stage"] = "validating"
-                (work/"model.glb").replace(model)
-                checked = await asyncio.to_thread(inspect_glb,model)
+                raw = work/"model.glb"
+                checked = await asyncio.to_thread(inspect_glb,raw)
                 receipt = work/"receipt.json"
                 if receipt.is_symlink() or receipt.stat().st_size > 32768:
                     return
                 record = json.loads(receipt.read_bytes())
                 expected = {"provider":"TripoSR-CPU", "inputSha256":source, "glbSha256":checked["sha256"],
                             "checkpoint":self.cfg.digest, "faces":checked["triangles"],
-                            "quality":state["quality"], "rigged":False}
+                            "quality":profile, "rigged":False}
                 if any(record.get(key) != value for key,value in expected.items()):
                     return
                 state["metrics"] = {key:record[key] for key in
                     ("seconds","rssPeakKiB","grid","textureSize","imageConditioning","textureRgbSha256",
                      "watertightBeforeUV","sourceCommit","weightRevision") if key in record}
+                output = raw
+                if profile == "high":
+                    state["stage"] = "reference_texture"
+                    why = "reference_projection_failed"
+                    projected = work/"projection.glb"
+                    rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
+                        "--raw",str(raw),"--receipt",str(receipt),"--output",str(projected),
+                        "--size","2048"],state,provider=self.cfg.provider.with_name("fidelity_bake.py"))
+                    if rc:
+                        return
+                    p_receipt = projected.with_suffix(".json")
+                    if p_receipt.is_symlink() or p_receipt.stat().st_size > 32768:
+                        return
+                    p = json.loads(p_receipt.read_bytes())
+                    valid = await asyncio.to_thread(inspect_glb,projected)
+                    if (p.get("inputSha256") != source or p.get("rawGLB") != checked["sha256"]
+                        or p.get("glbSha256") != valid["sha256"] or p.get("geometryAndUVUnchanged") is not True
+                        or p.get("textureSize") != 2048 or valid["triangles"] != checked["triangles"]):
+                        return
+                    checked,output = valid,projected
+                    state["metrics"].update(projectionTextureSize=2048, textureMode="visible-reference",
+                                            rawSha256=p["rawGLB"])
+                output.replace(model)
+                state["providerSeconds"] = round(time.monotonic()-start,3)
                 state["artifact"] = checked
                 success = True
         except TimeoutError:
@@ -218,7 +253,7 @@ class Queue:
             job.expiry = time.monotonic() + self.cfg.ttl
 
     async def capabilities(self, request):
-        return JSONResponse({"available":self.available, "provider":"TripoSR", "qualities":["standard"],
+        return JSONResponse({"available":self.available, "provider":"TripoSR", "qualities":self.qualities,
             "consent":"process-v1", "retentionSeconds":self.cfg.ttl, "maxBytes":MAX_BYTES,
             "maxPixels":MAX_PIXELS, "accept":list(MIMES), "requiresAlpha":False,
             "rigging":False,"expressions":False,"gaussian":False,"checkpointSha256":self.cfg.digest,
@@ -229,7 +264,8 @@ class Queue:
             return error("provider_unavailable",503)
         if request.headers.get("x-alan-consent") != "process-v1":
             return error("consent_required",400)
-        if request.query_params.multi_items() not in ([], [("quality", "standard")]):
+        quality = request.query_params.get("quality","standard")
+        if quality not in self.qualities or request.query_params.multi_items() not in ([], [("quality", quality)]):
             return error("unsupported_settings",400)
         mime = request.headers.get("content-type","").split(";")[0].lower()
         if mime not in MIMES or request.headers.get("content-encoding","identity") != "identity":
@@ -263,7 +299,7 @@ class Queue:
                 await asyncio.to_thread(normalize,data,mime,work/"normalized.png",False)
             except Exception:
                 return error("invalid_image",422)
-            job = Job(path, {"id":jid, "quality":"standard","status":"queued", "stage":"queued",
+            job = Job(path, {"id":jid, "quality":quality,"status":"queued", "stage":"queued",
                       "sourceSha256":hashlib.sha256(data).hexdigest(),"error":None})
             self.jobs[jid] = job
             job.task = asyncio.create_task(self.run(job))

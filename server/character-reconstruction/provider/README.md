@@ -128,3 +128,18 @@ blind evaluation or a measurement of geometric reconstruction quality.
 In development examples d01/d02, the extra pass was kept separate from
 benchmark figures and the 10-image holdout. It does not justify rigging.
 
+
+## V3.1 offline appearance controls (not higher-accuracy defaults)
+
+`python bin/sweep_appearance.py --help` runs bounded same-input sweeps sharing
+one verified latent encoding. `triposr_cpu.py --help` also exposes grid, texture,
+density and occupancy overrides for offline evaluation. Preserve receipts and
+raw GLBs; keep distinct source files and result directory per test.
+
+Use `fit_visible_geometry.py --input photo.png --raw a.glb --receipt a.json
+--output fitted.glb` for a bounded XY silhouette candidate. This never recovers
+depth. Use `fidelity_bake.py --input photo.png --raw a.glb --receipt a.json
+--output colored.glb --size 2048` for camera/occlusion-aware projection. This does
+not modify the mesh. See `--view YAW IMAGE` for explicitly aligned extra views.
+It emits a separate UV projection mask. A zero-weight texel is inferred or
+padding, and source lighting is retained; this is not intrinsic de-lighting.

@@ -20,7 +20,7 @@ def main():
     a.out.mkdir(parents=True,exist_ok=True)
     if len(set(x.stem for x in a.inputs))!=len(a.inputs):
         p.error("Every test needs a distinct case stem")
-    expected="93ec2ec7ee4889e6f903d47819e9c5179abda1dca4d2cb31ee3dc23c47d7b84e"
+    expected="cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a"
     if provider.digest(Path(provider.__file__))!=expected:
         raise RuntimeError("Frozen provider mismatch")
     start=time.monotonic()

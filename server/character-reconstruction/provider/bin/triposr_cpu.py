@@ -72,7 +72,10 @@ def load():
     model.renderer.set_chunk_size(16384)
     return model.eval()
 
-def prepare(p):
+def prepare(p, *, with_alpha=False, occupancy=.85):
+    """Preserve the inferred foreground matte for depth-aware source re-projection."""
+    if not .65 <= occupancy <= .95:
+        raise ValueError("Foreground ratio must be between .65 and .95")
     with Image.open(p) as im:
         if im.width*im.height>20_000_000:
             raise ValueError("Image exceeds 20 megapixels")
@@ -116,12 +119,19 @@ def prepare(p):
     if len(xx)<100 or len(xx)<alpha.size*.002:
         raise ValueError("No usable foreground")
     crop=im.crop((int(xx.min()),int(yy.min()),int(xx.max())+1,int(yy.max())+1))
-    size=round(max(crop.size)/.85)
+    size=round(max(crop.size)/occupancy)
     canvas=Image.new("RGB",(size,size),(127,127,127))
-    canvas.paste(crop,((size-crop.width)//2,(size-crop.height)//2),crop)
+    offset=((size-crop.width)//2,(size-crop.height)//2)
+    canvas.paste(crop,offset,crop)
+    if with_alpha:
+        mask=Image.new("L",canvas.size,0)
+        mask.paste(crop.getchannel("A"),offset)
+        return canvas,method,mask
     return canvas,method
 
-def extract(model,code,res):
+def extract(model,code,res,threshold=25.):
+    if not 10. <= threshold <= 60.:
+        raise ValueError("Unsupported density threshold")
     # Evaluate the actual learned density field, bounded temporaries in contiguous slabs.
     radius=float(model.renderer.cfg.radius)
     axis=torch.linspace(-radius,radius,res)
@@ -130,9 +140,9 @@ def extract(model,code,res):
         points=torch.stack(torch.meshgrid(axis[lo:lo+4],axis,axis,indexing="ij"),dim=-1)
         density=model.renderer.query_triplane(model.decoder,points,code)["density_act"]
         field[lo:lo+4]=density[...,0].numpy()
-    if not np.isfinite(field).all() or not field.min()<25.<field.max():
+    if not np.isfinite(field).all() or not field.min()<threshold<field.max():
         raise ValueError("Model has no finite extractable isosurface")
-    xyz,faces,_,_=marching_cubes(field,level=25.,allow_degenerate=False)
+    xyz,faces,_,_=marching_cubes(field,level=threshold,allow_degenerate=False)
     mesh=trimesh.Trimesh(vertices=xyz*(2*radius/(res-1))-radius,faces=faces,process=False)
     if mesh.volume<0:
         mesh.invert()
@@ -182,9 +192,17 @@ def bake(model,code,mesh,size):
     valid=np.isfinite(raster).all(axis=2)
     if np.count_nonzero(valid)<.01*valid.size: raise ValueError("Insufficient UV coverage")
     rgb=np.zeros((size,size,3),dtype=np.uint8)
-    positions=torch.from_numpy(raster[valid])
-    color=model.renderer.query_triplane(model.decoder,positions,code)["color"]
-    rgb[valid]=np.rint(color.numpy().clip(0,1)*255).astype(np.uint8)
+    # Avoid materializing all 4K texels as positions and retaining several
+    # decoder outputs per texel until concatenation. Keep chunks aligned to
+    # the original neural query implementation and do not upscale a small bake.
+    block=262144
+    surface=np.flatnonzero(valid)
+    for start in range(0,len(surface),block):
+        idx=surface[start:start+block]
+        positions=torch.from_numpy(raster.reshape(-1,3)[idx])
+        color=model.renderer.query_triplane(model.decoder,positions,code)["color"]
+        rgb.reshape(-1,3)[idx]=np.rint(color.numpy().clip(0,1)*255).astype(np.uint8)
+    del surface,raster
     nearest=ndi.distance_transform_edt(~valid,return_distances=False,return_indices=True)
     rgb=rgb[tuple(nearest)]
     texture=Image.fromarray(rgb[::-1].copy())
@@ -199,18 +217,36 @@ def bake(model,code,mesh,size):
 def emit(stage,**fields):
     print(json.dumps({"stage":stage,**fields},separators=(",",":")),flush=True)
 
-def run(model,inp,out,quality):
+GRIDS=(96,144,192,256,320)
+TEXTURES=(512,1024,1536,2048,4096)
+
+def run(model,inp,out,quality,*,grid=None,texture_size=None,threshold=25.,occupancy=.85,prepared=None):
+    """Offline budgets. Optional prepared tuple is scoped to a single, verified image."""
+    res,size=QUALITY[quality] if quality!="offline-control" else (None,None)
+    res=grid if grid is not None else res
+    size=texture_size if texture_size is not None else size
+    if res not in GRIDS or size not in TEXTURES:
+        raise ValueError("Unsupported sampling budget")
+    if not 10 <= threshold <= 60 or not .65 <= occupancy <= .95:
+        raise ValueError("Invalid threshold or foreground occupancy")
+    if prepared is not None and (prepared["sha256"]!=digest(inp) or prepared["occupancy"]!=occupancy):
+        raise ValueError("Scene code does not match this input")
     t0=perf_counter()
     emit("segmentation")
-    image,seg=prepare(inp)
+    if prepared is None:
+        image,seg=prepare(inp,occupancy=occupancy)
+    else:
+        seg=prepared["method"]
     t1=perf_counter()
-    emit("inference")
-    res,size=QUALITY[quality]
     with torch.inference_mode():
-        code=model([image],device="cpu")[0]
+        if prepared is None:
+            emit("inference")
+            code=model([image],device="cpu")[0]
+        else:
+            code=prepared["code"]
         t2=perf_counter()
         emit("meshing")
-        mesh=extract(model,code,res)
+        mesh=extract(model,code,res,threshold)
         t3=perf_counter()
         emit("texture")
         obj,texture,coverage=bake(model,code,mesh,size)
@@ -222,7 +258,8 @@ def run(model,inp,out,quality):
     receipt={"provider":"TripoSR-CPU","checkpoint":WEIGHT_SHA,"weightRevision":REVISION,
         "sourceCommit":SOURCE,"inputSha256":digest(inp),"glbSha256":digest(out),
         "imageConditioning":seg,"inputPose":"single-image (unseen surfaces inferred)",
-        "quality":quality,"densityThreshold":25,"grid":res,"textureSize":size,
+        "quality":quality,"densityThreshold":threshold,"foregroundRatio":occupancy,
+        "encoderSize":int(model.cfg.cond_image_size),"sharedLatent":prepared is not None,"grid":res,"textureSize":size,
         "coverageTexels":coverage,"textureRgbSha256":hashlib.sha256(texture.tobytes()).hexdigest(),
         "faces":len(mesh.faces),"verticesBeforeUV":len(mesh.vertices),"vertices":len(obj.vertices),
         "watertightBeforeUV":bool(mesh.is_watertight),"bounds":obj.bounds.tolist(),
@@ -239,14 +276,21 @@ def main():
     p.add_argument("--probe",action="store_true")
     p.add_argument("--quality",choices=QUALITY,default="standard")
     p.add_argument("--receipt",type=Path)
+    p.add_argument("--grid",type=int,choices=GRIDS,help="offline extraction override")
+    p.add_argument("--texture",type=int,choices=TEXTURES,help="offline neural bake override")
+    p.add_argument("--threshold",type=float,default=25.)
+    p.add_argument("--occupancy",type=float,default=.85)
     a=p.parse_args()
     if not a.probe and (not a.input or not a.output): p.error("need --input and --output")
+    if not 10 <= a.threshold <= 60 or not .65 <= a.occupancy <= .95:
+        p.error("Invalid threshold (10 to 60) or occupancy (.65 to .95)")
     model=load()
     loaded=perf_counter()-START
     if a.probe:
         emit("ready",params=sum(p.numel() for p in model.parameters()),sha256=WEIGHT_SHA)
         return
-    r=run(model,a.input,a.output,a.quality)
+    r=run(model,a.input,a.output,a.quality,grid=a.grid,texture_size=a.texture,
+          threshold=a.threshold,occupancy=a.occupancy)
     r["seconds"]["startupAndWeights"]=loaded
     if a.receipt: a.receipt.write_text(json.dumps(r,indent=2)+"\n")
     emit("export",**r)

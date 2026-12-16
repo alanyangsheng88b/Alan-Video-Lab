@@ -11,12 +11,15 @@ export async function makeMeshPreview(canvas,blob,{signal}={}){
  const loader=new GLTFLoader(manager);
  const data=await blob.arrayBuffer();
  signal?.throwIfAborted();
- const model=(await loader.parseAsync(data,'')).scene;
- let renderer,controls,ro,disposed=false;
+ const gltf=await loader.parseAsync(data,'');
+ const model=gltf.scene;
+ const clips=gltf.animations??[];
+ const mixer=new THREE.AnimationMixer(model);
+ let renderer,controls,ro,disposed=false,action,animationFrame=0,previous=0;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(37,1,.02,100);
  function dispose(){
   if(disposed)return;
-  disposed=true;ro?.disconnect();controls?.dispose();
+  disposed=true;cancelAnimationFrame(animationFrame);mixer.stopAllAction();mixer.uncacheRoot(model);ro?.disconnect();controls?.dispose();
   const seen=new Set(),images=new Set();
   model.traverse(o=>{
    if(o.geometry)seen.add(o.geometry);
@@ -60,6 +63,16 @@ export async function makeMeshPreview(canvas,blob,{signal}={}){
   controls.addEventListener('change',draw);
   ro=new ResizeObserver(resize);ro.observe(canvas);
   reset();resize();
-  return {dispose,resize,reset};
+  const stop=()=>{cancelAnimationFrame(animationFrame);animationFrame=0;action?.stop();action=undefined;draw()};
+  const play=(index)=>{
+   if(disposed||!Number.isInteger(index)||!clips[index])return false;
+   stop();previous=0;action=mixer.clipAction(clips[index]).reset().play();
+   function animate(t){if(disposed||!action)return;
+    mixer.update(previous?Math.min(.05,(t-previous)/1000):0);previous=t;draw();
+    animationFrame=requestAnimationFrame(animate);
+   }
+   animationFrame=requestAnimationFrame(animate);return true;
+  };
+  return {dispose,resize,reset,stop,play,clips:Object.freeze(clips.map(x=>x.name))};
  }catch(err){dispose();throw err}
 }

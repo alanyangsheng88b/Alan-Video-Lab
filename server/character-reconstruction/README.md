@@ -139,3 +139,18 @@ Neither this wrapper nor the images are meant for an untrusted multi-user site.
 owner gating, origin checks, deletion and bundle requirements. GitHub Actions
 image smoke tests install actual CPU dependencies but use no learned checkpoint.
 Only a separately recorded native/real-image end-to-end run proves inference.
+
+### Explicit source-texture experiment (does not change the default)
+
+Set `ALAN_V31_SOURCE_PREVIEW=1` only for an opted-in private operator.
+The trusted provider directory must include the V3.1 `fidelity_bake.py` and
+`visible_bake.py` modules beside the reviewed engine and CPU dependencies.
+If the projector probe succeeds, `GET /v1/capabilities` adds `source-preview`
+to `qualities`; the unchanged default is `standard`. `source-preview`
+generates an actual 144³ neural mesh, then tries a 2K visible-source bake.
+It validates both receipts and embedded textures. If the camera cannot be
+aligned, the task fails instead of silently substituting a V3.0 result. The
+explicitly experimental tier still has no rig, facial shape, learned Gaussian
+or reliable depth recovery. It changes material from source photo colors,
+with source lighting retained. Inputs and intermediates follow the same purge rules.
+For multiple supplied views and exported UV visibility masks, use the offline CLI.

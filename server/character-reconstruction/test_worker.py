@@ -89,6 +89,12 @@ file('receipt').write_text(json.dumps(dict(provider="TripoSR-CPU",quality="stand
             self.assertEqual(c.get("/v1/capabilities").status_code,401)
             self.assertFalse(c.get("/v1/capabilities",headers=self.auth).json()["available"])
             self.assertEqual(c.post("/v1/jobs",headers=self.upload,content=image()).status_code,503)
+    def test_projection_flag_without_projector_does_not_advertise_it(self):
+        with self.client(source_preview=True) as c:
+            self.assertEqual(c.get("/v1/capabilities",headers=self.auth).json()["qualities"],["standard"])
+            self.assertEqual(c.post("/v1/jobs?quality=source-preview",headers=self.upload,content=image()).status_code,400)
+            self.assertEqual(c.post("/v1/jobs?quality=standard&quality=standard",headers=self.upload,content=image()).status_code,400)
+
     def test_input_contract(self):
         with self.client() as c:
             self.assertEqual(c.post("/v1/jobs",headers=self.auth,content=image()).status_code,400)

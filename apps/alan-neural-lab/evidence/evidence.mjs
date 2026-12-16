@@ -11,6 +11,7 @@ function urlFor(filename) {
 }
 const dialog = document.querySelector('#viewer')
 const message = document.querySelector('#view-status')
+const clips = document.querySelector('#clips')
 let activeView
 let activeLoad
 dialog.addEventListener('close', () => {
@@ -18,11 +19,12 @@ dialog.addEventListener('close', () => {
   activeView?.dispose()
   activeView = null
 })
-async function showMesh(filename, expected) {
+async function showMesh(filename, expected, candidate = false) {
   const controller = new AbortController()
   activeLoad?.abort()
   activeLoad = controller
   message.textContent = '正在载入受保护的 GLB。'
+  clips.replaceChildren(); clips.hidden = true
   dialog.showModal()
   try {
     const [renderer, response] = await Promise.all([
@@ -38,7 +40,15 @@ async function showMesh(filename, expected) {
     if (controller.signal.aborted) result.dispose()
     else {
       activeView = result
-      message.textContent = '实际 GLB 网格已载入。'
+      message.textContent = candidate ? '实验绑定 · 可播放躯干及手臂，未通过数字人动画验收。' : '实际 GLB 网格已载入。'
+      if (candidate && result.clips.length) {
+        clips.hidden = false
+        result.clips.forEach((name,i) => {
+          const b = node('button',name.includes('wave')?'播放挥手':name.includes('explain')?'播放讲解':'播放候选动作 '+(i+1))
+          b.type='button'; b.addEventListener('click',()=>result.play(i)); clips.append(b)
+        })
+        const b = node('button','停止'); b.type='button'; b.addEventListener('click',()=>result.stop()); clips.append(b)
+      }
     }
   } catch {
     if (!controller.signal.aborted) message.textContent = '这台设备未能打开 3D 视图。可以关闭并查看实渲染图，或下载 GLB。'
@@ -51,9 +61,9 @@ try {
   status.textContent = report.summary
   if (report.batch) {
     const source = document.querySelector('#report-link')
-    const a = node('a','下载分组推理及失败记录（JSON）')
+    const a = node('a','查看实测记录（JSON）')
     a.href = urlFor(report.batch)
-    a.download = 'alan-v3-inference-report.json'
+    a.download = 'alan-v31-comparison-report.json'
     source.append(a)
     source.hidden = false
   }
@@ -83,11 +93,12 @@ try {
       link.download = file.filename
       links.append(link)
     }
-    if (row.mesh) {
-      const open = node('button', '旋转看 3D')
+    const models = row.models??(row.mesh?[{filename:row.mesh,sha256:row.sha256,label:'旋转看 3D'}]:[])
+    for(const model of models){
+      const open = node('button', model.label)
       open.type = 'button'
-      open.addEventListener('click', () => showMesh(row.mesh, row.sha256))
-      links.prepend(open)
+      open.addEventListener('click', () => showMesh(model.filename, model.sha256, model.motion===true))
+      links.append(open)
     }
     article.append(links)
     root.append(article)

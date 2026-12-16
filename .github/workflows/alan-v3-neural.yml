@@ -21,6 +21,11 @@ jobs:
       - name: Queue tests with a deliberate stub, not a learned-model benchmark
         working-directory: server/character-reconstruction
         run: python -m unittest -v test_worker test_studio
+      - name: Local texture/camera contracts (no neural weights)
+        run: |
+          python -m pip install numpy scipy
+          cd server/character-reconstruction/provider/bin
+          python -m unittest -v test_fidelity_bake
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -40,9 +45,12 @@ jobs:
         run: |
           set -eu
           docker build --tag alan-reconstruction:ci .
-          docker run --rm --network none --read-only alan-reconstruction:ci \
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m alan-reconstruction:ci \
             python -c 'import torch, torchvision, xatlas, onnxruntime, studio; assert not torch.cuda.is_available()'
-          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --mount type=bind,src="$PWD/provider/bin",dst=/test,readonly --workdir /test \
+            alan-reconstruction:ci python -m unittest -v test_sampling test_eyewear_candidate
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             alan-reconstruction:ci python -c '
           import os, tempfile, sys, asyncio
           from pathlib import Path

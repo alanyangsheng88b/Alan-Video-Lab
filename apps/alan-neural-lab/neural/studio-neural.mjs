@@ -3,10 +3,11 @@ const $=id=>document.getElementById(id),client=createWorkerClient();
 let cap,file,localUrl,downloadUrl,job,viewer,isBusy=false,formCheck=0,pollAbort,capAbort,gen=0;
 const submit=$('generate'), input=$('photo'), quality=$('quality'), consent=$('consent');
 const names=new Map([
- ['standard','快速预览 · 带纹理静态网格'],['inference_failed','推理没有生成可用的 GLB。'],['missing_worker','此页面没有接上生成服务。'],
+ ['standard','快速预览 · 带纹理静态网格'],['source-preview','原图纹理 · 实验档'],['inference_failed','推理没有生成可用的 GLB。'],['missing_worker','此页面没有接上生成服务。'],
  ['image-too-large','图片超过允许的尺寸或文件大小。'],['image_too_large','图片超过允许的尺寸或文件大小。'],
  ['unsupported-image','请选择有效的 JPG、PNG 或 WebP 图片。'],['alpha-required','当前服务器只接收带透明通道的人物图。'],
  ['alpha_required','当前服务器只接收带透明通道的人物图。'],['bad-response','服务器未返回可验证的结果。'],
+ ['reference_projection_failed','原图无法可靠对齐。这次没有用其他网格替代；可试快速预览。'],
  ['invalid-artifact','服务器没提供可验证的带纹理 GLB。'],['unsupported-artifact','GLB 不是受支持的独立带纹理网格。'],
  ['artifact-hash-mismatch','GLB 的完整性校验失败，没有提供下载。'],['artifact-size-mismatch','GLB 文件不完整。'],['artifact-geometry-mismatch','三角面数量与服务器结果不一致。'],
  ['consent-required','需要你同意发送当前这张图。'],['poll-timeout','等待时间较长，任务可能还在服务器运行。'],
@@ -24,6 +25,13 @@ const errorText=(err,fallback)=>{
  if(err?.status===415)return '服务器不支持这张图片的格式。';
  return names.get(err?.code)??fallback;
 };
+function qualityHint(){
+ $('quality-description').textContent=quality.value==='source-preview'
+    ?'仅向可见表面烘焙原图纹理，背面仍是估计。不是脸部重建，也没有骨骼或表情。'
+    :cap?.qualities.includes('source-preview')
+       ?'默认保留神经原生网格。可另选原图纹理实验档，动画人物尚未开放。'
+       :'当前只开放已验证的静态网格。动画人物及高保真档未通过验收。';
+}
 function renderForm(){
  const locked=isBusy||isActive();
  submit.disabled=locked||!cap?.available||!file||!consent.checked||!quality.value;
@@ -66,7 +74,7 @@ async function checkService(){
   $('format').textContent=(cap.requiresAlpha?'支持透明 PNG 或 WebP':'JPG、PNG 或 WebP')+' · 最多 '+Math.floor(cap.maxBytes/1048576)+' MiB / '+Math.round(cap.maxPixels/10000)+' 万像素；单人正面、干净背景更适合。';
   $('retention').textContent='确认后发送这张图。处理结束后移除图片，服务器模型最多保留 '+Math.ceil(cap.retentionSeconds/60)+' 分钟，可手动删除。请只使用你有权处理的图。';
   quality.replaceChildren(...cap.qualities.map(q=>new Option(names.get(q)??q,q)));
-  $('quality-description').textContent='当前只开放已验证的静态网格。动画人物及高保真档未通过验收。';
+  qualityHint();
  }catch(err){
   if(check.signal.aborted||capAbort!==check)return;
   $('worker-state').dataset.state='failed';
@@ -96,7 +104,7 @@ input.addEventListener('change',async()=>{
  }finally{if(id===formCheck)renderForm()}
 });
 $('photo-view').addEventListener('error',()=>{$('photo-frame').hidden=true;});
-quality.addEventListener('change',renderForm);
+quality.addEventListener('change',()=>{qualityHint();renderForm()});
 consent.addEventListener('change',renderForm);
 $('refresh').addEventListener('click',checkService);
 
@@ -113,6 +121,7 @@ function onStatus(v){
   mesh:'服务器正在提取网格。',
   extracting:'服务器正在提取网格。',
   texture:'服务器正在烘焙纹理。',
+  reference_texture:'服务器正在对齐原图并投影可见纹理。',
   validating:'服务器正在校验网格。',
   succeeded:'推理完成，正在校验 GLB。',
   failed:'服务器未生成可用文件。'
@@ -128,7 +137,7 @@ async function fetchResult(v,epoch,signal){
  $('download').href=downloadUrl;
  $('metadata').textContent=v.artifact.triangles.toLocaleString('zh-CN')+' 三角面 · '+(result.blob.size<1048576?Math.ceil(result.blob.size/1024)+' KiB':(result.blob.size/1048576).toFixed(1)+' MiB')+' · 内嵌 UV 纹理 · 校验通过';
  $('result').hidden=false;
- report('已生成带纹理的原始网格。未做绑定，可以旋转预览或下载。');
+ report(v.quality==='source-preview'?'原图纹理实验结果已生成。模型未绑骨，背面仍是估计。':'已生成带纹理的原始网格。未做绑定，可以旋转预览或下载。');
  try {
   // Vendor code is built into a local preview bundle; no runtime CDN.
   const {makeMeshPreview}=await import('./preview-webgl.mjs');
