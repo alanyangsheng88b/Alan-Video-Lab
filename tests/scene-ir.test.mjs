@@ -221,7 +221,9 @@ test('GaN electrical state drives current, field and carriers from the same norm
  assert.deepEqual(evaluateObjects(ir,21).get(e.carriers[0]).position,off.get(e.carriers[0]).position);assert.equal(ir.signals[1].samples.find(k=>k.time===30).value,e.drain);assert.deepEqual(validateScene(ir),ir);
 });
 test('MiniMax voice adapter sends custom voice id and accepts only successful hex payload',async()=>{
- let sent;const mock=async(url,req)=>{sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global'},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
+ let sent;const mock=async(url,req)=>{
+  if(url.endsWith('/get_voice'))return Response.json({base_resp:{status_code:0},voice_cloning:[{voice_id:'authorized-alan'}]});
+  sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global',paidEnabled:true},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
  await assert.rejects(synthesizeVoice('测试',{key:'',voiceId:''},undefined,mock),/Configure/);
 });
 

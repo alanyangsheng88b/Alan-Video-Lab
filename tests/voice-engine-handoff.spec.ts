@@ -1,0 +1,34 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {encodeVoice} from '../src/production-pcm.mjs';
+
+test('local voice audition stays a draft, then applies one track 5 clip with local waveform',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/?studio=editor&layout=alpha3');
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=electronics]').click();
+ await page.locator('#templates').getByRole('button',{name:/RC/}).click();
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=voice]').click();
+ const voice=page.locator('#alpha3Catalog[data-view=voice]');
+ await voice.getByText('Alan 本地配音 · 对照并应用',{exact:true}).click();
+ const rows=voice.locator('.ac-clip');
+ const apply=voice.getByRole('button',{name:'将候选 B 应用到旁白'});
+ const requests:string[]=[];
+ page.on('request',req=>{const u=new URL(req.url());if(!['blob:','data:','file:'].includes(u.protocol)&&u.origin!==new URL(page.url()).origin)requests.push(u.origin)});
+ const sample=Buffer.from(encodeVoice(Float32Array.from({length:24000},(_,i)=>.1*Math.sin(Math.PI*2*440*i/24000))));
+ await expect(apply).toBeDisabled();
+ await voice.getByLabel('候选 B音频文件').setInputFiles({name:'fixture.wav',mimeType:'audio/wav',buffer:sample});
+ await expect(voice.locator('audio').last()).toBeVisible();
+ await expect(voice.getByText(/未做词级对齐/)).toBeVisible();
+ await expect(rows).toHaveCount(0);
+ await apply.click();
+ await expect(voice.locator('.ac-wave')).toBeVisible();
+ await expect(rows.filter({hasText:'我的旁白.wav'})).toHaveCount(1);
+ await page.locator('[data-a3-route=editing]').click();
+ const download=page.waitForEvent('download');
+ await page.locator('#jsonOut').evaluate((b:HTMLButtonElement)=>b.click());
+ const project=JSON.parse(await readFile((await(await download).path())!,'utf8'));
+ expect(project.clips.filter((c:{track:number})=>c.track===5)).toEqual([expect.objectContaining({track:5,duration:1})]);
+ expect(requests).toEqual([]);
+});

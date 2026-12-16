@@ -1,0 +1,7 @@
+# Alan Voice Engine Pro · V1
+Baseline Alan-Video-Lab draft PR #9 at 2bd837fc987afd9992badb6909c84272e81ee78f; separate feature branch. Do not change production, main or prior previews.
+1. Confirm provenance locally. Reuse the exact recovered Alan MiniMax output and known reference only for private A/B. A MiniMax-rendered reference is not a human original. No identity assets in source control.
+2. Implement local Voice Engine queue and reusable provider contract. First prove Mac cached Qwen Base; accurate ref_text for ICL, disclose x-vector-only otherwise. Sequential 0.6B and 1.7B if capacity/availability; pin model/accelerator. CLI/local-only origin, bounded runs and cache, no cloud fallback.
+3. In existing Video Lab attach at alpha3-catalog human-voice workspace. Whole-track handoff through native importAudio(file,5), revision guards and explicit application, not separate project format. Reuse cueBlock/prepareCue for partial replacements later. Existing RMS and six visemes from text are estimates, not forced alignment. Genuine aligner must consume actual audio and uttered text.
+4. MiniMax parameters are server-side. Prioritize read-only exact existing-voice check via officially documented endpoint when account credential present. Never call existing /voice for status: it synthesizes and may bill. No extra upload/clone/call without authorized budget.
+5. Test and record deterministic cache equality, serialized generation, explicit retry, closed failures, fixture and real model separated. Attach outputs only to owner room after verify.
