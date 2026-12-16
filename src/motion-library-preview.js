@@ -1,3 +1,4 @@
+import {previewTicket} from './preview-frame.mjs';
 import {makeGeneratedRuntime} from './generated-runtime.js';
 import {presenterAssetRevision} from './presenter.js';
 import {motionLibraryIR} from './motion-library-take.mjs';
@@ -62,15 +63,16 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  const count=mobile?9:12,edge=mobile?144:176;
  const context=canvas.getContext('2d',{alpha:false});
  let runtime,clip,cards=[],parked=[],revision=-1,token=0,ready=false,disposed=false;
- let orbit=initialOrbit(),raf=0,wake=0,lastHero=0,clock=null,time=0,playing=false;
+ let orbit=initialOrbit(),wake=0,lastHero=0,clock=null,time=0,playing=false;
  let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0;
  const report=()=>onFrame({time,duration:clip?.duration??0,playing});
- function schedule(){
-  if(disposed||!ready||document.hidden||raf)return;
-  clearTimeout(wake);wake=0;raf=requestAnimationFrame(tick);
+ const ticket=previewTicket(tick);
+ function schedule(urgent=false){
+  if(disposed||!ready||document.hidden)return;
+  clearTimeout(wake);wake=0;ticket.request(urgent||dirty);
  }
  function stop(){
-  cancelAnimationFrame(raf);raf=0;clearTimeout(wake);wake=0;clock=null;
+  ticket.cancel();clearTimeout(wake);wake=0;clock=null;
  }
  function refresh(){dirty=true;refine=false;schedule()}
  function fail(err){
@@ -113,7 +115,6 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   report();
  }
  function tick(now){
-  raf=0;
   if(disposed||!ready||document.hidden)return;
   try{
    const showHero=visible(canvas),list=cards.filter(c=>visible(c.view));
@@ -146,7 +147,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
    for(const card of list)if(card.cache.length>1){
     drawCard(card,nextCardPose(card,now,count),now);
    }
-   if(list.length||showHero&&(playing||dirty||refine))schedule();
+   if(list.length||showHero&&(playing||dirty||refine))schedule(list.some(c=>c.cache.length<2)||refine);
    else wake=setTimeout(schedule,240);
   }catch(err){fail(err)}
  }

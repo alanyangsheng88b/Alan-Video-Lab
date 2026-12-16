@@ -1,4 +1,4 @@
-import {cueBlock,cueVoices,prepareCue,voiceStale} from './production-cue.mjs';
+import {cueBlock,cueVoices,prepareCue,voiceStale,voiceRetained} from './production-cue.mjs';
 import './production-cue.css';
 
 // This is part of #properties, not another view. The timeline remains the
@@ -19,12 +19,12 @@ export function mountCueVoice(host,c,{read,edit,commit,say}){
  stock.title='用内置普通话替换本句，仅支持模板原文';
  const restore=make('button','cueRestore','恢复原文');
  const state=read(),reason=cueBlock(c,state),voiced=cueVoices(c,state.clips).length>0;
- const stale=voiceStale(c);box.dataset.stale=String(stale);
- status.textContent=stale?'旁白需更新'+(voiced?' · 原音已保留':''):voiced?'本句已有旁白':'本句还没有旁白';
+ const retained=voiceRetained(c,state),stale=voiceStale(c)&&!retained;box.dataset.stale=String(stale);
+ status.textContent=retained?'已确认保留原旁白':stale?'旁白需更新'+(voiced?' · 原音已保留':''):voiced?'本句已有旁白':'本句还没有旁白';
  const helpText=reason||'仅'+(voiced?'替换':'添加')+'这 '+Number(c.duration.toFixed(2))+' 秒，支持撤销。';
  help.textContent=helpText;
  choose.disabled=stock.disabled=!!reason;restore.disabled=state.locked.has(4);
- box.append(status);if(stale)box.append(restore);
+ box.append(status);if(stale||retained)box.append(restore);
  box.append(choose,file);
  if(document.querySelector('meta[name="alan-private-sample"]'))box.append(stock);
  else choose.classList.add('cue-wide');

@@ -9,7 +9,7 @@ import {visemeTimeline} from './facial-rig.mjs';
 import {validateScene} from './scene-ir.mjs';
 import {applyCinematicSet,cinematicSetOf,cinematicSets} from './cinematic-sets.mjs';
 import {sampleTake} from './motion-controller.mjs';
-import {voiceStale,writeCaption} from './production-cue.mjs';
+import {voiceRetained,voiceStale,writeCaption} from './production-cue.mjs';
 
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
 const uid=()=>crypto.randomUUID();
@@ -68,7 +68,11 @@ function locate(s,id,match){
 function describeState(s,revision){
  const active=s.clips.filter(c=>enabled(s,c)).sort(byTime);
  const scenes=active.filter(isScene).map(sceneInfo),actors=active.filter(isActor).map(actorInfo);
- const script=active.filter(isCaption).map(c=>voiceStale(c)?{...captionInfo(c),voiceStale:true}:captionInfo(c));
+ const script=active.filter(isCaption).map(c=>{
+  const line=captionInfo(c);
+  if(voiceStale(c))line[voiceRetained(c,s)?'voiceRetained':'voiceStale']=true;
+  return line;
+ });
  const staleCaptions=script.filter(c=>c.voiceStale).length;
  const visible=active.filter(c=>['scene','image','video'].includes(c.kind)).length;
  const audible=c=>!!c.asset&&(c.gain??1)>0&&(!s.hasAsset||s.hasAsset(c.asset));
@@ -331,7 +335,7 @@ function boardPlan(s,p){
    if((copy||sliced)&&c.ir)part.ir=structuredClone(c.ir);
    if(c===cue&&resize&&cue===caption&&sources.some(v=>isVoice(v)&&v.start<end(cue)&&end(v)>cue.start)){
     // Make a shortened/extended recording require a new listen before export.
-    part.voiceBaseline='';
+    part.voiceBaseline='';delete part.voiceRetention;
    }
    clips.push(part);
   }
@@ -490,6 +494,7 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
   assert(typeof localExport==='function','当前工作台没有连接本地导出');
   assert(['mp4','webm'].includes(format)&&[720,1080].includes(quality),'请选择 MP4 或 WebM，以及 720 或 1080 分辨率');
   assert(s.clips.some(c=>enabled(s,c)&&['scene','image','video'].includes(c.kind)),'请先添加可见画面');
+  assert(!describeState(s,revision).counts.staleCaptions,'字幕已修改，请先更新或逐句确认保留原旁白。');
   const requested=revision;mediaBusy=true;
   try{
    const result=await localExport({format,quality});

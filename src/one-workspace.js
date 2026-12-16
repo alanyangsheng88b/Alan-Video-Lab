@@ -82,7 +82,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const exState=el('p','oneExportState','只有文件实际生成后才算导出完成。');exState.setAttribute('role','status');
  const exRun=button('oneExportRun','生成视频文件'),exClose=button('oneExportClose','关闭');
  const permission=el('input','oneExportKeepVoice');permission.type='checkbox';
- const staleChoice=field(permission,'继续用原旁白导出');staleChoice.hidden=true;
+ const staleChoice=field(permission,'仅本次继续用原旁白导出');staleChoice.hidden=true;
  const exWarning=el('p','oneExportWarning');exWarning.setAttribute('role','status');
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
@@ -210,7 +210,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   const id=format.value==='webm'?'exportWebM':'export';
   const b=$(id);if(!b||b.disabled||read().exporting)return;
   authorizeExport(permission.checked?exportRevision:null);
-  $('quality').value=quality.value;b.click();
+  permission.checked=false;
+  try{$('quality').value=quality.value;b.click()}finally{authorizeExport(null);refreshExport()}
  };
  function refreshExport(){
   if(ex.hidden)return false;
@@ -229,7 +230,9 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   const v=e.detail;
   const text=v.stage==='complete'?v.format.toUpperCase()+' 文件已生成。':v.stage==='encoding'?'正在编码。可使用底部的取消按钮。':
    v.stage==='cancelled'?'已取消，没有生成文件。':v.stage==='failed'?'导出未完成：'+v.message:'等待导出。';
-  setText(exState,text);exRun.disabled=v.stage==='encoding';
+  setText(exState,text);
+  if(v.stage==='encoding')exRun.disabled=true;
+  else queueMicrotask(refreshExport);
  });
  let previous;
  function refresh(){

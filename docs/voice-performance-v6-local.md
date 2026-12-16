@@ -1,0 +1,5 @@
+# V6 · Mac-only Qwen handoff
+1. In Voice, expand **用 Mac 本地 Qwen 配音** and download the current sentence job. It contains only the text selected for synthesis and ordinary synthesis settings. The project is not sent to a provider.
+2. On the already configured Mac, run `node server/voice-engine.mjs PRIVATE_CONFIG.json alan-local-qwen-sentence.json`. Use the saved private configuration for qwen-0.6b or qwen-1.7b. This runs offline with the local voice reference. Configuration and reference are never committed.
+3. From the local JSON result, choose the returned WAV in **选择本句录音**. Review timing and use A/B, then apply this single sentence. If it doesn't fit, shorten the sentence, change its duration or adjust pacing. A replacement WAV is not a forced alignment receipt.
+4. Qwen Base clone accepts text/seed/language. Browser pacing, pitch, silence and gain are post-processing and are not true emotional synthesis. Built-in forced alignment and full authenticated actor transfer require separate verification.

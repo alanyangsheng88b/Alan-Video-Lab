@@ -512,3 +512,58 @@ test.describe('V2 professional navigator',()=>{
   });
  });
 });
+
+test('V6 sentence: keep survives undo, redo and reopen; later edits require new export consent', async ({page}) => {
+  test.setTimeout(90000);
+  const {state, unexpected} = driver(page);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/?studio=editor&layout=alpha3&tool=electronics&workspace=local');
+  await page.locator('#templates').getByRole('button', {name: /RC/}).click();
+  await page.locator('[data-a3-route=directory]').click();
+  await page.locator('[data-a3-workspace=voice]').click();
+  const voice = page.locator('#alpha3Catalog[data-view=voice]');
+  await voice.getByRole('button', {name: '＋ 插入文案'}).click();
+  const field = voice.getByRole('textbox', {name: '当前句文案'});
+  const keep = voice.getByRole('button', {name: '确认沿用旧旁白'});
+  await voice.locator('#a3-audio-file').setInputFiles(tone(440));
+  await expect(voice.getByRole('button', {name: 'A  原旁白'})).toBeEnabled();
+  const text = '电容的充电电流如何改变？';
+  await field.fill(text);
+  await voice.getByRole('button', {name: '写入文案'}).click();
+  await keep.click();
+  await expect(voice.locator('.vs-script > p.vs-meta')).toContainText('已确认沿用旧旁白');
+  await voice.getByRole('button', {name: '在剪辑定位本句'}).click();
+  const caption = page.locator('.lane[data-track="4"] .clip').filter({hasText: text});
+  await expect(caption).toHaveAttribute('data-voice-retained', 'true');
+  await page.locator('#undo').click();
+  await expect(caption).toHaveAttribute('data-voice-stale', 'true');
+  await page.locator('#redo').click();
+  await expect(caption).toHaveAttribute('data-voice-retained', 'true');
+  const before = (await state()).script;
+  await page.locator('#save').click();
+  await expect(page.locator('#notice')).toContainText('已保存');
+  await page.reload();
+  await expect(caption).toHaveAttribute('data-voice-retained', 'true');
+  expect((await state()).script).toEqual(before);
+  await page.locator('[data-a3-route=editing]').click();
+  await caption.click();
+  await subtitle(page).fill(text + '再改。');
+  await subtitle(page).press('Tab');
+  await expect(caption).toHaveAttribute('data-voice-stale', 'true');
+  await page.locator('#oneExport').click();
+  const once = page.locator('#oneExportKeepVoice'), run = page.locator('#oneExportRun');
+  await expect(run).toBeDisabled();
+  await once.check();
+  await expect(run).toBeEnabled();
+  // Cancel in the same browser turn before encoding; no provider, file or
+  // fake receipt. Retry must ask again and cannot mark the sentence retained.
+  await run.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    document.getElementById('cancel')!.click();
+  });
+  await expect(page.locator('#oneExportState')).toContainText('已取消');
+  await expect(once).not.toBeChecked();
+  await expect(run).toBeDisabled();
+  await expect(caption).toHaveAttribute('data-voice-stale', 'true');
+  expect(unexpected).toEqual([]);
+});

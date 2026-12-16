@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProductionStudio} from '../src/production-studio.mjs';
+import {acknowledgeCue} from '../src/production-cue.mjs';
 import {createEditCommands} from '../src/edit-commands.mjs';
 import {compileFilm} from '../src/film-director.mjs';
 import {electronicsScene} from '../src/electronics-library.mjs';
@@ -87,6 +88,19 @@ test('script replaces only intended captions and unvoiced matching visemes; real
  const voiced=plan({op:'script',lines:[{id,text:'保留实录，不重写口型。'}]});
  assert.match(voiced.summary,/配音/);
  studio.accept(voiced.id);
+ assert.equal(state.clips.find(c=>c.id===after.id),after);
+ assert.equal(state.clips.at(-1),voice);
+ // Coverage is not consent. After changing a voiced line it must be
+ // acknowledged before leaving the narration stage, even for old projects.
+ const pending=studio.describe();
+ assert.equal(pending.counts.voicedCaptions,pending.script.length);
+ assert.equal(pending.counts.staleCaptions,1);
+ assert.equal(pending.steps[4].done,false);
+ const line=state.clips.find(c=>c.id===id);
+ const kept=acknowledgeCue(line,state);
+ state.clips=state.clips.map(c=>c===line?kept:c);state.epoch++;
+ assert.equal(studio.describe().counts.staleCaptions,0);
+ assert.equal(studio.describe().script[0].voiceRetained,true);
  assert.equal(state.clips.find(c=>c.id===after.id),after);
  assert.equal(state.clips.at(-1),voice);
  assert.equal(studio.describe().steps[4].done,true);

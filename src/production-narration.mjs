@@ -10,7 +10,7 @@ const bounded=(t,duration)=>Math.max(0,Math.min(duration,t));
 
 // Audio is only decoded locally. A WAV matching the production format needs no
 // AudioContext/gesture. Other files must pass a bounded metadata preflight.
-async function decodeTake(file,limit,signal){
+export async function decodeTake(file,limit,signal){
  if(!(file instanceof Blob)||!file.size||file.size>24*1024*1024||
     (file.type&&!file.type.startsWith('audio/')))throw Error('请选择 24 MB 以内的音频文件。');
  const bytes=await file.arrayBuffer();
