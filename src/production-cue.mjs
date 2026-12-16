@@ -13,9 +13,46 @@ const uid=()=>crypto.randomUUID();
 export const voiceStale=c=>caption(c)&&typeof c.voiceBaseline==='string'&&c.voiceBaseline!==c.text;
 export const cueVoices=(c,clips)=>clips.filter(a=>voice(a)&&overlaps(c,a));
 
+// voiceStale describes a real transcript mismatch, never user consent. Store
+// consent separately on T4. Never overwrite the original T5 audio or T7 curves.
+const hasTrack=(tracks,t)=>tracks instanceof Set?tracks.has(t):tracks?.includes(t);
+function retainedWindow(c,{clips,muted,hasAsset}){
+ if(!voiceStale(c)||!clips.includes(c)||typeof c.id!=='string'||!c.id||typeof c.text!=='string'||
+   !c.text.trim()||!Number.isFinite(c.start)||c.start<0||!Number.isFinite(c.duration)||c.duration<=0||
+   c.nla?.disabled||hasTrack(muted,4)||hasTrack(muted,5))return null;
+ if(clips.some(a=>a!==c&&(a.id===c.id||caption(a)&&overlaps(c,a))))return null;
+ const voices=cueVoices(c,clips),a=voices[0];
+ if(voices.length!==1||a.nla?.disabled||typeof a.asset!=='string'||!a.asset||
+   !(a.gain==null||Number.isFinite(a.gain)&&a.gain>0)||(hasAsset&&!hasAsset(a.asset))||
+   !Number.isFinite(a.start)||!Number.isFinite(a.duration)||!Number.isFinite(a.offset??0)||
+   (a.offset??0)<0||a.start>c.start+eps||end(a)<end(c)-eps)return null;
+ // A neighbouring replacement may split the audio clip, changing its ID
+ // and offset, but not the actual source samples for this sentence.
+ const sourceUs=Math.round(((a.offset??0)+c.start-a.start)*1e6);
+ return JSON.stringify([1,c.id,c.voiceBaseline,c.text,c.start,c.duration,a.asset,sourceUs]);
+}
+export function voiceRetained(c,state){
+ return typeof c.voiceRetention==='string'&&c.voiceRetention===retainedWindow(c,state);
+}
+export function keepVoiceBlock(c,state){
+ if(!voiceStale(c)||voiceRetained(c,state))return '本句没有待确认的旧旁白。';
+ if(hasTrack(state.locked,4)||hasTrack(state.locked,5))return '请先解锁字幕和旁白轨。';
+ return retainedWindow(c,state)?'':'请检查字幕是否重叠，并确保有一段可播放的旁白完整覆盖本句。';
+}
+export function acknowledgeCue(c,state){
+ const reason=keepVoiceBlock(c,state);if(reason)throw Error(reason);
+ return {...c,voiceRetention:retainedWindow(c,state)};
+}
+function freshCue(c){
+ const clean={...c};
+ delete clean.voiceBaseline;delete clean.voiceRetention;
+ return clean;
+}
+
 // The caller owns the editable clip (a copy for review proposals).
 export function writeCaption(c,text,clips){
  if(caption(c)&&text!==c.text){
+  delete c.voiceRetention;
   const baseline=voiceStale(c)?c.voiceBaseline:String(c.text??'');
   if(text!==baseline&&(voiceStale(c)||cueVoices(c,clips).length))c.voiceBaseline=baseline;
   else delete c.voiceBaseline;
@@ -27,7 +64,7 @@ export function writeCaption(c,text,clips){
 export function clearVoicedCaptions(clips,start,stop){
  return clips.map(c=>{
   if(!voiceStale(c)||c.start<start-eps||end(c)>stop+eps)return c;
-  const clean={...c};delete clean.voiceBaseline;return clean;
+  return freshCue(c);
  });
 }
 
@@ -89,7 +126,7 @@ export async function prepareCue(c,state,recording,{preserveOutside=false}={}){
  const audio={kind:'audio',track:5,id:uid(),asset:key,name:'本句 · '+prepared.file.name,
   offset:0,start:c.start,duration:c.duration,gain:prior?.gain??1};
  const revised=clips.map(a=>{
-  if(a===c){const clean={...a};delete clean.voiceBaseline;return clean}
+  if(a===c)return freshCue(a);
   if(!updates.has(a.id))return a;
   const ir=updates.get(a.id),before=a.ir.presenter.face,after=ir.presenter.face;
   // Scene IR caps each curve at 601 keys. Refuse a merge that would

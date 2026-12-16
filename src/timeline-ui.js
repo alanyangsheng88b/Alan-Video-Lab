@@ -13,7 +13,7 @@ const shortcuts = {
   forward:['ArrowRight Shift+ArrowRight','下一帧 · →，按住 Shift 前进 1 秒']
 };
 
-export function labelClip(button, clip, selected, locked) {
+export function labelClip(button, clip, selected, locked, retained=false) {
   button.dataset.clipId = clip.id;
   button.setAttribute('aria-pressed', String(selected));
   const timing = clip.start.toFixed(2)+' – '+(clip.start+clip.duration).toFixed(2)+' 秒';
@@ -23,7 +23,10 @@ export function labelClip(button, clip, selected, locked) {
     button.textContent = clip.text.trim();
     button.setAttribute('aria-label', clip.name + ' · ' + clip.text.trim());
   }
-  if (clip.track === 4 && typeof clip.voiceBaseline === 'string' && clip.voiceBaseline !== clip.text) {
+  if (retained) {
+    button.dataset.voiceRetained = 'true';
+    tips.push('已确认保留原旁白');
+  } else if (clip.track === 4 && typeof clip.voiceBaseline === 'string' && clip.voiceBaseline !== clip.text) {
     button.dataset.voiceStale = 'true';
     tips.push('旁白需更新');
   }

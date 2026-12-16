@@ -91,3 +91,86 @@ test('unsafe replacements reject before mutation: locks, multiple voices, marks,
  await assert.rejects(prepareCue(caption,state,new File([encodeVoice(new Float32Array(hz))],'silent.wav',{type:'audio/wav'})),/有效声音/);
  assert.deepEqual(state,before);
 });
+
+import {acknowledgeCue,voiceRetained,keepVoiceBlock} from '../src/production-cue.mjs';
+import {createProjectExport,readProjectEnvelope,matchMediaFile} from '../src/project-document.mjs';
+
+function editedLine(){
+ const line=writeCaption({...caption},'只改字幕',[voice]);
+ const s={clips:[line,voice,music],locked:new Set(),muted:new Set(),epoch:0,fps:30,ratio:'16:9'};
+ return {s,line};
+}
+
+test('explicit retention survives JSON + exact media relink without claiming the recording changed',async()=>{
+ const {s,line}=editedLine();
+ const file=take(5),keys=new Set([voice.asset]);s.hasAsset=k=>keys.has(k);
+ const api=createProductionStudio({read:()=>s});
+ const kept=acknowledgeCue(line,s);s.clips[0]=kept;
+ assert.notEqual(line,kept);
+ assert.equal(kept.voiceBaseline,caption.text);
+ assert.equal(api.describe().script[0].voiceRetained,true);
+ const envelope=await createProjectExport({clips:s.clips},[{key:voice.asset,file}]);
+ s.clips=readProjectEnvelope(JSON.parse(JSON.stringify(envelope))).clips;
+ keys.clear();assert.equal(api.describe().counts.staleCaptions,1);
+ assert.deepEqual(await matchMediaFile(envelope.mediaRefs,keys,take(4)),[]);
+ for(const key of await matchMediaFile(envelope.mediaRefs,keys,file))keys.add(key);
+ assert.equal(api.describe().steps[4].done,true);
+ assert.equal(api.describe().script[0].voiceRetained,true);
+ const changed=writeCaption(s.clips[0],'又修改了',s.clips);
+ writeCaption(changed,'只改字幕',s.clips);
+ assert.equal(api.describe().counts.staleCaptions,1);
+ assert.equal(changed.voiceRetention,undefined);
+ writeCaption(changed,caption.text,s.clips);
+ assert.deepEqual(changed,caption);
+});
+
+test('keep requires a single audible covering source and no ambiguous or locked edits',()=>{
+ const {s,line}=editedLine();
+ const reject=state=>assert.throws(()=>acknowledgeCue(line,state));
+ for(const track of [4,5]){
+  reject({...s,locked:new Set([track])});
+  reject({...s,muted:new Set([track])});
+ }
+ reject({...s,hasAsset:()=>false});
+ for(const rest of [[],[music],[voice,{...voice,id:'other'}],[voice,{...line,id:'overlap'}],
+  [{...voice,duration:4}],[{...voice,start:3.001}],[{...voice,gain:0}],[{...voice,nla:{disabled:true}}]]){
+  reject({...s,clips:[line,...rest]});
+ }
+ assert.equal(keepVoiceBlock(line,s),'');
+ const kept=acknowledgeCue(line,{...s,locked:new Set([7])});
+ assert.equal(voiceRetained(kept,{...s,clips:[kept,voice],locked:new Set([4,5])}),true);
+ assert.deepEqual(s,editedLine().s);
+});
+
+test('receipt follows the exact sentence source window, not the clip id or adjacent edits',async()=>{
+ const {s,line}=editedLine();
+ const kept=acknowledgeCue(line,s);
+ const valid=(a,b)=>voiceRetained(a,{...s,clips:[a,b]});
+ for(const patch of [{asset:'replacement'},{offset:2.01},{start:1.5},{gain:0}]){
+  assert.equal(valid(kept,{...voice,...patch}),false);
+ }
+ for(const patch of [{id:'copy'},{duration:2.5},{start:2.9},{text:'改文案'}]){
+  assert.equal(valid({...kept,...patch},voice),false);
+ }
+ const next=await prepareCue(previous,{...s,clips:[previous,kept,voice]},take(1));
+ assert.equal(voiceRetained(kept,{...s,clips:next.clips}),true);
+ const recorded=await prepareCue(kept,{...s,clips:next.clips},take(1));
+ assert.deepEqual(recorded.clips.find(x=>x.id===kept.id),{...caption,text:kept.text});
+ const [fresh]=clearVoicedCaptions([kept],3,6);
+ assert.deepEqual(fresh,{...caption,text:kept.text});
+});
+
+test('structured export blocks stale narration but permits historical and explicitly retained projects',async()=>{
+ const {s,line}=editedLine();
+ s.clips.push({id:'image',kind:'image',track:2,start:0,duration:10});
+ let calls=0;
+ const api=createProductionStudio({read:()=>s,render:async()=>{calls++;s.exported=true;return {bytes:42,format:'webm'}}});
+ const render=()=>api.render({revision:api.describe().revision,format:'webm',quality:720});
+ await assert.rejects(render(),/原旁白/);assert.equal(calls,0);
+ s.clips[0]=acknowledgeCue(line,s);s.epoch++;
+ await render();assert.equal(calls,1);
+ s.clips[1]={...voice,asset:'different'};s.epoch++;
+ await assert.rejects(render(),/原旁白/);assert.equal(calls,1);
+ s.clips[0]=caption;s.epoch++;
+ await render();assert.equal(calls,2);
+});

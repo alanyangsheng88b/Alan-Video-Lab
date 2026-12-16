@@ -172,6 +172,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
      }));
      detail.append(label('解说字幕 · '+seconds(cue.start)+' 至 '+seconds(cue.end),field),actions);
      if(cue.voiceStale)detail.append(hint('字幕已更改，原旁白待更新。'));
+     else if(cue.voiceRetained)detail.append(hint('本句已确认沿用原旁白。'));
     }else detail.append(hint('加入字幕后，可以在此改写解说。'));
     show(c?.kind==='text','选择一条字幕或插入标注后可调整片段时间。');
    };
@@ -317,7 +318,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
     state.script.forEach((cue,i)=>{
      const b=btn('',()=>{if(canLeave())native.chooseCue(cue.id)},'ac-clip');
      b.setAttribute('aria-pressed',String(cue.id===native.selection));
-     b.append(el('small',String(i+1).padStart(2,'0')+' · '+seconds(cue.start)+(cue.voiceStale?' · 待配音':'')),el('span',cue.text));target.append(b);
+     b.append(el('small',String(i+1).padStart(2,'0')+' · '+seconds(cue.start)+(cue.voiceStale?' · 待更新':cue.voiceRetained?' · 沿用原音':'')),el('span',cue.text));target.append(b);
     });
    };
    return;

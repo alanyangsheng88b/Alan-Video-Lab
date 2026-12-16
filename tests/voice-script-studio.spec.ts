@@ -50,3 +50,35 @@ test('writing and voice use the same selected line and can return to its native 
  await voice.getByRole('button',{name:'在剪辑定位本句'}).click();
  await expect(page.locator('.lane[data-track="4"] .selected')).toContainText('电容不是瞬间充满。');
 });
+
+test('V6 post-processes a candidate, preserves original audio until apply, and permits explicit stale retention',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/?studio=editor&layout=alpha3');
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=electronics]').click();
+ await page.locator('#templates').getByRole('button',{name:/RC/}).click();
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=voice]').click();
+ const voice=page.locator('#alpha3Catalog[data-view=voice]');
+ await voice.getByRole('button',{name:'＋ 插入文案'}).click();
+ const apply=voice.getByRole('button',{name:'应用本句音画'});
+ const field=voice.getByRole('textbox',{name:'当前句文案'});
+ const keep=voice.getByRole('button',{name:'确认沿用旧旁白'});
+ await voice.getByLabel('语速',{exact:true}).fill('1.20');
+ await voice.getByLabel('句前停顿',{exact:true}).fill('250');
+ await voice.getByLabel('本句本机录音').setInputFiles({name:'director-fixture.wav',mimeType:'audio/wav',buffer:take});
+ await expect(apply).toBeEnabled();
+ await voice.getByLabel('语速',{exact:true}).fill('1.15');
+ await expect(apply).toBeDisabled();
+ await voice.getByRole('button',{name:'重新处理候选'}).click();
+ await expect(apply).toBeEnabled();
+ await apply.click();
+ await expect(voice.getByRole('button',{name:'A  原旁白'})).toBeEnabled();
+ await field.fill('这里改的是字幕，不是既有的录音。');
+ await voice.getByRole('button',{name:'写入文案'}).click();
+ await expect(keep).toBeEnabled();
+ await keep.click();
+ await expect(voice.locator('.vs-script > p.vs-meta')).toContainText('已确认沿用旧旁白');
+ await voice.getByRole('button',{name:'撤销上次编辑'}).click();
+ await expect(keep).toBeEnabled();
+});

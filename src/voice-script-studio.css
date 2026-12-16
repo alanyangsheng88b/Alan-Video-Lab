@@ -241,3 +241,25 @@
  #alpha3Catalog[data-view=voice] .ac-layout>.ac-inspector{order:0}
  #alpha3Catalog[data-view=voice] .ac-layout>.ac-tools{order:1}
 }
+
+/* Sentence-first editing on V6; the native monitor and timeline remain shared. */
+#alpha3Catalog[data-view=voice] .vs-controls h2 {font-size:17px;line-height:1.45;margin:0}
+#alpha3Catalog[data-view=voice] .vs-tuning {border-radius:8px;background:#101c2e;padding:0 9px}
+#alpha3Catalog[data-view=voice] .vs-tuning[open] {padding-bottom:10px}
+#alpha3Catalog[data-view=voice] .vs-tuning label {margin:0 0 7px}
+#alpha3Catalog[data-view=voice] :is(.vs-actions,.vs-controls) button[hidden] {display:none}
+#alpha3Catalog[data-view=voice] .vs-controls > .vs-actions + .vs-actions {margin-top:2px}
+@media(max-width:930px) and (orientation:portrait),(max-width:599px) {
+ #alpha3Catalog[data-view=voice] .vs-script>textarea {height:90px;min-height:85px}
+ #alpha3Catalog[data-view=voice] .vs-controls .vs-actions>button {flex:1 1 125px}
+}
+#alpha3Catalog[data-view=voice] .vs-tuning [hidden] {display:none}
+#alpha3Catalog[data-view=voice] .vs-tuning button {margin:0 4px 6px 0}
+#alpha3Catalog[data-view=voice] .vs-mobile-jump {display:none}
+@media(max-width:930px), (orientation:landscape) and (max-height:520px) {
+ #alpha3Catalog[data-view=voice] .vs-mobile-jump {display:inline-flex}
+ #alpha3Catalog[data-view=voice] .vs-controls {scroll-margin-top:58px}
+ #alpha3Catalog[data-view=voice] .vs-controls > h2 {grid-row:1}
+ #alpha3Catalog[data-view=voice] .vs-controls > .vs-actions:has(+ .ac-main) {grid-row:2}
+ #alpha3Catalog[data-view=voice] .vs-controls > .ac-main {grid-row:3}
+}
