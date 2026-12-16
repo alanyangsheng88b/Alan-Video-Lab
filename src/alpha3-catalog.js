@@ -1,3 +1,4 @@
+import {installPerformanceVideo} from './performance-video-ui.js';
 import {installPerformanceDirector} from './performance-director-ui.js';
 import {voiceHandoff} from './voice-engine-handoff.js';
 import {EDITOR_MODULES} from './editor-contract.mjs';
@@ -248,6 +249,8 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    });
    left.prepend(subtitle(kind+'片段'),file,btn('导入'+kind,()=>file.click(),'ac-main'),hint(isVoice?'整轨旁白最多 24 MB，不超过影片时长。':'整轨配乐最多 64 MB，超长时裁到片尾。'));
    if(isVoice){
+    const reference=installPerformanceVideo();
+    left.append(reference.panel);restore.push(reference.dispose);
     const handoff=voiceHandoff({revision:()=>production.describe().revision,apply:file=>run(()=>importAudio(file,track))});
     restore.push(handoff.dispose);
     if(capturePerformance&&commitPerformance){

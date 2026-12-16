@@ -1,6 +1,7 @@
 import {icon} from './icons.mjs'
 import {showCaptureEvidence,sourceClock} from './capture-inspector.mjs'
 import {parseCaptureRepair} from './capture-take.mjs'
+import {createCaptureReadiness} from './capture-readiness.mjs'
 import {VISION_ASSETS} from '../../packages/alan-character-capture/pose.mjs'
 import {compareRigPins} from '../../packages/alan-character-command/index.mjs'
 const $=id=>document.getElementById(id)
@@ -16,7 +17,9 @@ const MAX_SECONDS=30, MAX_SOURCES=4
 export function createCapture(ui){
  const {actor,session,stage}=ui,L=$('library'),R=$('inspector')
  const display=$('capture-reference'),canvas=$('capture-points'),input=$('capture-input')
- let adaptive=true,observations=new Map()
+ let adaptive=true,observations=new Map(),importing=null
+ const readiness=createCaptureReadiness({onChange:()=>render()})
+ const takeEnabled=()=>readiness.ready&&ui.current()
  let sources=[],selected=0,samples=[],range=[0,0],mode='natural',part='all',fps=12,mirror=false,cali=false,over=true,
    rate=1,angle='front',raw=null,origin=null,applied=null,report=null,job=null,phase='',percent=0,error='',position=NaN,
    focusPart='rightHand',focusStart=0,focusEnd=0,repairText='',strength=1,loading=false,sound=false,subject=null,selecting=false,drag=null
@@ -38,19 +41,23 @@ export function createCapture(ui){
   range=[0,Math.min(s.duration,10)];subject=null;selecting=false;drag=null;raw=origin=applied=report=null;observations.clear();error='';position=NaN;paint();render()
  }
  async function addFiles(list){
-  if(job||review()||loading)return
+  if(!takeEnabled()||job||review()||loading)return
   const files=Array.from(list).slice(0,MAX_SOURCES-sources.length);if(!files.length){if(list.length)throw Error('最多打开四个视频；请先移除一个。');return}
-  loading=true;error='';render()
+  const controller=new AbortController(),{signal}=controller
+  importing=controller;loading=true;error='';render()
   try{
    const {openVideo}=await importVideo()
    for(const file of files){
+    signal.throwIfAborted()
     if(!/\.(mp4|mov|webm|m4v)$/i.test(file.name)&&!/^video\//.test(file.type))throw Error('请选择 MP4、MOV 或 WebM。')
     if(file.size>768*1024*1024)throw Error('单个文件上限 768 MiB。请先裁出要捕捉的一段。')
-    const s=await openVideo(file)
+    const s=await openVideo(file,{signal})
+    if(signal.aborted||!takeEnabled()){s.dispose();return}
     sources.push({source:s,...s,previewURL:URL.createObjectURL(file),file})
     setSource(sources.length-1)
    }
-  }finally{loading=false;if(ui.current())render()}
+  }catch(e){if(!signal.aborted)throw e}
+  finally{if(importing===controller){importing=null;loading=false}if(ui.current())render()}
  }
  function remove(){
   if(job||review()||!active())return
@@ -59,7 +66,7 @@ export function createCapture(ui){
   else{display.removeAttribute('src');display.load();$('capture-empty').hidden=false;selected=0;raw=origin=applied=report=null;observations.clear();range=[0,0];paint();render()}
  }
  async function addSample(s){
-  if(job||review()||loading)return
+  if(!takeEnabled()||job||review()||loading)return
   if(!/^\/capture-samples\/[a-z0-9.-]+$/.test(s.url))throw Error('示例地址不受支持。')
   const r=await fetch(s.url,{credentials:'same-origin'});if(!r.ok)throw Error('预览样片暂不可用。')
   await addFiles([new File([await r.blob()],s.url.split('/').at(-1),{type:'video/webm'})])
@@ -69,7 +76,10 @@ export function createCapture(ui){
  }
  input.onchange=e=>{void addFiles(e.currentTarget.files).catch(fail);e.currentTarget.value=''}
  const viewport=$('capture-source')
- viewport.ondragover=e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();viewport.dataset.drop='yes'}}
+ viewport.ondragover=e=>{if(e.dataTransfer?.types.includes('Files')){
+  e.preventDefault()
+  if(takeEnabled()&&!job&&!review()&&!loading)viewport.dataset.drop='yes'
+ }}
  viewport.ondragleave=()=>{delete viewport.dataset.drop}
  viewport.ondrop=e=>{e.preventDefault();delete viewport.dataset.drop;void addFiles(e.dataTransfer.files).catch(fail)}
  if(typeof ResizeObserver==='function'){const o=new ResizeObserver(paint);o.observe(viewport)}
@@ -187,20 +197,22 @@ export function createCapture(ui){
   return run(true)
  }
  async function run(local=false){
-  if(job||session.review||ui.stale()||!active()||loading)return
+  if(job||session.review||ui.stale()||!active()||loading||(!local&&!takeEnabled()))return
   if(!rangeOk())throw Error('请选择 0.25–30 秒的有效区间。')
   if(local&&(!raw||!applied||!Number.isFinite(focusStart)||!Number.isFinite(focusEnd)||focusEnd<=focusStart||focusStart<0||focusEnd>actor.duration||focusEnd>origin[1]-origin[0]+.001))throw Error('先接受一次捕捉，再选有效的小段处理。')
   actor.pause();display.pause();ui.persist();error=''
   const before=ui.snapshot()
   const ctx=session.sync(before.state,'捕捉 · 保存起点')
   const files=active(),segment=local?origin:[...range],started=performance.now(),j=new AbortController();job=j;phase='加载本地推理模型…';percent=0;render()
-  let engine
+  let engine,initializing=false
   try{
    if(!local){
     // Hand disambiguation uses body wrists even when only hand animation is requested.
     const parts=part==='face'?['face']:part==='hands'?['body','hands']:part==='all'?['body','hands','face']:['body']
     const [{sampleVideo},{createVision}]=await Promise.all([importVideo(),import('../../packages/alan-character-capture/vision.mjs')])
+    initializing=true
     engine=await createVision({parts,subject:subject??undefined,signal:j.signal,onProgress:p=>{if(!j.signal.aborted){phase='加载本地推理模型… '+(p?.message??p?.part??'');status()}}})
+    initializing=false
     const frames=[];phase='检测逐帧关键点…';status()
     for await(const f of sampleVideo(files.source,{start:segment[0],end:segment[1],fps,maxWidth:fps>=20?960:720,signal:j.signal})){
      if(j.signal.aborted)throw j.signal.reason
@@ -248,19 +260,37 @@ export function createCapture(ui){
    await actor.restoreState({...comparison.proposal.state,time:previewTime,playing:false})
    percent=1;phase='捕捉完成 · 请审阅'
    ui.sync();ui.drawer('inspector')
-  }catch(e){if(review())await settle(false);if(!j.signal.aborted)fail(e);else phase='已取消，未写入工程。'}
+  }catch(e){
+   if(review())await settle(false)
+   if(!j.signal.aborted){
+    if(initializing)readiness.runtimeFailed()
+    phase='分析未完成，未写入工程。';fail(e)
+   }else phase='已取消，未写入工程。'
+  }
   finally{engine?.close();if(job===j)job=null;if(ui.current())render()}
  }
  function card(label,details){const box=el('section',undefined,'capture-card');box.append(el('h3',label),el('p',details));return box}
  function render(){
   if(!ui.current())return
   const s=active(),r=review(),disable=!!job||!!r||loading
+  const {status:readyState,message}=readiness.state,canImport=readiness.ready&&!disable&&sources.length<MAX_SOURCES
+  input.disabled=!canImport
+  const empty=$('capture-empty')
+  empty.querySelector('strong').textContent=readiness.ready?'将视频拖到这里':readyState==='checking'?'正在检查捕捉资源':'暂不能选择视频'
+  empty.querySelector('small').textContent=readiness.ready?'或在「参考视频」中选择文件':'确认本地检测资源后再读取视频'
   L.dataset.tab=R.dataset.tab='capture'
   L.replaceChildren(tag('capture-title','视频捕捉'),el('p','选一段单人视频，直接用动作驱动 Alan。视频只在此浏览器中解码和推理。','capture-muted'))
   const pick=button('capture-pick',sources.length?'添加参考视频':'选择参考视频',()=>input.click(),'primary capture-wide','folder')
-  pick.disabled=disable||sources.length>=MAX_SOURCES
-  L.append(pick,el('small','也可把文件拖到左侧画面。MP4 / MOV / WebM，按本机可解码格式。','capture-muted'))
-  if(!s&&samples.length){
+  pick.disabled=!canImport
+  const availability=el('p',message,'capture-muted');availability.id='capture-readiness'
+  availability.setAttribute('role','status');availability.dataset.state=readyState
+  L.append(availability,pick)
+  if(['unavailable','invalid'].includes(readyState)){
+   const retry=button('capture-check-retry','重试检测资源',checkResources,'capture-wide')
+   retry.disabled=disable;L.append(retry)
+  }
+  if(readiness.ready)L.append(el('small','也可把文件拖到左侧画面。MP4 / MOV / WebM，按本机可解码格式。','capture-muted'))
+  if(readiness.ready&&!s&&samples.length){
    L.append(el('h3','可直接试用的参考片'))
    for(const sample of samples){const b=button('capture-sample-'+sample.id,sample.label,()=>addSample(sample),'capture-wide','play');b.disabled=disable;L.append(b)}
   }
@@ -303,7 +333,7 @@ export function createCapture(ui){
    rangeRow.append(row('起点（秒）',num('capture-start',Number(range[0].toFixed(3)),0,endMax,.01,v=>range[0]=v)),row('终点（秒）',num('capture-end',Number(range[1].toFixed(3)),0,endMax,.01,v=>range[1]=v)))
    settings.append(rangeRow,row('捕捉范围',sel('capture-part',labels,part,v=>part=v)),row('动作风格',sel('capture-mode',{faithful:'忠于原视频',natural:'自然优化',cartoon:'卡通演绎'},mode,v=>mode=v)))
    R.append(settings)
-   const b=button('capture-analyze','分析并预览',()=>run(),'primary capture-wide','play');b.disabled=disable;R.append(b)
+   const b=button('capture-analyze','分析并预览',()=>run(),'primary capture-wide','play');b.disabled=disable||!readiness.ready;R.append(b)
    if(job)R.append(button('capture-cancel','取消分析',()=>{job?.abort(new DOMException('已取消','AbortError'));phase='正在取消…';status()},'capture-wide'))
    if(applied&&raw){
     const phrase=el('input');Object.assign(phrase,{type:'text',maxLength:100,id:'capture-local-instruction',placeholder:'只优化 3–5 秒的右手动作',value:repairText})
@@ -332,12 +362,27 @@ export function createCapture(ui){
   }
   paint()
  }
+ let catalogRequested=false
+ async function checkResources(){
+  error='';await readiness.check()
+  if(!takeEnabled()||catalogRequested)return
+  catalogRequested=true
+  try{
+   const response=await fetch('/capture-samples/catalog.json',{credentials:'same-origin',redirect:'error'})
+   if(response.ok){const rows=await response.json();if(Array.isArray(rows))samples=rows}
+  }catch{}
+  if(ui.current())render()
+ }
  function enter(){
   $('capture-source').hidden=false;stage.focus('front',false)
-  if(!samples.length)fetch('/capture-samples/catalog.json',{credentials:'same-origin'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a))samples=a;if(ui.current())render()}).catch(()=>{})
-  render()
+  void checkResources();render()
  }
- function leave(){display.pause();clearPointer();job?.abort(new DOMException('离开视频捕捉','AbortError'));$('capture-source').hidden=true}
+ function leave(){
+  readiness.leave()
+  display.pause();clearPointer()
+  const reason=new DOMException('离开视频捕捉','AbortError')
+  importing?.abort(reason);job?.abort(reason);$('capture-source').hidden=true
+ }
  function dispose(){leave();for(const s of sources){s.source.dispose();URL.revokeObjectURL(s.previewURL)}sources=[]}
  return {render,enter,leave,frame,previewRate:()=>rate,reject:()=>settle(false),dispose}
 }
