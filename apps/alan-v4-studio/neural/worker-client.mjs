@@ -1,6 +1,7 @@
 const ACCEPT=['image/png','image/jpeg','image/webp'];
 const QUALITIES=['standard','source-preview'];
 const STATUS=['queued','running','succeeded','failed'];
+const RETENTION='persist-completed-v1';
 const CONSENT='process-v1', ARTIFACT_LIMIT=96*1024*1024, JSON_LIMIT=64*1024;
 const PAIR={mime:'application/vnd.alan.capture-pair.v1',consent:'process-pair-v1'};
 const YAWS=[-180,-90,90];
@@ -28,7 +29,7 @@ export function normalizeCapabilities(value){
  if(!accept.length)return Object.freeze({available:false});
  return Object.freeze({available:true,provider:'TripoSR',qualities:Object.freeze(QUALITIES.filter(q=>value.qualities.includes(q))),retentionSeconds:value.retentionSeconds,
   accept:Object.freeze(accept),maxBytes:value.maxBytes,maxPixels:value.maxPixels,requiresAlpha:value.requiresAlpha,
-  consent:CONSENT,rigging:false,expressions:false,gaussian:false,
+  consent:CONSENT,completedJobRetention:value.completedJobRetention===RETENTION?RETENTION:null,rigging:false,expressions:false,gaussian:false,
   pairedViews:value.qualities.includes('source-preview')&&value.pairedViews?.mime===PAIR.mime&&
     value.pairedViews?.consent===PAIR.consent&&Array.isArray(value.pairedViews?.yaws)
    ?Object.freeze(YAWS.filter(y=>value.pairedViews.yaws.includes(y))):Object.freeze([])});
@@ -114,7 +115,7 @@ async function json(res){
 function job(value,requested){
  if(!ID.test(value?.id??'')||(requested&&requested!==value.id)||!STATUS.includes(value.status)||
     !QUALITIES.includes(value.quality)||!HEX.test(value.sourceSha256??''))fail('invalid-job');
- const out={viewYaw:YAWS.includes(value.viewYaw)?value.viewYaw:null,id:value.id,status:value.status,stage:tidyCode(value.stage),quality:value.quality,error:value.error==null?null:tidyCode(value.error)};
+ const out={viewYaw:YAWS.includes(value.viewYaw)?value.viewYaw:null,id:value.id,status:value.status,stage:tidyCode(value.stage),quality:value.quality,retention:value.retention===RETENTION?RETENTION:null,error:value.error==null?null:tidyCode(value.error)};
  if(value.status==='succeeded'){
   const artifact=value.artifact;
   if(!HEX.test(artifact?.sha256??'')||!int(artifact.bytes,60,ARTIFACT_LIMIT)||!int(artifact.triangles,1,2000000)||
@@ -177,14 +178,16 @@ export function createWorkerClient({fetch:request=globalThis.fetch,sleep=null}={
   if(c.available)verified.add(c);
   return c;
  }
- async function submit(file,cap,{quality,consent,signal,view=null}={}){
+ async function submit(file,cap,{quality,consent,signal,view=null,retain=false}={}){
   if(!verified.has(cap))fail('worker-unavailable');
   if((view===null&&consent!==true)||(view!==null&&consent!=='pair'))fail('consent-required');
   if(!cap.qualities.includes(quality))fail('invalid-quality');
+  if(typeof retain!=='boolean'||(retain&&cap.completedJobRetention!==RETENTION))fail('retention-unavailable');
   signal?.throwIfAborted();
   const source=await validateFile(file,cap);
   signal?.throwIfAborted();
   const headers={Accept:'application/json','Content-Type':source.mime,'X-Alan-Consent':CONSENT};
+  if(retain)headers['X-Alan-Retention']=RETENTION;
   let body=file, extraHash=null;
   if(view!==null){
    if(quality!=='source-preview'||!cap.pairedViews.includes(view.yaw)||consent!=='pair')fail('invalid-view-pair');
@@ -203,6 +206,7 @@ export function createWorkerClient({fetch:request=globalThis.fetch,sleep=null}={
   const data=await json(res);
   if(res.status!==202 || (view!==null&&(data.viewYaw!==view.yaw||!HEX.test(data.viewSourceSha256??''))))fail('invalid-job');
   if(data.sourceSha256?.toLowerCase()!==localHash||(extraHash&&data.viewSourceSha256?.toLowerCase()!==extraHash))fail('job-source-mismatch');
+  if((data.retention===RETENTION)!==retain)fail('retention-mismatch');
   return track(data);
  }
  async function getJob(id,{signal}={}){

@@ -1,0 +1,20 @@
+{
+  "firstReadinessSeconds": 11.869,
+  "generateSeconds": 34.079,
+  "restartReadinessSeconds": 11.039,
+  "postDeletionRestartReadinessSeconds": 9.042,
+  "provider": "TripoSR",
+  "checkpointSha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "inputSha256": "a3d471478b479b698c27b1c21c016d03ad62f8201b9e0f4b6649563cbefd22c5",
+  "artifact": {
+    "sha256": "d91b69597517494d0bff6acedb9592d22a91cefaaf912b0e9451f2327d14e232",
+    "bytes": 547620,
+    "appearance": "embedded-uv",
+    "triangles": 7788,
+    "textures": 1
+  },
+  "sameGlbAfterRestart": true,
+  "anonymousDeniedAfterRestart": true,
+  "sourceAbsentAtSuccess": true,
+  "deletedAcrossRestart": true
+}

@@ -1,7 +1,7 @@
 name: V3 CPU neural reconstruction contracts
 on:
   push:
-    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar']
+    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar', 'feature/alan-v4.1-durable-results']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         run: python -m unittest discover -s tools/character-studio/neural -v
       - name: Queue tests with a deliberate stub, not a learned-model benchmark
         working-directory: server/character-reconstruction
-        run: python -m unittest -v test_worker test_studio test_providers
+        run: python -m unittest -v test_worker test_studio test_providers test_recovery
       - name: CPU-GPU comparison contracts (portable package covered above)
         run: |
           (cd server/character-reconstruction/provider/bin && python -m unittest -v test_triposr_ab)
@@ -39,9 +39,10 @@ jobs:
           node --test apps/alan-neural-lab/tests/worker-client.test.mjs
           node apps/alan-neural-lab/bundle-preview.mjs
           node --test apps/alan-v4-studio/tests/worker-client.test.mjs
+          node --test tools/character-studio/neural/v4/verify_exit_node.test.mjs
           node apps/alan-v4-studio/bundle.mjs
   docker-packaging:
-    if: startsWith(github.ref_name, 'feature/alan-v3.') || github.ref_name == 'feature/alan-v4-gpu-hybrid-avatar'
+    if: startsWith(github.ref_name, 'feature/alan-v3.') || startsWith(github.ref_name, 'feature/alan-v4')
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:

@@ -221,3 +221,39 @@ The runner's legacy V3.2 default is intentionally unchanged.
    Linux contracts with **non-neural fixtures**; use the live smoke procedure
    above for actual neural evidence. A successful CPU job produces an unrigged
    textured mesh only. Time, memory and quality depend on the input and host.
+
+### V4.1 opt-in recovery of completed jobs
+
+The default remains ephemeral. A trusted operator may set
+`ALAN_PERSIST_RESULTS=1` and `ALAN_RESULT_ROOT=/approved/private/results`
+with a separate, worker-owned 0700 persistent mount. Keep `ALAN_JOB_ROOT`
+on the default quota-limited tmpfs for transient source images and scratch.
+The existing launcher does not provision persistent storage; set these
+options only in the operator's deployment configuration. Do not include
+either directory in public file serving or automatic backups.
+
+The authenticated capability report advertises
+`completedJobRetention: "persist-completed-v1"` when this policy is enabled,
+or `null` otherwise. Explain the shared `retentionSeconds` limit (at most one
+hour), server storage of completed results and source hashes, and deletion
+behavior; ask for an affirmative choice before sending
+`X-Alan-Retention: persist-completed-v1` on the upload. The header is a
+protocol signal, not evidence that a privacy notice was displayed.
+When the server rejects that choice, do not retry silently.
+
+Only a validated completed GLB and its authenticated status record are
+recoverable, using the same job ID and same authorization. Neither source
+images nor incomplete tasks resume. Once the worker restarts it purges
+incomplete, expired, corrupt and unverifiable directories. A token rotation
+or switching off this policy prevents restoring old results. The validity
+window does not reset on restart. DELETE invalidates the result and removes
+its files. While the worker is offline the reaper cannot run, so the
+operator still needs an independent storage lifecycle outside of this queue.
+Recoverable files are private but not encrypted by this service; use a
+trusted local mount and appropriate at-rest encryption.
+
+The Linux subprocess guard stops the trusted CPU child if its supervisor
+dies; it is not a general sandbox for child providers or external jobs.
+Coverage: `python -m unittest -v test_worker test_studio test_providers test_recovery`
+uses a non-neural fixture to test authorization, receipt checks, retained
+results, deletion, restart, corrupted assets, and interruptions.

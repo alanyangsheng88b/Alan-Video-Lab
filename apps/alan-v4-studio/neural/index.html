@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
-<title>V4 私有重建工作台 | Alan 3D Character Studio</title>
+<title>V4.1 私有重建工作台 | Alan 3D Character Studio</title>
 <link rel="stylesheet" href="./studio-neural.css">
 <script type="module" src="./studio-neural.mjs"></script>
 </head>
 <body>
 <header class="bar">
  <a class="brand" href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/" aria-label="Alan 3D 人物工作室首页"><span class="brand-mark" aria-hidden="true">A</span><span>Alan 3D Character Studio <small>人物工作室</small></span></a>
- <span class="flag">V4 · 私有实验工作台</span>
+ <span class="flag">V4.1 · 私有实验工作台</span>
 </header>
 <main>
  <section class="lead">
@@ -51,14 +51,20 @@
     <li><span class="step" aria-hidden="true">3</span><div>
       <p class="step-label">生成网格</p>
       <label class="check"><input id="consent" type="checkbox" disabled><span id="consent-label">同意将这张图发送到当前私有服务器生成模型</span></label>
+      <label id="retain-option" class="check" hidden><input id="retain-result" type="checkbox" disabled><span>服务重启后保留已完成模型（仍会按时删除）</span></label>
       <p id="retention">选择图片后只在本页显示，点「生成网格」才发送。请只使用有权处理的图。</p>
       <button id="generate" class="primary" disabled type="button">生成网格</button>
     </div></li>
    </ol>
    <div class="notice" id="unavailable" hidden>
-     <p>此预览没有接到可用的 V4 生成服务，不接受图片，也不会用旧模型替代。若已配置私有 Worker，请在该工作室入口重新检查。</p>
+     <p>此预览没有接到可用的 V4.1 生成服务，不接受图片，也不会用旧模型替代。若已配置私有 Worker，请在该工作室入口重新检查。</p>
      <div class="tools"><button type="button" id="refresh">重新检查</button><a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">返回现有人物工作台</a></div>
    </div>
+   <details id="restore-panel" hidden><summary>找回已完成的任务</summary>
+    <p>使用已记录的任务编号。不会重传图片或恢复未完成任务。</p>
+    <label for="restore-id">任务编号</label><input id="restore-id" type="text" maxlength="32" autocomplete="off" spellcheck="false">
+    <button type="button" id="restore-job">找回模型</button>
+   </details>
    <p id="workflow-status" class="message" role="status" aria-live="polite"></p>
    <div class="tools" id="job-tools" hidden><button type="button" id="resume" hidden>继续检查任务</button><button type="button" id="erase" hidden>取消并删除</button></div>
   </section>
@@ -74,7 +80,7 @@
    </div></div>
    <p class="limits">当前标准通道只输出未绑骨网格。背面与被遮挡的细节是推断，不代表照片级还原；GPU、自动绑定和训练高斯不在此生成入口开放。需要表情、动作或编辑旧工程？<a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">打开 V2.5 动画工作台</a>（不会代为发送图片或转移此网格）。</p>
    <div class="result" id="result" hidden>
-    <p id="metadata"></p>
+    <p id="metadata"></p><p id="job-receipt" hidden></p>
     <div class="tools"><button type="button" id="reset-view" hidden>重置视角</button><a class="download" id="download" download="alan-raw-unrigged.glb">下载未绑定 GLB</a></div>
    </div>
   </section>

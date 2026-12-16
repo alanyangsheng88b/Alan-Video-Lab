@@ -137,3 +137,7 @@
 - Acceptance remains open until the exact commit has been tested, reviewed and approved.
 ## Application 1.3.0-alpha.11
 Baseline main c88ca5f; deployment configuration documented; see README.md and docs/ for historical development details. Production parity not independently verified.
+
+## Character Studio V4.1 (independent candidate)
+
+Added opt-in restart recovery, explicit job-ID restore, and an offline decoded-texture/animation verifier. Production defaults and existing previews are unchanged.

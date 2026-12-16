@@ -99,3 +99,7 @@ Independent `feature/cad-studio-pro`, version `1.3.0-alpha.17.sculta.pro.1`, sta
 ## Hybrid CAD & Cinematic Animation Pro (2026-12-13)
 
 Isolated branch `feature/hybrid-cad-cinematic-pro` from Scientific CAD Studio Pro `582fe179`. Visual references `a177abed` and `2aac281`; see [Hybrid quality decisions and scope](hybrid-cinematic.md). Do not replace any prior preview, merge to main or publish to production without separate acceptance.
+
+## V4.1 CPU private production candidate
+
+Opt-in recovery of completed private results is separate from ephemeral input processing. Default providers and fixture visual-quality gates remain unchanged. No GPU billing authorization. See [V4.1 acceptance boundaries](neural-v4/v41-production.md).

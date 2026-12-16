@@ -157,3 +157,18 @@ test('static evidence card requires a synthetic manifest and model HEAD: no impl
   }
  }
 });
+
+test('completed result retention is explicit, same-origin and acknowledged by the worker',async()=>{
+ const request={quality:'standard',consent:true,retain:true};
+ const unavailable=captures(()=>ready());
+ const old=await unavailable.api.capabilities();
+ await assert.rejects(unavailable.api.submit(png,old,request),e=>e.code==='retention-unavailable');
+ assert.equal(unavailable.requests.length,1);
+ const cap={...mockCaps,completedJobRetention:'persist-completed-v1'};
+ const opted=captures((_,m)=>m==='POST'?ready({...baseJob,retention:cap.completedJobRetention},202):ready(cap));
+ assert.equal((await opted.api.submit(png,await opted.api.capabilities(),request)).retention,cap.completedJobRetention);
+ assert.equal(opted.requests.at(-1)[1].headers['X-Alan-Retention'],cap.completedJobRetention);
+ const bad=captures((_,m)=>m==='POST'?ready(baseJob,202):ready(cap));
+ await assert.rejects(bad.api.submit(png,await bad.api.capabilities(),request),e=>e.code==='retention-mismatch');
+ assert.equal(bad.requests.filter(r=>r[1].method==='POST').length,1);
+});

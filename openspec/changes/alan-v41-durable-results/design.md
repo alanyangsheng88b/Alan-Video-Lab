@@ -1,0 +1,2 @@
+# Design
+Persist completed GLBs only if both the server and the requesting owner opt in. Keep source images in ephemeral job scratch. Treat unknown timestamps, failed authentication or checksums, invalid formats and elapsed retention as non-recoverable. Recovery is explicit by ID on the same authenticated server; do not store identifiers or uploaded photos in browser persistence. Use a dedicated private volume and a single worker. A restart does not resume an inference or silently rerun an upload.

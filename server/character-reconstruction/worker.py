@@ -21,6 +21,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from providers import Registry
+import result_store
 from assets import MAX_BYTES, MAX_PIXELS, MIMES, inspect_glb, normalize, sha256
 
 CHECKPOINT = "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee"
@@ -47,6 +48,7 @@ class Config:
     seconds: int = 600
     source_preview: bool = False
     paired_views: bool = False
+    result_root: Path | None = None
 
     @classmethod
     def load(cls):
@@ -55,7 +57,9 @@ class Config:
                    Path(os.environ["ALAN_PROVIDER"]), Path(os.environ["ALAN_PROVIDER_PYTHON"]),
                    Path(os.environ["ALAN_TRIPOSR_WEIGHTS"]),
                    source_preview=os.getenv("ALAN_V31_SOURCE_PREVIEW") == "1",
-                   paired_views=os.getenv("ALAN_V32_PAIRED_VIEWS") == "1")
+                   paired_views=os.getenv("ALAN_V32_PAIRED_VIEWS") == "1",
+                   result_root=Path(os.environ["ALAN_RESULT_ROOT"])
+                   if os.getenv("ALAN_PERSIST_RESULTS") == "1" else None)
 
 
 def error(code, status):
@@ -64,7 +68,7 @@ def error(code, status):
 
 def child_env(cfg, base):
     return {"PATH": os.defpath, "HOME": str(base), "TMPDIR":str(base), "PYTHONDONTWRITEBYTECODE":"1",
-            "ALAN_TRIPOSR_WEIGHTS":str(cfg.weights), "ALAN_CHILD_SECONDS":str(cfg.seconds),
+            "ALAN_TRIPOSR_WEIGHTS":str(cfg.weights), "ALAN_CHILD_SECONDS":str(cfg.seconds), "ALAN_WORKER_PID":str(os.getpid()),
             "CUDA_VISIBLE_DEVICES":"", "HF_HUB_OFFLINE":"1", "TRANSFORMERS_OFFLINE":"1",
             "OMP_NUM_THREADS":"4", "MKL_NUM_THREADS":"4", "OPENBLAS_NUM_THREADS":"1"}
 
@@ -117,6 +121,7 @@ class Job:
     status: dict
     task: asyncio.Task | None = None
     expiry: float | None = None
+    removing: bool = False
 
 
 class Queue:
@@ -139,14 +144,27 @@ class Queue:
                 "capacity": self.cfg.capacity, "freeSlots": max(0, free)}
 
     async def remove(self, job_id):
-        job = self.jobs[job_id]
-        if job.task and not job.task.done():
-            job.task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await job.task
-        if job.path.exists():
-            shutil.rmtree(job.path)
-        self.jobs.pop(job_id, None)
+        job = self.jobs.get(job_id)
+        if job is None:
+            return True
+        if job.removing:
+            return False
+        job.removing = True
+        try:
+            if job.task and not job.task.done():
+                job.task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await job.task
+            result_store.purge(job.path, job.status.get("retention") == result_store.RETENTION)
+            self.jobs.pop(job_id, None)
+            return True
+        except OSError:
+            job.status.pop("artifact", None)
+            job.status.update(status="failed", stage="failed", error="cleanup_failed")
+            job.expiry = time.monotonic()
+            raise
+        finally:
+            job.removing = False
 
     async def expire(self):
         for jid, job in tuple(self.jobs.items()):
@@ -159,18 +177,42 @@ class Queue:
             await asyncio.sleep(1)
             await self.expire()
 
+    def restore_completed(self, root, restore):
+        for path in root.iterdir():
+            if not JOB.fullmatch(path.name):
+                continue
+            recovered = None
+            if restore and len(self.jobs) < MAX_RESIDENT:
+                try:
+                    recovered = result_store.recover(path, self.cfg)
+                except Exception:
+                    # No recovery from malformed JSON, GLB, missing files, or access errors.
+                    pass
+            if recovered is not None:
+                state, expiry = recovered
+                self.jobs[state["id"]] = Job(path, state, expiry=expiry)
+            elif path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+
     @contextlib.asynccontextmanager
     async def lifecycle(self, app):
         cfg = self.cfg
         self.registry.reset()
-        cfg.root.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if cfg.root.is_symlink() or cfg.root.stat().st_uid != os.getuid() or cfg.root.stat().st_mode & 0o077:
-            raise RuntimeError("Use a dedicated, owner-only job directory (0700)")
-        with (cfg.root / ".worker.lock").open("ab") as lock:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            for path in cfg.root.iterdir():
-                if JOB.fullmatch(path.name) and path.is_dir() and not path.is_symlink():
-                    shutil.rmtree(path)
+        with contextlib.ExitStack() as stack:
+            for root in (cfg.root, cfg.result_root):
+                if root is None:
+                    continue
+                root.mkdir(mode=0o700, parents=True, exist_ok=True)
+                if root.resolve() != root or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+                    raise RuntimeError("Use separate canonical, owner-only directories (0700)")
+                lock = os.open(root/".worker.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                stack.callback(os.close, lock)
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.restore_completed(cfg.root, False)
+            if cfg.result_root is not None:
+                self.restore_completed(cfg.result_root, True)
             # Fail closed if the checkpoint or provider is unavailable. An import
             # probe is not a performance, identity or reconstruction-quality test.
             try:
@@ -194,8 +236,14 @@ class Queue:
                 reaper.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await reaper
-                for jid in tuple(self.jobs):
-                    await self.remove(jid)
+                for jid, job in tuple(self.jobs.items()):
+                    if (cfg.result_root is not None and job.path.parent == cfg.result_root
+                        and job.status.get("retention") == result_store.RETENTION
+                        and job.status["status"] == "succeeded"
+                        and job.expiry is not None and job.expiry > time.monotonic()):
+                        self.jobs.pop(jid)
+                    else:
+                        await self.remove(jid)
                 self.registry.reset()
 
     async def run(self, job):
@@ -289,13 +337,28 @@ class Queue:
                 raise
             state.update(status="succeeded" if success else "failed",
                          stage="complete" if success else "failed", error=None if success else why)
-            job.expiry = time.monotonic() + self.cfg.ttl
+            ttl = self.cfg.ttl
+            if success and state.get("retention") == result_store.RETENTION:
+                retained = self.cfg.result_root / job.path.name
+                ttl = min(ttl, 3600)
+                try:
+                    result_store.save(job.path, retained, state, self.cfg)
+                    result_store.purge(job.path, durable=False)
+                    job.path = retained
+                except (ValueError, OSError):
+                    state.pop("artifact", None)
+                    state.update(status="failed",stage="failed",error="result_persistence_failed")
+                    ttl = 0
+                    with contextlib.suppress(OSError):
+                        result_store.purge(retained, durable=True)
+            job.expiry = time.monotonic() + ttl
 
     async def capabilities(self, request):
         registry = self.registry.snapshot(self.capacity())
         qualities = ["standard"] + (["source-preview"] if self.registry.resolve("source-preview") else [])
         return JSONResponse({"available":registry["profiles"]["cpu"]["available"],
             "registry":registry, "provider":"TripoSR", "qualities":qualities,
+            "completedJobRetention":result_store.RETENTION if self.cfg.result_root is not None else None,
             "consent":"process-v1", "retentionSeconds":self.cfg.ttl, "maxBytes":MAX_BYTES,
             "maxPixels":MAX_PIXELS, "accept":list(MIMES), "requiresAlpha":False,
             "rigging":False,"expressions":False,"gaussian":False,"checkpointSha256":self.cfg.digest,
@@ -310,6 +373,9 @@ class Queue:
         paired = mime == PAIR_MIME
         if request.headers.get("x-alan-consent") != (PAIR_CONSENT if paired else "process-v1"):
             return error("consent_required",400)
+        retention = request.headers.get("x-alan-retention")
+        if retention is not None and (self.cfg.result_root is None or retention != result_store.RETENTION):
+            return error("unsupported_retention",400)
         quality = request.query_params.get("quality","standard")
         plan = self.registry.resolve(quality)
         if plan is None or request.query_params.multi_items() not in ([], [("quality", quality)]):
@@ -364,6 +430,8 @@ class Queue:
             job = Job(path, {"id":jid, "quality":quality,"status":"queued", "stage":"queued",
                       "provider":plan.provider, "checkpointSha256":self.cfg.digest,
                       "sourceSha256":hashlib.sha256(front).hexdigest(),"error":None})
+            if retention is not None:
+                job.status["retention"] = retention
             if paired:
                 job.status.update(viewYaw=view_yaw, viewSourceSha256=hashlib.sha256(side).hexdigest())
             self.jobs[jid] = job
@@ -384,14 +452,21 @@ class Queue:
         job = self.jobs[jid]
         if request.method == "DELETE":
             try:
-                await self.remove(jid)
+                if not await self.remove(jid):
+                    return error("deletion_in_progress",409)
             except OSError:
                 return error("cleanup_failed",500)
             return Response(status_code=204)
+        if job.removing:
+            return error("deletion_in_progress",409)
         if request.url.path.endswith("/model.glb"):
             if job.status["status"] != "succeeded":
                 return error("not_ready",409)
-            return Response((job.path/"model.glb").read_bytes(),media_type="model/gltf-binary",
+            try:
+                data = result_store.read_model(job.path/"model.glb", job.status["artifact"])
+            except (OSError, ValueError):
+                return error("invalid_result",409)
+            return Response(data,media_type="model/gltf-binary",
                             headers={"Content-Disposition":'attachment; filename="model.glb"'})
         return JSONResponse(job.status.copy())
 
@@ -402,6 +477,10 @@ def application(cfg=None):
         raise ValueError("Configure a high-entropy owner-only bearer token")
     if any(not x.is_absolute() for x in (cfg.root,cfg.provider,cfg.python,cfg.weights)):
         raise ValueError("All worker paths must be absolute")
+    if cfg.result_root is not None:
+        a, b = cfg.root.resolve(), cfg.result_root.resolve()
+        if not cfg.result_root.is_absolute() or a == b or a in b.parents or b in a.parents:
+            raise ValueError("ALAN_RESULT_ROOT must be an absolute directory separate from ALAN_JOB_ROOT")
     queue = Queue(cfg)
     app = Starlette(lifespan=queue.lifecycle,routes=[
         Route("/v1/capabilities",queue.capabilities),
@@ -422,7 +501,7 @@ def application(cfg=None):
                                            (b"x-content-type-options", b"nosniff")])
             await send(message)
 
-        for field in (b"authorization",b"content-type",b"content-length",b"sec-fetch-site",b"x-alan-consent",b"content-encoding",*(h.encode() for h in PAIR_HEADERS)):
+        for field in (b"authorization",b"content-type",b"content-length",b"sec-fetch-site",b"x-alan-consent",b"x-alan-retention",b"content-encoding",*(h.encode() for h in PAIR_HEADERS)):
             if sum(name == field for name, _ in scope["headers"]) > 1:
                 return await error("ambiguous_headers",400)(scope,receive,private)
         if not hmac.compare_digest(headers.get(b"authorization",b""),("Bearer "+cfg.token).encode()):
