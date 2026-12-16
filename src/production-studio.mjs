@@ -266,6 +266,92 @@ function graphicPlan(s,p){
    diff:[{field:'第 2 轨',before:'新增动效',after:ir.motion.layers[0].title}]}};
 }
 
+// Caption cuts are the storyboard's clock. Slice the real source handles on
+// every moving lane (including a continuous spoken track), not an independent
+// storyboard document. Keep the music bed continuous, never loop/stretch it.
+function boardPlan(s,p){
+ exact(p,['revision','op','id','action'],['to','duration']);
+ const {id,action,to,duration}=p,move=action==='move',resize=action==='resize';
+ assert(['move','resize','duplicate','remove'].includes(action),'未知的分镜操作');
+ assert(move===Object.hasOwn(p,'to')&&resize===Object.hasOwn(p,'duration'),'分镜指令字段不匹配');
+ const caption=locate(s,id,isCaption);
+ const cuts=s.clips.filter(isCaption).sort(byTime);
+ assert(cuts.length<=60&&new Set(s.clips.map(c=>c.id)).size===s.clips.length,'请先整理片段，分镜最多 60 个');
+ assert(!s.notes?.length,'请先处理画面批注，再调整整组分镜');
+ assert(cuts.every((c,i)=>same(c.start,i?end(cuts[i-1]):0)&&finite(c.duration,.1,60))&&same(end(cuts.at(-1)),span(s.clips)),
+  '分镜需要连续且不重叠的全片字幕，请先在剪辑台调整。');
+ const original=cuts.indexOf(caption),music=s.clips.filter(c=>c.track===6&&c.kind==='audio');
+ const sources=s.clips.filter(c=>!music.includes(c));
+ for(const c of sources){
+  editable(s,c);
+  assert(finite(c.start,0,60)&&finite(c.duration,.000001,60),'请先在剪辑台校正时间范围。');
+ }
+ const groups=cuts.map(c=>({caption:c,duration:c.duration})),target=groups[original];
+ let selected=id,summary;
+ if(move){
+  const dest=cuts.indexOf(locate(s,to,isCaption));
+  assert(dest!==original,'镜头位置没有变化');
+  groups.splice(original,1);groups.splice(dest,0,target);
+  summary='镜头 '+(original+1)+' 移到第 '+(dest+1)+' 位';
+ }else if(action==='remove'){
+  assert(groups.length>1,'至少保留一个镜头');
+  groups.splice(original,1);selected=groups[Math.min(original,groups.length-1)].caption.id;
+  summary='删除镜头 '+(original+1);
+ }else if(resize){
+  assert(finite(duration,1,60),'时长请填 1–60 秒');
+  target.duration=frameAt(duration,s.fps);
+  assert(!same(target.duration,caption.duration),'镜头时长没有变化');
+  summary='镜头 '+(original+1)+' 改为 '+Number(target.duration.toFixed(3))+' 秒';
+ }else{
+  assert(cuts.length<60,'最多 60 个镜头');
+  selected=uid();groups.splice(original+1,0,{...target,copy:true});
+  summary='新增镜头：沿用镜头 '+(original+1)+' 的画面和解说，可单独编辑';
+ }
+ const total=groups.reduce((n,g)=>n+g.duration,0);
+ assert(total<=60+1e-8,'总时长超过 60 秒，请先缩短镜头');
+ const clips=[];let at=0;
+ for(const group of groups){
+  const {caption:cue,duration:length,copy}=group;
+  for(const c of sources){
+   const from=Math.max(c.start,cue.start),until=Math.min(end(c),end(cue));
+   if(until-from<=1e-7)continue;
+   const left=from-cue.start,right=until-cue.start;
+   const sliced=!same(from,c.start)||!same(until,end(c));
+   // NLA crossfades are timed relative to their clip; silently slicing them
+   // would change an authored performance. Refuse instead.
+   assert(!(sliced&&(c.nla?.weightKeys?.length||c.nla?.blendIn||c.nla?.blendOut)),'含跨镜头动作混合，请在剪辑台先拆分');
+   const longer=length>cue.duration+1e-7,canHold=c.kind==='image'||c.kind==='text'||c.kind==='scene';
+   const stop=longer&&same(right,cue.duration)&&canHold?length:Math.min(length,right);
+   assert(stop-left>=.05-1e-7,'缩短后会丢失镜头内的片段，请先在剪辑台裁剪');
+   if(longer&&same(right,cue.duration)&&c.kind==='video')throw Error('视频不能自动拉长，请先在剪辑台调整');
+   // Extending a generated scene uses the available source handles; the
+   // renderer clamps key curves at the end rather than stretching time.
+   const cid=copy?(c===cue?selected:uid()):same(from,c.start)?c.id:uid();
+   const part={...c,id:cid,start:at+left,duration:stop-left,offset:c.offset+(from-c.start)};
+   if((copy||sliced)&&c.ir)part.ir=structuredClone(c.ir);
+   if(c===cue&&resize&&cue===caption&&sources.some(v=>isVoice(v)&&v.start<end(cue)&&end(v)>cue.start)){
+    // Make a shortened/extended recording require a new listen before export.
+    part.voiceBaseline='';
+   }
+   clips.push(part);
+  }
+  at+=length;
+ }
+ for(const m of music){
+  if(end(m)<=total+1e-7){clips.push(m);continue}
+  editable(s,m);
+  assert(total-m.start>=.05-1e-7,'缩短后会丢失配乐，请先在剪辑台调整');
+  clips.push({...m,duration:total-m.start});
+ }
+ const first=clips.find(c=>c.id===selected);
+ const shots=clips.filter(isCaption).map(captionInfo);
+ return {change:{clips,ratio:s.ratio,fps:s.fps,selected,time:first.start},
+  result:{title:first.name,at:first.start,duration:span(clips),ratio:s.ratio,fps:s.fps,
+   added:clips.filter(c=>!s.clips.some(x=>x.id===c.id)).length,
+   removed:s.clips.filter(c=>!clips.some(x=>x.id===c.id)).length,
+   shots,summary:summary+'。配乐不随镜头重排；请复核音画同步。'}};
+}
+
 function timingPlan(s,p){
  const updates=new Map(),diff=[];
  function place(c,start,duration){
@@ -327,10 +413,10 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  function plan(packet){
   const s=current();check(s);
   const op=packet&&typeof packet==='object'?Object.getOwnPropertyDescriptor(packet,'op')?.value:null;
-  assert(['film','storyboard','script','scene','motion','camera','graphic','timing','compact'].includes(op),'不支持该制作指令');
+  assert(['film','storyboard','script','scene','motion','camera','graphic','timing','compact','board'].includes(op),'不支持该制作指令');
   assert(Object.getOwnPropertyDescriptor(packet,'revision')?.value===revision,'工程版本已变更，请重新预览');
   const {result,change}=op==='film'||op==='storyboard'?filmPlan(s,packet):op==='script'?scriptPlan(s,packet):
-   op==='graphic'?graphicPlan(s,packet):op==='timing'||op==='compact'?timingPlan(s,packet):visualPlan(s,packet);
+   op==='board'?boardPlan(s,packet):op==='graphic'?graphicPlan(s,packet):op==='timing'||op==='compact'?timingPlan(s,packet):visualPlan(s,packet);
   if(proposal)proposal.entry.status='stale';
   const entry={id:uid(),op,revision,status:'pending',...result};
   remember(entry);

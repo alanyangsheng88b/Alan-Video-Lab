@@ -69,12 +69,14 @@ function deadline(promise,ms){
 export function sampleMode(query,actorOnly){
  const mode=new URLSearchParams(query).get('workspace');
  if(mode==='local')return 'local';
+ if(mode==='actor'||new URLSearchParams(query).get('studio')==='home')return 'actor';
  return actorOnly&&mode!=='example'?'actor':'example';
 }
-export function sampleWorkspace({read,write,loadActor}){
+export function sampleWorkspace({read,write,loadActor,homeWhenUnspecified=false}){
  const marker=document.querySelector('meta[name="alan-private-sample"]');
  if(!marker)return {enabled:false,loadProject:read,saveProject:write};
- const mode=sampleMode(location.search,marker.hasAttribute('data-actor-only'));
+ const query=new URLSearchParams(location.search);
+ const mode=homeWhenUnspecified&&!query.has('studio')&&!query.has('workspace')?'actor':sampleMode(query,marker.hasAttribute('data-actor-only'));
  const local=mode==='local',example=mode==='example',sdkAssets=marker.hasAttribute('data-sdk-assets');
  let slot='current',priorSlot=null,doc,tracks,ready=false,readOnly=false,review=null,geometryTiers=null;
  const loadProject=async()=>{
@@ -98,6 +100,7 @@ export function sampleWorkspace({read,write,loadActor}){
   app.inert=true;app.dataset.sampleState='opening';
   const {overlay,card,title,info}=progress(),controller=new AbortController();
   const target=new URL(location.href);
+  if(homeWhenUnspecified&&(!target.searchParams.has('studio')||target.searchParams.get('studio')==='home'))target.searchParams.set('studio','editor');
   if(mode==='actor'||local)target.searchParams.set('workspace','example');
   else if(marker.hasAttribute('data-actor-only'))target.searchParams.delete('workspace');
   else target.searchParams.set('workspace','local');
