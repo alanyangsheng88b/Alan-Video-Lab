@@ -26,6 +26,11 @@ CHECKPOINT = "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee"
 STAGES = ("segmentation", "inference", "meshing", "texture", "export", "reference_texture")
 JOB = re.compile(r"job-[0-9a-f]{32}")
 MAX_RESIDENT = 8
+PAIR_MIME = "application/vnd.alan.capture-pair.v1"
+PAIR_CONSENT = "process-pair-v1"
+PAIR_YAWS = (-180, -90, 90)
+PAIR_HEADERS = ("x-alan-front-bytes", "x-alan-front-type", "x-alan-view-type", "x-alan-view-yaw")
+
 
 
 @dataclasses.dataclass(frozen=True)
@@ -40,6 +45,7 @@ class Config:
     capacity: int = 3
     seconds: int = 600
     source_preview: bool = False
+    paired_views: bool = False
 
     @classmethod
     def load(cls):
@@ -47,7 +53,8 @@ class Config:
         return cls(key, Path(os.getenv("ALAN_JOB_ROOT","/tmp/alan-reconstruction-v3")),
                    Path(os.environ["ALAN_PROVIDER"]), Path(os.environ["ALAN_PROVIDER_PYTHON"]),
                    Path(os.environ["ALAN_TRIPOSR_WEIGHTS"]),
-                   source_preview=os.getenv("ALAN_V31_SOURCE_PREVIEW") == "1")
+                   source_preview=os.getenv("ALAN_V31_SOURCE_PREVIEW") == "1",
+                   paired_views=os.getenv("ALAN_V32_PAIRED_VIEWS") == "1")
 
 
 def error(code, status):
@@ -182,7 +189,7 @@ class Queue:
             async with self.serial:
                 state.update(status="running",stage="starting")
                 start = time.monotonic()
-                profile = "high" if state["quality"] == "source-preview" else "standard"
+                profile = "standard" if state["quality"] == "standard" else "high"
                 source = await asyncio.to_thread(sha256,work/"normalized.png")
                 rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
                                                 "--receipt",str(work/"receipt.json"),
@@ -212,9 +219,16 @@ class Queue:
                     state["stage"] = "reference_texture"
                     why = "reference_projection_failed"
                     projected = work/"projection.glb"
-                    rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
-                        "--raw",str(raw),"--receipt",str(receipt),"--output",str(projected),
-                        "--size","2048"],state,provider=self.cfg.provider.with_name("fidelity_bake.py"))
+                    args = ["--input",str(work/"normalized.png"),"--raw",str(raw),
+                            "--receipt",str(receipt),"--output",str(projected),"--size","2048"]
+                    required_views = [(0,source)]
+                    yaw = state.get("viewYaw")
+                    if yaw is not None:
+                        side = work/"reference.png"
+                        side_hash = await asyncio.to_thread(sha256,side)
+                        args += ["--view",str(yaw),str(side)]
+                        required_views.append((yaw,side_hash))
+                    rc = await child(self.cfg,work,args,state,provider=self.cfg.provider.with_name("fidelity_bake.py"))
                     if rc:
                         return
                     p_receipt = projected.with_suffix(".json")
@@ -222,13 +236,14 @@ class Queue:
                         return
                     p = json.loads(p_receipt.read_bytes())
                     valid = await asyncio.to_thread(inspect_glb,projected)
-                    if (p.get("inputSha256") != source or p.get("rawGLB") != checked["sha256"]
+                    actual_views = [(v.get("yawDegrees"),v.get("inputSha256")) for v in p.get("views",[])]
+                    if (actual_views != required_views or p.get("inputSha256") != source or p.get("rawGLB") != checked["sha256"]
                         or p.get("glbSha256") != valid["sha256"] or p.get("geometryAndUVUnchanged") is not True
                         or p.get("textureSize") != 2048 or valid["triangles"] != checked["triangles"]):
                         return
                     checked,output = valid,projected
                     state["metrics"].update(projectionTextureSize=2048, textureMode="visible-reference",
-                                            rawSha256=p["rawGLB"])
+                                            rawSha256=p["rawGLB"],visibleViewCount=len(actual_views))
                 output.replace(model)
                 state["providerSeconds"] = round(time.monotonic()-start,3)
                 state["artifact"] = checked
@@ -257,24 +272,38 @@ class Queue:
             "consent":"process-v1", "retentionSeconds":self.cfg.ttl, "maxBytes":MAX_BYTES,
             "maxPixels":MAX_PIXELS, "accept":list(MIMES), "requiresAlpha":False,
             "rigging":False,"expressions":False,"gaussian":False,"checkpointSha256":self.cfg.digest,
+            "pairedViews":{"mime":PAIR_MIME,"consent":PAIR_CONSENT,"yaws":list(PAIR_YAWS)}
+                if self.cfg.paired_views and "source-preview" in self.qualities else None,
             "reason":None if self.available else "provider_unavailable"})
 
     async def submit(self, request):
         if not self.available:
             return error("provider_unavailable",503)
-        if request.headers.get("x-alan-consent") != "process-v1":
+        mime = request.headers.get("content-type","").split(";")[0].lower()
+        paired = mime == PAIR_MIME
+        if request.headers.get("x-alan-consent") != (PAIR_CONSENT if paired else "process-v1"):
             return error("consent_required",400)
         quality = request.query_params.get("quality","standard")
         if quality not in self.qualities or request.query_params.multi_items() not in ([], [("quality", quality)]):
             return error("unsupported_settings",400)
-        mime = request.headers.get("content-type","").split(";")[0].lower()
-        if mime not in MIMES or request.headers.get("content-encoding","identity") != "identity":
+        if request.headers.get("content-encoding","identity") != "identity" or (mime not in MIMES and not paired):
             return error("unsupported_image_type",415)
         length = request.headers.get("content-length","")
         if not re.fullmatch("[0-9]{1,10}",length):
             return error("content_length_required",411)
         if not 0 < int(length) <= MAX_BYTES:
             return error("upload_size",413)
+        front_bytes = view_yaw = None
+        if paired:
+            if not self.cfg.paired_views or quality != "source-preview":
+                return error("unsupported_settings",400)
+            n, front_mime, view_mime, yaw = (request.headers.get(h,"") for h in PAIR_HEADERS)
+            if (not re.fullmatch("[0-9]{1,8}",n) or not 0 < int(n) < int(length) or
+                front_mime not in MIMES or view_mime not in MIMES or yaw not in {str(y) for y in PAIR_YAWS}):
+                return error("invalid_view_pair",400)
+            front_bytes, view_yaw = int(n), int(yaw)
+        elif any(h in request.headers for h in PAIR_HEADERS):
+            return error("invalid_view_pair",400)
         await self.expire()
         active = sum(j.expiry is None for j in self.jobs.values())
         if (active + self.incoming >= self.cfg.capacity or
@@ -295,12 +324,21 @@ class Queue:
             path.mkdir(mode=0o700)
             work = path / "work"
             work.mkdir(mode=0o700)
+            front = data if not paired else data[:front_bytes]
+            side = data[front_bytes:] if paired else None
             try:
-                await asyncio.to_thread(normalize,data,mime,work/"normalized.png",False)
+                await asyncio.to_thread(normalize,front,front_mime if paired else mime,work/"normalized.png",False)
+                if paired:
+                    await asyncio.to_thread(normalize,side,view_mime,work/"reference.png",False)
+                    if ((await asyncio.to_thread(sha256,work/"normalized.png")) ==
+                        (await asyncio.to_thread(sha256,work/"reference.png"))):
+                        return error("duplicate_view",422)
             except Exception:
                 return error("invalid_image",422)
             job = Job(path, {"id":jid, "quality":quality,"status":"queued", "stage":"queued",
-                      "sourceSha256":hashlib.sha256(data).hexdigest(),"error":None})
+                      "sourceSha256":hashlib.sha256(front).hexdigest(),"error":None})
+            if paired:
+                job.status.update(viewYaw=view_yaw, viewSourceSha256=hashlib.sha256(side).hexdigest())
             self.jobs[jid] = job
             job.task = asyncio.create_task(self.run(job))
             return JSONResponse(job.status.copy(),202)
@@ -357,7 +395,7 @@ def application(cfg=None):
                                            (b"x-content-type-options", b"nosniff")])
             await send(message)
 
-        for field in (b"authorization",b"content-type",b"content-length",b"sec-fetch-site",b"x-alan-consent"):
+        for field in (b"authorization",b"content-type",b"content-length",b"sec-fetch-site",b"x-alan-consent",b"content-encoding",*(h.encode() for h in PAIR_HEADERS)):
             if sum(name == field for name, _ in scope["headers"]) > 1:
                 return await error("ambiguous_headers",400)(scope,receive,private)
         if not hmac.compare_digest(headers.get(b"authorization",b""),("Bearer "+cfg.token).encode()):

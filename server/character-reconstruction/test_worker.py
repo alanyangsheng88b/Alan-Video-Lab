@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image
 from starlette.testclient import TestClient
-from worker import Config, application
+from worker import Config, application, PAIR_MIME, PAIR_CONSENT
 
 def image(color="teal"):
     out = io.BytesIO()
@@ -60,7 +60,7 @@ def file(k):
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 file('output').write_bytes(Path(__file__).with_suffix('.glb').read_bytes())
-file('receipt').write_text(json.dumps(dict(provider="TripoSR-CPU",quality="standard",rigged=False,faces=1,
+file('receipt').write_text(json.dumps(dict(provider="TripoSR-CPU",quality=sys.argv[sys.argv.index("--quality")+1],rigged=False,faces=1,
     checkpoint=sha(Path(os.environ['ALAN_TRIPOSR_WEIGHTS'])),inputSha256=sha(file('input')),
     glbSha256='wrong' if mode=="mismatch" else sha(file('output')))))
 """)
@@ -94,6 +94,62 @@ file('receipt').write_text(json.dumps(dict(provider="TripoSR-CPU",quality="stand
             self.assertEqual(c.get("/v1/capabilities",headers=self.auth).json()["qualities"],["standard"])
             self.assertEqual(c.post("/v1/jobs?quality=source-preview",headers=self.upload,content=image()).status_code,400)
             self.assertEqual(c.post("/v1/jobs?quality=standard&quality=standard",headers=self.upload,content=image()).status_code,400)
+
+    def test_paired_upload_contract(self):
+        # This helper is deliberately transport-only, not learned projection.
+        self.script.with_name("fidelity_bake.py").write_text("""
+import sys, json, hashlib, os
+from pathlib import Path
+if '--help' in sys.argv: raise SystemExit(0)
+def path(k): return Path(sys.argv[sys.argv.index(k)+1])
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+out=path('--output')
+out.write_bytes(path('--raw').read_bytes())
+views=[{'yawDegrees':0,'inputSha256':sha(path('--input'))}]
+if '--view' in sys.argv:
+    n=sys.argv.index('--view')
+    views.append({'yawDegrees':int(sys.argv[n+1]),'inputSha256':sha(Path(sys.argv[n+2]))})
+if Path(os.environ['ALAN_TRIPOSR_WEIGHTS']).read_text()=='bad-view':
+    views.pop()
+out.with_suffix('.json').write_text(json.dumps(dict(inputSha256=sha(path('--input')),
+    rawGLB=sha(path('--raw')),glbSha256=sha(out),geometryAndUVUnchanged=True,textureSize=2048,views=views)))
+""")
+        front,back=image("red"),image("teal")
+        h={**self.auth,"Content-Type":PAIR_MIME,"X-Alan-Consent":PAIR_CONSENT,
+           "X-Alan-Front-Bytes":str(len(front)),"X-Alan-Front-Type":"image/png",
+           "X-Alan-View-Type":"image/png","X-Alan-View-Yaw":"-180"}
+        url="/v1/jobs?quality=source-preview"
+        with self.client(source_preview=True,paired_views=False) as c:
+            self.assertIsNone(c.get("/v1/capabilities",headers=self.auth).json()["pairedViews"])
+            self.assertEqual(c.post(url,headers=h,content=front+back).status_code,400)
+        with self.client(source_preview=True,paired_views=True) as c:
+            self.assertIn(-180,c.get("/v1/capabilities",headers=self.auth).json()["pairedViews"]["yaws"])
+            for updates in ({"X-Alan-Consent":"process-v1"},{"X-Alan-View-Yaw":"20"},
+                            {"X-Alan-Front-Bytes":str(len(front+back))}):
+                self.assertEqual(c.post(url,headers={**h,**updates},content=front+back).status_code,400)
+            self.assertEqual(c.post(url,headers=h,content=front+front).json()["error"],"duplicate_view")
+            r=c.post(url,headers=h,content=front+back)
+            self.assertEqual(r.status_code,202,r.text)
+            task="/v1/jobs/"+r.json()["id"]
+            result=self.poll(c,task,["succeeded","failed"])
+            self.assertEqual(result["status"],"succeeded",result)
+            self.assertEqual(result["viewSourceSha256"],hashlib.sha256(back).hexdigest())
+            self.assertEqual(result["metrics"]["visibleViewCount"],2)
+            self.assertFalse(list(self.config.root.rglob("*.png")))
+            self.assertEqual(c.delete(task,headers=self.auth).status_code,204)
+        with self.client("hang",source_preview=True,paired_views=True) as c:
+            r=c.post(url,headers=h,content=front+back)
+            task="/v1/jobs/"+r.json()["id"]
+            self.poll(c,task,["running"])
+            self.assertEqual(c.delete(task,headers=self.auth).status_code,204)
+            self.assertEqual(c.get(task,headers=self.auth).status_code,404)
+            self.assertFalse(list(self.config.root.rglob("*.png")))
+        with self.client("bad-view",source_preview=True,paired_views=True) as c:
+            r=c.post(url,headers=h,content=front+back)
+            task="/v1/jobs/"+r.json()["id"]
+            self.assertEqual(self.poll(c,task,["failed","succeeded"])["error"],"reference_projection_failed")
+            self.assertFalse(list(self.config.root.rglob("*.png")))
+            self.assertFalse(list(self.config.root.rglob("*.glb")))
 
     def test_input_contract(self):
         with self.client() as c:

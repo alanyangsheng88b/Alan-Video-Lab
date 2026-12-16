@@ -2,6 +2,8 @@ const ACCEPT=['image/png','image/jpeg','image/webp'];
 const QUALITIES=['standard','source-preview'];
 const STATUS=['queued','running','succeeded','failed'];
 const CONSENT='process-v1', ARTIFACT_LIMIT=96*1024*1024, JSON_LIMIT=64*1024;
+const PAIR={mime:'application/vnd.alan.capture-pair.v1',consent:'process-pair-v1'};
+const YAWS=[-180,-90,90];
 const HEX=/^[a-f0-9]{64}$/i, ID=/^[a-f0-9-]{16,64}$/i;
 const int=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const sig=(bytes,offset,pattern)=>pattern.every((v,i)=>bytes[offset+i]===v);
@@ -22,7 +24,10 @@ export function normalizeCapabilities(value){
  if(!accept.length)return Object.freeze({available:false});
  return Object.freeze({available:true,provider:'TripoSR',qualities:Object.freeze(QUALITIES.filter(q=>value.qualities.includes(q))),retentionSeconds:value.retentionSeconds,
   accept:Object.freeze(accept),maxBytes:value.maxBytes,maxPixels:value.maxPixels,requiresAlpha:value.requiresAlpha,
-  consent:CONSENT,rigging:false,expressions:false,gaussian:false});
+  consent:CONSENT,rigging:false,expressions:false,gaussian:false,
+  pairedViews:value.qualities.includes('source-preview')&&value.pairedViews?.mime===PAIR.mime&&
+    value.pairedViews?.consent===PAIR.consent&&Array.isArray(value.pairedViews?.yaws)
+   ?Object.freeze(YAWS.filter(y=>value.pairedViews.yaws.includes(y))):Object.freeze([])});
 }
 function imageInfo(bytes){
  const n=bytes.length,d=new DataView(bytes.buffer,bytes.byteOffset,n);
@@ -104,7 +109,7 @@ async function json(res){
 function job(value,requested){
  if(!ID.test(value?.id??'')||(requested&&requested!==value.id)||!STATUS.includes(value.status)||
     !QUALITIES.includes(value.quality)||!HEX.test(value.sourceSha256??''))fail('invalid-job');
- const out={id:value.id,status:value.status,stage:tidyCode(value.stage),quality:value.quality,error:value.error==null?null:tidyCode(value.error)};
+ const out={viewYaw:YAWS.includes(value.viewYaw)?value.viewYaw:null,id:value.id,status:value.status,stage:tidyCode(value.stage),quality:value.quality,error:value.error==null?null:tidyCode(value.error)};
  if(value.status==='succeeded'){
   const artifact=value.artifact;
   if(!HEX.test(artifact?.sha256??'')||!int(artifact.bytes,60,ARTIFACT_LIMIT)||!int(artifact.triangles,1,2000000)||
@@ -163,17 +168,28 @@ export function createWorkerClient({fetch:request=globalThis.fetch,sleep=null}={
   if(c.available)verified.add(c);
   return c;
  }
- async function submit(file,cap,{quality,consent,signal}={}){
+ async function submit(file,cap,{quality,consent,signal,view=null}={}){
   if(!verified.has(cap))fail('worker-unavailable');
-  if(consent!==true)fail('consent-required');
+  if((view===null&&consent!==true)||(view!==null&&consent!=='pair'))fail('consent-required');
   if(!cap.qualities.includes(quality))fail('invalid-quality');
   signal?.throwIfAborted();
   const source=await validateFile(file,cap);
   signal?.throwIfAborted();
-  const res=await send('/v1/jobs?quality='+quality,{method:'POST',signal,body:file,
-   headers:{Accept:'application/json','Content-Type':source.mime,'X-Alan-Consent':CONSENT}});
+  const headers={Accept:'application/json','Content-Type':source.mime,'X-Alan-Consent':CONSENT};
+  let body=file;
+  if(view!==null){
+   if(quality!=='source-preview'||!cap.pairedViews.includes(view.yaw)||consent!=='pair')fail('invalid-view-pair');
+   const extra=await validateFile(view.file,cap);
+   if(file.size+view.file.size>cap.maxBytes)fail('image-too-large');
+   signal?.throwIfAborted();
+   headers['Content-Type']=PAIR.mime;headers['X-Alan-Consent']=PAIR.consent;
+   headers['X-Alan-Front-Bytes']=String(file.size);headers['X-Alan-Front-Type']=source.mime;
+   headers['X-Alan-View-Type']=extra.mime;headers['X-Alan-View-Yaw']=String(view.yaw);
+   body=new Blob([file,view.file],{type:PAIR.mime});
+  }
+  const res=await send('/v1/jobs?quality='+quality,{method:'POST',signal,body,headers});
   const data=await json(res);
-  if(res.status!==202)fail('invalid-job');
+  if(res.status!==202 || (view!==null&&(data.viewYaw!==view.yaw||!HEX.test(data.viewSourceSha256??''))))fail('invalid-job');
   return track(data);
  }
  async function getJob(id,{signal}={}){

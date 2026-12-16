@@ -33,6 +33,11 @@ try {
  await expect(p.locator('#generate')).toBeDisabled();
  assert.equal(posts.length,0);
  if(process.env.ALAN_TEST_QUALITY)await p.locator('#quality').selectOption(process.env.ALAN_TEST_QUALITY);
+ if(process.env.ALAN_TEST_VIEW){
+  await p.locator('#view-panel summary').click();
+  await p.locator('#view-photo').setInputFiles(process.env.ALAN_TEST_VIEW);
+  await p.locator('#view-yaw').selectOption(process.env.ALAN_TEST_YAW??'-180');
+ }
  await p.locator('#consent').check();
  const start=performance.now();
  await p.locator('#generate').click();
@@ -62,6 +67,6 @@ try {
  assert.equal(again.status(),404);
  assert.equal((await c.request.get(removed.url()+'/model.glb',{headers:{Authorization:'Basic '+Buffer.from('alan:'+ALAN_TEST_PASSWORD).toString('base64')}})).status(),404);
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
- const report={quality:process.env.ALAN_TEST_QUALITY??'standard',seconds:+elapsed.toFixed(3),inputSha256:digest(await readFile(ALAN_TEST_IMAGE)),glbSha256:digest(glb),bytes:glb.length,triangles:meta.triangles,stages:[...stages],anonymous:401,delete:204,afterDelete:404,externalRequests:outside.length,responsive:'Chromium viewports, not physical devices'};
+ const report={paired:Boolean(process.env.ALAN_TEST_VIEW),quality:process.env.ALAN_TEST_QUALITY??'standard',seconds:+elapsed.toFixed(3),inputSha256:digest(await readFile(ALAN_TEST_IMAGE)),glbSha256:digest(glb),bytes:glb.length,triangles:meta.triangles,stages:[...stages],anonymous:401,delete:204,afterDelete:404,externalRequests:outside.length,responsive:'Chromium viewports, not physical devices'};
  await writeFile(ALAN_TEST_RESULT+'.json',JSON.stringify(report,null,2)+'\n');console.log(report);
 }finally{await b.close()}

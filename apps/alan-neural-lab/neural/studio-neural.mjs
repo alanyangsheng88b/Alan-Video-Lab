@@ -1,6 +1,7 @@
 import {createWorkerClient,validateFile} from './worker-client.mjs';
 const $=id=>document.getElementById(id),client=createWorkerClient();
 let cap,file,localUrl,downloadUrl,job,viewer,isBusy=false,formCheck=0,pollAbort,capAbort,gen=0;
+const viewInput=$('view-photo'),viewYaw=$('view-yaw'),viewPanel=$('view-panel');
 const submit=$('generate'), input=$('photo'), quality=$('quality'), consent=$('consent');
 const names=new Map([
  ['standard','快速预览 · 带纹理静态网格'],['source-preview','原图纹理 · 实验档'],['inference_failed','推理没有生成可用的 GLB。'],['missing_worker','此页面没有接上生成服务。'],
@@ -8,6 +9,8 @@ const names=new Map([
  ['unsupported-image','请选择有效的 JPG、PNG 或 WebP 图片。'],['alpha-required','当前服务器只接收带透明通道的人物图。'],
  ['alpha_required','当前服务器只接收带透明通道的人物图。'],['bad-response','服务器未返回可验证的结果。'],
  ['reference_projection_failed','原图无法可靠对齐。这次没有用其他网格替代；可试快速预览。'],
+ ['invalid_view_pair','请确认第二张参考和角度，两张图不能相同。'],
+ ['duplicate_view','两张参考图相同，请另选侧面或背面。'],
  ['invalid-artifact','服务器没提供可验证的带纹理 GLB。'],['unsupported-artifact','GLB 不是受支持的独立带纹理网格。'],
  ['artifact-hash-mismatch','GLB 的完整性校验失败，没有提供下载。'],['artifact-size-mismatch','GLB 文件不完整。'],['artifact-geometry-mismatch','三角面数量与服务器结果不一致。'],
  ['consent-required','需要你同意发送当前这张图。'],['poll-timeout','等待时间较长，任务可能还在服务器运行。'],
@@ -34,7 +37,12 @@ function qualityHint(){
 }
 function renderForm(){
  const locked=isBusy||isActive();
- submit.disabled=locked||!cap?.available||!file||!consent.checked||!quality.value;
+ const supportsPair=quality.value==='source-preview'&&!!cap?.pairedViews?.length;
+ viewPanel.hidden=!supportsPair;viewInput.disabled=locked||!supportsPair;viewYaw.disabled=locked||!supportsPair;
+ const usingPair=supportsPair&&Boolean(viewInput.files?.[0]);
+ const validPair=!usingPair||cap.pairedViews.includes(Number(viewYaw.value));
+ $('consent-label').textContent=usingPair?'同意将两张图发送到当前私有服务器':'同意将这张图发送到当前私有服务器生成模型';
+ submit.disabled=locked||!cap?.available||!file||!consent.checked||!quality.value||!validPair;
  input.disabled=locked||!cap?.available;
  quality.disabled=locked||!cap?.available;
  consent.disabled=locked||!cap?.available||!file;
@@ -74,6 +82,8 @@ async function checkService(){
   $('format').textContent=(cap.requiresAlpha?'支持透明 PNG 或 WebP':'JPG、PNG 或 WebP')+' · 最多 '+Math.floor(cap.maxBytes/1048576)+' MiB / '+Math.round(cap.maxPixels/10000)+' 万像素；单人正面、干净背景更适合。';
   $('retention').textContent='确认后发送这张图。处理结束后移除图片，服务器模型最多保留 '+Math.ceil(cap.retentionSeconds/60)+' 分钟，可手动删除。请只使用你有权处理的图。';
   quality.replaceChildren(...cap.qualities.map(q=>new Option(names.get(q)??q,q)));
+  const angles={'-180':'背面 (180°)','-90':'图像从正面向左转 90°','90':'图像从正面向右转 90°'};
+  viewYaw.replaceChildren(new Option('选择角度',''),...cap.pairedViews.map(y=>new Option(angles[y],String(y))));
   qualityHint();
  }catch(err){
   if(check.signal.aborted||capAbort!==check)return;
@@ -86,7 +96,7 @@ async function checkService(){
 }
 input.addEventListener('change',async()=>{
  const id=++formCheck, next=input.files?.[0];
- file=undefined;consent.checked=false;showPhoto();
+ file=undefined;consent.checked=false;viewInput.value='';viewYaw.value='';showPhoto();
  // Preview belongs to its submitted image. Never compare a newly selected
  // input against the previous job's result as if it were a fresh one.
  clearResult();$('resume').hidden=true;
@@ -104,7 +114,8 @@ input.addEventListener('change',async()=>{
  }finally{if(id===formCheck)renderForm()}
 });
 $('photo-view').addEventListener('error',()=>{$('photo-frame').hidden=true;});
-quality.addEventListener('change',()=>{qualityHint();renderForm()});
+quality.addEventListener('change',()=>{consent.checked=false;qualityHint();renderForm()});
+for(const e of [viewInput,viewYaw])e.addEventListener('change',()=>{consent.checked=false;clearResult();renderForm()});
 consent.addEventListener('change',renderForm);
 $('refresh').addEventListener('click',checkService);
 
@@ -137,7 +148,7 @@ async function fetchResult(v,epoch,signal){
  $('download').href=downloadUrl;
  $('metadata').textContent=v.artifact.triangles.toLocaleString('zh-CN')+' 三角面 · '+(result.blob.size<1048576?Math.ceil(result.blob.size/1024)+' KiB':(result.blob.size/1048576).toFixed(1)+' MiB')+' · 内嵌 UV 纹理 · 校验通过';
  $('result').hidden=false;
- report(v.quality==='source-preview'?'原图纹理实验结果已生成。模型未绑骨，背面仍是估计。':'已生成带纹理的原始网格。未做绑定，可以旋转预览或下载。');
+ report(v.viewYaw!==null?'已生成双视图纹理实验；第二张图不改变底层几何。':v.quality==='source-preview'?'原图纹理实验结果已生成。模型未绑骨，背面仍是估计。':'已生成带纹理的原始网格。未做绑定，可以旋转预览或下载。');
  try {
   // Vendor code is built into a local preview bundle; no runtime CDN.
   const {makeMeshPreview}=await import('./preview-webgl.mjs');
@@ -177,7 +188,9 @@ async function track(epoch,initial){
 }
 submit.addEventListener('click',async()=>{
  if(submit.disabled)return;
- const epoch=++gen,toSend=file,c=cap,q=quality.value,wanted=consent.checked,oldJob=job;
+ const paired=!viewPanel.hidden&&viewInput.files?.[0]
+    ?{file:viewInput.files[0],yaw:Number(viewYaw.value)}:null;
+ const epoch=++gen,toSend=file,c=cap,q=quality.value,wanted=paired&&consent.checked?'pair':consent.checked,oldJob=job;
  consent.checked=false;setBusy(true);
  try{
   if(oldJob){
@@ -188,8 +201,8 @@ submit.addEventListener('click',async()=>{
   clearResult();
   $('placeholder').querySelector('p').textContent='等待生成结果';
   $('placeholder').querySelector('small').textContent='收到服务器网格并校验成功后才会显示。';
-  report('正在发送这张图给私有生成服务器。');
-  const queued=await client.submit(toSend,c,{quality:q,consent:wanted});
+  report(paired?'正在发送两张参考图给私有生成服务器。':'正在发送这张图给私有生成服务器。');
+  const queued=await client.submit(toSend,c,{quality:q,consent:wanted,view:paired});
   if(epoch!==gen)return;
   onStatus(queued);
   await track(epoch,queued);
@@ -206,7 +219,7 @@ $('erase').addEventListener('click',async()=>{
  try{
   await client.erase(old.id);
   if(epoch!==gen)return;
-  job=undefined;clearResult();file=undefined;++formCheck;input.value='';consent.checked=false;showPhoto();
+  job=undefined;clearResult();file=undefined;++formCheck;input.value='';viewInput.value='';viewYaw.value='';consent.checked=false;showPhoto();
   $('placeholder').querySelector('p').textContent='等待生成结果';
   $('placeholder').querySelector('small').textContent='收到服务器网格并校验成功后才会显示。';
   report('服务器任务已删除。已下载到本机的文件不会被删除。');

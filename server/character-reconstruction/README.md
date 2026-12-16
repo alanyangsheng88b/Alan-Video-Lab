@@ -154,3 +154,33 @@ explicitly experimental tier still has no rig, facial shape, learned Gaussian
 or reliable depth recovery. It changes material from source photo colors,
 with source lighting retained. Inputs and intermediates follow the same purge rules.
 For multiple supplied views and exported UV visibility masks, use the offline CLI.
+
+### V3.2: optional side or rear texture reference
+
+Set both `ALAN_V31_SOURCE_PREVIEW=1` and `ALAN_V32_PAIRED_VIEWS=1` on the
+private worker. The capability record advertises `pairedViews` and the
+workbench opens the second-image control only in the source-texture tier.
+The two images must show the same subject, outfit and pose. The extra
+image is a **texture source**, not geometry or animation input. The model
+receives the front image; the projector attributes visible texels to each
+explicit camera yaw. Invalid/duplicate data, unsafe alignment, or a receipt
+with the wrong source or yaw fails closed, rather than silently using one view.
+Both originals and intermediate local copies follow the existing removal policy.
+
+For other trusted same-origin clients, send the raw concatenation of front and
+alternate image bytes (total ≤10 MiB), `Content-Type:
+application/vnd.alan.capture-pair.v1`, `X-Alan-Consent: process-pair-v1`, and
+the four headers `X-Alan-Front-Bytes`, `X-Alan-Front-Type`,
+`X-Alan-View-Type`, and `X-Alan-View-Yaw` (-180, -90, or 90). Post to
+`/v1/jobs?quality=source-preview`; do not set MIME from a filename alone.
+The regular single-image protocol and default are unchanged.
+
+`run-private-studio.sh` launches the built image on the server's loopback
+only. Build with `docker build -t alan-reconstruction:v3.2 .` here,
+and stage the compiled frontend and verified model assets first.
+Set the four mount directories indicated by the script; the secrets directory
+must contain readable-by-container-UID 10001 `worker-token` and `owner-digest`
+files (not public/world-readable). HTTPS for remote browsers must be provided
+by your approved gateway. The script does not provision infrastructure, send
+data to any service, or install Docker. Enforce egress policy at the host or
+private network boundary. No learned-model run is claimed by image smoke CI.

@@ -42,7 +42,7 @@ export async function makeMeshPreview(canvas,blob,{signal}={}){
   normalized.add(model);
   const k=1.8/scale;normalized.scale.setScalar(k);normalized.position.copy(center).multiplyScalar(-k);
   scene.add(normalized);
-  scene.add(new THREE.HemisphereLight('#e1f4ff','#423336',2.0));
+  const fill=new THREE.HemisphereLight('#e1f4ff','#423336',2.0);scene.add(fill);
   const key=new THREE.DirectionalLight('#fff0e6',2.25),rim=new THREE.DirectionalLight('#83c8ff',.8);
   key.position.set(3,4,5);rim.position.set(-3,2,-5);scene.add(key,rim);
   renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
@@ -73,6 +73,20 @@ export async function makeMeshPreview(canvas,blob,{signal}={}){
    }
    animationFrame=requestAnimationFrame(animate);return true;
   };
-  return {dispose,resize,reset,stop,play,clips:Object.freeze(clips.map(x=>x.name))};
+  function lighting(mode){
+   if(disposed||!['neutral','side'].includes(mode))return false;
+   fill.intensity=mode==='neutral'?2:.75;
+   key.intensity=mode==='neutral'?2.25:2.65;
+   key.color.set(mode==='neutral'?'#fff0e6':'#ffffff');
+   key.position.set(mode==='neutral'?3:-4,mode==='neutral'?4:1.8,mode==='neutral'?5:1.2);
+   rim.intensity=mode==='neutral'?.8:.2;draw();return true;
+  }
+  function inspect(angle){
+   if(disposed||![0,45,90,180].includes(angle))return false;
+   const a=angle*Math.PI/180;
+   camera.position.set(Math.sin(a)*2.72,.10,Math.cos(a)*2.72);
+   controls.target.set(0,0,0);controls.update();draw();return true;
+  }
+  return {dispose,resize,reset,lighting,inspect,stop,play,clips:Object.freeze(clips.map(x=>x.name))};
  }catch(err){dispose();throw err}
 }

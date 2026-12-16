@@ -86,3 +86,23 @@ test('only real worker statuses trigger progress, abort stops polling, and delet
  const ac=new AbortController();ac.abort();
  await assert.rejects(api.wait(baseJob.id,{signal:ac.signal}),{name:'AbortError'});
 });
+
+test('paired capture requires explicit pair consent and does not bypass total byte budget',async()=>{
+ const capData={...mockCaps,maxBytes:100,qualities:['standard','source-preview'],pairedViews:{
+  consent:'process-pair-v1',mime:'application/vnd.alan.capture-pair.v1',yaws:[-180,-90,90,0]}};
+ const {api,requests}=captures((_,m)=>m==='POST'
+   ?ready({...baseJob,quality:'source-preview',viewYaw:-180,viewSourceSha256:'f'.repeat(64)},202):ready(capData));
+ const caps=await api.capabilities();
+ const view={file:png,yaw:-180};
+ await assert.rejects(api.submit(png,caps,{quality:'source-preview',consent:true,view}),e=>e.code==='consent-required');
+ await assert.rejects(api.submit(png,caps,{quality:'source-preview',consent:'pair',view:{...view,yaw:0}}),e=>e.code==='invalid-view-pair');
+ const huge=new Blob([png,png,png]);
+ await assert.rejects(api.submit(png,caps,{quality:'source-preview',consent:'pair',view:{...view,file:huge}}),e=>e.code==='image-too-large');
+ assert.equal(requests.length,1);
+ const r=await api.submit(png,caps,{quality:'source-preview',consent:'pair',view});
+ assert.equal(r.viewYaw,-180);
+ const [,req]=requests.at(-1);
+ assert.equal(req.headers['X-Alan-Consent'],'process-pair-v1');
+ assert.equal(req.headers['X-Alan-Front-Bytes'],String(png.size));
+ assert.deepEqual(new Uint8Array(await req.body.arrayBuffer()),new Uint8Array(await new Blob([png,png]).arrayBuffer()));
+});

@@ -40,11 +40,21 @@ async function showMesh(filename, expected, candidate = false) {
     if (controller.signal.aborted) result.dispose()
     else {
       activeView = result
+      clips.hidden = false
+      function selector(label,choices,callback){
+        const field=node('label',label), select=node('select');
+        select.setAttribute('aria-label',label)
+        for(const [value,text] of choices){const o=node('option',text);o.value=value;select.append(o)}
+        select.addEventListener('change',()=>callback(select.value));field.append(select);clips.append(field)
+      }
+      selector('视角',[['free','自由旋转'],['0','正面'],['45','45°'],['90','侧面'],['180','背面']],
+       v=>v==='free'?result.reset():result.inspect(Number(v)))
+      selector('灯光',[['neutral','中性棚灯'],['side','左侧方向光']],v=>result.lighting(v))
       message.textContent = candidate ? '实验绑定 · 可播放躯干及手臂，未通过数字人动画验收。' : '实际 GLB 网格已载入。'
       if (candidate && result.clips.length) {
         clips.hidden = false
         result.clips.forEach((name,i) => {
-          const b = node('button',name.includes('wave')?'播放挥手':name.includes('explain')?'播放讲解':'播放候选动作 '+(i+1))
+          const b = node('button',name.includes('wave')?'播放挥手':name.includes('explain')?'播放讲解':name.includes('digit')?'播放手指推断动作':'播放候选动作 '+(i+1))
           b.type='button'; b.addEventListener('click',()=>result.play(i)); clips.append(b)
         })
         const b = node('button','停止'); b.type='button'; b.addEventListener('click',()=>result.stop()); clips.append(b)
@@ -63,7 +73,7 @@ try {
     const source = document.querySelector('#report-link')
     const a = node('a','查看实测记录（JSON）')
     a.href = urlFor(report.batch)
-    a.download = 'alan-v31-comparison-report.json'
+    a.download = 'alan-v32-comparison-report.json'
     source.append(a)
     source.hidden = false
   }
@@ -81,7 +91,8 @@ try {
       img.loading = 'lazy'
       img.src = urlFor(image.filename)
       img.alt = image.label
-      fig.append(img, node('figcaption', image.label))
+      const full=node('a');full.href=img.src;full.target='_blank';full.rel='noopener';full.append(img)
+      fig.append(full, node('figcaption', image.label))
       gallery.append(fig)
     }
     article.append(gallery, node('p', row.observation))
@@ -99,6 +110,7 @@ try {
       open.type = 'button'
       open.addEventListener('click', () => showMesh(model.filename, model.sha256, model.motion===true))
       links.append(open)
+      const dl=node('a','下载 '+model.label);dl.href=urlFor(model.filename);dl.download=model.filename;links.append(dl)
     }
     article.append(links)
     root.append(article)

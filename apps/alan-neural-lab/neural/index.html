@@ -12,7 +12,7 @@
 <body>
 <header class="bar">
  <a class="brand" href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/" aria-label="Alan 3D 人物工作室首页"><span class="brand-mark" aria-hidden="true">A</span><span>Alan 3D Character Studio <small>人物工作室</small></span></a>
- <span class="flag">V3.1 · 独立验证</span>
+ <span class="flag">V3.2 · 私有工作室</span>
 </header>
 <main>
  <section class="lead">
@@ -34,10 +34,18 @@
       <label class="step-label" for="quality">生成质量</label>
       <select id="quality" disabled aria-describedby="quality-description"><option value="">暂无可用选项</option></select>
       <p id="quality-description">只显示当前服务器实际支持的档位。</p>
+      <details id="view-panel" hidden>
+        <summary>可选：加一张侧面或背面参考</summary>
+        <p>同一人物、服装和姿势。仅补充可见纹理，不会修好错误的骨骼或深度。两图合计最多 10 MiB。</p>
+        <label for="view-photo">第二张参考图</label>
+        <input id="view-photo" type="file" accept="image/png,image/jpeg,image/webp">
+        <label for="view-yaw">参考图角度</label>
+        <select id="view-yaw"><option value="">选择角度</option></select>
+      </details>
     </div></li>
     <li><span class="step" aria-hidden="true">3</span><div>
       <p class="step-label">生成网格</p>
-      <label class="check"><input id="consent" type="checkbox" disabled><span>同意将这张图发送到当前私有服务器生成模型</span></label>
+      <label class="check"><input id="consent" type="checkbox" disabled><span id="consent-label">同意将这张图发送到当前私有服务器生成模型</span></label>
       <p id="retention">选择图片后只在本页显示，点「生成网格」才发送。请只使用有权处理的图。</p>
       <button id="generate" class="primary" disabled type="button">生成网格</button>
     </div></li>

@@ -1,7 +1,7 @@
 name: V3 CPU neural reconstruction contracts
 on:
   push:
-    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity']
+    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           node --test apps/alan-neural-lab/tests/worker-client.test.mjs
           node apps/alan-neural-lab/bundle-preview.mjs
   docker-packaging:
-    if: github.ref_name == 'feature/alan-v3.1-neural-fidelity'
+    if: startsWith(github.ref_name, 'feature/alan-v3.')
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:

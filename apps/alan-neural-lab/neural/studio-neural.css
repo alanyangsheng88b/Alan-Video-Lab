@@ -64,3 +64,5 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .compare-stage .photo-frame{position:static;width:auto;display:grid;grid-template-rows:minmax(0,1fr) auto;pointer-events:auto;height:clamp(275px,49vh,540px);min-width:0}
 .compare-stage .photo-frame img{height:100%;aspect-ratio:auto;min-height:0}
 @media(max-width:740px){.compare-stage .photo-frame{height:clamp(250px,63vw,420px)}.compare-stage:has(.photo-frame:not([hidden])){grid-template-columns:minmax(0,.72fr) minmax(0,1fr)}}
+
+#view-panel{margin-top:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px}#view-panel summary{cursor:pointer;color:var(--accent)}#view-panel label{display:block;margin:7px 0 3px;font-size:13px}#view-panel select{margin-bottom:4px}
