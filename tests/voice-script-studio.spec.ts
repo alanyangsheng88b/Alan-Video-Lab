@@ -32,3 +32,21 @@ test('voice director stages one changed line and commits the new recording with 
  const project=JSON.parse(await readFile((await(await recording).path())!,'utf8'));
  expect(project.clips.filter((c:{track:number})=>c.track===5)).toEqual([expect.objectContaining({track:5,gain:.65})]);
 });
+
+test('writing and voice use the same selected line and can return to its native clip',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/?studio=editor&layout=alpha3&tool=writing');
+ const writing=page.locator('#alpha3Catalog[data-view=writing]');
+ await writing.getByRole('button',{name:/插入字幕/}).click();
+ const line=writing.locator('#a3-caption');
+ await line.fill('电容不是瞬间充满。');
+ await writing.getByRole('button',{name:'应用文案'}).click();
+ await writing.getByRole('button',{name:'为这句配音'}).click();
+ const voice=page.locator('#alpha3Catalog[data-view=voice]');
+ await expect(voice.getByRole('textbox',{name:'当前句文案'})).toHaveValue('电容不是瞬间充满。');
+ await voice.getByRole('button',{name:'回文案核对'}).click();
+ await expect(writing.locator('#a3-caption')).toHaveValue('电容不是瞬间充满。');
+ await writing.getByRole('button',{name:'为这句配音'}).click();
+ await voice.getByRole('button',{name:'在剪辑定位本句'}).click();
+ await expect(page.locator('.lane[data-track="4"] .selected')).toContainText('电容不是瞬间充满。');
+});

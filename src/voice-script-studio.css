@@ -182,3 +182,62 @@
 #alpha3Catalog[data-view=voice] .ac-monitor .stage{height:clamp(174px,31dvh,310px)}
 #alpha3Catalog[data-view=voice] .ac-monitor .stage #screen{height:100%;max-height:100%;object-fit:contain}
 @media(pointer:coarse){#alpha3Catalog[data-view=voice] .vs-ruler{min-height:46px}#alpha3Catalog[data-view=voice] button.vs-segment{height:44px;min-height:44px}}
+/* Fit the native preview inside the available region, never crop captions. */
+#alpha3Catalog[data-view=voice] .ac-monitor .stage{display:flex;align-items:center;justify-content:center}
+#alpha3Catalog[data-view=voice] .ac-monitor .stage #screen{min-height:0;min-width:0;height:100%;width:100%;max-height:100%;object-fit:contain}
+@media(max-width:930px){#alpha3Catalog[data-view=voice] .vs-ruler{min-height:48px}}
+
+/* Keep the native monitor transport visible after caption commit. */
+#alpha3Catalog[data-view=voice] .vs-script:not(textarea) {
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"head head" "range count" "text text" "actions actions" "status status";
+  align-items:center;gap:6px 10px;
+}
+#alpha3Catalog[data-view=voice] .vs-script>.vs-header {grid-area:head}
+#alpha3Catalog[data-view=voice] .vs-script>p.vs-meta {grid-area:range}
+#alpha3Catalog[data-view=voice] .vs-script>small.vs-meta {grid-area:count}
+#alpha3Catalog[data-view=voice] .vs-script>textarea {grid-area:text}
+#alpha3Catalog[data-view=voice] .vs-script>.vs-actions {grid-area:actions}
+#alpha3Catalog[data-view=voice] .vs-script>.vs-status {grid-area:status}
+#alpha3Catalog[data-view=voice] .vs-controls>.vs-actions>button {flex:1 1 auto}
+#alpha3Catalog[data-view=voice] .vs-controls label.vs-meta:has(output) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;
+}
+#alpha3Catalog[data-view=voice] .vs-controls label.vs-meta>output {grid-area:1 / 2}
+#alpha3Catalog[data-view=voice] .vs-controls label.vs-meta>input[type=range] {grid-area:2 / 1 / span 1 / -1}
+@media(min-width:931px) and (min-height:521px) {
+  #alpha3Catalog[data-view=voice] .vs-script>textarea {
+    height:clamp(88px,10.8dvh,132px);min-height:80px;line-height:1.58;padding-block:10px;
+  }
+  #alpha3Catalog[data-view=voice] .ac-monitor .stage {height:clamp(155px,calc(100dvh - 553px),380px)}
+}
+@media(min-width:600px) and (orientation:landscape) and (max-height:520px) {
+  #alpha3Catalog[data-view=voice] .ac-layout {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"center center" "tools inspector";
+  }
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-center {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;
+  }
+  #alpha3Catalog[data-view=voice] .vs-script:not(textarea){gap:4px 8px}
+  #alpha3Catalog[data-view=voice] .vs-script>textarea {
+    min-height:64px;height:clamp(64px,18dvh,83px);line-height:1.5;padding-block:7px;
+  }
+  #alpha3Catalog[data-view=voice] .ac-monitor .stage {height:clamp(94px,calc(100dvh - 266px),220px)}
+}
+
+#alpha3Catalog[data-view=voice] .ac-monitor .stage {min-height:0;display:flex;align-items:center;justify-content:center}
+#alpha3Catalog[data-view=voice] .ac-monitor .stage #screen {
+  display:block;min-height:0;min-width:0;height:100%;width:100%;max-height:100%;object-fit:contain;
+}
+@media(max-width:930px),(pointer:coarse){
+  #alpha3Catalog[data-view=voice] .vs-ruler{min-height:48px}
+  #alpha3Catalog[data-view=voice] .vs-ruler .vs-segment{top:2px;height:44px;min-height:44px;display:block;line-height:34px}
+}
+@media(max-width:930px) and (orientation:portrait),(max-width:599px) {
+  #alpha3Catalog[data-view=voice] .ac-monitor .stage{height:clamp(140px,52vw,30dvh)}
+}
+@media(max-width:930px) and (orientation:portrait),(max-width:599px){
+ #alpha3Catalog[data-view=voice] .ac-layout>.ac-inspector{order:0}
+ #alpha3Catalog[data-view=voice] .ac-layout>.ac-tools{order:1}
+}

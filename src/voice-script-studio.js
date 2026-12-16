@@ -1,7 +1,8 @@
+import {preferredSentence} from './voice-sentence-context.mjs';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,cb,cls)=>{const n=el('button',text,cls);n.type='button';n.onclick=cb;return n};
 const seconds=v=>Number(v.toFixed(2))+' 秒';
-export function mountVoiceScript({root,controls,api,refresh,selectCue}){
+export function mountVoiceScript({root,controls,api,refresh,selectCue,getSelectedId,readTime}){
  const panel=el('section',null,'vs-script'),right=el('section',null,'vs-controls');
  const head=el('div',null,'vs-header'),ordinal=el('span','未选文案','vs-meta');
  const area=el('textarea');area.id='voiceScriptText';area.maxLength=180;area.rows=5;area.setAttribute('aria-label','当前句文案');area.placeholder='从文案列表选择一句，或先插入文案';
@@ -28,7 +29,7 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue}){
   stopAudition();api.apply(candidate);resetSnapshot();refresh();inform('本句录音与文案已写回 · 可一次撤销。');
  }),'ac-main');
  const ab=el('div',null,'vs-actions');ab.append(a,b);
- right.append(el('h2','本句声音'),motionContext,gainLabel,pick,choice,ab,apply,
+ right.append(el('h2','本句声音'),el('p','A/B 只试听声音；人物预览在写回后按当前工程播放。','vs-meta'),motionContext,gainLabel,pick,choice,ab,apply,
   el('small','只替换本句，前后声音保留。新音频驱动估算口型；本工作台不承诺音素级同步或自动改动作。','vs-meta'));
  root.append(panel);controls.append(right);
  let selection='',revision='',snapshot=null,candidate=null,destroyed=false,serial=0,preparing=false,audition=null;
@@ -94,7 +95,7 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue}){
  };
  function draw(state,tracks){
   const cues=state.script;
-  if(!cues.some(c=>c.id===selection))selection=cues[0]?.id??'';
+  if(!cues.some(c=>c.id===selection))selection=preferredSentence(cues,getSelectedId(),readTime());
   const cue=cues.find(c=>c.id===selection);
   if(state.revision!==revision||snapshot?.cue.id!==selection){
    revision=state.revision;candidate=null;
@@ -105,8 +106,9 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue}){
   }
   ordinal.textContent=cue?'第 '+(cues.indexOf(cue)+1)+' / '+cues.length+' 句':'未选文案';
   badge.textContent=cue?seconds(cue.start)+' 至 '+seconds(cue.end)+(cue.voiceStale?' · 待更新旁白':''):'插入字幕后，这里会列出逐句文案。';
-  const hasActor=cue&&tracks.some(c=>c.track===7&&c.start<cue.end&&c.start+c.duration>cue.start&&!c.muted);
-  motionContext.textContent=hasActor?'预览跟随工程角色；表情、身体与双手继续保留。':'本句没有启用的角色片段。';
+  const hasActor=state.actors?.some(c=>cue&&c.start<cue.end&&c.end>cue.start&&tracks.some(t=>t.id===c.id&&t.track===7&&!t.muted));
+  const legacyActor=state.actors?.some(c=>cue&&c.start<cue.end&&c.end>cue.start&&tracks.some(t=>t.id===c.id&&t.track===1&&!t.muted));
+  motionContext.textContent=hasActor?'预览跟随工程角色；表情、身体与双手继续保留。':legacyActor?'本句有内嵌角色可预览；其口型仍在原镜头编辑。':'本句没有启用的角色片段。';
   sync();
  }
  function chooseCue(id){

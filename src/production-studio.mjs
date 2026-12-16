@@ -94,7 +94,7 @@ function describeState(s,revision){
   ['脚本与分镜',!!script.length,script.length?script.length+' 段解说':'添加讲解文案'],
   ['场景与素材',!!visible,scenes.length?scenes.length+' 个三维场景':visible?visible+' 个画面片段':'选择画面素材'],
   ['人物表演',!!actors.length,actors.length?actors.length+' 段角色表演':'添加 Alan 或动作'],
-  ['配音与字幕',!!script.length&&voicedCaptions===script.length,
+  ['配音与字幕',!!script.length&&voicedCaptions===script.length&&!staleCaptions,
    staleCaptions?staleCaptions+' 句旁白需更新':!script.length?'待添加字幕':counts.voice?'旁白覆盖 '+voicedCaptions+' / '+counts.captions+' 条字幕':'待添加旁白'],
   ['视频剪辑',!!visible&&counts.tracks>1,counts.tracks+' 条启用轨道 · '+counts.clips+' 个片段'],
   ['预览与导出',exported,exported?'已导出':duration>60?'请将时长缩短至 60 秒内':visible?'待预览导出':'先添加画面']

@@ -166,6 +166,10 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
      submit.disabled=true;field.oninput=()=>{submit.disabled=!changed()||!field.value.trim()};
      const actions=el('div',null,'ac-inline');
      actions.append(btn('还原',reset),submit);
+     if(sentenceDirector)actions.append(btn('为这句配音',()=>{
+      if(changed())throw Error('请先应用或还原文案，再进入配音。');
+      check();selectClip(cue.id,readTime());navigate('voice');
+     }));
      detail.append(label('解说字幕 · '+seconds(cue.start)+' 至 '+seconds(cue.end),field),actions);
      if(cue.voiceStale)detail.append(hint('字幕已更改，原旁白待更新。'));
     }else detail.append(hint('加入字幕后，可以在此改写解说。'));
@@ -234,7 +238,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
   }
   if(id==='voice'&&sentenceDirector){
    const advanced=el('details',null,'vs-advanced');advanced.append(el('summary','参考视频与高级表演'));
-   const native=mountVoiceScript({root:detail,controls:params,api:sentenceDirector,refresh:refreshPanels,selectCue:cueId=>{check();selectClip(cueId)}});
+   const native=mountVoiceScript({root:detail,controls:params,api:sentenceDirector,refresh:refreshPanels,getSelectedId,readTime,selectCue:cueId=>{check();selectClip(cueId)}});
    restore.push(native.dispose);
    center.insertBefore(detail,preview);
    preview.classList.add('vs-preview');
@@ -269,7 +273,18 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    }
    const add=btn('＋ 插入文案',()=>{if(!canLeave())return;trigger('addSubtitle');native.chooseCue(getSelectedId())}),
     undo=btn('撤销上次编辑',()=>{if(canLeave()){native.clear();trigger('undo');refreshPanels()}});
-   left.prepend(subtitle('分句文案'));left.append(add,undo);target.classList.add('vs-cues');
+   const verify=root.querySelector('#a3-back');
+   verify.textContent='在剪辑定位本句';verify.onclick=attempt(()=>{
+    if(!canLeave())return;check();
+    if(native.selection)selectClip(native.selection,readTime());
+    native.clear();navigate('editing');
+   }),backToScript=btn('回文案核对',()=>{
+    if(!canLeave())return;check();
+    if(native.selection)selectClip(native.selection,readTime());
+    native.clear();navigate('writing');
+   });
+   const transfers=el('div',null,'vs-actions');transfers.append(backToScript);
+   left.prepend(subtitle('分句文案'));left.append(add,undo,transfers);target.classList.add('vs-cues');
    changed=()=>native.dirty();
    draw=(state,tracks,c)=>{
     changed=()=>native.dirty();native.draw(state,tracks);
@@ -384,6 +399,10 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    draw=state=>{
     target.replaceChildren(...state.steps.slice(2,6).map(row=>hint(row.title+' · '+row.detail)),
      hint('本机浏览器编码，最长 60 秒。实拍视频原声不自动混入，请另加音轨。'));
+    const pending=state.script.find(c=>c.voiceStale);
+    if(pending&&sentenceDirector)target.append(btn('核对第一句待更新旁白',()=>{
+     check();selectClip(pending.id,pending.start);navigate('voice');
+    }));
    };
    return;
   }
