@@ -6,6 +6,6 @@
 
 ## 2. Portability and acceptance
 - [x] Bundle the editable motion source and browser font license in Video Lab itself.
-- [ ] Prove a browser edit/save/reopen/export path with no external dependencies at runtime.
-- [ ] Probe decoded CPU video and audio in both formats, and render the existing Alan + motion sample.
-- [ ] Audit separate playback, visual quality and HTTP deployment limitations.
+- [x] Prove a browser edit/save/reopen/export path with no external dependencies at runtime.
+- [x] Probe decoded CPU video and audio in both formats, and render the existing Alan + motion sample.
+- [x] Audit separate playback, visual quality and HTTP deployment limitations.

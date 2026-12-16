@@ -266,6 +266,7 @@ function insertNativeMotion(kind,orientation,overlay,at=time){
    clips.push(c);selected=c.id;objectId='';time=start;
   });
   say('动效已加入统一时间轴 · 选择图层继续编辑');
+  oneWorkspace?.refresh();
   const props=$('oneProperties');
   if(props&&props.getAttribute('aria-expanded')!=='true')props.click();
   if(!matchMedia('(max-width: 750px)').matches)document.querySelector('.center .bar')?.scrollIntoView({block:'start',behavior:'instant'});
