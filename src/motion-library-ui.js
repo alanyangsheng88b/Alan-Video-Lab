@@ -50,7 +50,7 @@ const layout=()=>{
  return `<div class="ml-shell">
   <div class="ml-top">
    <div class="ml-brand"><svg viewBox="0 0 38 40" aria-hidden="true"><path d="M1 39 18 1h9l10 38h-9L21 12 10 39z" fill="#ff444b"/></svg>
-    <strong>Alan Video Lab</strong><span>大A 科普视频工作室</span><span class="ml-version">V1.3 · Alpha 17</span></div>
+    <strong>Alan Video Lab</strong><span>大A 科普视频工作室</span><span class="ml-version">场景与动作工作台</span></div>
    <span class="ml-wide-status" aria-hidden="true"></span>
    ${button('undo','undo','撤销')}${button('redo','redo','重做')}${button('preview','play','预览时间轴','预览')}${button('export','export','导出 MP4','导出 MP4','ml-action')}
   </div>

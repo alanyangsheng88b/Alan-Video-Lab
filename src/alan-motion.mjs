@@ -73,7 +73,8 @@ function validateKeys(keys,duration) {
 }
 function validateLayer(raw,duration){
   const kind=layerKind(raw?.kind);
-  record(raw,[...common,...Object.keys(defaults[kind])]);
+  record(raw,[...common,...Object.keys(defaults[kind]),...(kind==='text'?['backdrop']:[])]);
+  if(raw.backdrop!==undefined)pick(raw.backdrop,['scrim']);
   const l={...motionLayer(kind,raw.id,duration),...raw};
   if(number(l.end,0,duration)<=number(l.start,0,duration))reject('clip interval');
   string(l.title,100);string(l.subtitle,120);
@@ -207,7 +208,10 @@ export function drawMotion(ctx,motion,time,width=ctx.canvas.width,height=ctx.can
     try{
       ctx.translate((width-size*w)*.5,(height-size*h)*.5);
       ctx.scale(size,size);
-      ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+      // Only explicit scrim titles enforce the composition safe zone. Legacy
+      // layers retain their original rendered canvas and transform semantics.
+      const safe=chain.at(-1).backdrop==='scrim'?motion.safeArea:0;
+      ctx.beginPath();ctx.rect(w*safe,h*safe,w*(1-2*safe),h*(1-2*safe));ctx.clip();
       let d;
       for(const node of chain) {
         d=sampleMotionLayer(node,time);

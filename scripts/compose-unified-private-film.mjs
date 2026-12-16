@@ -23,9 +23,27 @@ export function layerPrivateFilm(p){
   return {id:'unified-30s-graphics-'+i,track:2,kind:'scene',scene:'generated',name:ir.title,start:6*i,duration:6,offset:0,ir};
  })]};
 }
+// Mutate only the five explicitly identified, editable chapter-title layers in
+// a verified native film. The caller retains the original and restages the new hash.
+export function optInChapterScrims(project){
+ checkTimeline(Buffer.from(JSON.stringify(project)),{motion:true});
+ const next=structuredClone(project);
+ for(const [i,c] of next.clips.filter(c=>c.track===2).entries()){
+  const hits=c.ir.motion.layers.filter(l=>l.id==='chapter-title'&&l.kind==='text');
+  if(c.id!=='unified-30s-graphics-'+i||hits.length!==1)throw Error('Unexpected private chapter-title layer; retain original');
+  hits[0].backdrop='scrim';
+  // The widest heading clears the CAD badge by a full visual gutter.
+  if(i===3)hits[0].x=.03;
+  validateScene(c.ir);
+ }
+ checkTimeline(Buffer.from(JSON.stringify(next)),{motion:true});
+ return next;
+}
 if(process.argv[1]?.endsWith('/compose-unified-private-film.mjs')){
- const [src,out]=process.argv.slice(2);
- if(!src||!out)throw Error('Usage: node scripts/compose-unified-private-film.mjs PROJECT.json NEW.json');
- const p=layerPrivateFilm(JSON.parse(await readFile(src,'utf8')));
+ const args=process.argv.slice(2),scrims=args[0]==='--title-scrims';
+ const [src,out]=scrims?args.slice(1):args;
+ if(!src||!out||args.length!==(scrims?3:2))throw Error('Usage: node scripts/compose-unified-private-film.mjs [--title-scrims] PROJECT.json NEW.json');
+ const source=JSON.parse(await readFile(src,'utf8'));
+ const p=scrims?optInChapterScrims(source):layerPrivateFilm(source);
  await writeFile(out,JSON.stringify(p)+'\n',{flag:'wx',mode:0o600});
 }

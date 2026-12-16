@@ -322,6 +322,15 @@ export function mountAlpha3Motion({root,read,commit,compare}) {
     if(!['shape','particles','group'].includes(l.kind)){
       field('title',l.kind==='subtitle'?'字幕':'标题','text',{maxLength:100});
       field('subtitle','副标题','text',{maxLength:120});
+      if(l.kind==='text'){
+        const scrim=element('input');scrim.type='checkbox';scrim.checked=l.backdrop==='scrim';
+        scrim.dataset.a3MotionField='backdrop';
+        label('亮背景下加暗底',scrim,fields);
+        scrim.oninput=()=>{
+          if(scrim.checked)l.backdrop='scrim';else delete l.backdrop;
+          changed();
+        };
+      }
     }
     const pair=element('div',undefined,'am-field-pair');fields.append(pair);
     if(l.kind==='science'){
