@@ -11,8 +11,9 @@ test('local voice audition stays a draft, then applies one track 5 clip with loc
  await page.locator('[data-a3-route=directory]').click();
  await page.locator('[data-a3-workspace=voice]').click();
  const voice=page.locator('#alpha3Catalog[data-view=voice]');
+ await voice.getByText('整轨旁白与本地引擎',{exact:true}).click();
  await voice.getByText('Alan 本地配音 · 对照并应用',{exact:true}).click();
- const rows=voice.locator('.ac-clip');
+ const rows=voice.locator('[data-vs-whole] .ac-clip');
  const apply=voice.getByRole('button',{name:'将候选 B 应用到旁白'});
  const requests:string[]=[];
  page.on('request',req=>{const u=new URL(req.url());if(!['blob:','data:','file:'].includes(u.protocol)&&u.origin!==new URL(page.url()).origin)requests.push(u.origin)});

@@ -1,9 +1,12 @@
+import {mountVoiceScript} from './voice-script-studio.js';
+
 import {installPerformanceVideo} from './performance-video-ui.js';
 import {installPerformanceDirector} from './performance-director-ui.js';
 import {voiceHandoff} from './voice-engine-handoff.js';
 import {EDITOR_MODULES} from './editor-contract.mjs';
 import {cinematicSets} from './cinematic-sets.mjs';
 import './alpha3-catalog.css';
+import './voice-script-studio.css';
 
 const groups=['内容与人物','画面与科学','声音与剪辑','管理与交付'];
 const info={
@@ -39,7 +42,7 @@ function dropdown(values){
 // These views borrow the one native canvas, inspectors and transport. The
 // anchors are put back before switching away, including on failed activation.
 // Only a transient edit buffer can live here, never a second project state.
-export function installAlpha3Catalog({app,ui,production,navigate,selectClip,importAudio,readTracks,readTime,getSelectedId,pause,icon,openProjectFile,capturePerformance,commitPerformance}){
+export function installAlpha3Catalog({app,ui,production,navigate,selectClip,importAudio,readTracks,readTime,getSelectedId,pause,icon,openProjectFile,capturePerformance,commitPerformance,sentenceDirector}){
  const root=el('section');root.id='alpha3Catalog';root.hidden=true;
  root.setAttribute('aria-labelledby','a3-catalog-title');app.append(root);
  const status=el('div');status.id='a3-catalog-status';status.setAttribute('role','status');
@@ -163,6 +166,10 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
      submit.disabled=true;field.oninput=()=>{submit.disabled=!changed()||!field.value.trim()};
      const actions=el('div',null,'ac-inline');
      actions.append(btn('还原',reset),submit);
+     if(sentenceDirector)actions.append(btn('为这句配音',()=>{
+      if(changed())throw Error('请先应用或还原文案，再进入配音。');
+      check();selectClip(cue.id,readTime());navigate('voice');
+     }));
      detail.append(label('解说字幕 · '+seconds(cue.start)+' 至 '+seconds(cue.end),field),actions);
      if(cue.voiceStale)detail.append(hint('字幕已更改，原旁白待更新。'));
     }else detail.append(hint('加入字幕后，可以在此改写解说。'));
@@ -226,6 +233,92 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
     params.replaceChildren(subtitle('材质与变换'));
     if(!enabled)params.append(hint('选择三维镜头，编辑对象树、位置与材质。'));
     else params.append(hint('直接调整对象属性。高级编辑只接受经过验证的 SceneIR 数据。'));
+   };
+   return;
+  }
+  if(id==='voice'&&sentenceDirector){
+   const advanced=el('details',null,'vs-advanced');advanced.append(el('summary','参考视频与高级表演'));
+   const native=mountVoiceScript({root:detail,controls:params,api:sentenceDirector,refresh:refreshPanels,getSelectedId,readTime,selectCue:cueId=>{check();selectClip(cueId)}});
+   restore.push(native.dispose);
+   center.insertBefore(detail,preview);
+   preview.classList.add('vs-preview');
+   right.append(advanced);
+   const mini=el('section',null,'vs-timeline');mini.setAttribute('aria-label','工程轨道概览');root.append(mini);
+   const reference=installPerformanceVideo();advanced.append(reference.panel);restore.push(reference.dispose);
+   const whole=el('details',null,'vs-advanced'),wholeFile=el('input');wholeFile.id='a3-audio-file';wholeFile.type='file';
+   whole.dataset.vsWhole='true';wholeFile.accept='audio/*,.wav,.mp3,.m4a';wholeFile.hidden=true;
+   const audioClips=stack(),wholeProps=stack(),wave=el('canvas');wave.className='ac-wave';wave.width=900;wave.height=80;
+   wave.setAttribute('aria-label','所选旁白实际波形');wave.hidden=true;
+   const updateWave=()=>{
+    const clip=by('lanes').querySelector('.lane[data-track="5"] .selected .clip-waveform');
+    wave.hidden=!clip;
+    if(clip){const g=wave.getContext('2d');g.clearRect(0,0,wave.width,wave.height);g.drawImage(clip,0,0,wave.width,wave.height);}
+   };
+   const watcher=new MutationObserver(updateWave);
+   watcher.observe(by('lanes'),{subtree:true,childList:true});restore.push(()=>watcher.disconnect());
+   borrow(by('properties'),wholeProps);
+   const wholeImport=async file=>{
+    if(!canLeave())throw Error('本句修改尚未保存，未替换整轨。');
+    if(readTracks().some(t=>t.kind==='audio'&&t.track===5)&&
+      !confirm('此入口替换整条旁白。继续替换整轨？'))throw Error('已取消整轨替换。');
+    check();busy=true;try{const result=await importAudio(file,5);whole.open=true;return result}finally{busy=false;refreshPanels()}
+   };
+   wholeFile.onchange=attempt(()=>{const f=wholeFile.files[0];wholeFile.value='';if(f)return wholeImport(f)});
+   const handoff=voiceHandoff({revision:()=>production.describe().revision,apply:wholeImport});
+   whole.append(el('summary','整轨旁白与本地引擎'),wholeFile,btn('导入整轨旁白',()=>wholeFile.click()),audioClips,wholeProps,wave,handoff.panel);
+   right.append(whole);restore.push(handoff.dispose);
+   if(capturePerformance&&commitPerformance){
+    const director=installPerformanceDirector({capture:capturePerformance,commit:commitPerformance});
+    advanced.append(director.panel);restore.push(director.dispose);
+   }
+   const add=btn('＋ 插入文案',()=>{if(!canLeave())return;trigger('addSubtitle');native.chooseCue(getSelectedId())}),
+    undo=btn('撤销上次编辑',()=>{if(canLeave()){native.clear();trigger('undo');refreshPanels()}});
+   const verify=root.querySelector('#a3-back');
+   verify.textContent='在剪辑定位本句';verify.onclick=attempt(()=>{
+    if(!canLeave())return;check();
+    if(native.selection)selectClip(native.selection,readTime());
+    native.clear();navigate('editing');
+   });
+   const backToScript=btn('回文案核对',()=>{
+    if(!canLeave())return;check();
+    if(native.selection)selectClip(native.selection,readTime());
+    native.clear();navigate('writing');
+   });
+   const transfers=el('div',null,'vs-actions');transfers.append(backToScript);
+   left.prepend(subtitle('分句文案'));left.append(add,undo,transfers);target.classList.add('vs-cues');
+   changed=()=>native.dirty();
+   draw=(state,tracks,c)=>{
+    changed=()=>native.dirty();native.draw(state,tracks);
+    const addHost=state.script.length?left:detail.querySelector('.vs-header');
+    if(add.parentNode!==addHost)addHost.append(add);
+    const voice=tracks.filter(t=>t.kind==='audio'&&t.track===5);
+    audioClips.replaceChildren(clips(voice,'尚无整轨旁白。'));wholeProps.hidden=!(c?.kind==='audio'&&c.track===5);
+    updateWave();
+    mini.replaceChildren();
+    if(state.duration>0){
+     const title=el('h2','工程轨道 · '+seconds(state.duration));mini.append(title);
+     for(const [track,name] of [[4,'文案'],[5,'旁白'],[7,'角色']]){
+      const row=el('div',null,'vs-lane'),bar=el('div',null,'vs-ruler');row.append(el('span',name),bar);
+      for(const part of tracks.filter(c=>c.track===track)){
+       const value=track===4?part.text:part.name||name;
+       const cue=track===4&&state.script.some(c=>c.id===part.id);
+       const block=cue?btn(value,()=>{if(canLeave())native.chooseCue(part.id)}):el('span',value);
+       block.className='vs-segment';block.title=value;
+       block.style.left=100*part.start/state.duration+'%';
+       block.style.width=100*part.duration/state.duration+'%';
+       block.dataset.selected=String(part.id===native.selection);
+       bar.append(block);
+      }
+      mini.append(row);
+     }
+    }
+    target.replaceChildren();
+    if(!state.script.length)target.append(hint('插入文案后可逐句试听和写回。'));
+    state.script.forEach((cue,i)=>{
+     const b=btn('',()=>{if(canLeave())native.chooseCue(cue.id)},'ac-clip');
+     b.setAttribute('aria-pressed',String(cue.id===native.selection));
+     b.append(el('small',String(i+1).padStart(2,'0')+' · '+seconds(cue.start)+(cue.voiceStale?' · 待配音':'')),el('span',cue.text));target.append(b);
+    });
    };
    return;
   }
@@ -307,6 +400,10 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    draw=state=>{
     target.replaceChildren(...state.steps.slice(2,6).map(row=>hint(row.title+' · '+row.detail)),
      hint('本机浏览器编码，最长 60 秒。实拍视频原声不自动混入，请另加音轨。'));
+    const pending=state.script.find(c=>c.voiceStale);
+    if(pending&&sentenceDirector)target.append(btn('核对第一句待更新旁白',()=>{
+     check();selectClip(pending.id,pending.start);navigate('voice');
+    }));
    };
    return;
   }
@@ -365,7 +462,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
   try{
    id=key;app.dataset.a3Catalog=id;root.dataset.view=id;root.hidden=false;
    const head=el('div',null,'ac-heading');
-   const title=el('h1',id==='directory'?'全部工作台':info[id][0]+'工作台');title.tabIndex=-1;title.id='a3-catalog-title';
+   const title=el('h1',id==='directory'?'全部工作台':id==='voice'?'声音与表演导演':info[id][0]+'工作台');title.tabIndex=-1;title.id='a3-catalog-title';
    const back=route('editing','返回剪辑');back.id='a3-back';
    head.append(title,back);tell('');root.append(head,status);
    if(id==='directory')directory();
