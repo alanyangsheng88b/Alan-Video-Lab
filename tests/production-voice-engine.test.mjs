@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {encodeVoice} from '../src/production-pcm.mjs';
 import {checkLocalTake} from '../src/voice-engine-handoff.js';
-import {makeVoiceEngine} from '../server/voice-engine.mjs';
+import {makeVoiceEngine,resolveLocalVoiceBackend} from '../server/voice-engine.mjs';
 
 const sample=Buffer.from(encodeVoice(Float32Array.from({length:2400},(_,i)=>Math.sin(i*.065)*.15)));
 const silence=Buffer.from(encodeVoice(new Float32Array(2400)));
@@ -37,3 +37,32 @@ test('editor accepts canonical local candidate WAV, refuses mislabeled and silen
  await assert.rejects(checkLocalTake(new File([silence],'silence.wav')),/音频听不到/);
  await assert.rejects(checkLocalTake(new File([sample],'sample.mp3')),/24kHz/);
 });
+
+// Contract only: the producers here are synthetic and never import a model.
+test('MLX is explicit for Metal with exactly the supported 1.7B 4-bit checkpoint',()=>{
+ const base={tts_model_type:'base',tts_model_size:'1b7'};
+ const mlx={...base,quantization:{bits:4,group_size:64,mode:'affine'}};
+ const config={id:'qwen-1.7b',backend:'mlx',device:'metal'};
+ assert.deepEqual(resolveLocalVoiceBackend(config,mlx),{backend:'mlx',device:'metal',script:'qwen_mlx.py'});
+ assert.deepEqual(resolveLocalVoiceBackend({id:'qwen-1.7b',device:'mps'},base),{backend:'pytorch',device:'mps',script:'qwen_local.py'});
+ for(const bad of [{...config,device:'cpu'},{...config,id:'qwen-0.6b'}])assert.throws(()=>resolveLocalVoiceBackend(bad,mlx));
+ for(const bad of [base,{...mlx,tts_model_type:'custom_voice'},{...mlx,quantization:{bits:8,group_size:64}}])assert.throws(()=>resolveLocalVoiceBackend(config,bad));
+ assert.throws(()=>resolveLocalVoiceBackend({id:'qwen-1.7b',device:'mps'},mlx),/unquantized/);
+ assert.throws(()=>resolveLocalVoiceBackend({...config,backend:'cloud'},mlx),/cloud fallback is disabled/);
+});
+
+test('MLX and PyTorch cannot hit one another’s cache, and failed MLX does not reroute',()=>withDir(async root=>{
+ let torchRuns=0,mlxRuns=0;
+ const t={...provider(async r=>{torchRuns++;await writeFile(r.out,sample)}),id:'qwen-1.7b'};
+ const x={...t,backend:'mlx',run:async r=>{mlxRuns++;await writeFile(r.out,sample)}};
+ const job=[{text:'电容'}];
+ const torch=await makeVoiceEngine({root,provider:t}), ml=await makeVoiceEngine({root,provider:x});
+ const [a]=await torch.batch(job), [b]=await ml.batch(job), [c]=await ml.batch(job), [d]=await torch.batch(job);
+ assert.equal(a.backend,'pytorch');assert.equal(b.backend,'mlx');
+ assert.deepEqual([a.cache,b.cache,c.cache,d.cache],[false,false,true,true]);
+ assert.notEqual(a.file,b.file);assert.equal(a.sha256,b.sha256);
+ assert.equal(torchRuns,1);assert.equal(mlxRuns,1);
+ const blocked=await makeVoiceEngine({root,provider:{...x,run:async()=>{throw Error('Metal unavailable')}}});
+ await assert.rejects(blocked.batch([{text:'电感'}]),/Metal unavailable/);
+ assert.equal(torchRuns,1);
+}));

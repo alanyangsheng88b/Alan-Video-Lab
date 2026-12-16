@@ -27,7 +27,8 @@ function replaceWindow(c,previous,local,implicit){
   return [...keys.values()].sort((a,b)=>a.time-b.time);
 }
 
-export function withWordTimings(c,rows){
+export function withWordTimings(c,rows,{strength=1,separateMouth=false}={}){
+  if(typeof strength!=='number'||!Number.isFinite(strength)||strength<0||strength>1)throw Error('口型强度无效');
   const {span}=visible(c);
   if(!Array.isArray(rows)||!rows.length||rows.length>300||rows.some((k,i)=>
     !k||typeof k.text!=='string'||!k.text.trim()||k.text.length>180||
@@ -37,11 +38,12 @@ export function withWordTimings(c,rows){
   const local=visemeTimeline('',span,rows);
   if(!local.some(k=>k.value.some(Boolean)))throw Error('时间戳没有可用的口型，请检查文本和时长');
   const ir=structuredClone(c.ir),face=ir.presenter.face??={blink:true,gaze:1};
-  face.visemes=replaceWindow(c,face.visemes,local,[0,0,0,0,0,0]);
+  face.visemes=replaceWindow(c,face.visemes,local.map(k=>({time:k.time,value:k.value.map(v=>v*strength)})),[0,0,0,0,0,0]);
   // The previous script's envelope must not silence the imported words.
-  if(face.speech?.length){
+  if(separateMouth||face.mouthSpeech?.length||face.speech?.length){
     const intensity=local.map(k=>({time:k.time,value:k.value.some(Boolean)?1:0}));
-    face.speech=replaceWindow(c,face.speech,intensity,1);
+    const channel=(separateMouth||face.mouthSpeech?.length)?'mouthSpeech':'speech';
+    face[channel]=replaceWindow(c,face[channel]??face.speech,intensity,1);
   }
   return ir;
 }
@@ -98,6 +100,7 @@ export function withRecordingPauses(c,a,buffer){
   }
   keys.push({time:span,value:0});
   const ir=structuredClone(c.ir),face=ir.presenter.face;
-  face.speech=replaceWindow(c,face.speech,keys,1);
+  const channel=face.mouthSpeech?.length?'mouthSpeech':'speech';
+  face[channel]=replaceWindow(c,face[channel],keys,1);
   return ir;
 }
