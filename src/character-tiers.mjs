@@ -21,7 +21,7 @@ export function validateCharacterTiers(raw){
  return Object.freeze({version:1,default:raw.default,rig:raw.rig,tiers:Object.freeze(rows)});
 }
 const hexBytes=bytes=>[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
-export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load,preloaded=true,revision=()=>0}={}){
+export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v=>crypto.subtle.digest('SHA-256',v),load,preloaded=true,revision=()=>0,sdkAssets=false}={}){
  const m=validateCharacterTiers(raw);
  if(typeof request!=='function'||typeof load!=='function'||typeof revision!=='function')fail('角色精度装载器不可用');
  const origin=new URL(base);
@@ -54,7 +54,7 @@ export function createCharacterTiers(raw,{base,request=globalThis.fetch,digest=v
    try{
     let bytes=verified.get(id);
     if(!bytes){
-     const url=new URL('/sample/'+row.sha256+'/actor.glb',origin);
+     const url=new URL(sdkAssets?'/private/'+row.sha256+'.glb':'/sample/'+row.sha256+'/actor.glb',origin);
      const res=await request(url,{mode:'same-origin',redirect:'error',credentials:'same-origin',signal:controller.signal});
      if(!res.ok)fail('未能加载角色精度资源');
      const length=res.headers.get('content-length');

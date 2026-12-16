@@ -1,0 +1,17 @@
+/* Inline production guide, in the native create drawer. */
+#oneStartHeading{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#oneGuidePanel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:7px;border-block:1px solid var(--line);padding-block:10px}
+#oneGuideTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#oneGuideTabs button{padding-inline:0;min-width:0;font-size:12px}
+#oneGuideTabs [data-done=true]::after{content:' ✓';color:var(--accent)}
+#oneGuideOpen,#oneGuideTitle,#oneGuideTabs [aria-current]{color:var(--accent);border-color:var(--accent)}
+#oneGuideTabs [aria-current]{background:color-mix(in srgb,var(--accent) 15%,var(--panel))}
+#oneGuideDetail,#oneGuideStatus{line-height:1.5;overflow-wrap:anywhere}
+#oneGuideStatus:empty{display:none}
+#oneGuideActions{display:flex;flex-wrap:wrap;gap:6px}
+#oneGuideActions :is(select,label){flex-basis:100%;max-width:100%}
+#oneGuideActions button{flex-grow:1}
+@media(max-width:1024px),(max-height:500px){
+ #app[data-one-workspace=true] #motionShelf summary{min-height:44px;line-height:44px}
+ #oneGuideOpen,#oneGuidePanel button,#oneGuidePanel input{min-height:44px}
+}

@@ -24,8 +24,9 @@ export function verifyManifest(m){
  }else if(m.geometryTiers!==undefined)invalid();
  return m;
 }
-export const sampleReviewAssets=m=>m?.review?Object.freeze({
+export const sampleReviewAssets=(m,useSdk=false)=>m?.review?Object.freeze({
  ...Object.fromEntries(Object.entries(reviewParts).map(([k,{name}])=>[k+'Url','/sample/'+m.review[k].sha256+'/'+name])),
+ ...(useSdk?{comparisonUrl:'/private/'+m.review.comparison.sha256+'.glb'}:{}),
  ...(m.actor==='V113'?{comparisonVersion:'V11.2'}:m.actor==='V11'?{comparisonVersion:'V10'}:{})
 }):null;
 export const slotFor=m=>m?'sample-v1:'+parts.map(k=>m.files[k].sha256).join(':'):'current';
@@ -40,9 +41,9 @@ export function sampleDocument(doc,tracks,saved){
   gain:1,start:0,offset:0,duration:doc.duration}));
  return {...doc,clips:[...structuredClone(doc.clips),...audio],assets:tracks};
 }
-async function readAsset(manifest,part,signal){
+async function readAsset(manifest,part,signal,useSdk=false){
  const expected=manifest.files[part];
- const url=new URL('./sample/'+expected.sha256+'/'+filenames[part],location.href);
+ const url=new URL(useSdk&&part==='actor'?'/private/'+expected.sha256+'.glb':'/sample/'+expected.sha256+'/'+filenames[part],location.href);
  const response=await fetch(url,{signal,mode:'same-origin',redirect:'error',credentials:'same-origin'});
  if(!response.ok)throw Error('示例素材暂不可用：'+filenames[part]);
  const bytes=await response.arrayBuffer();
@@ -65,11 +66,16 @@ function deadline(promise,ms){
  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('等候超时，请重试')),ms)})])
   .finally(()=>clearTimeout(timer));
 }
+export function sampleMode(query,actorOnly){
+ const mode=new URLSearchParams(query).get('workspace');
+ if(mode==='local')return 'local';
+ return actorOnly&&mode!=='example'?'actor':'example';
+}
 export function sampleWorkspace({read,write,loadActor}){
  const marker=document.querySelector('meta[name="alan-private-sample"]');
- const local=new URL(location.href).searchParams.get('workspace')==='local';
  if(!marker)return {enabled:false,loadProject:read,saveProject:write};
- const example=!local;
+ const mode=sampleMode(location.search,marker.hasAttribute('data-actor-only'));
+ const local=mode==='local',example=mode==='example',sdkAssets=marker.hasAttribute('data-sdk-assets');
  let slot='current',priorSlot=null,doc,tracks,ready=false,readOnly=false,review=null,geometryTiers=null;
  const loadProject=async()=>{
   let saved=await read(slot);
@@ -79,7 +85,7 @@ export function sampleWorkspace({read,write,loadActor}){
  };
  async function saveProject(project){
   if(!ready||readOnly)throw Error('未能读取本机存档，已暂停写入以保护原工程');
-  if(local)return write(project);
+  if(!example)return write(project);
   // Keep unmodified packaged WAVs out of each IndexedDB transaction.
   const bundledKeys=[],assets=[];
   for(const row of project.assets){
@@ -92,35 +98,45 @@ export function sampleWorkspace({read,write,loadActor}){
   app.inert=true;app.dataset.sampleState='opening';
   const {overlay,card,title,info}=progress(),controller=new AbortController();
   const target=new URL(location.href);
-  if(local)target.searchParams.delete('workspace');else target.searchParams.set('workspace','local');
+  if(mode==='actor'||local)target.searchParams.set('workspace','example');
+  else if(marker.hasAttribute('data-actor-only'))target.searchParams.delete('workspace');
+  else target.searchParams.set('workspace','local');
   const go=()=>location.assign(target.href);
   const button=document.createElement('button');button.id='sampleSwitch';button.type='button';
-  button.textContent=local?'看示例':'原工程';button.title=local?'返回示例工程':'打开原来的本机工程';
+  button.textContent=example?'原工程':'看示例';button.title=example?'打开原来的本机工程':'打开独立示例工程';
   button.setAttribute('aria-label',button.title);
   button.onclick=async()=>{try{button.disabled=true;await flush();go()}catch(e){button.disabled=false;say('切换失败：'+e.message)}};
   document.getElementById('open').after(button);
   try{
-   if(example){
+   if(!local){
     const manifest=verifyManifest(JSON.parse(atob(marker.content)));
-    slot=slotFor(manifest);priorSlot=priorCharacterSlot(manifest);
+    if(example){slot=slotFor(manifest);priorSlot=priorCharacterSlot(manifest)}
     title.textContent='正在打开 '+reviewActorLabel(manifest.actor)+' 讲解示例';
     info.textContent='加载角色、场景、旁白和配乐…';
-    const [json,actor,voice,music]=await deadline(Promise.all(parts.map(k=>readAsset(manifest,k,controller.signal))),45000);
-    doc=JSON.parse(new TextDecoder().decode(json));
-    tracks=[{key:'sample-voice',file:file(voice,'普通话旁白.wav','audio/wav')},{key:'sample-music',file:file(music,'背景音乐.wav','audio/wav')}];
-    const caps=await deadline(loadActor(file(actor,'actor.glb','model/gltf-binary')),30000);
+    let actor;
+    if(example){
+     const [json,bytes,voice,music]=await deadline(Promise.all(parts.map(k=>readAsset(manifest,k,controller.signal,sdkAssets))),45000);
+     actor=bytes;doc=JSON.parse(new TextDecoder().decode(json));
+     tracks=[{key:'sample-voice',file:file(voice,'普通话旁白.wav','audio/wav')},{key:'sample-music',file:file(music,'背景音乐.wav','audio/wav')}];
+    }else{
+     title.textContent='正在载入 '+reviewActorLabel(manifest.actor)+' 角色';
+     info.textContent='原时间轴保持不变；这一步只载入角色。';
+     actor=await deadline(readAsset(manifest,'actor',controller.signal,sdkAssets),45000);
+    }
+    const caps=await deadline(loadActor(file(actor,'actor.glb','model/gltf-binary'),{qualify:c=>!controller.signal.aborted&&
+     (manifest.actor!=='V113'||c.reconstructedV113&&c.arkitCount===52)}),30000);
     if(caps.visemeCount!==6||!caps.blink||(manifest.actor==='V10'&&!caps.reconstructedV10)||(v11Tiered(manifest.actor)&&!caps.reconstructedV11)||
        (manifest.actor==='V113'&&!caps.reconstructedV113)||
-       doc.clips.some(c=>c.ir?.presenter?.face?.arkitTrack?.channels.some(k=>!caps.arkitChannels.includes(k))))
+       doc?.clips.some(c=>c.ir?.presenter?.face?.arkitTrack?.channels.some(k=>!caps.arkitChannels.includes(k))))
      throw Error('示例角色与口型或表情轨不匹配');
-    review=sampleReviewAssets(manifest);
+    review=sampleReviewAssets(manifest,sdkAssets);
     geometryTiers=manifest.geometryTiers??null;
-    app.dataset.sampleModel=reviewActorLabel(manifest.actor);
+    app.dataset.sampleModel=reviewActorLabel(manifest.actor);app.dataset.actorSource='verified';
    }
    let project;
    try{project=await deadline(loadProject(),10000)}
    catch(error){
-    if(local)throw error;
+    if(!example)throw error;
     readOnly=true;project=sampleDocument(doc,tracks,null);
    }
    if(project)load(project);
@@ -129,16 +145,21 @@ export function sampleWorkspace({read,write,loadActor}){
     await deadline(firstFrame(),40000);
    }
    ready=true;app.inert=false;overlay.remove();app.dataset.sampleState=example?'ready':'local';
+   if(local)app.dataset.actorSource='public';
    if(readOnly)say('本机存档不可用，当前示例仅供临时编辑，不会覆盖原工程');
    else if(example)say('示例独立保存 · 点播放听讲解');
   }catch(e){
    controller.abort();app.dataset.sampleState='failed';
    title.textContent='工程未打开';info.textContent=e.message+'。原存档未更改。';
    const retry=document.createElement('button');retry.textContent='重试';retry.onclick=()=>location.reload();
-   button.onclick=go;card.append(retry,button);
+   if(!local){
+    button.textContent='用公开角色打开原工程';
+    button.onclick=()=>{const fallback=new URL(location.href);fallback.searchParams.set('workspace','local');location.assign(fallback.href)};
+    card.append(retry,button);
+   }else card.append(retry);
   }
  }
- return {enabled:true,example,start,loadProject,saveProject,reviewAssets:()=>ready?review:null,characterTiers:()=>ready?geometryTiers:null};
+ return {enabled:true,example,start,loadProject,saveProject,reviewAssets:()=>ready?review:null,characterTiers:()=>ready?geometryTiers:null,sdkAssets};
 }
 // Start both real audio elements in the click turn, not on a later animation frame.
 export function playFromGesture({clips,assets,muted,time,playing,onBlocked}){

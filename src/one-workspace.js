@@ -31,7 +31,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
+export function installOneWorkspace({installCreationModes,installOneGuide,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -163,7 +163,7 @@ export function installOneWorkspace({installCreationModes,app,production,read,pa
   }catch(e){error(e)}
  }
  plan.onclick=makePlan;
- form.addEventListener('input',()=>{if(draft)try{noDraft();notice.textContent='设置已更新，请重新预览草稿。'}catch(e){error(e)}});
+ form.addEventListener('input',e=>{if(draft&&!e.target.closest('#oneGuidePanel'))try{noDraft();notice.textContent='设置已更新，请重新预览草稿。'}catch(e){error(e)}});
  topic.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){e.preventDefault();makePlan()}});
  close.onclick=()=>dismiss(start);
  reject.onclick=()=>{try{noDraft();notice.textContent='已放弃，工程未修改。';focusInDrawer(topic)}catch(e){error(e)}};
@@ -249,7 +249,17 @@ export function installOneWorkspace({installCreationModes,app,production,read,pa
   download.disabled=r.exporting||!r.count;
   start.disabled=!enabled;
  }
- const readyObserver=new MutationObserver(()=>{syncDraft();refresh();if(!ex.hidden)refreshExport()});
+ const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,
+  resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,
+  showMotion(){
+   showLeft(null);
+   const shelf=$('motionShelf');shelf.open=true;
+   const summary=shelf.querySelector('summary');
+   left.scrollTop+=summary.getBoundingClientRect().top-left.querySelector('.drawer-toggle').getBoundingClientRect().bottom-10;
+   focusInDrawer(summary);
+  }});
+ const readyObserver=new MutationObserver(()=>{syncDraft();refresh();guide.sync();if(!ex.hidden)refreshExport()});
+ readyObserver.observe(form,{attributes:true,attributeFilter:['hidden']});
  readyObserver.observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});
  readyObserver.observe($('lanes'),{childList:true});
  refresh();return {refresh,openStarter:showStarter,openExport};

@@ -1,6 +1,6 @@
 {
   "name": "alan-video-lab",
-  "version": "1.3.0-alpha.19.v11.3",
+  "version": "1.3.0-alpha.20.unified",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,8 @@
     "prebuild": "npm run assets:preview",
     "predev": "npm run assets:preview",
     "pretest": "npm run assets:preview",
-    "postbuild": "node server/write-build-info.mjs",
+    "postbuild": "node server/write-build-info.mjs && node tools/character-studio/join-build.mjs && node scripts/check-joined-studios.mjs",
+    "build:unified": "npm run build",
     "character:build": "node tools/character-studio/build.mjs",
     "character:sdk": "node tools/character-studio/package-sdk.mjs"
   },

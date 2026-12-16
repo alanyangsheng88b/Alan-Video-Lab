@@ -16,6 +16,7 @@ import {recommendAvatar} from './studio-recommendation.mjs';
 import {refineIdentity} from './identity-refinement.mjs';
 import {currentSourceMatches,openSourceLane,snapshotSha256,exportInputTrace} from './avatar-provenance.mjs';
 import './image-avatar.css';
+import {inVideo} from './video-entry.mjs';
 
 const views={front:[0,0,1],quarter:[1,.07,1],side:[1,0,0],back:[0,0,-1]};
 const emotions={
@@ -42,7 +43,7 @@ export function startImageAvatar(){
  const root=document.createElement('div');
  root.id='image-avatar';
  root.innerHTML=`
-<header class="av-top"><a href="${standalone?V21:'/?studio=director'}">← ${standalone?'V2.1 工作室':'角色工作室'}</a><strong>Alan 3D <span>／ 人物创作工作台</span></strong><span class="av-badge">V2.5 Alpha</span></header>
+<header class="av-top"><a href="${inVideo?'/?studio=editor':standalone?V21:'/?studio=director'}">← ${inVideo?'视频剪辑':standalone?'V2.1 工作室':'角色工作室'}</a><strong>Alan 3D <span>／ 人物创作工作台</span></strong><span class="av-badge">V2.5 Alpha</span></header>
 <main class="av-main">
  <section class="av-intro"><h1>让照片里的角色动起来</h1><p>添加图片，核对识别到的服装，再生成和对照。示例是固定参考图，不是预制人物。看不见或无法识别的内容会明确标记。</p></section>
  <section class="av-board">
@@ -50,7 +51,7 @@ export function startImageAvatar(){
    <h2><span>01</span> 选择输入</h2>
    <label for="avatar-photo" class="av-drop"><strong>上传一张人物图片</strong><small>JPG、PNG、WebP · 最多 20 MiB</small><input id="avatar-photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
    <output id="avatar-source-origin" data-source-kind="none">尚未选择图片</output>
-   <div class="av-demo"><button id="avatar-demo" type="button" ${standalone?'hidden':''}>试用旧版 Q 图</button><button id="avatar-hood-demo" type="button">试用合成连帽衫</button></div>
+   <div class="av-demo"><button id="avatar-demo" type="button" ${standalone||inVideo?'hidden':''}>试用旧版 Q 图</button><button id="avatar-hood-demo" type="button">试用合成连帽衫</button></div>
    <label data-studio-pro>生成引擎<select id="avatar-provider"><option value="independent" selected>本地独立几何（V2.5）</option>${standalone?'':'<option value="g4">G4 参数拟合（V2 对照）</option>'}</select></label>
    <label>用途<select id="avatar-purpose"><option value="quick">快速预览</option><option value="motion" selected>动画视频 · 推荐</option><option value="fidelity">高度还原</option><option value="quality">高清制作</option></select></label>
    <output id="avatar-recommendation">按用途自动推荐网格和纹理设置。</output>
@@ -137,7 +138,9 @@ export function startImageAvatar(){
  <p id="avatar-status" role="status" aria-live="polite">等待选择图片。</p>
  <section class="av-evidence"><div><h2>这张图提供了什么</h2><ul id="avatar-observed"><li>分析后列出实际读取到的线索。</li></ul></div><div><h2>哪些仍属于推断</h2><ul id="avatar-inferred"><li>背面、遮挡部位和衣服内侧以规则补全。</li><li>独立几何不等于照片身份扫描。</li></ul></div></section>
 </main>
-<footer class="av-footer"><a href="${standalone?V2:'/?studio=cloth'}">${standalone?'打开原 V2（G4 对照）':'Blender 与布料工作台'} ↗</a><a href="/identity-evidence/">V2.5 实渲染对照与审计 ↗</a></footer>`;
+<footer class="av-footer">${inVideo?
+ '<a href="/character-studio/?studio=director">角色工作室</a><a href="/character-studio/?studio=cloth">布料工作台</a><a href="/reconstruction/">私有神经重建</a>':
+ `<a href="${standalone?V2:'/?studio=cloth'}">${standalone?'打开原 V2（G4 对照）':'Blender 与布料工作台'} ↗</a><a href="/identity-evidence/">V2.5 实渲染对照与审计 ↗</a>`}</footer>`;
  document.body.replaceChildren(root);
  const $=id=>root.querySelector('#avatar-'+id);
  if(matchMedia('(max-width:760px)').matches)$('tier').value='low';

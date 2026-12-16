@@ -1,7 +1,7 @@
 // Exercise the real timeline, inspector, monitor and project model. Do not seed
 // storage, inject a second project, simulate the renderer or contact a provider.
 import {expect, test, type Locator, type Page} from '@playwright/test';
-import {driver} from './production-driver';
+import {driver, tone} from './production-driver';
 
 type Clip = {id: string; track: number; start: number; duration: number; hasPresenter: boolean; objects: {id: string}[]};
 type Story = {selected: string|null; clips: Clip[]; frame: number; fps: number; duration: number; time: number};
@@ -352,4 +352,89 @@ test('one editor: an annotated subtitle gets a local proposal, actual frame comp
   await page.locator('#undo').click();
   expect((await state()).script).toEqual(before);
   await native();
+});
+
+test('native guide: review survives step changes; real narration, subtitle and export use one timeline', async ({page}) => {
+  await page.goto('/?studio=editor');
+  const {state, timeline, unexpected} = driver(page);
+  if (await page.locator('meta[name=alan-private-sample]').count())
+    await expect(page.locator('#app')).toHaveAttribute('data-sample-state', 'ready', {timeout: 90000});
+  const canvas = await page.locator('#screen').elementHandle();
+  const step = (i: number) => page.locator('[data-guide-step="' + i + '"]');
+  const guide = async () => {
+    await page.locator('#oneStart').click();
+    await page.locator('#oneGuideOpen').click();
+  };
+  const initial = await timeline();
+  await page.locator('#oneStart').click();
+  await page.locator('#oneTopic').fill('GaN 的高频开关');
+  await page.locator('#onePlacement').selectOption('replace');
+  await page.locator('#oneDuration').fill('6');
+  await page.locator('#onePlan').click();
+  const review = await page.locator('#oneReview').innerText();
+  await expect(page.locator('#oneGuideOpen')).toHaveCount(1);
+  await page.locator('#oneGuideOpen').click();
+  for (let n = 1; n <= 7; n++) {
+    await step(n).click();
+    await expect(step(n)).toHaveAttribute('aria-current', 'step');
+    await expect(page.locator('#oneGuideTitle')).toContainText((await state()).steps[n - 1].title);
+  }
+  await step(5).click();
+  await page.locator('#oneGuideVoice').setInputFiles(tone(440));
+  await expect(page.locator('#oneGuideStatus')).toContainText('草稿');
+  expect(await timeline()).toEqual(initial);
+  expect(await page.locator('#oneReview').innerText()).toBe(review);
+  await page.locator('#oneApply').click();
+  await guide();
+  await step(5).click();
+  await page.locator('#oneGuideVoice').setInputFiles(tone(440));
+  await expect(step(5)).toHaveAttribute('data-done', 'true');
+  const film = await state();
+  expect((await timeline()).clips.filter(c => c.track === 5)).toHaveLength(1);
+  await step(2).click();
+  await page.locator('#oneGuideClip').selectOption(film.script[1].id);
+  await page.locator('#oneGuideInspect').click();
+  await selected(page, film.script[1].id);
+  await subtitle(page).fill('字幕更新后旧旁白需要重录');
+  await subtitle(page).press('Tab');
+  await guide();
+  await step(5).click();
+  await expect(step(5)).toHaveAttribute('data-done', 'false');
+  await expect(page.locator('#oneGuideDetail')).toContainText('旁白需更新');
+  await page.locator('#oneGuideNext').click();
+  await expect(step(6)).toHaveAttribute('aria-current', 'step');
+  await step(7).click();
+  await page.locator('#oneGuideExport').click();
+  await expect(page.locator('#oneExportPanel')).toBeVisible();
+  await expect(page.locator('#oneExportRun')).toBeDisabled();
+  await expect(page.locator('#productionStudio')).toBeHidden();
+  expect(await canvas!.evaluate(el => el === document.getElementById('screen'))).toBe(true);
+  expect(unexpected).toEqual([]);
+});
+
+test.describe('native guide by touch', () => {
+  test.use({hasTouch:true, isMobile:true});
+  test('same guide in both orientations; open editable motion shelf without adding a clip',async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/?studio=production');
+    if (await page.locator('meta[name=alan-private-sample]').count())
+      await expect(page.locator('#app')).toHaveAttribute('data-sample-state', 'ready', {timeout:90000});
+    const initial = await story(page);
+    const panel = page.locator('#oneGuidePanel');
+    await page.locator('#oneStart').tap();
+    await reachable(page.locator('#oneGuideOpen'));
+    await page.locator('#oneGuideOpen').tap();
+    await reachable(panel.locator('[data-guide-step="7"]'));
+    await panel.locator('[data-guide-step="5"]').tap();
+    await expect(page.locator('#oneGuideVoice')).toBeVisible();
+    expect(await panel.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({width:844,height:390});
+    await expect(panel.locator('[data-guide-step="5"]')).toHaveAttribute('aria-current','step');
+    await panel.locator('[data-guide-step="6"]').tap();
+    await page.locator('#oneGuideMotion').tap();
+    await expect(page.locator('#motionShelf')).toHaveJSProperty('open', true);
+    await reachable(page.locator('#motionShelf summary'));
+    await expect(page.locator('#oneStartForm')).toBeHidden();
+    expect(await story(page)).toEqual(initial);
+  });
 });

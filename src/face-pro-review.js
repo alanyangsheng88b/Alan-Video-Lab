@@ -1,14 +1,14 @@
 // Companion assets only exist in an explicitly packaged owner preview. The
 // authenticated actor and its global loader are never replaced by a comparison.
 const kinds={
-  split:{path:/^\/sample\/([a-f0-9]{64})\/comparison\.glb$/,limit:20<<20,type:'model/gltf-binary',magic:0x676c5446},
+  split:{path:/^(?:\/sample\/([a-f0-9]{64})\/comparison\.glb|\/private\/([a-f0-9]{64})\.glb)$/,limit:20<<20,type:'model/gltf-binary',magic:0x676c5446},
   reference:{path:/^\/sample\/([a-f0-9]{64})\/reference\.png$/,limit:4<<20,type:'image/png',magic:0x89504e47}
 };
 function asset(kind,path){
   if(typeof path!=='string')return null;
   const spec=kinds[kind],match=spec.path.exec(path);
   if(!match||match[0]!==path)return null;
-  return {path,type:spec.type,digest:match[1],magic:spec.magic,limit:spec.limit};
+  return {path,type:spec.type,digest:match[1]??match[2],magic:spec.magic,limit:spec.limit};
 }
 async function verifiedFile(spec,signal){
   // Do not resolve against document.baseURI or follow a redirect.

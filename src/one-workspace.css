@@ -75,3 +75,14 @@
  #app[data-one-workspace=true] #oneCurrent{flex:1;max-width:none}
  #app[data-one-workspace=true] #oneQuick button{padding-inline:5px;gap:3px}
 }
+
+#unifiedAssetTools { margin:.65rem 0; padding:.55rem; border:1px solid var(--line,#29425c); border-radius:.5rem }
+#unifiedAssetTools summary { cursor:pointer; padding:.3rem }
+.unified-asset-commands { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin:.45rem 0 }
+.unified-asset-commands :is(a,button) { min-height:44px; overflow-wrap:anywhere }
+.unified-asset-commands a { display:flex; align-items:center; padding:.25rem .4rem; color:#9ee6ff }
+#buildVersion { font:inherit; font-weight:650; min-width:2.5em; padding:.15rem .3rem; color:inherit }
+#buildVersionDialog { width:min(32rem,calc(100vw - 2rem)); border:1px solid #54718c; border-radius:.85rem; background:#132235; color:#e6f4ff }
+#buildVersionInfo { white-space:pre-wrap; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+#buildVersionDialog a { display:inline-block; color:#8be0ff; margin-right:1rem }
+#buildVersionDialog a[hidden] { display:none }

@@ -1,4 +1,5 @@
 import './cloth-workbench.css'
+import {inVideo,characterReturn,characterFallback} from './video-entry.mjs'
 import markup from './cloth-workbench.html?raw'
 import {loadManifest,loadCharacter} from '../../packages/alan-character-sdk/index.mjs'
 import {createG4Cloth} from '../../packages/alan-cloth/g4.mjs'
@@ -36,6 +37,10 @@ export async function startCloth(){
  document.title='Alan 3D · 服装物理'
  document.body.classList.add('cloth-app')
  document.body.replaceChildren(html.content)
+ if(inVideo){
+  characterReturn()
+  document.querySelector('a[href="/blender-evidence/"]')?.remove()
+ }
  for(const b of document.querySelectorAll('[data-glyph]'))b.prepend(icon(b.dataset.glyph))
  const canvas=el('model'),layout=el('layout')
  let p=settings(location.search,matchMedia('(max-width:735px)').matches)
@@ -52,10 +57,11 @@ export async function startCloth(){
   el('startup').hidden=false;layout.inert=false
   el('startup').querySelector('.spinning').hidden=true
   el('startup').querySelector('span').textContent=/WebGL/i.test(e?.message??'')?
-   '此浏览器无法启动 WebGL。请使用支持硬件加速的浏览器，或在顶部查看 Blender 渲染。':
+   (inVideo?'此浏览器无法启动 WebGL。请使用支持硬件加速的浏览器。':'此浏览器无法启动 WebGL。请使用支持硬件加速的浏览器，或在顶部查看 Blender 渲染。'):
    e?.message||'无法载入 G4，请核对私有访问权限。'
   const retry=el('startup').querySelector('button')
   retry.hidden=false;retry.onclick=()=>location.reload()
+  if(inVideo)characterFallback(el('startup'))
   el('panel').inert=el('controls').inert=true
  }
  function updateClock(){

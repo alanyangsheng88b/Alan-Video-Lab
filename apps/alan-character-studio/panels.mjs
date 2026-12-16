@@ -1,3 +1,4 @@
+import {inVideo} from './video-entry.mjs'
 import {updateClip} from '../../packages/alan-character-timeline/index.mjs'
 import {visemePanel} from './viseme.mjs'
 import {EXPRESSIONS,POSES,MOTIONS,FACE_CONTROLS,SLOTS,TARGETS} from '../../packages/alan-character-core/index.mjs'
@@ -317,8 +318,8 @@ export function panels(ui){
    link('Video Lab · 入轨','/examples/?app=video',true),
    link('AirHarp · 节奏演奏','/examples/?app=airharp',true),
    link('IoT · 设备助手','/examples/?app=iot',true),
-   link('下载 SDK · 1.1.0','/downloads/alan-character-sdk-1.1.0.tgz'),
-   sections('已验证示例',[link('挥手 · 完整角色','/private/examples/Alan-greet.glb'),link('挥手 · 骨骼动作','/private/examples/Alan-greet-motion.glb')]),
+   ...(inVideo?[link('返回视频剪辑','/?studio=editor')]:[link('下载 SDK · 1.1.0','/downloads/alan-character-sdk-1.1.0.tgz'),
+   sections('已验证示例',[link('挥手 · 完整角色','/private/examples/Alan-greet.glb'),link('挥手 · 骨骼动作','/private/examples/Alan-greet-motion.glb')])]),
    sections('版本与兼容性',[row('角色版本',model.version),row('文件格式','glTF 2.0 · GLB'),row('SDK','1.x · Three.js r170'),note('模型 SHA-256'),txt('code',model.sha256)]))
  }
  for(const [i,el] of [L,R].entries()){

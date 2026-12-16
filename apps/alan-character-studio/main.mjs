@@ -1,3 +1,4 @@
+import {inVideo,characterReturn,characterFallback} from './video-entry.mjs'
 import {openSession} from './studio-session.mjs'
 import {createDirector} from './director.mjs'
 import {createCapture} from './capture-studio.mjs'
@@ -73,6 +74,7 @@ function lock(message,hard=false){
 }
 function failure(e){
  lock(/WebGL/i.test(e?.message??'')?'此浏览器未能启用 WebGL，无法显示真实 Alan。请使用支持硬件加速的 Chrome 或 Safari。':e?.message||'载入失败，请检查访问权限后重试。',true)
+ if(inVideo)characterFallback($('busy'))
  $('retry').onclick=()=>location.reload()
 }
 function timeline(s){
@@ -374,6 +376,7 @@ function renderPanels(){
  if(tasks.length)requestAnimationFrame(advance)
 }
 function setup(){
+ if(inVideo)characterReturn()
  document.querySelectorAll('[data-icon]').forEach(b=>b.prepend(icon(b.dataset.icon)))
  for(const k of path){const b=button(names[k],()=>selectTab(k),k==='capture'?'captureStudio':k);b.dataset.tab=k;$('tools').append(b)}
  const avatarTool=button('AI 人物生成',()=>{if(!reviewing()){persist();location.assign('/avatar/')}},'model');
@@ -484,7 +487,7 @@ async function boot(){
  $('stored').textContent=restored?'已恢复本机草稿':'本机自动保存'
  window.addEventListener('pagehide',e=>{persist();if(!e.persisted){captureStudio.dispose();disposeVoice();stage.dispose()}})
 }
-if(import.meta.env.VITE_ALAN_AVATAR_GAUSSIAN_ONLY==='1'||(location.pathname==='/avatar/' || new URLSearchParams(location.search).get('studio')==='image')){
+if(import.meta.env.VITE_ALAN_AVATAR_GAUSSIAN_ONLY==='1'||(/^\/avatar(?:\/index\.html|\/)?$/.test(location.pathname) || new URLSearchParams(location.search).get('studio')==='image')){
  import('./image-avatar.mjs').then(({startImageAvatar})=>startImageAvatar()).catch(failure)
 }else if(new URLSearchParams(location.search).get('studio')==='cloth'){
  import('./cloth-workbench.mjs').then(({startCloth})=>startCloth()).catch(failure)
