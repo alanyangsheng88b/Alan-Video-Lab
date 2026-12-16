@@ -125,7 +125,13 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
    else if(dirty||queued.length)schedule();
   },
   change(scene,at=time){clip=scene;time=clamp(at,0,clip.duration);clock=null;refresh()},
-  cards(items){queued=items.slice();schedule()},
+  cards(items,{merge=false}={}){
+   // Keep first-time cards in other rows queued; prioritize invalidated
+   // cards but deduplicate offers during quick consecutive wardrobe edits.
+   const next=new Map(items.map(item=>[item.canvas,item]));
+   if(merge)for(const item of queued)if(!next.has(item.canvas))next.set(item.canvas,item);
+   queued=[...next.values()];schedule();
+  },
   useLens(name){if(name==='body')isBaseline=false;lens=name;orbit.zoom=1;orbit.panX=orbit.panY=0;refresh()},
   compare(result,on){reference=result;isBaseline=!!(reference&&on);refresh()},
   get comparing(){return isBaseline},

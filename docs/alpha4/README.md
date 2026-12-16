@@ -1,0 +1,3 @@
+# Alpha 4 evidence gate
+Preparation ZIP (delivered privately) SHA-256: e51b7fa976b64182b603d1bdcadcd5444d61184c1c1ffcb133d40d7309da312a. Sources here reproduce the non-sensitive engineering and interaction contract. The ZIP's generated UI images are conceptual, not product snapshots or actual character identity.
+Correction after freezing: V11.3 GLBs have zero embedded clips and the editor animates through native SceneIR/runtime. Preserve those real runtime clips rather than expecting a nonzero GLB animation count. Alpha 3 protected origin verified the SHA and bytes of 3 original LOD assets, old V11.2 comparison and accompanying 4 project/media/reference files. Do not publish those files in GitHub. Original preview must remain unchanged.
