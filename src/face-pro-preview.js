@@ -84,9 +84,15 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
     }
    }
    clock=playing&&show?now:null;
+   if(!runtime.previewFence.ready()){schedule();return}
+   let submitted=false;
    if(show&&(dirty||(playing&&now-lastHero>=(mobile?39:29)))){
-    dirty=false;refine=!playing;settled=now+145;lastHero=now;
-    drawHero(false);
+    // Both passes use the same lens, shaders, light and AA. When the
+    // editing budget already fits the final resolution, render once.
+    const dpr=Math.max(1,devicePixelRatio);
+    const full=!playing&&dpr<=1.4&&Math.max(canvas.clientWidth,canvas.clientHeight)*dpr<=(mobile?536:768);
+    dirty=false;refine=!playing&&!full;settled=now+145;lastHero=now;
+    drawHero(full);submitted=true;
    }
    // Render one peak pose per tick. Even collapsed mobile steps warm up
    // without polling hidden card positions; no GPU work after the last one.
@@ -94,10 +100,11 @@ export function createFaceProPreview({canvas,mobile=false,onFrame=()=>{},onError
    if(next){
     const {view,ir,at}=next,edge=180;
     paint(view,ir,at,edge,edge,{card:true},view.getContext('2d',{alpha:false}));
-    next.done=true;
+    next.done=true;submitted=true;
    }else if(show&&refine&&now>=settled){
-    refine=false;drawHero(true);
+    refine=false;drawHero(true);submitted=true;
    }
+   if(submitted)runtime.previewFence.submit();
    if(cards.some(c=>!c.done)||show&&(playing||dirty||refine))schedule();
   }catch(err){fail(err)}
  }
