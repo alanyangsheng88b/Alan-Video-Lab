@@ -7,7 +7,9 @@ const initialOrbit=()=>({yaw:0,pitch:0,zoom:1});
 const visible=canvas=>{
  if(!canvas?.isConnected||!canvas.clientWidth||!canvas.clientHeight)return false;
  const r=canvas.getBoundingClientRect();
- return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;
+ if(r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;
+ const grid=canvas.closest('.ml-motion-grid')?.getBoundingClientRect();
+ return !grid||r.bottom>grid.top&&r.top<grid.bottom&&r.right>grid.left&&r.left<grid.right;
 };
 function stamp(canvas,motion,time){
  const d=canvas.dataset;
@@ -30,6 +32,18 @@ export function nextCardPose(card,now,n){
  const span=(cache[next].slot-current+n)%n;
  return now-start>=1000*(cycles[id]??2.5)*span/n?next:index;
 }
+// Give each visible action its first frame before warming second frames.
+// Bound a batch to two draws; during initial warm-up a repeating hero yields
+// at most every other batch, never on user input or on the final still.
+export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true}){
+ const warming=cards.some(c=>c.cache.length<2);
+ const hero=heroDue&&(dirty||!warming||!shared);
+ if(!warming&&!cardDue)return {hero,tiles:[]};
+ const tiles=cards.filter(c=>c.cache.length<count);
+ tiles.sort((a,b)=>a.cache.length-b.cache.length||Number(b===preferred)-Number(a===preferred));
+ return {hero,tiles:tiles.slice(0,warming&&!hero?2:1)};
+}
+
 function sampleCard(id,index,n){
  // Sample across the authored animation first; warming in time order
  // makes slow poses appear frozen until the last tile has fully loaded.
@@ -111,35 +125,27 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
     }
    }
    clock=showHero&&playing?now:null;
-   const canRender=runtime.previewFence.ready();
-   let submitted=false;
-   const interactive=showHero&&dirty&&!playing;
-   if(canRender&&showHero&&(dirty||(playing&&now-lastHero>=(mobile?40:29)))){
-    drawHero(false);submitted=true;lastHero=now;dirty=false;refine=!playing;
-   }else if(canRender&&showHero&&refine&&!waitingCards&&now-lastHero>180){
-    // Refine a stopped frame only after the first visible card pass.
-    drawHero(true);submitted=true;refine=false;
-   }
-   if(list.length){
-    // Choose by *authored* frames, not tick number. At 30/120 Hz the
-    // 45 ms throttle otherwise skips the same tiles for entire warm-up
-    // rounds. Prioritise newly visible cards without holding back others.
-    const next=list.reduce((a,b)=>b.cache.length<a.cache.length?b:a);
-    if(canRender&&!interactive&&next.cache.length<count&&(waitingCards||!playing||now-latestCard>45)){
-     const newIndex=film(next);submitted=true;latestCard=now;
-     if(next.cache.length===1){
-      // A newly visible tile gets a genuine animated pair before we move
-      // on; otherwise it waits an entire page of hero renders to move.
-      drawCard(next,newIndex,now);film(next);
-     }
+   if(runtime.previewFence.ready()){
+    const interactive=showHero&&dirty&&!playing;
+    const still=showHero&&refine&&!waitingCards&&now-lastHero>180;
+    const heroDue=showHero&&(dirty||still||(playing&&now-lastHero>=(mobile?40:29)));
+    const preferred=list.find(c=>c.cache.length<2&&c.view.closest('button:focus,button[aria-pressed="true"]'));
+    const {hero,tiles}=planAudition(interactive?[]:list,{
+     count,heroDue,preferred,shared:latestCard===lastHero,dirty:dirty||still,cardDue:!playing||now-latestCard>45
+    });
+    if(hero){
+     drawHero(still);lastHero=now;dirty=false;refine=!still&&!playing;
     }
-    // A card with two real 3D frames can already animate. Interleave
-    // remaining samples at their true phase rather than jumping across poses.
-    for(const card of list)if(card.cache.length>1){
-     drawCard(card,nextCardPose(card,now,count),now);
+    for(const card of tiles){
+     const index=film(card);latestCard=now;
+     if(card.cache.length===1)drawCard(card,index,now);
     }
+    if(hero||tiles.length)runtime.previewFence.submit();
    }
-   if(submitted)runtime.previewFence.submit();
+   // Cached previews do not need a free GL context.
+   for(const card of list)if(card.cache.length>1){
+    drawCard(card,nextCardPose(card,now,count),now);
+   }
    if(list.length||showHero&&(playing||dirty||refine))schedule();
    else wake=setTimeout(schedule,240);
   }catch(err){fail(err)}

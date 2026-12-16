@@ -69,3 +69,27 @@ test('partially warmed cards play chronologically rather than in render order',(
   }
  }
 });
+
+test('initial warm-up shares two draws, gives every tile a still before seconds and never starves the hero',()=>{
+ assert.equal(typeof motion.planAudition,'function');
+ const cards=Array.from({length:8},(_,id)=>({id,cache:[]}));
+ const order=[],batches=[];
+ let shared=false;
+ for(let i=0;i<12;i++){
+  const result=motion.planAudition(cards,{count:12,heroDue:true,shared,preferred:cards[3]});
+  const {hero,tiles}=result;
+  assert.ok(Number(hero)+tiles.length<=2);
+  shared=hero&&tiles.length>0;
+  batches.push(hero);
+  for(const card of tiles){card.cache.push({});order.push(card.id)}
+ }
+ assert.equal(order[0],3);
+ assert.equal(new Set(order.slice(0,8)).size,8);
+ assert.equal(new Set(order.slice(8,16)).size,8);
+ assert.equal(batches.some((h,i)=>i&&!h&&!batches[i-1]),false);
+ assert.equal(batches.at(-1),true);
+ const cold=cards.map(card=>({...card,cache:[]}));
+ assert.equal(motion.planAudition(cold,{count:12,heroDue:true,shared:true,dirty:true}).hero,true);
+ assert.equal(motion.planAudition(cold,{count:12,heroDue:false,shared:false}).tiles.length,2);
+ assert.deepEqual(motion.planAudition(cards,{count:2,heroDue:false,shared:false}).tiles,[]);
+});
