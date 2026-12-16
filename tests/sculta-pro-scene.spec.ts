@@ -92,11 +92,26 @@ test('CAD Pro: reviewed linked-lead remesh preserves camera, actor, marks, autho
   return (await api.propose(await (await fetch('/sculta-examples/mosfet.json')).json(),api.target())).id;
  });
  await page.locator('[data-track="1"]').getByRole('button',{name:'锁定',exact:true}).click();
+ // Exported projects now include lock/mute state. Compare the whole document
+ // on both sides of the rejected edit, isolating the user's explicit lock.
+ expect(updated.locked).toEqual([]);
+ const locked=await project(page);
+ expect(locked).toEqual({...updated,locked:[1]});
  const stale=await page.evaluate(id=>{
   const api=(window as any).alanEditor.cadScene;
   try{api.accept(id);return false}catch{return api.target()===null}
  },id);
- expect(stale).toBe(true);expect(await project(page)).toEqual(updated);
+ expect(stale).toBe(true);
+ expect(await project(page)).toEqual(locked);
+ await page.locator('[data-track="1"]').getByRole('button',{name:'✓锁定',exact:true}).click();
+ expect(await project(page)).toEqual(updated);
+ // A rejected proposal must stay consumed after unlocking the original target.
+ const retry=await page.evaluate(id=>{
+  const api=(window as any).alanEditor.cadScene;
+  try{api.accept(id);return false}catch{return api.target()?.clipId}
+ },id);
+ expect(retry).toBe(inserted.clipId);
+ expect(await project(page)).toEqual(updated);
 });
 
 test('CAD Pro: genuine recipe, product library, orbit preview isolation and changed profile with the same overall bounds',async({page},testInfo)=>{
