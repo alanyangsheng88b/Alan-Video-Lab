@@ -63,6 +63,7 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue,getSelecte
   const ok=!!snapshot&&!snapshot.locked,nonempty=!!area.value.trim(),ready=ok&&nonempty&&!preparing;
   area.disabled=!ok||preparing;
   save.disabled=!ready||area.value===snapshot?.cue.text;
+  save.classList.toggle('ac-main',!candidate);
   reset.disabled=!snapshot||preparing||(!candidate&&area.value===snapshot.cue.text);
   gain.disabled=!ok||preparing;
   pick.disabled=!ready||!!snapshot?.block;

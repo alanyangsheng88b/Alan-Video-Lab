@@ -278,7 +278,8 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
     if(!canLeave())return;check();
     if(native.selection)selectClip(native.selection,readTime());
     native.clear();navigate('editing');
-   }),backToScript=btn('回文案核对',()=>{
+   });
+   const backToScript=btn('回文案核对',()=>{
     if(!canLeave())return;check();
     if(native.selection)selectClip(native.selection,readTime());
     native.clear();navigate('writing');
