@@ -63,3 +63,10 @@ export function placementForMotionExample(project,{time,fps,locked,nextId}){
  const clips=project.clips.map((c,i)=>({...structuredClone(c),id:nextId(i),start:at+c.start}));
  return {clips,selected:clips.find(c=>c.ir?.motion)?.id??clips[0]?.id,at};
 }
+
+export function featuredMotionLayout(chosen,ratio,clipCount){
+ if(!clipCount)return chosen;
+ if(ratio==='9:16')return 'portrait';
+ if(ratio==='16:9')return 'landscape';
+ throw Error('混合示例有 16:9、9:16 两种构图，请先切换工程画幅');
+}

@@ -18,7 +18,7 @@ export function installNativeMotionShelf(host,actions){
  const featured=btn('加入 Alan × CAD 混合示例',()=>actions.insert('unified',orientation.value,false));
  featured.dataset.motionFeatured='unified';featured.className='motion-featured';
  const count=el('small','横屏、竖屏各 5 个可编辑示例，均加入当前时间轴。');
- box.append(el('small','点选加入播放头，或拖入「原生动效」轨道。新工程会采用示例画幅。'),layout,featured,count,grid);
+ box.append(el('small','点选加入播放头，或拖入「原生动效」轨道。新工程会采用示例画幅；混合示例会适配已有横竖屏工程。'),layout,featured,count,grid);
  let lastCanvas=null,seq=0;
  const templates=new Map();
  for(const kind of ['type','ui','science','cinema','blank','mixed']){
@@ -71,10 +71,10 @@ export function renderNativeMotionInspector(host,clip,api){
  const list=el('div');list.className='motion-layer-list';panel.append(list);
  for(const l of layers){
   const b=btn((l.parent?'↳ ': '')+(l.hidden?'隐藏 · ':'')+motionNames[l.kind]+' · '+(l.title||l.id),()=>{
-   const scroller=host.closest('.assistant'),scroll=scroller?.scrollTop;
-   selections.set(clip.id,l.id);panel.remove();renderNativeMotionInspector(host,clip,api);
+   const target=panel.parentElement??host,scroller=target.closest('.assistant'),scroll=scroller?.scrollTop;
+   selections.set(clip.id,l.id);panel.remove();renderNativeMotionInspector(target,clip,api);
    if(scroller&&scroll!=null)scroller.scrollTop=scroll;
-   host.querySelector('#motionInspector [aria-pressed="true"]')?.focus({preventScroll:true});
+   target.querySelector('#motionInspector [aria-pressed="true"]')?.focus({preventScroll:true});
   });
   b.dataset.motionLayer=l.id;b.setAttribute('aria-pressed',String(l===selected));list.append(b);
  }

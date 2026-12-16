@@ -1,6 +1,6 @@
 import nativeVoiceSource from './assets/native-motion-gan.mp3?inline';
 import {drawMotion} from './alan-motion.mjs';
-import {createMotionScene,readMotionExample,placementForMotionExample,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
+import {createMotionScene,readMotionExample,placementForMotionExample,featuredMotionLayout,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
 import {installNativeMotionShelf,renderNativeMotionInspector} from './native-motion-ui.js';
 import {prepareMotionText} from './native-motion-fonts.js';
 import {createCharacterTiers} from './character-tiers.mjs';
@@ -258,7 +258,7 @@ async function insertNativeMotion(kind,orientation,overlay,at=time){
   let sample;
   if(kind==='unified'){
    const {createUnifiedMix}=await import('./unified-mix.mjs');
-   sample=await createUnifiedMix(orientation);
+   sample=await createUnifiedMix(featuredMotionLayout(orientation,ratio,clips.length));
   }else if(kind==='mixed')sample=readMotionExample(kind+'-'+orientation);
   else{
    const ir=createMotionScene(kind,orientation,overlay);

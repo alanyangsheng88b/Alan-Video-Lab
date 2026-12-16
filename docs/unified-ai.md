@@ -26,6 +26,6 @@ GET 只回 `{"version":1,"enabled":true}` 表示已配置，非推理成功；PO
 ## 验证与边界
 
 - `node --test tests/one-ai-studio.test.mjs tests/production-studio.test.mjs`：受限命令、锁定、旧版本、批注、保留相对同步、非破坏撤销。
-- `node tests/one-ai-gateway.probe.mjs`：在空闲的 8787 端口测试真实环回 HTTP 服务及受控上游替身，验证来源、鉴权、仅发送指令、拒绝未授权操作。无线上模型调用、无费用。
+- `node tests/one-ai-gateway.test.mjs`：在空闲的 8787 端口测试真实环回 HTTP 服务及受控上游替身，验证来源、鉴权、仅发送指令、拒绝未授权操作。无线上模型调用、无费用。
 - `npx playwright test tests/one-ai-studio.spec.ts tests/one-ux-refine.spec.ts`：实际编辑器、手机尺寸、交接审阅、拒绝与撤销、静态站回退和模拟网关。浏览器测试的自动服务是协议模拟，不能证明真实在线推理或真机性能。
 - 单独手动交接验证：Chromium 中生成「给空白视频开头加一个 RC 充电科普全屏动效，把标题改成‘电压如何爬升’」交接单。将真实 Dot 助手的一条回复填回同一会话。接受前时间轴为空；确认后第 2 轨 0–6 秒，属性读取到「电压如何爬升」，撤销后恢复空白。浏览器未访问外部域名或模型网关。这是有人工传递步骤的真实 AI 答复，不是在线直连。

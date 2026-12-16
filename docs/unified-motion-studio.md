@@ -27,4 +27,6 @@ npm run render:local -- ./unified-examples/unified-landscape.json ./unified-exam
 ```
 See [AI handoff and authorized gateway setup](unified-ai.md) for the two AI entry points and offline behavior.
 
-[Representative strict-render frames](qa/unified-motion-frames.jpg): F045 and F135 in both aspects, sampled directly from the render engine at 720p30 (not decoded video frames).
+[Decoded video frame comparison](qa/unified-motion-frames.jpg): F045 and F135 in both aspects. The actual H.264/AAC export was 6 seconds per format, 1280×720 and 720×1280, each 180 frames at 30 fps. Independent FFmpeg audio decode matched the source with zero-sample lag and approximately 0.99996 correlation. This checks mux and speech timing, not phoneme accuracy. Cloud CPU/software-browser render times were 335.8 seconds and 326.9 seconds with both exports concurrent; not a physical-device speed test. Run `node scripts/check-unified-mp4.mjs <file.mp4>` to check the reproduction.
+
+Independent review: all ten original templates passed edit/seek/undo/redo/save/reopen in WebKit. The featured sample passed the same shared-timeline flow in Chromium desktop and WebKit touch emulation. A new example has no artificial ten-second lead-in. When adding the featured sample to an existing project, it appends and fits the current 16:9 or 9:16 aspect; square and 4:3 projects receive an explicit format message instead of cropping the presenter or changing project settings.

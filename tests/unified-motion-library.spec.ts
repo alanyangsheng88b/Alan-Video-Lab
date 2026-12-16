@@ -23,7 +23,11 @@ test('the existing material library exposes ten editable examples and a mixed CA
  await expect(page.locator('#ratio')).toHaveValue('9:16');
  await expect(page.locator('#seek')).toHaveAttribute('max','6');
  await expect(page.locator('#seek')).toHaveValue('0');
- await expect(page.locator('#motionInspector [data-motion-field="title"]')).toBeVisible();
+ const inspector=page.locator('#properties #motionInspector');
+ await expect(inspector.locator('[data-motion-field="title"]')).toBeVisible();
+ await inspector.locator('[data-motion-layer="gateTitle"]').click();
+ await expect(inspector.locator('[data-motion-layer="gateTitle"]')).toHaveAttribute('aria-pressed','true');
+ await expect(inspector.locator('[data-motion-field="title"]')).toHaveValue('栅极控制导通');
  await expect(page.locator('#screen')).toHaveAttribute('data-actor-clip',/.+/,{timeout:30_000});
  await page.locator('#undo').click();
  await expect(clips).toHaveCount(0);

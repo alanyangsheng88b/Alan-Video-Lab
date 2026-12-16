@@ -58,3 +58,39 @@ test('a failed fetch or invalid framing does not fall back to an unrelated scene
  await assert.rejects(mix('square'),/画幅/);
  await assert.rejects(createUnifiedMix('portrait',{packet:{}}));
 });
+
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createPresenter} from '../src/presenter.js';
+
+test('public Alan body: speech moves actual vertices and releases in pauses',async t=>{
+ // Reuse original skin and inverse bind matrices. Only DOM texture decoding is omitted in Node.
+ const bytes=readFileSync(new URL('../public/models/Alan_preview_2048.glb',import.meta.url));
+ const n=bytes.readUInt32LE(12),g=JSON.parse(bytes.subarray(20,20+n));
+ delete g.images;delete g.textures;delete g.materials;
+ for(const mesh of g.meshes)for(const primitive of mesh.primitives)delete primitive.material;
+ const body=Buffer.from(JSON.stringify(g));bytes.fill(32,20,20+n);body.copy(bytes,20);
+ const asset=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
+ const actor=createPresenter(asset);t.after(()=>actor.dispose());
+ const p=await mix('landscape');
+ const ir=p.clips.find(c=>c.track===7).ir;
+ const mesh=actor.skins.find(m=>m.morphTargetDictionary?.viseme_aa!==undefined);
+ assert.equal(mesh.skeleton.bones.length,65);
+ const deltas=mesh.geometry.morphAttributes.position;
+ const indices=Object.entries(mesh.morphTargetDictionary).filter(([name])=>name.startsWith('viseme_')).map(([,i])=>i);
+ assert.equal(indices.length,6);
+ const movedAt=frame=>{
+  const time=frame/30,positions=evaluateFrame(ir,time).poses;
+  actor.pose(ir.presenter,time,positions.get('pointTarget').position,{RightHand:positions.get('rightTarget').position});
+  const weights=mesh.morphTargetInfluences;
+  let peak=0,changed=0;
+  for(let i=0;i<mesh.geometry.attributes.position.array.length;i+=3){
+   const vec=[0,0,0];
+   for(const j of indices)for(let k=0;k<3;k++)vec[k]+=weights[j]*deltas[j].array[i+k];
+   const dist=Math.hypot(...vec);peak=Math.max(peak,dist);
+   if(dist>1e-7)changed++;
+  }
+  return {peak,changed};
+ };
+ for(const frame of [0,70,72,151,179])assert.equal(movedAt(frame).changed,0);
+ for(const frame of [20,45,90,135])assert.ok(movedAt(frame).changed>20);
+});
