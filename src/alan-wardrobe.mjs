@@ -1,16 +1,9 @@
 import * as T from 'three';
+import {WARDROBE_PARTS,normalizeAlanWardrobe} from './alan-wardrobe-state.mjs';
+export {WARDROBE_PARTS,normalizeAlanWardrobe} from './alan-wardrobe-state.mjs';
 // V11: classify disconnected, UV-seamed shells in the 1 m Alan bind pose.
 // This never cuts through a triangle, infers clothing from skin color or
 // modifies the shared GLB. Oral lining, lashes, skin and bones are untouched.
-export const WARDROBE_PARTS = Object.freeze(['cap','shirt','shorts','leftShoe','rightShoe']);
-export function normalizeAlanWardrobe(value) {
-  const result = {};
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
-  for (const key of WARDROBE_PARTS) {
-    if (Object.hasOwn(value,key) && (value[key] === 'off' || value[key] === 'studio')) result[key] = value[key];
-  }
-  return result;
-}
 
 // Signatures of entire welded islands, in mm [xmin, xmax, ymin, ymax,
 // zmin, zmax]. Require a matching envelope for every island of a piece.

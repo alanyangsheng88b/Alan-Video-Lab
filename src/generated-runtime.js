@@ -244,6 +244,31 @@ export function makeGeneratedRuntime({mobile=false,assetQuality=mobile?'1024':'2
   fxaa:postActive&&!!ir?.cinema?.fxaa,postFormat:postActive?cinema.format:null,
   depthSamples:postActive?qualitySettings(quality).depthSamples:0,fastPreview,lightingProfile,contactShadows:contactCount,shadowMap:renderer.shadowMap.enabled,ibl:!!scene.environment,postActive,focusDepth,sectionValue,sectionDiagnostic:sections.diagnostic,environmentStatus:scene.environment?envKey.startsWith('local:')?'local-hdr':'studio':envStatus,sharedGeometry:geometries.size,surfaceTextures:surface.count,importedTextures:textureMaps.count,instancedBatches:batches?.count??0,instancedObjects:batches?.instances??0,lod:mobile?'mobile':'desktop',materialProfiles:[...new Set([...meshes.values()].map(m=>m.userData.materialProfile).filter(Boolean))]}},get presenterDiagnostics(){return activePresenter?presenter?.diagnostics:null},init,seek,resize,renderFrame,projectLabels,pick,directHit,presenterBounds,cadPick,cadMeasurement,cadWorldSize,objectBounds,transformAxes,presenterControls,presenterSkeleton,presenterBones,unprojectControl,serialize:()=>ir?structuredClone(ir):null,render(raw,t,w,h,mode='beauty',orbit=null,livePresenter=null,actorLayer=null){if(input!==raw)init(raw);resize(w,h);gpuTimer.begin();try{return renderFrame(t,mode,orbit,livePresenter,actorLayer)}finally{gpuTimer.end()}},dispose(){if(disposed)return;disposed=true;canvas.removeEventListener('webglcontextlost',contextLost);canvas.removeEventListener('webglcontextrestored',contextRestored);clear();productionLook.dispose();presenter?.dispose();presenter=null;portraits?.dispose();facePass?.dispose();ink?.dispose();cinema?.dispose();contactShadows.dispose();environment?.dispose();surface.dispose();light.shadow.dispose();gpuTimer.dispose();renderer.dispose();renderer.forceContextLoss();ir=null;input=null}};
 }
+// Alternate electrical chart placement for lessons with the presenter on the left.
+// Both layouts plot the original normalized signals, not independently fitted curves.
+function presenterSignals(g,ir,t,w,h){
+ const stack=w<h, width=w*(stack?.332:.173),height=h*(stack?.094:.133);
+ const gap=w*(stack?.019:.009), pad=width*.067;
+ g.save();
+ g.textAlign='left';g.textBaseline='middle';
+ g.font='600 '+Math.round(Math.min(width*.106,height*.28))+'px sans-serif';
+ ir.signals.forEach((s,i)=>{
+  const x=stack?w*.618:w*.424+i*(width+gap);
+  const y=stack?h*.498+i*(height+gap):h*.694;
+  const l=x+pad,a=y+.47*height,b=y+.86*height,d=width-2*pad;
+  const val=sample(s.samples,t);
+  g.fillStyle='#06142be8';g.beginPath();g.roundRect(x,y,width,height,pad*.64);g.fill();
+  g.fillStyle=s.color;g.fillText(s.name.replace('（归一化）','')+'  '+Math.round(val*100)+'%',l,y+.253*height,d);
+  g.lineWidth=Math.max(1,width*.009);
+  g.strokeStyle='#b8e2ff44';g.beginPath();g.moveTo(l,b);g.lineTo(l+d,b);g.stroke();
+  g.strokeStyle=s.color;g.beginPath();
+  for(const k of s.samples)g.lineTo(l+d*k.time/ir.duration,b-(b-a)*k.value);
+  g.stroke();g.fillStyle='#fff';g.beginPath();
+  g.arc(l+d*t/ir.duration,b-(b-a)*val,Math.max(1,width*.022),0,Math.PI*2);g.fill();
+ });
+ g.restore();
+}
+
 export function generatedOverlay(g,ir,t,w,h,labels=[]){
  t=Math.max(0,Math.min(ir.duration,t));const f=Math.max(13,Math.round(w*.018));
  g.save();
@@ -257,6 +282,7 @@ export function generatedOverlay(g,ir,t,w,h,labels=[]){
  }
  const caption=ir.captions.filter(c=>c.start<=t&&t<c.end).map(c=>c.text).join(' / ');
  if(caption){g.fillStyle='#071426dc';g.fillRect(w*.02,h*.87,w*.96,h*.09);g.fillStyle='#fff';g.fillText(caption,w*.04,h*.925,w*.92)}
- ir.signals.forEach((s,i)=>{const width=w*.28,height=h*.13,x=w*.035+i*w*.31,y=h*(ir.electrical?.65:.72);const vals=s.samples.map(k=>k.value),min=Math.min(...vals),span=Math.max(1e-12,Math.max(...vals)-min);g.fillStyle='#071426d9';g.fillRect(x-6,y-f-7,width+12,height+f+12);g.fillStyle=s.color;g.fillText(s.name+' '+sample(s.samples,t).toPrecision(3),x,y-5,width);g.strokeStyle=s.color;g.lineWidth=2;g.beginPath();s.samples.forEach((k,j)=>{const px=x+k.time/ir.duration*width,py=y+height*(1-(k.value-min)/span);j?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();g.fillStyle='#fff';g.fillRect(x+t/ir.duration*width,y,1,height)});
+ if(ir.electrical?.signalLayout==='presenter')presenterSignals(g,ir,t,w,h);
+ else ir.signals.forEach((s,i)=>{const width=w*.28,height=h*.13,x=w*.035+i*w*.31,y=h*(ir.electrical?.65:.72);const vals=s.samples.map(k=>k.value),min=Math.min(...vals),span=Math.max(1e-12,Math.max(...vals)-min);g.fillStyle='#071426d9';g.fillRect(x-6,y-f-7,width+12,height+f+12);g.fillStyle=s.color;g.fillText(s.name+' '+sample(s.samples,t).toPrecision(3),x,y-5,width);g.strokeStyle=s.color;g.lineWidth=2;g.beginPath();s.samples.forEach((k,j)=>{const px=x+k.time/ir.duration*width,py=y+height*(1-(k.value-min)/span);j?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();g.fillStyle='#fff';g.fillRect(x+t/ir.duration*width,y,1,height)});
  g.restore();
 }

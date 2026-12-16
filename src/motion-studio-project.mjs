@@ -42,3 +42,24 @@ export function motionPcm(ir){
  if(!cache.has(ir))cache.set(ir,motionAudio(ir.motion,ir.duration,48000));
  return cache.get(ir);
 }
+
+const sampleDescriptions=Object.freeze({
+ type:'字形、颜色和逐字节奏',ui:'信号卡、采样率和过渡',
+ science:'电阻、电容、公式和波形',cinema:'HUD、粒子和色彩',
+ mixed:'Alan、氮化镓、字幕和旁白'
+});
+export const editableMotionExamples=Object.freeze(['landscape','portrait'].flatMap(orientation=>
+ Object.entries(sampleDescriptions).map(([kind,description])=>Object.freeze({
+  id:kind+'-'+orientation,kind,orientation,title:motionNames[kind],description
+ }))));
+export function readMotionExample(id){
+ const example=editableMotionExamples.find(x=>x.id===id);
+ if(!example)throw Error('未知动效示例');
+ return createMotionProject(example.kind,example.orientation);
+}
+export function placementForMotionExample(project,{time,fps,locked,nextId}){
+ if(project.clips.some(c=>locked.has(c.track)))throw Error('请先解锁示例使用的轨道');
+ const at=Math.max(0,Math.round(time*fps)/fps);
+ const clips=project.clips.map((c,i)=>({...structuredClone(c),id:nextId(i),start:at+c.start}));
+ return {clips,selected:clips.find(c=>c.ir?.motion)?.id??clips[0]?.id,at};
+}

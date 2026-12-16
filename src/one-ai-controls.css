@@ -1,0 +1,10 @@
+#oneStartForm .one-fields[hidden], #oneAIExchange[hidden], #oneAIHint[hidden]{display:none!important}
+#oneStartForm {grid-template-columns:minmax(0,1fr)}
+#oneStartForm #oneCreationMode {font-size:.85rem;font-weight:600;color:var(--accent,#58e4e0);border-color:var(--one-edge,#34506c)}
+#oneStartForm :is(#oneReview,#oneAIHint,#oneStartStatus) {overflow-wrap:anywhere;line-height:1.55}
+#oneAIExchange {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-block:9px;border-block:1px solid var(--line,#28435a)}
+#oneAIExchange textarea {max-width:100%;min-width:0;width:100%;box-sizing:border-box;resize:vertical;font-size:13px;line-height:1.45}
+#oneAIExchange #oneAICheck {background:var(--accent,#48dde4);color:#09272d;font-weight:650}
+@media(max-width:1024px),(max-height:500px){
+ #oneAIExchange textarea, #oneStartForm #oneCreationMode {font-size:16px}
+}

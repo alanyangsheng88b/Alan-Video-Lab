@@ -1,5 +1,5 @@
 import {drawMotion,motionLayer,motionTemplate,sampleMotionLayer} from './alan-motion.mjs';
-import {motionNames} from './motion-studio-project.mjs';
+import {editableMotionExamples,motionNames} from './motion-studio-project.mjs';
 import {prepareMotionText} from './native-motion-fonts.js';
 import './native-motion-studio.css';
 
@@ -15,7 +15,10 @@ export function installNativeMotionShelf(host,actions){
  orientation.append(...opts([['横屏 16:9','landscape'],['竖屏 9:16','portrait']]));
  const layout=el('div');layout.className='motion-row';layout.append(orientation);
  const overlay=el('input');overlay.type='checkbox';overlay.id='motionOverlay';const label=el('label','叠在当前画面');label.prepend(overlay);layout.append(label);
- box.append(el('small','点选加入播放头，或拖入「原生动效」轨道。'),layout,grid);
+ const featured=btn('加入 Alan × CAD 混合示例',()=>actions.insert('unified',orientation.value,false));
+ featured.dataset.motionFeatured='unified';featured.className='motion-featured';
+ const count=el('small','横屏、竖屏各 5 个可编辑示例，均加入当前时间轴。');
+ box.append(el('small','点选加入播放头，或拖入「原生动效」轨道。新工程会采用示例画幅。'),layout,featured,count,grid);
  let lastCanvas=null,seq=0;
  const templates=new Map();
  for(const kind of ['type','ui','science','cinema','blank','mixed']){
@@ -27,9 +30,16 @@ export function installNativeMotionShelf(host,actions){
     const tick=at=>{if(order!==seq||!box.open||lastCanvas!==cv)return;paint((at-started)/1000%6);requestAnimationFrame(tick)};requestAnimationFrame(tick)};
    b.onpointerleave=b.onblur=()=>{if(lastCanvas===cv){lastCanvas=null;seq++;paint(2.7)}};
   }
+  const desc=el('small',editableMotionExamples.find(x=>x.kind===kind)?.description??'从头添加图层');
+  b.append(desc);
   b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','nativeMotion:'+kind+','+orientation.value+','+Number(overlay.checked));grid.append(b);
  }
- const redraw=async()=>{if(!box.open)return;try{for(const [kind,cv] of templates){const portrait=orientation.value==='portrait';const motion=motionTemplate(kind,orientation.value);await prepareMotionText(motion);cv.width=portrait?126:224;cv.height=portrait?224:126;cv.style.aspectRatio=portrait?'9/16':'16/9';drawMotion(cv.getContext('2d'),motion,2.7,cv.width,cv.height)}}catch(e){actions.notice(e.message)}};
+ const redraw=async()=>{if(!box.open)return;const format=orientation.value;
+ for(const b of grid.children){
+  const item=editableMotionExamples.find(x=>x.kind===b.dataset.nativeMotion&&x.orientation===format);
+  if(item)b.dataset.motionExample=item.id;
+ }
+ try{for(const [kind,cv] of templates){const portrait=format==='portrait';const motion=motionTemplate(kind,format);await prepareMotionText(motion);if(format!==orientation.value||!box.open)return;cv.width=portrait?126:224;cv.height=portrait?224:126;cv.style.aspectRatio=portrait?'9/16':'16/9';drawMotion(cv.getContext('2d'),motion,2.7,cv.width,cv.height)}}catch(e){actions.notice(e.message)}};
  orientation.onchange=box.ontoggle=redraw;
  host.before(box);
  return box;
@@ -37,7 +47,7 @@ export function installNativeMotionShelf(host,actions){
 const selections=new Map();
 export function renderNativeMotionInspector(host,clip,api){
  const panel=el('section');panel.id='motionInspector';panel.append(el('h4','原生动效 · 图层与关键帧'));
- const m=clip.ir.motion,d=clip.ir.duration,layers=m.layers,selected=layers.find(l=>l.id===selections.get(clip.id))??layers[0];
+ const m=clip.ir.motion,d=clip.ir.duration,layers=m.layers,selected=layers.find(l=>l.id===selections.get(clip.id))??layers.find(l=>['text','subtitle','type','ui','science','cinema'].includes(l.kind))??layers[0];
  const locked=api.blocked;
  const error=(e)=>api.notice(e.message??String(e));
  const commit=fn=>{try{if(locked)throw Error('请先解锁动效轨道');const ir=structuredClone(clip.ir);fn(ir.motion);api.commit(ir)}catch(e){error(e)}};
@@ -60,7 +70,12 @@ export function renderNativeMotionInspector(host,clip,api){
  const add=btn('＋ 图层',append);add.disabled=locked;bar.append(kind,add);
  const list=el('div');list.className='motion-layer-list';panel.append(list);
  for(const l of layers){
-  const b=btn((l.parent?'↳ ': '')+(l.hidden?'隐藏 · ':'')+motionNames[l.kind]+' · '+(l.title||l.id),()=>{selections.set(clip.id,l.id);panel.remove();renderNativeMotionInspector(host,clip,api)});
+  const b=btn((l.parent?'↳ ': '')+(l.hidden?'隐藏 · ':'')+motionNames[l.kind]+' · '+(l.title||l.id),()=>{
+   const scroller=host.closest('.assistant'),scroll=scroller?.scrollTop;
+   selections.set(clip.id,l.id);panel.remove();renderNativeMotionInspector(host,clip,api);
+   if(scroller&&scroll!=null)scroller.scrollTop=scroll;
+   host.querySelector('#motionInspector [aria-pressed="true"]')?.focus({preventScroll:true});
+  });
   b.dataset.motionLayer=l.id;b.setAttribute('aria-pressed',String(l===selected));list.append(b);
  }
  if(!selected){panel.append(el('small','选择图层类型，再点「＋ 图层」。'));host.prepend(panel);return}
