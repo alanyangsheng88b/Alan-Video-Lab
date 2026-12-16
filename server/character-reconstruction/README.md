@@ -184,3 +184,40 @@ files (not public/world-readable). HTTPS for remote browsers must be provided
 by your approved gateway. The script does not provision infrastructure, send
 data to any service, or install Docker. Enforce egress policy at the host or
 private network boundary. No learned-model run is claimed by image smoke CI.
+
+### V4.0 provider registry and offline queue
+
+The existing authenticated HTTP contract stays on **/v1/**. A static site cannot
+run this worker. To build the isolated V4 image from this directory, use
+`docker build -t alan-reconstruction:v4 .`, then set
+`ALAN_STUDIO_IMAGE=alan-reconstruction:v4` before `./run-private-studio.sh`
+with the read-only mount directories and owner credentials described above.
+Point `ALAN_STUDIO_BUILD_DIR` at the V4 built UI, not at a source checkout.
+The runner's legacy V3.2 default is intentionally unchanged.
+
+1. A V4 client requires `GET /v1/capabilities` to report `registry.version === 4`
+   and `registry.profiles.cpu.available === true`. Read `registry.queue` for
+   running, queued, incoming, capacity and freeSlots counts. A snapshot is not
+   a reservation: a concurrent upload can still cause HTTP 429.
+2. The only active adapter is local `triposr-cpu` with no OpenI charge. Its
+   startup requires a pinned digest, successful model load and matching
+   ready receipt with a positive parameter count. A changed Python binary,
+   provider or checkpoint invalidates admission and queued jobs; previously
+   validated downloads remain accessible until purged or expired. Restart
+   against trusted, read-only mounts to reprobe. The actual inference child
+   independently verifies its model dependencies.
+3. POST as above with `quality=standard`. The optional legacy source-preview
+   path is still CPU-only; it is not a rig or an Ultra model. API caller-selected
+   providers, high and ultra are not dispatched and never silently downgraded.
+   The registry has no cloud credentials, remote adapter or authorization switch.
+   A GPU pilot must separately prove permission, verified billing limits and a
+   provider-enforced hard stop. No emergency reserve is touched by this Worker.
+4. Status adds provider ID, checkpointSha256, and normalizedSha256 after a
+   successful raw neural receipt. sourceSha256 hashes the original upload.
+   Compare artifact.sha256 to the downloaded GLB. Save verified results and
+   metadata outside the ephemeral queue before deletion or shutdown. A failed
+   job is not a checkpoint: retry only by explicitly resubmitting.
+5. `python -m unittest -v test_worker test_studio test_providers` tests the
+   Linux contracts with **non-neural fixtures**; use the live smoke procedure
+   above for actual neural evidence. A successful CPU job produces an unrigged
+   textured mesh only. Time, memory and quality depend on the input and host.

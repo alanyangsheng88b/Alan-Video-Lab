@@ -1,7 +1,7 @@
 name: V3 CPU neural reconstruction contracts
 on:
   push:
-    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar']
+    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,10 @@ jobs:
         run: python -m unittest discover -s tools/character-studio/neural -v
       - name: Queue tests with a deliberate stub, not a learned-model benchmark
         working-directory: server/character-reconstruction
-        run: python -m unittest -v test_worker test_studio
+        run: python -m unittest -v test_worker test_studio test_providers
+      - name: CPU-GPU comparison contracts (portable package covered above)
+        run: |
+          (cd server/character-reconstruction/provider/bin && python -m unittest -v test_triposr_ab)
       - name: Local texture/camera contracts (no neural weights)
         run: |
           cd server/character-reconstruction/provider/bin
@@ -35,8 +38,10 @@ jobs:
           npm ci --no-audit --no-fund
           node --test apps/alan-neural-lab/tests/worker-client.test.mjs
           node apps/alan-neural-lab/bundle-preview.mjs
+          node --test apps/alan-v4-studio/tests/worker-client.test.mjs
+          node apps/alan-v4-studio/bundle.mjs
   docker-packaging:
-    if: startsWith(github.ref_name, 'feature/alan-v3.')
+    if: startsWith(github.ref_name, 'feature/alan-v3.') || github.ref_name == 'feature/alan-v4-gpu-hybrid-avatar'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -47,7 +52,7 @@ jobs:
           set -eu
           docker build --tag alan-reconstruction:ci .
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m alan-reconstruction:ci \
-            python -c 'import torch, torchvision, xatlas, onnxruntime, studio; assert not torch.cuda.is_available()'
+            python -c 'import torch, torchvision, xatlas, onnxruntime, studio, providers; assert not torch.cuda.is_available()'
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             --mount type=bind,src="$PWD/provider/bin",dst=/test,readonly --workdir /test \
             alan-reconstruction:ci python -m unittest -v test_sampling test_eyewear_candidate test_face_relief test_regional_material

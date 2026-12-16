@@ -47,7 +47,11 @@ class Tests(unittest.TestCase):
         self.script.write_text("""
 import os, sys, time
 from pathlib import Path
-if '--probe' in sys.argv: sys.exit(0)
+if '--probe' in sys.argv:
+    import hashlib, json
+    print(json.dumps(dict(stage='ready', params=1,
+        sha256=hashlib.sha256(Path(os.environ['ALAN_TRIPOSR_WEIGHTS']).read_bytes()).hexdigest())))
+    sys.exit(0)
 assert 'ALAN_TOKEN' not in os.environ
 assert Path(sys.argv[sys.argv.index('--input')+1]).read_bytes().startswith(b'\\x89PNG')
 print('{"stage":"inference"}', flush=True)

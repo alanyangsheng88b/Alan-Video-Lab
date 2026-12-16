@@ -20,6 +20,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from providers import Registry
 from assets import MAX_BYTES, MAX_PIXELS, MIMES, inspect_glb, normalize, sha256
 
 CHECKPOINT = "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee"
@@ -68,7 +69,7 @@ def child_env(cfg, base):
             "OMP_NUM_THREADS":"4", "MKL_NUM_THREADS":"4", "OPENBLAS_NUM_THREADS":"1"}
 
 
-async def child(cfg, base, args, status=None, *, provider=None):
+async def child(cfg, base, args, status=None, *, provider=None, probe=False):
     """No shell, forwarded secrets, raw log retention, fake timer or implicit fallback."""
     command = [sys.executable, str(Path(__file__).with_name("guard.py")), str(cfg.python),
                "-u", str(provider or cfg.provider), *args]
@@ -85,18 +86,24 @@ async def child(cfg, base, args, status=None, *, provider=None):
                 os.killpg(proc.pid, signal.SIGKILL)
         await proc.communicate()
         raise
+    ready = False
     try:
         async with asyncio.timeout(cfg.seconds if status else 90):
             while line := await proc.stdout.readline():
-                if status is None or len(line) > 2048:
+                if (not probe and status is None) or len(line) > 2048:
                     continue
                 try:
-                    stage = json.loads(line)["stage"]
-                    if stage in STAGES:
+                    event = json.loads(line)
+                    stage = event["stage"]
+                    if probe and stage == "ready":
+                        ready = (event.get("sha256") == cfg.digest and
+                                 type(event.get("params")) is int and event["params"] > 0)
+                    elif status is not None and stage in STAGES:
                         status["stage"] = stage
                 except (TypeError, ValueError, KeyError):
                     pass
-            return await proc.wait()
+            result = await proc.wait()
+            return 1 if probe and not ready else result
     finally:
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
@@ -117,9 +124,19 @@ class Queue:
         self.cfg = cfg
         self.jobs = {}
         self.serial = asyncio.Semaphore(1)
-        self.available = False
-        self.qualities = ["standard"]
+        self.registry = Registry(cfg)
         self.incoming = 0
+
+    @property
+    def available(self):
+        return self.registry.available
+
+    def capacity(self):
+        running = sum(j.status["status"] == "running" for j in self.jobs.values())
+        active = sum(j.expiry is None for j in self.jobs.values())
+        free = min(self.cfg.capacity - active, MAX_RESIDENT - len(self.jobs)) - self.incoming
+        return {"running": running, "queued": active - running, "incoming": self.incoming,
+                "capacity": self.cfg.capacity, "freeSlots": max(0, free)}
 
     async def remove(self, job_id):
         job = self.jobs[job_id]
@@ -145,7 +162,7 @@ class Queue:
     @contextlib.asynccontextmanager
     async def lifecycle(self, app):
         cfg = self.cfg
-        self.qualities = ["standard"]
+        self.registry.reset()
         cfg.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if cfg.root.is_symlink() or cfg.root.stat().st_uid != os.getuid() or cfg.root.stat().st_mode & 0o077:
             raise RuntimeError("Use a dedicated, owner-only job directory (0700)")
@@ -157,14 +174,16 @@ class Queue:
             # Fail closed if the checkpoint or provider is unavailable. An import
             # probe is not a performance, identity or reconstruction-quality test.
             try:
+                before_probe = self.registry.signature()
                 if cfg.provider.is_file() and cfg.python.is_file() and cfg.weights.is_file() and (
                     await asyncio.to_thread(sha256, cfg.weights)) == cfg.digest:
-                    self.available = await child(cfg,cfg.root,["--probe"]) == 0
-                    projector = cfg.provider.with_name("fidelity_bake.py")
+                    if await child(cfg, cfg.root, ["--probe"], probe=True) == 0:
+                        self.registry.confirm(before_probe)
+                    projector = self.registry.projector
                     if self.available and cfg.source_preview and projector.is_file() and (
                         await child(cfg,cfg.root,["--help"],provider=projector)
                     ) == 0:
-                        self.qualities.append("source-preview")
+                        self.registry.enable_projection()
             except (OSError, TimeoutError, ValueError):
                 # An optional projector startup failure must not disable a working standard model.
                 pass
@@ -177,7 +196,7 @@ class Queue:
                     await reaper
                 for jid in tuple(self.jobs):
                     await self.remove(jid)
-                self.available = False
+                self.registry.reset()
 
     async def run(self, job):
         state = job.status
@@ -189,7 +208,11 @@ class Queue:
             async with self.serial:
                 state.update(status="running",stage="starting")
                 start = time.monotonic()
-                profile = "standard" if state["quality"] == "standard" else "high"
+                plan = self.registry.resolve(state["quality"])
+                if not plan or plan.provider != state["provider"]:
+                    why = "provider_unavailable"
+                    return
+                profile = plan.neural_quality
                 source = await asyncio.to_thread(sha256,work/"normalized.png")
                 rc = await child(self.cfg,work,["--input",str(work/"normalized.png"),
                                                 "--receipt",str(work/"receipt.json"),
@@ -211,11 +234,12 @@ class Queue:
                             "quality":profile, "rigged":False}
                 if any(record.get(key) != value for key,value in expected.items()):
                     return
+                state["normalizedSha256"] = source
                 state["metrics"] = {key:record[key] for key in
                     ("seconds","rssPeakKiB","grid","textureSize","imageConditioning","textureRgbSha256",
                      "watertightBeforeUV","sourceCommit","weightRevision") if key in record}
                 output = raw
-                if profile == "high":
+                if plan.project_texture:
                     state["stage"] = "reference_texture"
                     why = "reference_projection_failed"
                     projected = work/"projection.glb"
@@ -228,7 +252,7 @@ class Queue:
                         side_hash = await asyncio.to_thread(sha256,side)
                         args += ["--view",str(yaw),str(side)]
                         required_views.append((yaw,side_hash))
-                    rc = await child(self.cfg,work,args,state,provider=self.cfg.provider.with_name("fidelity_bake.py"))
+                    rc = await child(self.cfg,work,args,state,provider=self.registry.projector)
                     if rc:
                         return
                     p_receipt = projected.with_suffix(".json")
@@ -268,12 +292,15 @@ class Queue:
             job.expiry = time.monotonic() + self.cfg.ttl
 
     async def capabilities(self, request):
-        return JSONResponse({"available":self.available, "provider":"TripoSR", "qualities":self.qualities,
+        registry = self.registry.snapshot(self.capacity())
+        qualities = ["standard"] + (["source-preview"] if self.registry.resolve("source-preview") else [])
+        return JSONResponse({"available":registry["profiles"]["cpu"]["available"],
+            "registry":registry, "provider":"TripoSR", "qualities":qualities,
             "consent":"process-v1", "retentionSeconds":self.cfg.ttl, "maxBytes":MAX_BYTES,
             "maxPixels":MAX_PIXELS, "accept":list(MIMES), "requiresAlpha":False,
             "rigging":False,"expressions":False,"gaussian":False,"checkpointSha256":self.cfg.digest,
             "pairedViews":{"mime":PAIR_MIME,"consent":PAIR_CONSENT,"yaws":list(PAIR_YAWS)}
-                if self.cfg.paired_views and "source-preview" in self.qualities else None,
+                if self.cfg.paired_views and "source-preview" in qualities else None,
             "reason":None if self.available else "provider_unavailable"})
 
     async def submit(self, request):
@@ -284,7 +311,8 @@ class Queue:
         if request.headers.get("x-alan-consent") != (PAIR_CONSENT if paired else "process-v1"):
             return error("consent_required",400)
         quality = request.query_params.get("quality","standard")
-        if quality not in self.qualities or request.query_params.multi_items() not in ([], [("quality", quality)]):
+        plan = self.registry.resolve(quality)
+        if plan is None or request.query_params.multi_items() not in ([], [("quality", quality)]):
             return error("unsupported_settings",400)
         if request.headers.get("content-encoding","identity") != "identity" or (mime not in MIMES and not paired):
             return error("unsupported_image_type",415)
@@ -305,9 +333,7 @@ class Queue:
         elif any(h in request.headers for h in PAIR_HEADERS):
             return error("invalid_view_pair",400)
         await self.expire()
-        active = sum(j.expiry is None for j in self.jobs.values())
-        if (active + self.incoming >= self.cfg.capacity or
-                len(self.jobs) + self.incoming >= MAX_RESIDENT):
+        if not self.capacity()["freeSlots"]:
             return error("queue_full",429)
         self.incoming += 1
         jid = secrets.token_hex(16)
@@ -336,6 +362,7 @@ class Queue:
             except Exception:
                 return error("invalid_image",422)
             job = Job(path, {"id":jid, "quality":quality,"status":"queued", "stage":"queued",
+                      "provider":plan.provider, "checkpointSha256":self.cfg.digest,
                       "sourceSha256":hashlib.sha256(front).hexdigest(),"error":None})
             if paired:
                 job.status.update(viewYaw=view_yaw, viewSourceSha256=hashlib.sha256(side).hexdigest())

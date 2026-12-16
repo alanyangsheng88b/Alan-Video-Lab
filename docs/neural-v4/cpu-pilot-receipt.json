@@ -1,0 +1,65 @@
+{
+  "provider": "TripoSR-CPU",
+  "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+  "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+  "inputSha256": "dae23a4cb5b35f201935ebf3e787b73923404c24f45002f24662c28dc01e3cae",
+  "glbSha256": "adeea8d41ba458dc1bec331b07d2bad72130d91192e2ad25ef7347442b935273",
+  "imageConditioning": "input-alpha",
+  "inputPose": "single-image (unseen surfaces inferred)",
+  "quality": "standard",
+  "densityThreshold": 25.0,
+  "foregroundRatio": 0.85,
+  "encoderSize": 512,
+  "sharedLatent": false,
+  "grid": 96,
+  "textureSize": 512,
+  "coverageTexels": 150042,
+  "textureRgbSha256": "feaae8401ecbf5d659256ea70da6a7bf2c2330a2e86c3693768cbb62a909c339",
+  "faces": 11292,
+  "verticesBeforeUV": 5648,
+  "vertices": 7993,
+  "watertightBeforeUV": true,
+  "bounds": [
+    [
+      -0.28133636713027954,
+      -0.5035683512687683,
+      -0.20771771669387817
+    ],
+    [
+      0.28103792667388916,
+      0.5033969879150391,
+      0.2101912498474121
+    ]
+  ],
+  "area": 1.52927896041331,
+  "bytes": 683908,
+  "rigged": false,
+  "threads": 3,
+  "rssPeakKiB": 2412728,
+  "seconds": {
+    "preprocess": 0.043424770000001445,
+    "neuralForward": 20.68785017800019,
+    "densityAndMesh": 2.104880326000057,
+    "uvAndNeuralBake": 2.2600409329998,
+    "glbExport": 0.11036726300017108,
+    "imageTotal": 25.20656347000022,
+    "startupAndWeights": 6.158666910000193,
+    "totalThroughCheck": 31.38781109499996
+  },
+  "schema": "alan.triposr.ab.v1",
+  "device": "cpu",
+  "torchVersion": "2.8.0+cpu",
+  "hardware": null,
+  "precision": "float32",
+  "baseCommit": "e20df24869ffe96bac36d7628b55ee6491de46a4",
+  "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+  "pilotSha256": "c9a0e266efa032938ef37b4e220d593bd4eb49fcbd3f9e11507d709727d140fb",
+  "preparedRgbSha256": "7af47627afd4d910713f7fe174a96c393e2848c5f26d0a013b09f9bffe8f1ce4",
+  "queries": {
+    "density_act": 884736,
+    "color": 150042
+  },
+  "billing": null,
+  "visualAcceptance": null
+}

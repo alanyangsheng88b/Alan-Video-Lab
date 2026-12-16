@@ -1,5 +1,11 @@
 # Changelog
 
+## Alan 3D Character Studio 4.0.0-alpha.1 — Gate A
+
+- Owner-only CPU studio is deployable with explicit provider capabilities and result validation. Static review does not generate images.
+- Add a separate TripoSR CPU/CUDA research runner and offline GLB verification. A successful CPU mesh is not an animation or identity claim.
+- No GPU allocation without a verified hard limit and budget; no production defaults changed.
+
 ## Alan 3D Character Studio 2.1.0-alpha.1
 
 - Independent browser CPU mesh route builds its own head, articulated body, hair and outfit. Legacy G4 fitting remains a labeled A/B comparison.

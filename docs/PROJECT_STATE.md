@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## V4.0 Gate A — CPU production / guarded GPU research (2026-12-16)
+
+Independent branch `feature/alan-v4-gpu-hybrid-avatar` from `e20df24`. See [public provider research and validation boundaries](neural-v4/research.md) and the [OpenSpec change](../openspec/changes/alan-v4-gpu-hybrid-avatar/tasks.md). Preserve main and all old previews. No unrestricted GPU job or production promotion.
+
 ## Alan Character Studio V2.1 CPU alpha (2026-12-15)
 
 Independent branch `feature/alan-v2.1-identity-reconstruction` from `59ba2dfbcf7009b6195452db1a99745ac7d3bdb3`. See [V2.1 identity reconstruction and validation boundaries](alan-v21-independent-identity.md).
