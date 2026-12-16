@@ -41,7 +41,7 @@ export function installRuntimePanel({openExport}){
   }catch(e){output.textContent=e.message}finally{file.value=''}
  };
  find('oneCloseRuntime').onclick=()=>dialog.close();
- find('oneUseBrowserExport').onclick=()=>{dialog.close();openExport()};
+ find('oneUseBrowserExport').onclick=()=>{dialog.close();document.dispatchEvent(new Event('alan:editor'));openExport()};
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  return ()=>{mode.value=getPreferred();paint();if(!dialog.open)dialog.showModal()};
 }

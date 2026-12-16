@@ -7,7 +7,7 @@ const svg={
 export function editorRoute(query,packaged=false){
  const name=new URLSearchParams(query).get('studio');
  if(name==='legacy-production')return 'legacy';
- return name==='editor'||name==='production'||name==='character'||(!name&&packaged)?'native':'other';
+ return name==='editor'||name==='production'||name==='character'||name==='home'||(!name&&packaged)?'native':'other';
 }
 export function draftPlacement(count,{ratio,fps}){
  return {placement:count>0?'append':'replace',ratio:ratio??'16:9',fps:fps??30};
@@ -31,7 +31,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -202,7 +202,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  new MutationObserver(()=>{
   if(left.classList.contains('drawer-open'))return;
   if(!ex.hidden)authorizeExport(null);
-  form.hidden=ex.hidden=modules.panel.hidden=true;
+  ex.hidden=modules.panel.hidden=true;
+  if(!form.closest('#guideStudio[open]'))form.hidden=true;
  }).observe(left,{attributes:true,attributeFilter:['class']});
  exRun.onclick=()=>{
   if(!refreshExport())return;
@@ -256,7 +257,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   left.scrollTop+=summary.getBoundingClientRect().top-left.querySelector('.drawer-toggle').getBoundingClientRect().bottom-10;
   focusInDrawer(summary);
  }
- const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,
+ const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,renderThumbnail,
   resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion});
  const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,
   openGuide(step,target){
@@ -274,5 +275,5 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  readyObserver.observe(form,{attributes:true,attributeFilter:['hidden']});
  readyObserver.observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});
  readyObserver.observe($('lanes'),{childList:true});
- refresh();return {refresh,openStarter:showStarter,openExport};
+ refresh();return {refresh,openStarter:showStarter,openExport,openModule:modules.openModule,openRuntime:modules.openRuntime};
 }

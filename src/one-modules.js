@@ -48,7 +48,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  panel.setAttribute('aria-labelledby',title.id);
  const launcher=button('oneModules',null,()=>{
   if(!panel.hidden){dismiss(launcher);return}
-  showLeft(panel);paint();focusInDrawer(title);
+  openModule();
  });
  launcher.append(moduleIcon(),el('span',null,'专业模块'));
  launcher.setAttribute('aria-label','专业模块');launcher.setAttribute('aria-controls',panel.id);
@@ -57,7 +57,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  const heading=el('strong','oneModuleHeading'),description=el('p','oneModuleDescription');heading.tabIndex=-1;
  const tools=el('div','oneModuleActions'),notice=el('small','oneModuleStatus');notice.setAttribute('role','status');
  detail.setAttribute('aria-labelledby',heading.id);
- detail.append(heading,description,tools,notice,button('oneModuleBack','返回模块列表',()=>focusInDrawer(choices.get(active).b)));
+ detail.append(heading,description,tools,notice,button('oneModuleBack','返回模块列表',()=>{openModule();focusInDrawer(choices.get(active).b)}));
  panel.append(title,el('small',null,'切换工具不会改动工程。始终使用当前画面和时间轴。'),nav,detail);
  const choices=new Map();
  const moduleIds=new Set(EDITOR_MODULES.map(module=>module.id));
@@ -153,5 +153,12 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     add('project-relink','重连工程素材',()=>call('relinkProjectMedia'),true);break;
   }
  }
- return {panel,launcher};
+ function openModule(id){
+  const focused=!!id&&choices.has(id);
+  if(focused)active=id;
+  panel.dataset.moduleFocused=String(focused);
+  title.textContent=focused?'当前工具':'专业模块';
+  showLeft(panel);paint();focusInDrawer(focused?heading:title);
+ }
+ return {panel,launcher,openModule,openRuntime};
 }

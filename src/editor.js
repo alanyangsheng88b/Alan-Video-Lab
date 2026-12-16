@@ -81,14 +81,22 @@ import {createContextInspector} from './production-context-ui.js';
 import {saveProject as writeStore,loadProject as readStore} from './storage';
 import {sampleWorkspace,playFromGesture,audioClock} from './private-sample.mjs';
 import './private-sample.css';
-const packagedEditor=sampleWorkspace({read:readStore,write:writeStore,loadActor:usePresenterAsset});
+import {installAlpha2Shell} from './alpha2-shell.js';
+import {projectId,projectTitle,recordProject} from './alpha2-project-index.mjs';
+import './alpha2-editor.css';
+const entryQuery=new URLSearchParams(location.search);
+let documentId=projectId(entryQuery);
+let slotKey=documentId?'alan-v2-project:'+documentId:undefined;
+const packagedEditor=sampleWorkspace({read:key=>readStore(!key||key==='current'?slotKey:key),write:(p,key)=>writeStore(p,key??slotKey),loadActor:usePresenterAsset,homeWhenUnspecified:true});
 const {saveProject,loadProject}=packagedEditor;
-let initialProjectReady=Promise.resolve();
+let initialProjectReady=Promise.resolve(),alpha2Shell=null,openAsNew=false;
 const $=id=>document.getElementById(id);
 const app=$('app');
+const alpha2HomeEntry=entryQuery.get('studio')==='home'||(!entryQuery.has('studio')&&!entryQuery.has('workspace')&&packagedEditor.enabled);
+let currentSummaryId=packagedEditor.example?'example':documentId??'current';
 const workspaceRoute=editorRoute(location.search,packagedEditor.enabled);
 if(workspaceRoute==='native')app.dataset.oneWorkspace='true';
-app.innerHTML=`<header><div class="brand" data-testid="studio-brand"><b>A</b><div>大A科普视频工作室<small>ALAN VIDEO LAB · V${studioVersion.replace('1.3.0-alpha.','1.3 α ')}</small></div></div><button id="new">新建</button><button id="open">打开</button><button id="save">保存</button><button id="undo">撤销</button><button id="redo">重做</button><select id="ratio"><option>16:9</option><option>4:3</option><option>9:16</option><option>1:1</option></select><select id="frameRate" aria-label="帧率"><option value="30">30 fps</option><option value="60">60 fps</option></select><button id="theme">亮 / 暗</button><select id="quality" aria-label="导出分辨率"><option value="1080">1080P</option><option value="720">720P</option></select><button class="primary" id="export">导出 MP4</button></header>
+app.innerHTML=`<header><div class="brand" data-testid="studio-brand"><b>A</b><div>大A科普视频工作室<small>ALAN VIDEO LAB · V${studioVersion.replace(/^(\d+\.\d+)\.0-alpha\./,'$1 α ')}</small></div></div><button id="new">新建</button><button id="open">打开</button><button id="save">保存</button><button id="undo">撤销</button><button id="redo">重做</button><select id="ratio"><option>16:9</option><option>4:3</option><option>9:16</option><option>1:1</option></select><select id="frameRate" aria-label="帧率"><option value="30">30 fps</option><option value="60">60 fps</option></select><button id="theme">亮 / 暗</button><select id="quality" aria-label="导出分辨率"><option value="1080">1080P</option><option value="720">720P</option></select><button class="primary" id="export">导出 MP4</button></header>
 <main><aside class="library"><h3>素材与场景</h3><input id="search" placeholder="搜索科学动画"><button id="import" class="primary">＋ 导入本地素材</button><input type="file" id="file" multiple accept="video/*,audio/*,image/*" hidden><p class="muted">电子科普模板 · 拖入时间轴</p><div id="templates"></div><h3>本地素材</h3><div id="assets"></div><button id="jsonOut">导出工程 JSON</button><button id="jsonIn">导入工程 JSON</button><input id="jsonFile" type="file" accept=".json" hidden></aside>
 <section class="center"><div class="bar"><span>实时预览 / 主时间轴</span><span id="status">就绪</span></div><details id="animationInspector"><summary>走进动画 · 技术拆解</summary><div class="inspect-toolbar"><label>渲染通道 <select id="renderPass"><option value="beauty">最终彩色</option><option value="normal">法线</option><option value="depth">深度</option><option value="id">对象 ID（编码）</option><option value="ink">黑白工程上墨</option><option value="wire">线框</option><option value="lighting">白模光照</option></select></label><button id="orbitReset">重置视角</button><label>水平 <input id="orbitYaw" type="range" min="-3.14" max="3.14" step=".01" value="0"></label><label>俯仰 <input id="orbitPitch" type="range" min="-.9" max=".9" step=".03" value="0"></label><label>距离 <input id="orbitZoom" type="range" min=".5" max="1.8" step=".02" value="1"></label></div><div class="inspect-code"><div><b>01 PERF · 动作与采样</b><pre id="perfCode"></pre></div><div><b>02 INK · 材质 / 通道</b><pre id="materialCode"></pre></div><div><b>03 DATA · 当前帧</b><pre id="frameData"></pre></div></div><small>源码映射，不是逐行执行跟踪；调试通道与视角仅影响预览，不改变导出。对象 ID / 法线 / 深度及上墨使用不透明几何诊断。深度为相机空间线性距离 / far。上墨为法线、深度、对象边界与光照联合计算。</small><div id="frameEvents"></div></details><div class="viewport-tools" role="toolbar" aria-label="三维视口工具"><button id="viewSelect" aria-pressed="true">选择 / 拖动</button><button id="viewOrbit" aria-pressed="false">旋转视角</button><button id="viewReset">重置视角</button><button id="viewMeasure" aria-pressed="false" hidden>两点测距</button><label class="gizmo-snap"><input id="showSkeleton" type="checkbox" checked> 骨骼</label><output id="footSlipStatus" aria-live="off" hidden></output><button id="viewBone" aria-pressed="false">骨骼 FK</button><button id="viewIK" aria-pressed="false">角色 IK</button><button id="ikCapture" hidden>保存姿势</button><button id="viewMove" aria-pressed="false">移动 XYZ</button><button id="viewRotate" aria-pressed="false">旋转</button><button id="viewScale" aria-pressed="false">缩放</button><select id="gizmoSpace" aria-label="变换坐标"><option value="world">世界</option><option value="local">局部</option></select><label class="gizmo-snap"><input id="gizmoSnap" type="checkbox"> 吸附</label><label class="gizmo-snap"><input id="directAutoKey" type="checkbox"> 记录关键帧</label><span id="viewHint">点击或拖动三维对象</span></div><div class="stage"><canvas id="screen" width="1280" height="720"></canvas></div><div class="transport"><button id="back">−1 帧</button><button id="play">▶ 播放</button><button id="forward">＋1 帧</button><span id="clock">00:00.00</span><input id="seek" type="range" min="0" max="10" step=".033333" value="0"><button id="full">全屏</button></div></section>
 <aside class="assistant"><h3>AI 创作助手</h3><small id="mode">本地模板模式 · 未连接 AI</small><textarea id="prompt" placeholder="生成一个30秒的 MOSFET 科普动画">生成一个10秒的 MOSFET 科普动画</textarea><label>生成方式<select id="provider"><option value="local">本地参数化模板（非 AI）</option><option value="ai">真实 AI · 自由三维场景</option></select></label><button id="rigDemo">机械臂 FK · Scene IR 2.0 示例（非 AI）</button><button id="ikDemo">Two-Bone IK · 动作实验</button><button id="fabrikDemo">FABRIK · 多关节实验</button><button id="xpbdDemo">XPBD · 柔性网格</button><button id="pbdDemo">PBD · 对比实验</button><button id="alanPresenter">大A三维讲解员 · 四肢 IK</button><details id="motionStudio" open><summary>大A角色操控与录制</summary><p class="muted">空工程可直接自由演练，不写入时间轴；按住 WASD 或方向按钮，Shift 奔跑，Z 挥手，句号跳跃。停止后可从主时间轴播放、裁剪或分割。</p><div class="motion-actions"><button id="motionRecord" class="primary">● 开始录制</button><button id="motionStop" disabled>■ 停止</button></div><div id="motionJoystick" class="motion-joystick" role="group" aria-label="二维虚拟摇杆"><span class="stick-cross"></span><span id="motionKnob" class="stick-knob"></span><span class="stick-label">拖动移动</span></div><div class="motion-pad"><button data-motion="up" aria-label="向前">↑</button><button data-motion="left" aria-label="向左">←</button><button data-motion="down" aria-label="向后">↓</button><button data-motion="right" aria-label="向右">→</button></div><div class="motion-actions"><button data-motion="run">按住奔跑</button><button data-action="wave">挥手</button><button data-action="jump">跳跃</button></div><output id="motionStatus" aria-live="polite">自由演练就绪（空工程） · 录制上限 60 秒</output><small>记录位置、朝向、步态相位和动作状态；四肢 IK 回放时重算。非全骨骼动捕。</small></details><button id="alanWalk">大A · 程序化行走</button><button id="alanWave">大A · 挥手</button><button id="ganCinema">载入 GaN 60 秒分镜初稿</button><button id="ganDemo">载入 GaN 30 秒程序化示例（非实时 AI）</button><details id="chatBridge"><summary>免费 Chat / Codex / WorkBuddy 文件协作</summary><p class="muted">不自动调用账号、不使用私有接口。生成任务 → 手动交给客户端 → 导入验证后的 JSON。Codex 本机授权模式：终端运行 npm run ai:codex -- status 或 generate workspace "创作指令"；结果保存至 scenes，再导入。需要主动启动，不保证套餐无限额度。</p><button id="copyTask">复制完整创作任务</button><button id="saveTask">下载创作任务 .txt</button><textarea id="chatResult" placeholder="粘贴 Scene IR JSON"></textarea><button id="importChat">验证并插入</button><button id="importChatFile">导入 Scene IR 文件</button><input id="chatFile" type="file" accept=".json,application/json" hidden><button id="repairTask">复制验证错误与修复任务</button></details><button id="sarDemo">载入 SAR ADC 示例（非实时 AI）</button><button id="providerTest">检查本机 Provider 配置</button><button id="generate" class="primary">生成科学动画</button><button id="revise">修改选中动画</button><h3>场景对象编辑</h3><div id="sceneObjects">选择 AI 场景后编辑</div><details><summary>Scene IR / 关键帧 / 科学审查</summary><textarea id="irEditor" spellcheck="false"></textarea><button id="applyIR">验证并应用 Scene IR</button><div id="scienceReview"></div></details><h3>片段属性</h3><div id="properties">选择时间轴片段</div><details><summary>Three.js 场景模块（只读，可复制）</summary><textarea id="source" readonly></textarea></details></aside></main>
@@ -119,7 +127,20 @@ function restore(s){const p=JSON.parse(s);annotations=validateMarks(p.annotation
 let editEpoch=0,projectSequence=0,projectMediaRefs=[];
 function scheduleSave(){editEpoch++;clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(e=>say('自动保存失败：'+e.message)),600)}
 let saveQueue=Promise.resolve();
-function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({projectSchema:PROJECT_SCHEMA,mediaRefs:projectMediaRefs,clips,ratio,fps:frameRate,...reviewData(),assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});const job=saveQueue.catch(()=>{}).then(()=>saveProject(snapshot));saveQueue=job;return job}
+function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({projectSchema:PROJECT_SCHEMA,mediaRefs:projectMediaRefs,clips,ratio,fps:frameRate,...reviewData(),assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});let photo;
+ if(alpha2Shell&&snapshot.clips.length&&Number(screen.dataset.paintedTime)===time&&!drawBusy&&screen.width){
+  try{const out=document.createElement('canvas');out.width=176;out.height=99;
+   const g=out.getContext('2d');g.fillStyle='#0a172a';g.fillRect(0,0,176,99);
+   const scale=Math.min(176/screen.width,99/screen.height),w=screen.width*scale,h=screen.height*scale;
+   g.drawImage(screen,(176-w)/2,(99-h)/2,w,h);
+   const data=out.toDataURL('image/webp',.67);
+   if(data.length<32000)photo=data;
+  }catch{} }
+ const job=saveQueue.catch(()=>{}).then(async()=>{
+  await saveProject(snapshot);
+  if(alpha2Shell)try{recordProject(localStorage,{id:currentSummaryId,title:projectTitle(snapshot.clips),duration:endTime(snapshot.clips),
+    clips:snapshot.clips.length,savedAt:Date.now(),thumbnail:photo})}catch{}
+ });saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
 function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>mountDecodedWaves(key,asset)).catch(()=>{});return asset}
 
@@ -729,16 +750,18 @@ function previewSampleTime(t){
  return t<end?t:Math.max(0,Math.ceil(end*frameRate)-1)/frameRate;
 }
 const previewBuffer=node('canvas'),previewCtx=previewBuffer.getContext('2d',{alpha:false});let last=performance.now(),lastPreviewAt=0;
+const historyPageReplace=url=>window.history.replaceState(null,'',url);
 const currentPreviewStamp=()=>previewStamp(projectSequence,editEpoch,presenterAssetRevision(),time,screen.width,screen.height);
 async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
- if(document.hidden||characterRendererLease){requestAnimationFrame(loop);return}
+ if(document.hidden||app.hidden||characterRendererLease){requestAnimationFrame(loop);return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  if(playing&&!exporting){seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt);if(time>=duration())playing=false;for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
- // The CAD modal borrows the renderer while paused. Keep dirty set so the
- // first frame after dismissal restores the monitor and its live hit targets.
- const cadCovered=!playing&&!takeSession&&!generatedRuntime?.contextLost&&$('scultaDialog')?.open;
- if(!cadCovered&&!exporting&&!drawBusy&&(dirty||playing)&&now>=previewRetryAt&&(!playing||now-lastPreviewAt>=(mobilePreview?1000/30:1000/60)-2)){
+ // Modal previews own their own view (CAD borrows the renderer). Keep
+ // dirty set so dismissal restores the committed frame and live hit targets.
+ const monitorCovered=!playing&&!takeSession&&!generatedRuntime?.contextLost&&
+  ($('scultaDialog')?.open||faceProStudio?.isOpen()||$('motionLibraryPro')?.open);
+ if(!monitorCovered&&!exporting&&!drawBusy&&(dirty||playing)&&now>=previewRetryAt&&(!playing||now-lastPreviewAt>=(mobilePreview?1000/30:1000/60)-2)){
   drawBusy=true;dirty=false;lastPreviewAt=now;try{
    if(generatedRuntime?.contextLost){generatedRuntime.dispose();generatedRuntime=null;contextRecoveries++;autoScale=Math.min(autoScale,1/3);dimensions(screen)}
    if(previewBuffer.width!==screen.width||previewBuffer.height!==screen.height){previewBuffer.width=screen.width;previewBuffer.height=screen.height}
@@ -1282,13 +1305,23 @@ $('jsonOut').onclick=async()=>{
   if(data.mediaRefs.some(row=>!row.sha256))say('工程已导出。超过 64 MiB 的素材不生成浏览器指纹，请保留原件。');
  }catch(e){say(e.message)}finally{btn.disabled=false}
 };
-$('jsonIn').onclick=()=>$('jsonFile').click();
+$('jsonIn').onclick=()=>{openAsNew=false;$('jsonFile').click()};
+$('jsonFile').addEventListener('cancel',()=>{openAsNew=false});
 $('jsonFile').onchange=async e=>{
- const file=e.target.files?.[0];if(!file)return;
+ const fresh=openAsNew;openAsNew=false;const file=e.target.files?.[0];if(!file)return;
  try{
   if(file.size>64*1024*1024)throw Error('工程 JSON 超过 64 MiB');
-  load(JSON.parse(await file.text()));
-  say(projectMediaRefs.some(row=>row.sha256)?'工程已打开。选择「重连工程素材」按指纹找回原素材。':'工程已打开；如有外部媒体，请保留原始素材。');
+  const stamp=projectSequence+':'+editEpoch,data=JSON.parse(await file.text());
+  if(fresh){if(clips.length)await persist();
+   if(productionBlocked()||stamp!==projectSequence+':'+editEpoch)throw Error('工程已经变化，请重新选择文件。');
+  }
+  load(data);
+  if(fresh){
+   documentId=crypto.randomUUID().replaceAll('-','');slotKey='alan-v2-project:'+documentId;currentSummaryId=documentId;
+   const u=new URL(location.href);u.searchParams.set('studio','editor');u.searchParams.set('project',documentId);u.searchParams.delete('flow');
+   historyPageReplace(u);scheduleSave();
+  }
+  say(projectMediaRefs.some(row=>row.sha256)?'工程 JSON 已打开。选择「重连工程素材」按指纹找回原素材。':'工程 JSON 已打开；如有外部媒体，请保留原始素材。');
  }catch(err){say(err.message)}finally{e.target.value=''}
 };
 async function runNativeExport(format,structured=false){
@@ -1346,7 +1379,7 @@ if(localRender){window.__alanRender={async actor(base64){
   return {arkit:caps.arkitCount,sculpt113:!!caps.reconstructedV113};
  },async prepare(p){exporting=true;playing=false;while(drawBusy)await new Promise(r=>setTimeout(r,10));if(!p||!Array.isArray(p.clips)||p.clips.length>100||p.clips.some(c=>!['scene','text'].includes(c.kind)))throw Error('本地逐帧首版仅支持三维场景及文字；最多100片段');load(p);if(duration()>60)throw Error('首版最长60秒');return {duration:duration(),ratio,fps:frameRate}},async frame(t,w,h){if(!Number.isFinite(t)||t<0||t>duration()||![360,540,640,720,960,1080,1280,1440,1920,2160,2880,3840].includes(w)||![360,540,640,720,960,1080,1280,1440,1920,2160,2880,3840].includes(h))throw Error('invalid frame');const out=node('canvas');out.width=w;out.height=h;await draw(out,out.getContext('2d'),t,true);return out.toDataURL('image/png').split(',')[1]}}}
 else if(packagedEditor.enabled){
- packagedEditor.start({app,load,say,
+ initialProjectReady=packagedEditor.start({app,load,say,
   async flush(){if(exporting||takeSession)throw Error('请先停止录制或导出');playing=false;await (saveTimer?persist():saveQueue)},
   firstFrame:()=>new Promise((ok,bad)=>{
    requestAnimationFrame(loop);
@@ -1613,6 +1646,28 @@ if(!localRender){
  installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,reviewAssets:()=>app.dataset.motionDisplayModel?null:packagedEditor.reviewAssets?.(),
   models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:(id,session)=>characterTierModel().select(id,session)},
   guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
+  currentTake(){
+   const actor=activeFaceActor();
+   // Never silently edit a different shot somewhere else on the timeline.
+   if(!actor||actor!==selectedClip()&&!active(actor,time))return null;
+   const source=actor.ir,revision=projectSequence+':'+editEpoch;
+   const range=actor.start.toFixed(1)+'–'+(actor.start+actor.duration).toFixed(1)+' 秒';
+   const trimmed=actor.offset>1e-6||Math.abs(actor.duration-source.duration)>1e-6;
+   const unavailable=trimmed?'裁剪过的片段请使用时间轴表情工具，或在片尾新建人物。':
+    source.duration>30?'超过 30 秒的片段请使用时间轴表情工具。':null;
+   return {source,range,name:actor.name,unavailable,commit(next){
+    if(unavailable)throw Error(unavailable);
+    if(revision!==projectSequence+':'+editEpoch||!clips.includes(actor)||actor.ir!==source)
+     throw Error('工程已变化，请重开人物工作台。');
+    if(locked.has(actor.track)||muted.has(actor.track)||actor.nla?.disabled)
+     throw Error('请先解锁并启用人物所在轨道。');
+    if(productionBlocked()||production.pending())throw Error('请先完成当前操作与草稿审阅。');
+    const ir=validateScene(next);
+    if(!ir.presenter||ir.duration!==source.duration)throw Error('请保持原片段时长与人物绑定。');
+    change(()=>{actor.ir=ir;selected=actor.id;objectId='@presenter';if(!active(actor,time))time=actor.start});
+    seek(time);
+   }};
+  },
   async leasePreview(signal){
    if(app.dataset.sampleModel!=='V11.3')return;
    characterRendererLease=true;
@@ -1749,13 +1804,32 @@ if(!localRender&&workspaceRoute==='native'){
    if(useObject)objectId=clip.ir?.objects?.[0]?.id??'@camera';
    select(clip,useObject?'object':'clip');return true;
   },
-  selectClip(clipId){
+  selectClip(clipId,targetTime){
    const clip=clips.find(c=>c.id===clipId);
    if(!clip||productionBlocked())throw Error('片段已更改，或工程忙碌。请暂停后重试。');
-   select(clip);seek(clip.start);
+   select(clip);seek(Number.isFinite(targetTime)&&active(clip,targetTime)?targetTime:clip.start);
   },
   importAudio:importProductionAudio,
   hasAudio:track=>clips.some(c=>c.kind==='audio'&&c.track===track),
+  renderThumbnail:async (clipId,targetTime)=>{
+   const c=clips.find(x=>x.id===clipId&&x.track===1&&x.kind==='scene');
+   if(!c||productionBlocked()||characterRendererLease)return null;
+   const start=performance.now();
+   while(drawBusy&&performance.now()-start<2500)await new Promise(r=>setTimeout(r,25));
+   if(drawBusy||productionBlocked()||characterRendererLease||!clips.includes(c))return null;
+   const at=Number.isFinite(targetTime)&&active(c,targetTime)?targetTime:c.start+Math.min(c.duration*.35,.7);
+   if(clips.some(x=>x.kind==='video'&&active(x,at)&&!muted.has(x.track)))return null;
+   const portrait=ratio==='9:16',out=node('canvas'),hi=node('canvas');
+   hi.width=portrait?360:640;hi.height=portrait?640:360;
+   out.width=portrait?135:240;out.height=portrait?240:135;
+   drawBusy=true;
+   try{
+    await draw(hi,hi.getContext('2d'),at,true);
+    out.getContext('2d').drawImage(hi,0,0,out.width,out.height);
+    return out;
+   }
+   finally{drawBusy=false;dirty=true}
+  },
   app,production,authorizeExport:revision=>{oneExportConsent=revision},
   read:()=>({count:clips.length,ratio,fps:frameRate,playing,exporting,blocked:productionBlocked(),
    sample:app.dataset.sampleState==='ready',selection:selectedClip()?.name??''}),
@@ -1773,8 +1847,17 @@ if(!localRender&&workspaceRoute==='native'){
   }
  });
  $('new').onclick=oneUI.openStarter;
- productionPaint=oneUI.refresh;
+ productionPaint=()=>{oneUI.refresh();alpha2Shell?.refresh()};
  installOneMobile({app});
+ initialProjectReady.then(()=>{
+  if(app.inert||app.dataset.sampleState==='failed')return;
+  alpha2Shell=installAlpha2Shell({app,ui:oneUI,initialHome:alpha2HomeEntry,getProject:()=>currentSummaryId,
+   openProjectFile(){openAsNew=true;$('jsonFile').click()},
+   example:packagedEditor.enabled,privateActor:packagedEditor.enabled,
+   read:()=>({count:clips.length,duration:duration(),title:projectTitle(clips),busy:!!(app.inert||exporting||generationBusy||takeSession||viewGesture)}),
+   pause(){if(playing)$('play').click()},persist});
+  if(entryQuery.get('flow')==='guide'&&!alpha2HomeEntry)alpha2Shell.activateGuide();
+ });
 }
 else if(!localRender){
  const productionUI=installProductionWorkspace({

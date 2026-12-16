@@ -30,3 +30,7 @@
 .one-runtime p{line-height:1.5}
 .one-runtime-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
 .one-runtime :is(select,input,button){min-height:44px;max-width:100%}
+
+#oneModulesPanel[data-module-focused=true] #oneModulesNav,
+#oneModulesPanel[data-module-focused=true] > small {display:none}
+#oneModulesPanel[data-module-focused=true] #oneModuleActions {grid-template-columns:1fr}

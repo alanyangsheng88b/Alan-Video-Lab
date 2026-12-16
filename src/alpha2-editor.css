@@ -1,0 +1,328 @@
+/* Alpha 2: put the native media drawer in the editing row. One DOM/canvas,
+   one lane scroll position, one inspector and one set of draft handlers. */
+#app[hidden] {display:none!important}
+body:not(.light) #app.cine-shell[data-one-workspace=true] {
+  --panel:#101e32; --chrome:#0e1b2f; --input:#101f34; --line:#283e59;
+  --edge:#2b415d; --muted:#a7bdd6; --ink:#dbeafc; --accent:#80cfff;
+  --fg:#eef6ff; --surface:linear-gradient(155deg,#15263e,#101e32 85%);
+  --glow:inset 0 1px 0 #a7e1ff33;
+  color-scheme:dark;
+  background:#091526;
+}
+#app[data-one-workspace=true] {
+  --a2-primary:linear-gradient(180deg,#288bff,#1460d8);
+  --a2-select:linear-gradient(180deg,#175ca1,#173e70);
+  --a2-tint:color-mix(in srgb,#348dff 12%,var(--panel));
+  --a2-inset:inset 0 1px 0 #fff2;
+}
+#app[data-one-workspace=true] #alpha2HomeButton {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  flex:none;white-space:nowrap;color:var(--ink);
+}
+#alpha2HomeButton svg,#alpha2ModuleRail svg {width:19px;height:19px;flex:none}
+#alpha2ProjectName {
+  flex:1 1 auto;min-width:0;font-size:14px;font-weight:600;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg);
+}
+#app[data-one-workspace=true] > #alpha2ModuleRail {
+  display:flex;align-items:center;gap:4px;min-width:0;
+  margin:0 var(--gutter);padding:4px 0;
+  overflow:auto hidden;overscroll-behavior-inline:contain;
+  scrollbar-width:thin;scrollbar-color:var(--edge) transparent;
+}
+#alpha2ModuleRail button {
+  flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;min-height:38px;border:1px solid transparent;border-radius:7px;
+  padding:6px 9px;font-weight:560;white-space:nowrap;line-height:1.35;
+  background:none;color:var(--ink);font-size:14px;
+}
+#alpha2ModuleRail button:hover {background:var(--a2-tint);border-color:var(--edge)}
+#alpha2ModuleRail button:is([aria-current]:not([aria-current=false]),[aria-pressed=true],[aria-selected=true]) {
+  color:white;background:var(--a2-select);box-shadow:var(--a2-inset);
+  border-color:#338dee;
+}
+#app[data-one-workspace=true] :is(#oneApply,#onePlan,#oneExportRun,#play),
+#app.cine-shell[data-one-workspace=true] > header :is(#export,#oneExport) {
+  background:var(--a2-primary);border-color:#449aff;color:#fff;
+  box-shadow:var(--a2-inset);
+}
+#app.cine-shell[data-one-workspace=true] :is(#oneModules,#oneQuick button,.studio-inspector-nav button):is([aria-expanded=true],[aria-pressed=true]) {
+  color:#f1f7ff;border-color:#3b8ae2;background:var(--a2-select);box-shadow:var(--a2-inset)
+}
+#app.cine-shell[data-one-workspace=true] .timeline .clip {
+  border-radius:5px;line-height:1.25;
+}
+#app.cine-shell[data-one-workspace=true] .timeline .lane .clip:not([data-voice-stale=true]) {
+  background-color:var(--a2-lane,#17539b);background-image:linear-gradient(105deg,#ffffff0b,#030a1e29);
+  border-color:color-mix(in srgb,var(--a2-lane,#17539b),white 25%);color:white
+}
+#app[data-one-workspace=true] .lane[data-track="1"] {--a2-lane:#1862b9}
+#app[data-one-workspace=true] .lane[data-track="2"] {--a2-lane:#7148aa}
+#app[data-one-workspace=true] .lane[data-track="3"] {--a2-lane:#6352ab}
+#app[data-one-workspace=true] .lane[data-track="4"] {--a2-lane:#8c5d13}
+#app[data-one-workspace=true] .lane[data-track="5"] {--a2-lane:#0d6855}
+#app[data-one-workspace=true] .lane[data-track="6"] {--a2-lane:#036076}
+#app[data-one-workspace=true] .lane[data-track="7"] {--a2-lane:#225ab5}
+#app.cine-shell[data-one-workspace=true] .timeline .lane .clip.selected {
+  box-shadow:inset 0 0 0 2px #ffd474;
+}
+#app.cine-shell[data-one-workspace=true] button:focus-visible {
+  outline:2px solid var(--accent);outline-offset:-2px;
+}
+#app[data-one-workspace=true] :is(.assistant,.library) summary {cursor:pointer}
+#app[data-one-workspace=true] .library :is(input,select) {max-width:100%}
+
+@media(min-width:1025px) and (min-height:501px) {
+  #app.cine-shell[data-one-workspace=true] {
+    --gutter:clamp(7px,.7vw,14px);
+    --stage-h:clamp(344px,calc(100dvh - 387px),920px);
+    --a2-inspector:clamp(276px,21.5vw,410px);
+    --a2-assets:clamp(210px,17vw,312px);
+    --label:clamp(150px,14vw,232px);
+  }
+  #app.cine-shell[data-one-workspace=true] > header {
+    min-height:52px;padding-block:5px;border-bottom:1px solid var(--line);
+    background:var(--chrome);gap:4px;
+  }
+  #app.cine-shell[data-one-workspace=true] > header .brand {
+    flex:0 0 auto;min-width:0;margin-right:6px;gap:6px;
+  }
+  #app.cine-shell[data-one-workspace=true] > header .brand b {font-size:32px}
+  #app.cine-shell[data-one-workspace=true] > header .brand > div {font-size:14px;line-height:1.2}
+  #app.cine-shell[data-one-workspace=true] > header .brand small {font-size:10px;letter-spacing:0}
+  #app.cine-shell[data-one-workspace=true] > header :is(button,select) {
+    min-height:34px;font-size:12px;border-radius:6px;padding:5px 7px;
+  }
+  #app.cine-shell[data-one-workspace=true] > header #buildVersion {
+    font-size:10px;min-height:19px;padding:0 3px;vertical-align:baseline;
+    background:none;color:var(--accent);border:none;text-decoration:underline;
+  }
+  #app.cine-shell[data-one-workspace=true] > header #alpha2ProjectName {margin-inline:6px}
+  #app.cine-shell[data-one-workspace=true] > header select {
+    appearance:none;padding-right:20px;cursor:pointer;background-color:var(--panel);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' width='12' height='10' fill='none' stroke='%2375a6d8' stroke-width='1.5'%3E%3Cpath d='m2 3 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 4px center;
+  }
+  #app.cine-shell[data-one-workspace=true] > header #workspaceMode {margin:0}
+  #app.cine-shell[data-one-workspace=true] > header button:not(#export,#save,[aria-expanded=true]):not(:hover) {
+    border-color:transparent;background:none;box-shadow:none;
+  }
+  #app.cine-shell[data-one-workspace=true] > header #save {
+    background:var(--a2-tint);border-color:var(--edge);padding-inline:13px;color:var(--fg);font-weight:600
+  }
+  #app.cine-shell[data-one-workspace=true] > header :is(#cineAssistant,#oneModules) {color:var(--ink)}
+  #app.cine-shell[data-one-workspace=true] > header :is(#undo,#redo) .studio-button-title {display:none}
+
+  /* Desktop grid tracks the real library width, including manual resizing.
+     Escape closes module/tool panes in situ, leaving the asset column in place.
+     Focus and collapsed workspaces retain the original one-column layout. */
+  #app.cine-shell[data-one-workspace=true]:not(.simple-workspace,.cine-focus,.immersive-preview) {
+    display:grid;grid-template-columns:auto minmax(0,1fr);
+    grid-template-rows:auto auto auto auto auto;align-content:start;
+  }
+  #app.cine-shell[data-one-workspace=true] > * {grid-column:1/-1}
+  #app.cine-shell[data-one-workspace=true] > header {grid-row:1}
+  #app.cine-shell[data-one-workspace=true] > #alpha2ModuleRail {grid-row:2}
+  /* Reserve row 3 when the advanced nav is collapsed, so grid auto-placement
+     cannot pull extra shortcuts above the monitor. */
+  #app.cine-shell[data-one-workspace=true]:not(.simple-workspace,.cine-focus,.immersive-preview)::before {
+    content:"";grid-area:3 / 1 / 4 / -1;pointer-events:none;
+  }
+  #app.cine-shell[data-one-workspace=true] > .workspace-nav {grid-row:3}
+  #app.cine-shell[data-one-workspace=true]:not(.simple-workspace,.cine-focus,.immersive-preview) > main {
+    grid-row:4;grid-column:2;min-width:0;grid-template-columns:minmax(0,1fr) var(--a2-inspector);
+    margin:3px var(--gutter) 0 0;gap:var(--gutter);
+  }
+  #app.cine-shell[data-one-workspace=true]:not(.simple-workspace,.cine-focus,.immersive-preview) > #studioLibrary {
+    grid-row:4;grid-column:1;position:static;display:flex;flex-direction:column;
+    align-items:stretch;align-self:stretch;min-height:0;
+    width:var(--a2-assets);min-width:var(--a2-assets);max-width:min(29vw,420px);
+    height:var(--stage-h);resize:horizontal;overflow:auto;overflow-anchor:none;
+    border:1px solid var(--edge);border-radius:9px;box-shadow:none;
+    background:var(--panel);padding:8px 10px;gap:7px;
+    margin:3px var(--gutter) 0;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary > * {flex-shrink:0;min-width:0}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary > h3 {font-size:15px;margin:4px 0}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .muted {margin:4px 0 0}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary #search {
+    border-radius:7px;min-height:36px;padding-left:32px;
+    background:var(--chrome) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398b3cf' stroke-width='1.8'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") no-repeat 9px center / 16px
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary #import {
+    min-height:36px;background:var(--a2-tint);color:var(--fg);border-color:#376daa
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary > .drawer-toggle {
+    top:-8px;min-height:35px;background:var(--chrome);z-index:3
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary :is(#unifiedAssetTools,#motionShelf) {
+    margin:1px 0;padding:5px 7px;border-radius:7px;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary :is(#templates,#assets) {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:3px;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary:has(#oneModulesPanel:not([hidden])) :is(#templates,#assets) {display:none}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .asset {
+    margin:0;padding:8px 6px;border-radius:5px;background:var(--a2-tint);
+    border-color:transparent;color:var(--fg);font-size:12px;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .asset:hover {border-color:var(--accent)}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-panel {
+    border:0;margin:0;padding:0 1px;gap:8px;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-panel :is(label,button) {font-size:12px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-panel :is(button,select,textarea) {
+    white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0;
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-panel input:not([type=checkbox]) {min-height:36px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-panel #oneStartHeading {margin-bottom:3px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary #oneModuleDetail {padding:7px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-module-group button {min-height:36px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-module-group small {font-size:11px}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .one-fields {grid-template-columns:minmax(0,1fr)}
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .motion-presets {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #app.cine-shell[data-one-workspace=true] > #studioLibrary .motion-presets button {font-size:12px}
+}
+@media(min-width:1025px) and (min-height:501px) {
+  /* One toolbar, not a panel floated above the stage. The original spatial
+     inspector and both rails unfold via the existing 高级工具 toggle. */
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) > main > .center {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    column-gap:0;
+  }
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) .center > :is(.bar,#animationInspector,.viewport-tools,#studioCamera) {display:none}
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) > main:has(#animationInspector[open]) {height:var(--stage-h)}
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) .center > .stage {grid-area:2/1}
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) .center > .transport {grid-area:3/1}
+  #app.cine-shell[data-one-workspace=true][data-one-desktop-tools=closed]:not(.cine-focus,.immersive-preview) .center > .studio-preview-info {grid-area:4/1}
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick {
+    min-width:0;min-height:36px;padding:0 0 5px;gap:3px;border:0;background:none;
+    align-items:center;overflow:auto hidden;scrollbar-width:thin;
+  }
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick button {
+    border-radius:6px;padding-inline:7px;min-height:32px;font-size:12px
+  }
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick button:not([aria-expanded=true]):not(:hover) {
+    border-color:transparent;background:none;
+  }
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick #oneStart {
+    border-color:var(--edge);background:var(--a2-tint)
+  }
+  #app.cine-shell[data-one-workspace=true] #oneCurrent {font-weight:600;color:var(--fg)}
+  #app.cine-shell[data-one-workspace=true] .center > .bar {
+    overflow:auto hidden;scrollbar-width:thin;flex-wrap:nowrap;
+  }
+  #app.cine-shell[data-one-workspace=true] .center > .bar .studio-view-options {flex-wrap:nowrap}
+  #app.cine-shell[data-one-workspace=true] .center > .stage {
+    border-radius:9px;border-color:var(--edge);background:#061023;
+  }
+  #app.cine-shell[data-one-workspace=true] .center > .transport {
+    border-radius:8px;margin-top:4px;padding:3px 6px;
+  }
+  #app.cine-shell[data-one-workspace=true] .transport :is(#back,#forward,#play,#full) {min-height:34px}
+  #app.cine-shell[data-one-workspace=true] .transport #clock {font-size:12px;white-space:nowrap;margin-inline:4px}
+  #app.cine-shell[data-one-workspace=true] .transport #play {min-width:68px}
+  #app.cine-shell[data-one-workspace=true] .center > .studio-preview-info {
+    margin-top:2px;padding:2px;border:0;background:none;gap:6px;
+    min-width:0;overflow:auto hidden;scrollbar-width:thin;
+  }
+  #app.cine-shell[data-one-workspace=true] .studio-preview-info .cine-readings {min-width:0}
+  #app.cine-shell[data-one-workspace=true] #studioAssistant {
+    border-radius:9px;padding-inline:9px;gap:8px;
+  }
+  #app.cine-shell[data-one-workspace=true] #studioAssistant .studio-inspector-nav {
+    padding-block:5px;gap:3px;
+  }
+  #app.cine-shell[data-one-workspace=true] #studioAssistant .studio-inspector-nav button {
+    font-size:12px;min-height:35px;
+  }
+  #app.cine-shell[data-one-workspace=true] #studioAssistant :is(input,select) {
+    background-color:var(--chrome);border-radius:6px;accent-color:#358dff;
+  }
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-full) {
+    grid-row:5;min-width:0;min-height:0;border-radius:9px;margin-top:6px;
+  }
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-full) > .bar {gap:3px;padding:4px 8px}
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-full) .bar button {
+    min-height:34px;padding:4px 7px;gap:4px;
+  }
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-full) .bar button:not([aria-pressed=true]):not(:hover) {
+    background:none;border-color:transparent;
+  }
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-full) #lanes {
+    max-height:clamp(128px,calc(100dvh - var(--stage-h) - 185px),45dvh);
+  }
+  #app.cine-shell[data-one-workspace=true] .timeline .lane:not([data-track="7"]) {height:35px}
+  #app.cine-shell[data-one-workspace=true] .timeline .lane:not([data-track="7"]) .clip {top:3px;height:28px}
+  #app.cine-shell[data-one-workspace=true] .timeline .lane[data-track="7"] .clip:not(:has(.motion-subtrack)) {top:3px}
+  #app.cine-shell[data-one-workspace=true] .timeline .lane .clip:has(.clip-waveform) {padding-bottom:12px}
+}
+@media(min-width:1025px) and (max-width:1399px) and (min-height:501px) {
+  #app.cine-shell[data-one-workspace=true] > header :is(button,select,#export,#save) {
+    padding-inline:5px;gap:4px;
+  }
+  #app.cine-shell[data-one-workspace=true] > header select {padding-right:20px;
+  }
+  #app.cine-shell[data-one-workspace=true] > header :is(#alpha2HomeButton,#oneModules) span,
+  #app.cine-shell[data-one-workspace=true] > header :is(#cineAssistant,#cineProject,#workspaceMode) .studio-button-title {display:none}
+  #app.cine-shell[data-one-workspace=true] > header :is(#alpha2HomeButton,#oneModules,#workspaceMode) {min-width:34px}
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick button {padding-inline:4px}
+  #app.cine-shell[data-one-workspace=true] .center > #oneQuick #oneHint {display:none}
+  #app.cine-shell[data-one-workspace=true] #oneCurrent {flex:1;max-width:none}
+}
+@media(min-width:1025px) and (max-width:1179px) and (min-height:501px) {
+  #app.cine-shell[data-one-workspace=true] > header .brand > div {display:none}
+  #app.cine-shell[data-one-workspace=true] > header {gap:2px}
+  #app.cine-shell[data-one-workspace=true] #alpha2ModuleRail button {padding-inline:5px;gap:5px;font-size:13px}
+  #app.cine-shell[data-one-workspace=true] #oneQuick button svg {display:none}
+}
+@media(min-width:1025px) and (max-height:790px) and (min-height:501px) {
+  #app.cine-shell[data-one-workspace=true] {--stage-h:clamp(311px,calc(100dvh - 336px),465px)}
+}
+@media(max-width:1024px),(max-height:500px) {
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton {height:44px;min-width:44px;padding:4px}
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton span {display:none}
+  #app[data-one-workspace=true] > #alpha2ModuleRail {
+    max-width:100%;margin:0;padding:3px 5px;gap:3px;
+    background:var(--chrome);scroll-snap-type:x proximity;scrollbar-width:none;
+  }
+  #alpha2ModuleRail button {min-height:44px;padding-inline:10px;gap:5px;scroll-snap-align:start;font-size:13px}
+  #app.cine-shell[data-one-workspace=true] > header #alpha2ProjectName {font-size:12px}
+  #app.cine-shell[data-one-workspace=true] > header .brand {flex:0 1 auto;min-width:0}
+  #app.cine-shell[data-one-workspace=true] > header #buildVersion {min-height:22px;border:none;background:none}
+  #app.cine-shell[data-one-workspace=true] > header .brand small {letter-spacing:0}
+  #app.cine-shell[data-one-workspace=true] .timeline .bar button:not([aria-pressed=true]):not(:hover) {
+    border-color:transparent;background:none;
+  }
+}
+@media(max-width:780px),(max-height:500px) {
+  #app.cine-shell[data-one-workspace=true] > header .brand {display:none}
+}
+@media(max-width:440px) {
+  #app.cine-shell[data-one-workspace=true] > header #alpha2ProjectName {display:none}
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton {margin-right:auto}
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton span {display:inline}
+  #app.cine-shell[data-one-workspace=true] > header {gap:2px}
+  #app.cine-shell[data-one-workspace=true] > header :is(#undo,#redo,#oneModules,#cineAssistant) {
+    padding-inline:3px;
+  }
+}
+@media(max-width:365px) {
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton span {display:none}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  /* Keep both editing strips visible. Module navigation remains reachable via
+     the header and unfolds as a single scrollable row with 高级. */
+  #app.cine-shell[data-one-workspace=true]:not(.studio-advanced) > #alpha2ModuleRail {display:none}
+  #app.cine-shell[data-one-workspace=true]:not(.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))) {
+    --split-height:calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #app.cine-shell[data-one-workspace=true] > header #alpha2HomeButton {margin-right:3px}
+  #app.cine-shell[data-one-workspace=true] > .timeline:not(.timeline-collapsed,.timeline-full) {margin-top:5px}
+}
+@media(max-height:710px) and (orientation:portrait) {
+  #app.cine-shell[data-one-workspace=true]:not(.studio-advanced) > #alpha2ModuleRail {display:none}
+}
