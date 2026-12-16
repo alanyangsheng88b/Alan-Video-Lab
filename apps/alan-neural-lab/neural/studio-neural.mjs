@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),client=createWorkerClient();
 let cap,file,localUrl,downloadUrl,job,viewer,isBusy=false,formCheck=0,pollAbort,capAbort,gen=0;
 const submit=$('generate'), input=$('photo'), quality=$('quality'), consent=$('consent');
 const names=new Map([
- ['standard','标准 · TripoSR'],['inference_failed','推理没有生成可用的 GLB。'],['missing_worker','此页面没有接上生成服务。'],
+ ['standard','快速预览 · 带纹理静态网格'],['inference_failed','推理没有生成可用的 GLB。'],['missing_worker','此页面没有接上生成服务。'],
  ['image-too-large','图片超过允许的尺寸或文件大小。'],['image_too_large','图片超过允许的尺寸或文件大小。'],
  ['unsupported-image','请选择有效的 JPG、PNG 或 WebP 图片。'],['alpha-required','当前服务器只接收带透明通道的人物图。'],
  ['alpha_required','当前服务器只接收带透明通道的人物图。'],['bad-response','服务器未返回可验证的结果。'],
@@ -66,7 +66,7 @@ async function checkService(){
   $('format').textContent=(cap.requiresAlpha?'支持透明 PNG 或 WebP':'JPG、PNG 或 WebP')+' · 最多 '+Math.floor(cap.maxBytes/1048576)+' MiB / '+Math.round(cap.maxPixels/10000)+' 万像素；单人正面、干净背景更适合。';
   $('retention').textContent='确认后发送这张图。处理结束后移除图片，服务器模型最多保留 '+Math.ceil(cap.retentionSeconds/60)+' 分钟，可手动删除。请只使用你有权处理的图。';
   quality.replaceChildren(...cap.qualities.map(q=>new Option(names.get(q)??q,q)));
-  $('quality-description').textContent='当前服务器仅支持「标准」档。';
+  $('quality-description').textContent='当前只开放已验证的静态网格。动画人物及高保真档未通过验收。';
  }catch(err){
   if(check.signal.aborted||capAbort!==check)return;
   $('worker-state').dataset.state='failed';
@@ -106,6 +106,9 @@ function onStatus(v){
   queued:'已接收，正在排队。',
   loading:'服务器正在加载推理模型。',
   preprocessing:'服务器正在读取图像。',
+  segmentation:'服务器正在分离主体。',
+  meshing:'服务器正在提取三维网格。',
+  export:'服务器正在写入带纹理的 GLB。',
   inference:'服务器正在重建网格。',
   mesh:'服务器正在提取网格。',
   extracting:'服务器正在提取网格。',

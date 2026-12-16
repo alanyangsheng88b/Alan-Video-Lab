@@ -229,7 +229,7 @@ class Queue:
             return error("provider_unavailable",503)
         if request.headers.get("x-alan-consent") != "process-v1":
             return error("consent_required",400)
-        if any(k != "quality" or v != "standard" for k,v in request.query_params.multi_items()):
+        if request.query_params.multi_items() not in ([], [("quality", "standard")]):
             return error("unsupported_settings",400)
         mime = request.headers.get("content-type","").split(";")[0].lower()
         if mime not in MIMES or request.headers.get("content-encoding","identity") != "identity":

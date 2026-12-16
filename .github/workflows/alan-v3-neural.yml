@@ -1,7 +1,7 @@
 name: V3 CPU neural reconstruction contracts
 on:
   push:
-    branches: ['feature/alan-v3.0-neural-gaussian-avatar']
+    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         run: python -m pip install -r server/character-reconstruction/requirements.txt httpx==0.28.1
       - name: Queue tests with a deliberate stub, not a learned-model benchmark
         working-directory: server/character-reconstruction
-        run: python -m unittest -v test_worker
+        run: python -m unittest -v test_worker test_studio
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -29,3 +29,31 @@ jobs:
           npm ci --no-audit --no-fund
           node --test apps/alan-neural-lab/tests/worker-client.test.mjs
           node apps/alan-neural-lab/bundle-preview.mjs
+  docker-packaging:
+    if: github.ref_name == 'feature/alan-v3.1-neural-fidelity'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build CPU runtime and test the image without weights
+        working-directory: server/character-reconstruction
+        run: |
+          set -eu
+          docker build --tag alan-reconstruction:ci .
+          docker run --rm --network none --read-only alan-reconstruction:ci \
+            python -c 'import torch, torchvision, xatlas, onnxruntime, studio; assert not torch.cuda.is_available()'
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+            alan-reconstruction:ci python -c '
+          import os, tempfile, sys, asyncio
+          from pathlib import Path
+          import worker
+          async def run():
+              with tempfile.TemporaryDirectory() as d:
+                  root = Path(d)
+                  queue = worker.Queue(worker.Config("a"*64, root, root/"missing.py",
+                      Path(sys.executable), root/"missing.ckpt"))
+                  async with queue.lifecycle(None):
+                      assert not queue.available
+                  assert os.geteuid() == 10001
+          asyncio.run(run())
+          '

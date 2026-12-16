@@ -11,8 +11,8 @@
 </head>
 <body>
 <header class="bar">
- <a class="brand" href="/avatar/" aria-label="Alan 3D 人物工作室首页"><span class="brand-mark" aria-hidden="true">A</span><span>Alan 3D Character Studio <small>人物工作室</small></span></a>
- <span class="flag">V3 · 验证通道</span>
+ <a class="brand" href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/" aria-label="Alan 3D 人物工作室首页"><span class="brand-mark" aria-hidden="true">A</span><span>Alan 3D Character Studio <small>人物工作室</small></span></a>
+ <span class="flag">V3.1 · 独立验证</span>
 </header>
 <main>
  <section class="lead">
@@ -44,22 +44,22 @@
    </ol>
    <div class="notice" id="unavailable" hidden>
      <p>现在没有可用的服务端重建。此页不会上传，也不会用旧的参数拟合替代。</p>
-     <div class="tools"><button type="button" id="refresh">重新检查</button><a href="/avatar/">返回现有人物工作台</a></div>
+     <div class="tools"><button type="button" id="refresh">重新检查</button><a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">返回现有人物工作台</a></div>
    </div>
    <p id="workflow-status" class="message" role="status" aria-live="polite"></p>
    <div class="tools" id="job-tools" hidden><button type="button" id="resume" hidden>继续检查任务</button><button type="button" id="erase" hidden>取消并删除</button></div>
   </section>
   <section class="output" aria-labelledby="title-output">
    <div class="outheader"><h2 id="title-output">结果预览</h2><span class="label">未绑定原始网格</span></div>
+   <div class="compare-stage"><figure class="photo-frame" id="photo-frame" hidden><img id="photo-view" alt="本次选择的参考图"><figcaption>当前参考图</figcaption></figure>
    <div class="stage">
     <div class="placeholder" id="placeholder">
      <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M32 5 55 18v27L32 59 9 45V18L32 5zm0 0v27m23-14L32 32 9 18m23 14v27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
      <p>等待生成结果</p><small>收到服务器网格并校验成功后才会显示。</small>
     </div>
     <canvas id="mesh" aria-label="3D 网格预览，拖动旋转，双指缩放" hidden></canvas>
-    <figure class="photo-frame" id="photo-frame" hidden><img id="photo-view" alt="仅本机显示的参考图"><figcaption>参考图 · 本页暂存</figcaption></figure>
-   </div>
-   <p class="limits">此通道只重建可见外观线索。不提供骨骼、表情、动作或 3DGS，照片看不到的表面由模型估计。</p>
+   </div></div>
+   <p class="limits">这个通道输出未绑骨网格。背面与被遮挡的细节是估计，不等同于原图还原。需要表情、动作或编辑旧工程？<a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">打开 V2.5 动画工作台</a>（不会代为发送图片或转移此网格）。</p>
    <div class="result" id="result" hidden>
     <p id="metadata"></p>
     <div class="tools"><button type="button" id="reset-view" hidden>重置视角</button><a class="download" id="download" download="alan-raw-unrigged.glb">下载未绑定 GLB</a></div>

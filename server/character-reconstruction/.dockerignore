@@ -4,3 +4,5 @@
 !worker.py
 !requirements.txt
 !Dockerfile
+
+!studio.py

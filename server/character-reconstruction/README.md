@@ -112,3 +112,30 @@ verifies input and GLB hashes, embedded UV texture structure, anonymous denial
 and manual purge, then saves the requested GLB and local HTTP report explicitly.
 Those two client files remain until you delete them. The subprocess in
 `test_worker.py` is only for queue and contract checks, never a provider choice.
+
+## Opt-in V3.1 private upload studio
+
+`studio.py` is a small single-owner same-origin wrapper for these exact assets
+and endpoints. It does not turn a static Site into a compute server. Mount the
+built `apps/alan-neural-lab/neural/` folder read-only, set `ALAN_STUDIO_UI` to
+its absolute mount path, and set `ALAN_STUDIO_ORIGIN` to the exact canonical
+origin (include the port if non-default, no trailing slash). Put the SHA-256
+of the UTF-8 string `alan:<high-entropy random password>` in a second
+0600 secret file pointed to by `ALAN_STUDIO_OWNER_DIGEST_FILE`. Use a unique,
+random password (at least 32 random bytes), different from the worker token.
+Don't write either secret to shell history, the repo, logs, or frontend code.
+
+Run the same command as above with `studio:application` instead of
+`worker:application`. For development, bind only to loopback. For a private
+remote deployment, configure an approved TLS gateway with rate limits, preserve
+the exact Host and Origin, and keep the upstream otherwise unreachable. The
+wrapper allows cleartext origins only for isolated localhost tests, gates even
+static JS behind HTTP Basic authentication, stores no account database, and
+requires the exact Origin on both POST and DELETE. Keep proxy logs and caching
+off. Direct mounts and their filesystem permissions are operator-managed.
+Neither this wrapper nor the images are meant for an untrusted multi-user site.
+
+`python -m unittest -v test_studio` uses a deliberately fake child to test
+owner gating, origin checks, deletion and bundle requirements. GitHub Actions
+image smoke tests install actual CPU dependencies but use no learned checkpoint.
+Only a separately recorded native/real-image end-to-end run proves inference.
