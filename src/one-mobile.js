@@ -36,7 +36,15 @@ function mount(app){
 
  // The primary drawer controls remain visible when the advanced tools are folded.
  // Do not open a sheet when selecting a clip: that would intercept an edge trim.
+ const modules=by('oneModulesPanel'),moduleButton=by('oneModules');
+ // At phone widths that cannot fit another 44px header target, keep the
+ // same launcher in the existing project menu. Do not squeeze touch targets.
+ const narrow=matchMedia('(max-width:365px)'),moduleSlot=document.createComment('module launcher');
+ moduleButton.before(moduleSlot);
+ const dockModules=()=>narrow.matches?menu.append(moduleButton):moduleSlot.after(moduleButton);
+ dockModules();narrow.addEventListener('change',dockModules);
  const actions=[
+  [moduleButton,library,modules],
   [by('oneStart'),library,by('oneStartForm')],[by('oneExport'),library,by('oneExportPanel')],
   [by('oneMaterials'),library],[by('oneProperties'),properties]
  ];
@@ -65,7 +73,7 @@ function mount(app){
   for(const [button,panel,section] of actions){
    if(panel===properties&&!drawerMode()){button.removeAttribute('aria-expanded');continue}
    button.setAttribute('aria-expanded',String(panel.classList.contains('drawer-open')&&
-    (section?!section.hidden:panel!==library||by('oneStartForm').hidden&&by('oneExportPanel').hidden)));
+    (section?!section.hidden:panel!==library||by('oneStartForm').hidden&&by('oneExportPanel').hidden&&modules.hidden)));
   }
   if(opener&&!library.classList.contains('drawer-open')&&!properties.classList.contains('drawer-open')){
    if(!document.querySelector('dialog[open]')&&
@@ -75,7 +83,7 @@ function mount(app){
   }
  };
  const watch=new MutationObserver(sync);
- for(const node of [library,properties,by('oneStartForm'),by('oneExportPanel')])
+ for(const node of [library,properties,by('oneStartForm'),by('oneExportPanel'),modules])
   watch.observe(node,{attributes:true,attributeFilter:['class','hidden']});
  by('workspaceMode').addEventListener('click',sync);
  compact.addEventListener('change',sync);

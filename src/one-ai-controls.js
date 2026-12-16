@@ -1,4 +1,5 @@
-import {localIntent,makeRequest,proposalFor,handoffBrief,parseReply,requestAssistant} from './one-ai-assistant.mjs';
+import {localIntent,makeRequest,handoffBrief,parseReply,requestAssistant} from './one-ai-assistant.mjs';
+import {assistantOperation} from './editor-contract.mjs';
 import './one-ai-controls.css';
 
 // Four inputs, one document, one review path. The gateway can propose only,
@@ -42,20 +43,17 @@ export function installCreationModes({form,topic,settings,plan,review,notice,pro
   if(mode.value==='manual')return;
   mode.value='manual';sync();
  }
- const context=()=>{
-  const {time,selected}=window.alanEditor.describe();
-  return {doc:production.describe(),time,selected};
- };
+ const context=()=>window.alanEditor.contract.context();
  function propose(command,source){
   const now=context();
-  if(!current||now.doc.revision!==current.doc.revision||now.selected!==current.selected||Math.abs(now.time-current.time)>1e-6){
+  if(!current||now.revision!==current.revision){
    invalidate();throw Error('当前工程、片段或时间已变化，请重新发起。');
   }
   // Collapse the tall exchange *before* scrolling to the review, otherwise
   // its removal leaves the accept button underneath the sticky drawer bar.
   const wasHidden=box.hidden;
   box.hidden=true;
-  try{reviewPacket(proposalFor(command,current),source)}
+  try{reviewPacket(window.alanEditor.contract.prepare(assistantOperation(command,current.revision)).command,source)}
   catch(err){box.hidden=wasHidden;throw err}
  }
  async function run(){

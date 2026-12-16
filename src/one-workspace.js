@@ -31,7 +31,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -92,7 +92,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,select
  // view never rejects a reviewed proposal or authorizes an export.
  function showLeft(section){
   if(!ex.hidden&&section!==ex)authorizeExport(null);
-  ex.hidden=section!==ex;form.hidden=section!==form;
+  ex.hidden=section!==ex;form.hidden=section!==form;modules.panel.hidden=section!==modules.panel;
   right.classList.remove('drawer-open');left.classList.add('drawer-open');
   left.scrollTop=0;
  }
@@ -202,7 +202,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,select
  new MutationObserver(()=>{
   if(left.classList.contains('drawer-open'))return;
   if(!ex.hidden)authorizeExport(null);
-  form.hidden=ex.hidden=true;
+  form.hidden=ex.hidden=modules.panel.hidden=true;
  }).observe(left,{attributes:true,attributeFilter:['class']});
  exRun.onclick=()=>{
   if(!refreshExport())return;
@@ -249,15 +249,27 @@ export function installOneWorkspace({installCreationModes,installOneGuide,select
   download.disabled=r.exporting||!r.count;
   start.disabled=!enabled;
  }
+ function showMotion(){
+  const shelf=$('motionShelf');if(!shelf)throw Error('本构建没有加载原生动效素材。');
+  showLeft(null);shelf.open=true;
+  const summary=shelf.querySelector('summary');
+  left.scrollTop+=summary.getBoundingClientRect().top-left.querySelector('.drawer-toggle').getBoundingClientRect().bottom-10;
+  focusInDrawer(summary);
+ }
  const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,
-  resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,
-  showMotion(){
-   showLeft(null);
-   const shelf=$('motionShelf');shelf.open=true;
-   const summary=shelf.querySelector('summary');
-   left.scrollTop+=summary.getBoundingClientRect().top-left.querySelector('.drawer-toggle').getBoundingClientRect().bottom-10;
-   focusInDrawer(summary);
+  resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion});
+ const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,
+  openGuide(step,target){
+   showStarter();
+   if(form.hidden)throw Error('请先结束其他操作。');
+   guide.openStep(step,target);
+  },
+  inspect(filter){
+   if(!inspectModule(filter))return false;
+   properties.click();return true;
   }});
+ ex.after(modules.panel);
+ app.querySelector('header .brand').after(modules.launcher);
  const readyObserver=new MutationObserver(()=>{syncDraft();refresh();guide.sync();if(!ex.hidden)refreshExport()});
  readyObserver.observe(form,{attributes:true,attributeFilter:['hidden']});
  readyObserver.observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});

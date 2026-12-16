@@ -2,6 +2,7 @@ import {writeCaption} from './production-cue.mjs';
 import {facePresets} from './face-expressions.mjs';
 import {canGradeLights,gradeByName} from './cinematic-grades.mjs';
 import {commandScope,planEdits} from './edit-operations.mjs';
+import {createEditorContract} from './editor-contract.mjs';
 
 const assert=(condition,message)=>{if(!condition)throw Error(message)};
 const clone=structuredClone;
@@ -206,7 +207,8 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
    '仅能回退刚应用的建议；后续编辑请使用时间轴撤销');
   lastAccepted=null;undo();mark(e,'rolledBack');now();return clone(e);
  }
- return Object.freeze({
+ const editor=Object.freeze({
+  get contract(){return contract},
   get production(){return getProduction?.()??null},
   get faceStudio(){return getFaceStudio?.()??null},
   get motionLibrary(){return getMotionLibrary?.()??null},
@@ -229,5 +231,10 @@ export function createEditCommands({read,commit,undo,seekFrame,renderComparison,
    check(id);return result;
   }
  });
+ const contract=createEditorContract(editor,{getNote:id=>{
+  const matches=(read().notes??[]).filter(note=>note.id===id);
+  return matches.length===1?matches[0]:null;
+ }});
+ return editor;
 }
 const EPS=1e-8;

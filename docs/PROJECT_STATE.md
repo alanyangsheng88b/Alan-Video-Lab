@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## V2.0 modular production (2026-12-16)
+
+Use the isolated feature/video-lab-v2-modular-production branch from PR #5 draft head a55538d. See the [module matrix and deployment notes](modular-production-v2.md). Reuse the existing timeline. Freeze neural research and distinguish built-in editing, Local Worker and Cloud permission. Do not promote the private candidate to production without visual/model, device, full render and exact CI gates.
+
 ## Unified Studio deployment regression (2026-12-16)
 
 Branch `feature/unified-studio-regression` addresses the gap between Git ancestry and deployed routes/private actor staging. See the [regression matrix](unified-studio-regression.md). Keep main, production and all older character sites unchanged.

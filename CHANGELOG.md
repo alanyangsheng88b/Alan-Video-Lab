@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha.1
+
+- Shared professional navigation and beginner flow in the active editor.
+- Versioned portable JSON and local media relink; reviewed editor API and separate compute diagnostics/CLI.
+- Existing approved actor assets remain intact; unfinished service, device, and visual gates stay explicit.
+
+
 ## Unified Studio deployment regression
 
 - Restore the reachable character, CAD, motion and production workflow in one editor release.
