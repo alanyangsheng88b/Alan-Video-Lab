@@ -380,6 +380,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     }
     function previewWardrobe(next,part){
      const before=state.wardrobe;
+     if(!Object.keys(garments).some(key=>(before[key]??'original')!==(next[key]??'original')))return;
      refresh({wardrobe:next});
      if(before===state.wardrobe)return;
      // Each card overrides its own garment. Changing that garment only
