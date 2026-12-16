@@ -23,6 +23,7 @@ export function applyNarrationCue(clips,cue,speech,visemes){
   };
   const face=c.ir.presenter.face;
   face.speech=mergeCueKeys(face.speech,slice(speech,0),offset,c.ir.duration,0);
+  if(face.mouthSpeech?.length)face.mouthSpeech=mergeCueKeys(face.mouthSpeech,slice(speech,0),offset,c.ir.duration,0);
   face.visemes=mergeCueKeys(face.visemes,slice(visemes,[0,0,0,0,0,0]),offset,c.ir.duration,[0,0,0,0,0,0]);
  }
 }

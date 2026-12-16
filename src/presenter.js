@@ -1,3 +1,4 @@
+import {performanceBeat} from './performance-beats.mjs';
 import {alanGait} from './v11-gait.mjs';
 import {v11PerformanceAt,prepareV11Layers} from './v11-performance.mjs';
 import {createAlanWardrobe,partitionAlanWardrobe} from './alan-wardrobe.mjs';
@@ -394,6 +395,13 @@ export function createPresenter(gltf){
    const w=style.gestureWeight;
    goal=fk.wrist.clone().lerp(raised,w).addScaledVector(forward,.09*h*4*w*(1-w));
   }
+  if(!explicit&&['explain','show'].includes(mode)&&!config.handTracks?.[side]&&!config.handPose?.[side]){
+   const strength=performanceBeat(config.performanceBeats?.[side],t);
+   if(strength>0){
+    const target=shoulder.clone().add(localOffset(.17*sign,-.025,.12));
+    goal=(goal??fk.wrist.clone()).lerp(target,strength);
+   }
+  }
   if(goal){const pole=lecture&&!explicit?shoulder.clone().add(localOffset(.19*sign,-.065,.014)):wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=explicit?solvePin(side,goal,pole,false,h):limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
   const override=config.handPose?.[side],automatic=explicit||override||(!wave&&side==='Right')?null:lecture;
@@ -506,8 +514,9 @@ export function createPresenter(gltf){
   t=config.faceTime??t;
   const f=config.face??{blink:false};
   const blink=f.blink===false?0:cues?.blink??blinkEnvelope(t);
-  const speech=f.speech?.length?sample(f.speech,t):0;
-  const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(f.speech?.length?speech:1)):null;
+  const mouthEnvelope=f.mouthSpeech?.length?f.mouthSpeech:f.speech;
+  const speech=mouthEnvelope?.length?sample(mouthEnvelope,t):0;
+  const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(mouthEnvelope?.length?speech:1)):null;
   const expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;
   const automatic=[f.expression==='happy'?.45:0,f.expression==='curious'?.3:0,0,0];
   const track=f.arkitTrack,weights=track?sample(track.keys,t):[];

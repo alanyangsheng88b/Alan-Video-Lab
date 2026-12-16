@@ -1,3 +1,4 @@
+import {stagePerformance} from './performance-director.mjs';
 import {previewStamp,previewIsCurrent} from './preview-frame.mjs';
 import {PROJECT_SCHEMA,readProjectEnvelope,createProjectExport,matchMediaFile} from './project-document.mjs';
 import nativeVoiceSource from './assets/native-motion-gan.mp3?inline';
@@ -1796,6 +1797,25 @@ async function importProductionAudio(file,track){
  return {duration:audio.duration,lipSync:replacements.size>0,alignment:prepared.alignment};
 }
 
+function capturePerformanceDraft(){
+ if(productionBlocked())throw Error('请先暂停播放或结束当前操作');
+ const at=clips.filter(c=>active(c,time)&&!muted.has(c.track));
+ const actors=at.filter(c=>c.track===7&&c.ir?.presenter),voices=at.filter(c=>c.kind==='audio'&&c.track===5);
+ if(actors.length!==1||voices.length!==1)throw Error('当前位置需要一段角色及一段旁白，不可重叠');
+ const actor=actors[0],audio=voices[0],file=assetMap.get(audio.asset)?.file;
+ if(!file)throw Error('需要重连旁白的本地文件');
+ return {key:productionKey(),actor:structuredClone(actor),audio:structuredClone(audio),file};
+}
+function commitPerformanceDraft(draft,cue,settings){
+ if(productionBlocked()||draft.key!==productionKey())throw Error('工程已变化，请重新载入对齐收据');
+ const actor=clips.find(c=>c.id===draft.actor.id),audio=clips.find(c=>c.id===draft.audio.id);
+ if(!actor||!audio||muted.has(7)||muted.has(5)||assetMap.get(audio.asset)?.file!==draft.file)throw Error('角色、旁白或音频源已变化');
+ const editActor=settings.mouth||settings.side!=='none',editAudio=Math.abs(settings.gain-(audio.gain??1))>1e-7;
+ if((editActor&&locked.has(7))||(editAudio&&locked.has(5)))throw Error('相关轨道被锁定，未应用');
+ if(!editActor&&!editAudio)throw Error('没有需要应用的修改');
+ const next=stagePerformance({actor,audio,cue,settings});
+ change(()=>{if(editActor)actor.ir=next.ir;if(editAudio)audio.gain=next.gain});
+}
 if(!localRender&&workspaceRoute==='native'){
  function inspectModule({track,kind,generated,hasMotion,useObject}){
    if(productionBlocked())throw Error('请先暂停播放或结束当前操作。');
@@ -1888,7 +1908,7 @@ if(!localRender&&workspaceRoute==='native'){
      }
     }),
     makeCatalog:navigate=>installAlpha3Catalog({app,ui:oneUI,navigate,production,selectClip:selectProductionClip,inspectModule,
-     importAudio:importProductionAudio,openProjectFile(){openAsNew=true;$('jsonFile').click()},pause(){if(playing)$('play').click()},readTime:()=>time,getSelectedId:()=>selected,
+     importAudio:importProductionAudio,capturePerformance:capturePerformanceDraft,commitPerformance:commitPerformanceDraft,openProjectFile(){openAsNew=true;$('jsonFile').click()},pause(){if(playing)$('play').click()},readTime:()=>time,getSelectedId:()=>selected,
      readTracks:()=>clips.map(c=>({id:c.id,name:c.name,kind:c.kind,track:c.track,start:c.start,duration:c.duration,gain:c.gain,
       asset:c.asset,scene:c.scene,locked:locked.has(c.track),muted:muted.has(c.track)}))})
    }:null,

@@ -1,3 +1,4 @@
+import {installPerformanceDirector} from './performance-director-ui.js';
 import {voiceHandoff} from './voice-engine-handoff.js';
 import {EDITOR_MODULES} from './editor-contract.mjs';
 import {cinematicSets} from './cinematic-sets.mjs';
@@ -37,7 +38,7 @@ function dropdown(values){
 // These views borrow the one native canvas, inspectors and transport. The
 // anchors are put back before switching away, including on failed activation.
 // Only a transient edit buffer can live here, never a second project state.
-export function installAlpha3Catalog({app,ui,production,navigate,selectClip,importAudio,readTracks,readTime,getSelectedId,pause,icon,openProjectFile}){
+export function installAlpha3Catalog({app,ui,production,navigate,selectClip,importAudio,readTracks,readTime,getSelectedId,pause,icon,openProjectFile,capturePerformance,commitPerformance}){
  const root=el('section');root.id='alpha3Catalog';root.hidden=true;
  root.setAttribute('aria-labelledby','a3-catalog-title');app.append(root);
  const status=el('div');status.id='a3-catalog-status';status.setAttribute('role','status');
@@ -249,6 +250,10 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    if(isVoice){
     const handoff=voiceHandoff({revision:()=>production.describe().revision,apply:file=>run(()=>importAudio(file,track))});
     restore.push(handoff.dispose);
+    if(capturePerformance&&commitPerformance){
+     const director=installPerformanceDirector({capture:capturePerformance,commit:commitPerformance});
+     left.append(director.panel);restore.push(director.dispose);
+    }
     left.append(handoff.panel,btn('匹配本地旁白',()=>run(replace=>production.narrate({revision:production.describe().revision,replace}))),
      hint('只支持本机已收录的标准字幕，不使用云端语音。'));
    }
