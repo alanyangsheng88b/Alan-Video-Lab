@@ -90,7 +90,7 @@ async function checkService(){
    $('placeholder').querySelector('p').textContent='等待生成结果';
    $('placeholder').querySelector('small').textContent='收到并校验服务器模型后才会显示。';
   }
-  $('worker-text').textContent='V4.1 私有 CPU 服务可用';tier('cpu','TripoSR · 可生成静态 GLB',true);tier('high','GPU 生成未开放');tier('ultra','未通过质量验收');
+  $('worker-text').textContent='V4.2 私有 CPU 服务可用';tier('cpu','TripoSR · 可生成静态 GLB',true);tier('high','GPU 生成未开放');tier('ultra','未通过质量验收');
   $('format').textContent=(cap.requiresAlpha?'支持透明 PNG 或 WebP':'JPG、PNG 或 WebP')+' · 最多 '+Math.floor(cap.maxBytes/1048576)+' MiB / '+Math.round(cap.maxPixels/10000)+' 万像素；单人正面、干净背景更适合。';
   $('retention').textContent='确认后发送这张图。处理结束后移除图片，服务器模型最多保留 '+Math.ceil(cap.retentionSeconds/60)+' 分钟，可手动删除。请只使用你有权处理的图。';
   quality.replaceChildren(...cap.qualities.map(q=>new Option(names.get(q)??q,q)));
@@ -109,7 +109,7 @@ async function checkService(){
   }
   quality.replaceChildren(new Option('暂无可用选项',''));
   tier('cpu','未连接私有 Worker');tier('high','未验证可用 GPU');tier('ultra','未通过质量验收');
-  $('format').textContent='未接到 V4.1 Worker，不接收图片。';
+  $('format').textContent='未接到 V4.2 Worker，不接收图片。';
  }finally{if(capAbort===check)renderForm()}
 }
 input.addEventListener('change',async()=>{

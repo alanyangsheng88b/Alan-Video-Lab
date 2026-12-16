@@ -1,0 +1,132 @@
+{
+  "transport": "TLS loopback, certificate verified, single-owner real Studio gateway",
+  "provider": "TripoSR",
+  "checkpointSha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "cases": [
+    {
+      "case": "jacket-cap",
+      "inputSha256": "2df01ca549c556314e5317caac80e818550457acc6cbb67b803e4b377d01cd0e",
+      "seconds": 31.931,
+      "stages": [
+        "starting",
+        "inference",
+        "meshing",
+        "texture",
+        "export",
+        "complete"
+      ],
+      "model": {
+        "sha256": "64c7f40fb8202f987c34a506a6329b717bfa9e2f7c110a3a0950373a23690374",
+        "bytes": 660124,
+        "appearance": "embedded-uv",
+        "triangles": 11220,
+        "textures": 1
+      },
+      "workerMetrics": {
+        "seconds": {
+          "preprocess": 0.023581417000059446,
+          "neuralForward": 14.780319379000048,
+          "densityAndMesh": 2.6378852339998957,
+          "uvAndNeuralBake": 4.76347604700004,
+          "glbExport": 0.1291874949999965,
+          "imageTotal": 22.33444957200004,
+          "startupAndWeights": 7.71385495100003
+        },
+        "rssPeakKiB": 2392772,
+        "grid": 96,
+        "textureSize": 512,
+        "imageConditioning": "input-alpha",
+        "textureRgbSha256": "33019ab03bec2da09babc18df7f372f9a67c5dba14459f7bc52ad49298aae436",
+        "watertightBeforeUV": true,
+        "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+        "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a"
+      }
+    },
+    {
+      "case": "dress-glasses",
+      "inputSha256": "edcf3a2ae14e2111c33004bf44f366b088ed926eec464e4123e0f3c37c85a7e0",
+      "seconds": 38.434,
+      "stages": [
+        "starting",
+        "inference",
+        "meshing",
+        "texture",
+        "export",
+        "complete"
+      ],
+      "model": {
+        "sha256": "3a2ecd2fe489b0b039fa31feb9fb6de752910b9192603ce2fff1b423a82ca362",
+        "bytes": 450756,
+        "appearance": "embedded-uv",
+        "triangles": 4560,
+        "textures": 1
+      },
+      "workerMetrics": {
+        "seconds": {
+          "preprocess": 0.06198276600002828,
+          "neuralForward": 26.963194110999893,
+          "densityAndMesh": 1.4229315370000677,
+          "uvAndNeuralBake": 1.5282763390000582,
+          "glbExport": 0.10276484799987884,
+          "imageTotal": 30.079149600999926,
+          "startupAndWeights": 7.023063961999924
+        },
+        "rssPeakKiB": 2391288,
+        "grid": 96,
+        "textureSize": 512,
+        "imageConditioning": "input-alpha",
+        "textureRgbSha256": "838ff0f2cf5ccb71ed86b787061339e942448b4c136de0d19e4b915449245046",
+        "watertightBeforeUV": true,
+        "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+        "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a"
+      }
+    },
+    {
+      "case": "scarf-bag",
+      "inputSha256": "b2dc14d7b4f8053271d94cb6cb2cad89a13956469b54e8cecfc23611817133a0",
+      "seconds": 43.437,
+      "stages": [
+        "starting",
+        "inference",
+        "meshing",
+        "texture",
+        "export",
+        "validating",
+        "complete"
+      ],
+      "model": {
+        "sha256": "befd24b1455a47aa1d6f7704f9b626c1d796ce875cb4af96d6d5f13549008f43",
+        "bytes": 471492,
+        "appearance": "embedded-uv",
+        "triangles": 5216,
+        "textures": 1
+      },
+      "workerMetrics": {
+        "seconds": {
+          "preprocess": 0.04879786200012859,
+          "neuralForward": 29.870744509999895,
+          "densityAndMesh": 1.9373384100001658,
+          "uvAndNeuralBake": 2.4629326509998464,
+          "glbExport": 0.10216047500011882,
+          "imageTotal": 34.421973908000155,
+          "startupAndWeights": 7.37434835199997
+        },
+        "rssPeakKiB": 2393276,
+        "grid": 96,
+        "textureSize": 512,
+        "imageConditioning": "input-alpha",
+        "textureRgbSha256": "3fd552276556fa4e83ee6ab384b0f857b16f4d4facbd458e6c9224ed4ddb5474",
+        "watertightBeforeUV": true,
+        "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+        "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a"
+      }
+    }
+  ],
+  "restartRestoresExactGLBs": true,
+  "deletionSurvivesRestart": true,
+  "anonymousReadDenied": true,
+  "crossOriginWriteDenied": true,
+  "unavailableHighQualityDenied": true,
+  "originalImagesAbsentAtSuccess": true,
+  "alwaysOnOrPublicServiceVerified": false
+}

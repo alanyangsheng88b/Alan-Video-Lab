@@ -103,3 +103,7 @@ Isolated branch `feature/hybrid-cad-cinematic-pro` from Scientific CAD Studio Pr
 ## V4.1 CPU private production candidate
 
 Opt-in recovery of completed private results is separate from ephemeral input processing. Default providers and fixture visual-quality gates remain unchanged. No GPU billing authorization. See [V4.1 acceptance boundaries](neural-v4/v41-production.md).
+
+## Character Studio V4.2
+
+See [three-case TLS CPU results](neural-v42/README.md). A permanent authorized inference endpoint and high-fidelity rig validation remain open.

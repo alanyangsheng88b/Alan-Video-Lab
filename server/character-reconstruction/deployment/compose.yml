@@ -1,0 +1,97 @@
+name: alan-avatar-private
+x-ro-bind: &ro
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+services:
+  worker:
+    restart: unless-stopped
+    build:
+      context: ..
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 4
+    mem_limit: 9g
+    memswap_limit: 9g
+    pids_limit: 192
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=1g,mode=1777
+    environment:
+      ALAN_STUDIO_ORIGIN: "${ALAN_STUDIO_ORIGIN:?Canonical HTTPS origin required}"
+      ALAN_STUDIO_UI: /ui
+      ALAN_TOKEN_FILE: /run/secrets/worker-token
+      ALAN_STUDIO_OWNER_DIGEST_FILE: /run/secrets/owner-digest
+      ALAN_JOB_ROOT: /tmp/alan-jobs
+      ALAN_PERSIST_RESULTS: "0"
+      ALAN_V31_SOURCE_PREVIEW: "0"
+      ALAN_V32_PAIRED_VIEWS: "0"
+    volumes:
+      - <<: *ro
+        source: "${ALAN_PROVIDER_DIR:?Vetted read-only provider directory required}"
+        target: /provider
+      - <<: *ro
+        source: "${ALAN_WEIGHTS_DIR:?Verified weights directory required}"
+        target: /weights
+      - <<: *ro
+        source: "${ALAN_STUDIO_BUILD_DIR:?Compiled V4.2 UI directory required}"
+        target: /ui
+      - <<: *ro
+        source: "${ALAN_WORKER_TOKEN_FILE:?Worker token file required}"
+        target: /run/secrets/worker-token
+      - <<: *ro
+        source: "${ALAN_OWNER_DIGEST_FILE:?Owner digest file required}"
+        target: /run/secrets/owner-digest
+      - <<: *ro
+        source: ./check-health.py
+        target: /check-health.py
+    command: [python, -m, uvicorn, "studio:application", --factory, --workers, "1", --no-access-log, --no-proxy-headers, --limit-concurrency, "12", --host, "0.0.0.0", --port, "8080"]
+    healthcheck:
+      test: [CMD, python, /check-health.py]
+      interval: 15s
+      timeout: 4s
+      start_period: 120s
+      retries: 3
+    networks: [compute]
+  tls:
+    restart: unless-stopped
+    image: "${ALAN_TLS_IMAGE:?Reviewed nginx image pinned by digest required}"
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 1
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777
+    entrypoint: [nginx]
+    command: [-e, stderr, -c, /etc/nginx/alan.conf, -g, "daemon off;"]
+    ports:
+      - target: 8443
+        published: "${ALAN_HTTPS_PORT:-8443}"
+        host_ip: "${ALAN_HTTPS_BIND:-127.0.0.1}"
+        protocol: tcp
+    volumes:
+      - <<: *ro
+        source: ./nginx.conf
+        target: /etc/nginx/alan.conf
+      - <<: *ro
+        source: "${ALAN_TLS_CERT_FILE:?TLS full chain required}"
+        target: /run/tls/tls.crt
+      - <<: *ro
+        source: "${ALAN_TLS_KEY_FILE:?TLS private key required}"
+        target: /run/tls/tls.key
+    depends_on:
+      worker:
+        condition: service_healthy
+    networks: [edge, compute]
+networks:
+  compute:
+    internal: true
+  edge: {}

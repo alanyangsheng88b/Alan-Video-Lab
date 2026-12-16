@@ -49,6 +49,8 @@ test('upload requires consent and real current capability; no token/source filen
  assert.equal(init.headers['X-Alan-Consent'],'process-v1');assert.equal(init.headers.Authorization,undefined);
  assert.equal(init.body,png);assert.equal(init.mode,'same-origin');assert.equal(init.credentials,'same-origin');
  assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store');
+ assert.equal(init.referrerPolicy,'strict-origin');
+ assert.equal(requests[0][1].referrerPolicy,'no-referrer');
 });
 test('signature, transparent input policy, and file limits are explicit local gates',async()=>{
  await assert.rejects(validateFile(new Blob(['<svg/>'],{type:'image/png'}),mockCaps),e=>e.code==='unsupported-image');
@@ -85,6 +87,7 @@ test('only real worker statuses trigger progress, abort stops polling, and delet
  const t=await api.wait(baseJob.id,{intervalMs:1,onStatus:t=>progress.push(t.status)});
  assert.deepEqual(progress,['running','running','failed']);assert.equal(t.error,'inference_failed');
  await api.erase(baseJob.id);assert.equal(requests.at(-1)[1].method,'DELETE');
+ assert.equal(requests.at(-1)[1].referrerPolicy,'strict-origin');
  const ac=new AbortController();ac.abort();
  await assert.rejects(api.wait(baseJob.id,{signal:ac.signal}),{name:'AbortError'});
 });

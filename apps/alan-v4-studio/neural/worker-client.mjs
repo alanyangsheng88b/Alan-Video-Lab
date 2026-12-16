@@ -164,8 +164,11 @@ export function checkEmbeddedGlb(bytes){
 export function createWorkerClient({fetch:request=globalThis.fetch,sleep=null}={}){
  const verified=new WeakSet(),knownJobs=new WeakSet(),jobHashes=new Map();
  async function send(path,init={}){
+  // Fetch's non-CORS same-origin write can produce Origin:null under
+  // no-referrer. The private gateway requires the canonical write origin.
+  const write=init.method==='POST'||init.method==='DELETE';
   return request(path,{...init,cache:'no-store',mode:'same-origin',credentials:'same-origin',
-   redirect:'error',referrerPolicy:'no-referrer'});
+   redirect:'error',referrerPolicy:write?'strict-origin':'no-referrer'});
  }
  const endpoint=id=>{if(!ID.test(id??''))fail('invalid-job');return '/v1/jobs/'+id};
  const track=(value,id)=>{

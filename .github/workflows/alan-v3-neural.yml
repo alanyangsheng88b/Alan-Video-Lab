@@ -1,7 +1,7 @@
 name: V3 CPU neural reconstruction contracts
 on:
   push:
-    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar', 'feature/alan-v4.1-durable-results']
+    branches: ['feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar', 'feature/alan-v4.1-durable-results', 'feature/alan-v4.2-private-worker']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Service and offline audit dependencies
-        run: python -m pip install -r server/character-reconstruction/requirements.txt httpx==0.28.1 numpy scipy
+        run: python -m pip install -r server/character-reconstruction/requirements.txt httpx==0.28.1 numpy scipy PyYAML==6.0.3
       - name: Independent GLB and hand topology checks
         run: python -m unittest discover -s tools/character-studio/neural -v
       - name: Queue tests with a deliberate stub, not a learned-model benchmark
@@ -28,6 +28,7 @@ jobs:
         run: |
           cd server/character-reconstruction/provider/bin
           python -m unittest -v test_fidelity_bake
+          (cd ../.. && python deployment/test_deployment.py)
           cd ../../../../tools/character-studio/neural/v32
           python -m unittest -v test_regional_skin
       - uses: actions/setup-node@v6

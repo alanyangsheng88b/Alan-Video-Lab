@@ -1,0 +1,2 @@
+# Design
+Do not expose the inference process directly. Keep uploads in scratch, authorize every request at the owner gateway and check exact host/origin. Only opted-in completed results cross into a read/write private volume. Because model and infrastructure availability are independent, private review sites never send new inputs. Store only synthetic fixtures in tests, never real user images or keys.

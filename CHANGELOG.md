@@ -141,3 +141,7 @@ Baseline main c88ca5f; deployment configuration documented; see README.md and do
 ## Character Studio V4.1 (independent candidate)
 
 Added opt-in restart recovery, explicit job-ID restore, and an offline decoded-texture/animation verifier. Production defaults and existing previews are unchanged.
+
+## Character Studio V4.2 (independent candidate)
+
+Private same-origin TLS deployment recipe, correction to browser POST/DELETE Origin handling, and a validated three-sample CPU review. The static preview does not accept uploads, and neither GPU nor character visual gates have passed.
