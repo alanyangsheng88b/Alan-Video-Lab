@@ -1,0 +1,184 @@
+/* Voice Director V5 · only the existing voice workspace. Reuse the native
+   monitor, transport, audio editor and catalogue palette, not a second shell. */
+#alpha3Catalog[data-view=voice] {
+  --ac-bg:#0a1220;
+  --ac-panel:#101c2e;
+  --ac-surface:#182940;
+  --ac-line:#2c405d;
+  --ac-ink:#edf4ff;
+  --ac-fade:#afc2dd;
+  --vs-active:#81b9ff;
+  --vs-inset:clamp(12px,1.2vw,20px);
+  --vs-height:max(375px,calc(100dvh - 215px));
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+  padding-bottom:max(18px,env(safe-area-inset-bottom));
+}
+#alpha3Catalog[data-view=voice] .ac-heading {margin:0 0 10px}
+#alpha3Catalog[data-view=voice] .ac-heading h1 {font-size:clamp(18px,1.35vw,23px);letter-spacing:.01em}
+#alpha3Catalog[data-view=voice] .ac-layout {
+  display:grid;
+  grid-template-columns:clamp(212px,22vw,352px) minmax(0,1fr) clamp(268px,23vw,372px);
+  align-items:start;
+  gap:clamp(8px,.85vw,15px);
+}
+#alpha3Catalog[data-view=voice] .ac-layout>div {
+  box-sizing:border-box;
+  max-height:var(--vs-height);
+  min-width:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#38506e transparent;
+  gap:12px;
+  padding:var(--vs-inset);
+  border:1px solid #21344d;
+  border-radius:14px;
+}
+#alpha3Catalog[data-view=voice] .ac-layout>.ac-center {
+  max-height:none;
+  overflow:visible;
+  background:#101e32;
+  border-color:#2a4464;
+}
+#alpha3Catalog[data-view=voice] :is(.vs-header,.vs-actions) {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;
+}
+#alpha3Catalog[data-view=voice] .vs-header {justify-content:space-between}
+#alpha3Catalog[data-view=voice] :is(.vs-script,.vs-controls):not(textarea) {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+}
+#alpha3Catalog[data-view=voice] :is(.vs-script h2,.vs-header h2) {
+  font-size:17px;letter-spacing:.01em;line-height:1.45;margin:0;
+}
+#alpha3Catalog[data-view=voice] :is(.vs-meta,.vs-status) {
+  color:var(--ac-fade);
+  font-size:13px;line-height:1.55;margin:0;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+#alpha3Catalog[data-view=voice] .vs-status:empty {display:none}
+#alpha3Catalog[data-view=voice] .vs-status:not(:empty) {color:#a8d9ff}
+#alpha3Catalog[data-view=voice] :is(.vs-status,#a3-catalog-status)[data-error=true] {color:#ffb4a8}
+#alpha3Catalog[data-view=voice] :is(.vs-script textarea,textarea.vs-script) {
+  width:100%;min-height:104px;height:clamp(104px,14dvh,184px);
+  resize:vertical;
+  padding:12px 15px;
+  font-size:clamp(17px,1.28vw,21px);
+  color:#f6f9ff;
+  line-height:1.7;
+  letter-spacing:.02em;
+  background:#091524;
+  border:1px solid #3b587b;
+  border-radius:10px;
+  caret-color:var(--ac-focus);
+  text-wrap:pretty;
+}
+#alpha3Catalog[data-view=voice] textarea::placeholder {color:#93abc9}
+#alpha3Catalog[data-view=voice] :is(.vs-script textarea,textarea.vs-script):focus {
+  border-color:var(--vs-active);box-shadow:0 0 0 3px #267cf629;
+}
+#alpha3Catalog[data-view=voice] .vs-actions>button {padding-inline:13px}
+#alpha3Catalog[data-view=voice] button.ac-main:not(:disabled) {
+  background:#215fd6;border-color:#528dff;box-shadow:inset 0 1px #ffffff1a;
+}
+#alpha3Catalog[data-view=voice] button.ac-main:hover:not(:disabled) {background:#1767e3}
+#alpha3Catalog[data-view=voice] :is(button,summary,input,select,textarea,a):focus-visible {
+  outline:2px solid var(--ac-focus);outline-offset:2px;
+}
+#alpha3Catalog[data-view=voice] .vs-cues {
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+}
+#alpha3Catalog[data-view=voice] .vs-cues :is(button.ac-clip,button[data-cue],button[data-vs-cue]) {
+  width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+  min-height:52px;flex-shrink:0;text-align:left;padding:10px 12px;
+  background:transparent;border:1px solid transparent;
+  border-inline-start:3px solid transparent;border-radius:7px;
+  font-size:15px;line-height:1.58;overflow-wrap:anywhere;
+}
+#alpha3Catalog[data-view=voice] .vs-cues .ac-clip small {color:var(--ac-fade);font-size:12px}
+#alpha3Catalog[data-view=voice] .vs-cues button:hover:not(:disabled) {background:#182d48}
+#alpha3Catalog[data-view=voice] .vs-cues button:is([aria-pressed=true],[aria-current=true],[aria-selected=true]) {
+  color:#fff;background:#183861;border-color:#2a5081;border-inline-start-color:#73b7ff;
+}
+#alpha3Catalog[data-view=voice] .vs-cues button[aria-pressed=true] small {color:#97d8ff}
+#alpha3Catalog[data-view=voice] :is(.vs-preview,.ac-monitor) {min-width:0;max-width:100%}
+#alpha3Catalog[data-view=voice] .ac-monitor .stage {background:#050a13;border-radius:10px}
+#alpha3Catalog[data-view=voice] .stage #screen {max-height:clamp(180px,calc(100dvh - 530px),48dvh)}
+#alpha3Catalog[data-view=voice] .ac-wave {display:block;max-width:100%;border-radius:6px}
+#alpha3Catalog[data-view=voice] .vs-controls :is(label,fieldset,select,output) {min-width:0;max-width:100%}
+#alpha3Catalog[data-view=voice] .vs-controls label {font-size:14px;line-height:1.55}
+#alpha3Catalog[data-view=voice] .vs-controls output {color:#9ad8ff;font-variant-numeric:tabular-nums}
+#alpha3Catalog[data-view=voice] input[type=checkbox] {width:18px;height:18px;accent-color:#4a96ff;vertical-align:middle}
+#alpha3Catalog[data-view=voice] input[type=range] {padding:0;color:var(--vs-active);accent-color:#67b5ff}
+#alpha3Catalog[data-view=voice] :is(.ac-tools,.ac-inspector,.vs-advanced) details,
+#alpha3Catalog[data-view=voice] details.vs-advanced {
+  border-block-start:1px solid var(--ac-line);max-width:100%;min-width:0;
+}
+#alpha3Catalog[data-view=voice] details summary {
+  display:list-item;line-height:1.5;min-height:42px;box-sizing:border-box;
+  padding:10px 0;color:#d7e8ff;font-weight:600;
+}
+#alpha3Catalog[data-view=voice] details summary::marker {color:var(--vs-active)}
+#alpha3Catalog[data-view=voice] details[open]>summary {color:#99caff}
+#alpha3Catalog[data-view=voice] :is(details,[data-performance-video]) :is(p,label,ul) {
+  margin:6px 0 10px;line-height:1.6;color:var(--ac-fade);font-size:13px;
+}
+#alpha3Catalog[data-view=voice] :is(details,[data-performance-video]) label {display:block;color:var(--ac-ink)}
+#alpha3Catalog[data-view=voice] :is(details,[data-performance-video]) :is(audio,video,input[type=file]) {
+  box-sizing:border-box;max-width:100%;min-width:0;width:100%;
+}
+#alpha3Catalog[data-view=voice] input[type=file] {font-size:13px;overflow:hidden;text-overflow:ellipsis;padding:6px}
+#alpha3Catalog[data-view=voice] input::file-selector-button {
+  border:0;border-radius:5px;color:#d8ebff;background:#25486f;
+  font:inherit;margin-inline-end:8px;padding:7px 9px;cursor:pointer;
+}
+#alpha3Catalog[data-view=voice] [data-performance-video] a {display:inline-block;color:#92c5ff;padding-block:8px;text-underline-offset:4px}
+#alpha3Catalog[data-view=voice] [data-performance-video] button {margin:3px 4px 3px 0}
+
+@media(max-width:1100px){
+  #alpha3Catalog[data-view=voice] {--vs-inset:10px}
+  #alpha3Catalog[data-view=voice] .ac-layout {grid-template-columns:minmax(182px,21vw) minmax(0,1fr) minmax(234px,26vw)}
+  #alpha3Catalog[data-view=voice] .vs-actions>button {padding-inline:9px}
+}
+@media(max-width:930px),(pointer:coarse){
+  #alpha3Catalog[data-view=voice] :is(button,summary,select,input:not([type=checkbox])) {min-height:44px}
+  #alpha3Catalog[data-view=voice] :is(select,input:not([type=file]),textarea) {font-size:16px}
+  #alpha3Catalog[data-view=voice] .vs-cues .ac-clip {touch-action:manipulation}
+}
+@media(max-width:930px) and (orientation:portrait),(max-width:599px) {
+  #alpha3Catalog[data-view=voice] {--vs-inset:12px;padding-inline:8px}
+  #alpha3Catalog[data-view=voice] .ac-layout {display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  #alpha3Catalog[data-view=voice] .ac-layout>div {overflow:visible;max-height:none}
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-center {order:-1;min-height:0}
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-inspector {order:1}
+  #alpha3Catalog[data-view=voice] .vs-cues {max-height:clamp(160px,30dvh,325px);overflow:auto;scrollbar-width:thin;padding:4px}
+  #alpha3Catalog[data-view=voice] .stage #screen {max-height:31dvh}
+  #alpha3Catalog[data-view=voice] .vs-actions>button {flex:1 1 auto}
+  #alpha3Catalog[data-view=voice] .vs-actions {gap:6px}
+}
+@media(min-width:600px) and (orientation:landscape) and (max-width:930px),
+      (min-width:600px) and (orientation:landscape) and (max-height:520px){
+  #alpha3Catalog[data-view=voice] {--vs-inset:9px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+  #alpha3Catalog[data-view=voice] .ac-layout {
+    display:grid;grid-template-columns:minmax(0,1fr) clamp(210px,33vw,340px);
+    grid-template-areas:"center tools" "center inspector";
+    grid-template-rows:auto 1fr;
+    gap:8px;
+  }
+  #alpha3Catalog[data-view=voice] .ac-layout>div {max-height:none;overflow:visible;gap:8px}
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-center {grid-area:center;min-height:0}
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-tools {grid-area:tools;max-height:max(180px,49dvh);overflow:auto}
+  #alpha3Catalog[data-view=voice] .ac-layout>.ac-inspector {grid-area:inspector}
+  #alpha3Catalog[data-view=voice] .stage #screen {max-height:46dvh}
+  #alpha3Catalog[data-view=voice] :is(.vs-script textarea,textarea.vs-script) {height:90px;min-height:82px;font-size:16px;padding:8px 10px}
+}
+
+#alpha3Catalog[data-view=voice] .vs-timeline{display:grid;gap:6px;margin-top:12px;padding:10px var(--vs-inset);border-radius:12px;background:var(--ac-panel);border:1px solid var(--ac-line)}
+#alpha3Catalog[data-view=voice] .vs-timeline:empty{display:none}
+#alpha3Catalog[data-view=voice] .vs-lane{display:grid;grid-template-columns:4em minmax(0,1fr);align-items:center;gap:8px;color:var(--ac-fade);font-size:12px}
+#alpha3Catalog[data-view=voice] .vs-ruler{position:relative;min-height:30px;background:var(--ac-bg);border-radius:5px;overflow:hidden}
+#alpha3Catalog[data-view=voice] .vs-segment{position:absolute;top:2px;height:26px;display:block;min-height:26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 8px;font-size:12px;border:1px solid var(--ac-line);border-radius:4px;background:var(--ac-surface);color:var(--ac-ink)}
+#alpha3Catalog[data-view=voice] button.vs-segment[data-selected=true]{border-color:var(--ac-focus);color:#c8f7ff}
+#alpha3Catalog[data-view=voice] .ac-monitor .stage{height:clamp(174px,31dvh,310px)}
+#alpha3Catalog[data-view=voice] .ac-monitor .stage #screen{height:100%;max-height:100%;object-fit:contain}
+@media(pointer:coarse){#alpha3Catalog[data-view=voice] .vs-ruler{min-height:46px}#alpha3Catalog[data-view=voice] button.vs-segment{height:44px;min-height:44px}}

@@ -75,7 +75,7 @@ import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
 import {timingTools} from './face-timing-ui.js';
 import {mountCueVoice} from './production-cue-ui.js';
-import {writeCaption,clearVoicedCaptions} from './production-cue.mjs';
+import {writeCaption,clearVoicedCaptions,prepareCue,cueBlock,cueVoices} from './production-cue.mjs';
 import {ganScene,taskText,inspectFrame,rigScene} from './procedural.mjs';
 import './inspector.css';
 import {createContextInspector} from './production-context-ui.js';
@@ -1797,6 +1797,61 @@ async function importProductionAudio(file,track){
  return {duration:audio.duration,lipSync:replacements.size>0,alignment:prepared.alignment};
 }
 
+// The sentence director stages precisely one native caption and its related
+// audio. No published state changes until one explicit, guarded history edit.
+function sentenceMuteBlock(c){
+ if(muted.has(5))return '旁白轨已静音，请先启用。';
+ if(muted.has(7)&&clips.some(a=>a.track===7&&a.ir?.presenter&&a.start<c.start+c.duration&&a.start+a.duration>c.start))
+  return '本句角色轨已静音；不会修改未启用的角色。';
+ return '';
+}
+function captureSentenceDirector(cueId){
+ if(productionBlocked()||production.pending())throw Error('请先暂停或结束当前审阅。');
+ const c=clips.find(x=>x.id===cueId&&x.track===4&&x.kind==='text');
+ if(!c||muted.has(4))throw Error('请选择启用的文案片段。');
+ const voice=cueVoices(c,clips),original=voice.length===1?voice[0]:null;
+ const file=original&&!muted.has(5)?assetMap.get(original.asset)?.file:null;
+ const start=original?Math.max(c.start,original.start):c.start;
+ return {revision:productionKey(),cue:structuredClone(c),locked:locked.has(4),
+  block:cueBlock(c,{clips,locked,notes:annotations})||sentenceMuteBlock(c),
+  original:file?{file,offset:(original.offset??0)+start-original.start,
+    duration:Math.min(c.start+c.duration,original.start+original.duration)-start,gain:original.gain??1}:null};
+}
+function validateSentenceDirector(draft,text){
+ if(!draft||draft.revision!==productionKey()||production.pending()||productionBlocked())
+  throw Error('工程已变化或有待审草稿，请重新选择本句。');
+ const c=clips.find(x=>x.id===draft.cue.id&&x.track===4&&x.kind==='text');
+ if(!c||locked.has(4)||muted.has(4))throw Error('文案轨已锁定或片段不可用。');
+ if(typeof text!=='string'||!text.trim()||text.length>180)throw Error('请输入 1 至 180 字的文案。');
+ return c;
+}
+function applySentenceText(draft,text){
+ const c=validateSentenceDirector(draft,text);
+ if(text===c.text)return;
+ change(()=>writeCaption(c,text,clips));
+}
+async function prepareSentenceDirector(draft,text,file,gain){
+ const c=validateSentenceDirector(draft,text);
+ if(!(file instanceof File)||!file.size||file.size>24*1024*1024)throw Error('请选择小于 24 MB 的本机音频。');
+ if(!Number.isFinite(gain)||gain<0||gain>1)throw Error('本句音量应在 0–100% 之间。');
+ const mute=sentenceMuteBlock(c);if(mute)throw Error(mute);
+ const snapshot=structuredClone(clips),copy=snapshot.find(x=>x.id===c.id);
+ copy.text=text;
+ const prepared=await prepareCue(copy,{clips:snapshot,locked:new Set(locked),notes:structuredClone(annotations)},file,{preserveOutside:true});
+ validateSentenceDirector(draft,text);
+ const audio=prepared.clips.find(x=>x.asset===prepared.key);
+ if(!audio)throw Error('未生成可用的本句音频。');
+ audio.gain=gain;
+ return {...prepared,draft,text,gain,duration:audio.duration};
+}
+function applySentenceDirector(packet){
+ const c=validateSentenceDirector(packet?.draft,packet?.text);
+ const stop=cueBlock(c,{clips,locked,notes:annotations})||sentenceMuteBlock(c);
+ if(stop)throw Error(stop);
+ const asset=makeAsset(packet.key,packet.file);
+ change(()=>{assetMap.set(packet.key,asset);clips=packet.clips;selected=c.id;});
+ seek(c.start);
+}
 function capturePerformanceDraft(){
  if(productionBlocked())throw Error('请先暂停播放或结束当前操作');
  const at=clips.filter(c=>active(c,time)&&!muted.has(c.track));
@@ -1908,9 +1963,9 @@ if(!localRender&&workspaceRoute==='native'){
      }
     }),
     makeCatalog:navigate=>installAlpha3Catalog({app,ui:oneUI,navigate,production,selectClip:selectProductionClip,inspectModule,
-     importAudio:importProductionAudio,capturePerformance:capturePerformanceDraft,commitPerformance:commitPerformanceDraft,openProjectFile(){openAsNew=true;$('jsonFile').click()},pause(){if(playing)$('play').click()},readTime:()=>time,getSelectedId:()=>selected,
+     importAudio:importProductionAudio,sentenceDirector:{capture:captureSentenceDirector,edit:applySentenceText,prepare:prepareSentenceDirector,apply:applySentenceDirector},capturePerformance:capturePerformanceDraft,commitPerformance:commitPerformanceDraft,openProjectFile(){openAsNew=true;$('jsonFile').click()},pause(){if(playing)$('play').click()},readTime:()=>time,getSelectedId:()=>selected,
      readTracks:()=>clips.map(c=>({id:c.id,name:c.name,kind:c.kind,track:c.track,start:c.start,duration:c.duration,gain:c.gain,
-      asset:c.asset,scene:c.scene,locked:locked.has(c.track),muted:muted.has(c.track)}))})
+      asset:c.asset,text:c.kind==='text'?c.text:undefined,scene:c.scene,locked:locked.has(c.track),muted:muted.has(c.track)}))})
    }:null,
    read:()=>({count:clips.length,duration:duration(),title:projectTitle(clips),busy:!!(app.inert||exporting||generationBusy||takeSession||viewGesture)}),
    pause(){if(playing)$('play').click()},persist});

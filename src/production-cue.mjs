@@ -1,3 +1,5 @@
+import {protectSentenceCurve} from './voice-sentence-boundary.mjs';
+import {validateScene} from './scene-ir.mjs';
 // The voice reference belongs to its caption in the same serializable project.
 // Never replace or relabel audio just because a user corrected the transcript.
 const eps=1e-7;
@@ -71,7 +73,7 @@ async function fittedRecording(file,duration){
  return new File([encodeVoice(padded)],file.name,{type:'audio/wav'});
 }
 
-export async function prepareCue(c,state,recording){
+export async function prepareCue(c,state,recording,{preserveOutside=false}={}){
  const reason=cueBlock(c,state);if(reason)throw Error(reason);
  const {clips}=state;
  let file=recording;
@@ -93,6 +95,15 @@ export async function prepareCue(c,state,recording){
   // Scene IR caps each curve at 601 keys. Refuse a merge that would
   // downsample hand-authored keys outside this sentence.
   const from=c.start-a.start+a.offset,to=from+c.duration;
+  if(preserveOutside){
+   const start=Math.max(a.offset??0,from),stop=Math.min(ir.duration,(a.offset??0)+a.duration,to);
+   for(const field of ['speech','mouthSpeech','visemes']){
+    if(!after[field]?.length)continue;
+    after[field]=protectSentenceCurve(before?.[field],after[field],start,stop,ir.duration,
+      field==='visemes'?[0,0,0,0,0,0]:0);
+   }
+   return {...a,ir:validateScene(ir)};
+  }
   for(const field of ['speech','visemes']){
    const saved=new Map(after[field]?.map(k=>[k.time,k.value]));
    for(const k of before?.[field]??[])if((k.time<from-.0001||k.time>to+.0001)&&
