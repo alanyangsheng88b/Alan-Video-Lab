@@ -1,12 +1,13 @@
 import nativeVoiceSource from './assets/native-motion-gan.mp3?inline';
 import {drawMotion} from './alan-motion.mjs';
-import {createMotionScene,createMotionProject,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
+import {createMotionScene,readMotionExample,placementForMotionExample,featuredMotionLayout,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
 import {installNativeMotionShelf,renderNativeMotionInspector} from './native-motion-ui.js';
 import {prepareMotionText} from './native-motion-fonts.js';
 import {createCharacterTiers} from './character-tiers.mjs';
 import {installCharacterStudio} from './character-studio.js';
 import {installOneMobile} from './one-mobile.js';
 import {editorRoute,installOneWorkspace} from './one-workspace.js';
+import {installCreationModes} from './one-ai-controls.js';
 import {createProductionStudio} from './production-studio.mjs';
 import {installProductionWorkspace} from './production-ui.js';
 import {connectCatalogRefresh} from './cad-catalog-refresh.mjs';
@@ -249,28 +250,33 @@ function duration(){return endTime(clips)}
 function select(c,scope='clip'){contextInspector.request(scope);selected=c.id;playing=false;if(!active(c,time))seek(c.start);refresh()}
 const localRender=["localhost","127.0.0.1"].includes(location.hostname)&&new URLSearchParams(location.search).get("alan-render")==="1";
 const motionAdvanced=new Set(), motionFontsReady=new WeakMap();
-function insertNativeMotion(kind,orientation,overlay,at=time){
+async function insertNativeMotion(kind,orientation,overlay,at=time){
  try{
-  if(exporting||takeSession||locked.has(2)||(kind==='mixed'&&(locked.has(1)||locked.has(5))))throw Error('请先解锁动效轨道并停止录制或导出');
-  const p=kind==='mixed'?createMotionProject(kind,orientation):null;
-  const ir=p?p.clips.find(c=>c.ir?.motion).ir:createMotionScene(kind,orientation,overlay);
-  const start=Math.max(0,Math.round(at*frameRate)/frameRate);
+  if(app.inert||exporting||takeSession)throw Error('请先停止录制或导出');
+  const epoch=editEpoch, project=projectSequence;
+  const full=kind==='unified'||kind==='mixed';
+  let sample;
+  if(kind==='unified'){
+   const {createUnifiedMix}=await import('./unified-mix.mjs');
+   sample=await createUnifiedMix(featuredMotionLayout(orientation,ratio,clips.length));
+  }else if(kind==='mixed')sample=readMotionExample(kind+'-'+orientation);
+  else{
+   const ir=createMotionScene(kind,orientation,overlay);
+   sample={ratio:orientation==='portrait'?'9:16':'16:9',clips:[{kind:'scene',scene:'generated',track:2,name:ir.title,start:0,duration:ir.duration,offset:0,ir}]};
+  }
+  if(epoch!==editEpoch||project!==projectSequence||exporting||takeSession||app.inert)throw Error('工程已有变化，请再次添加示例');
+  const next=placementForMotionExample(sample,{time:kind==='unified'&&clips.length?Math.max(at,duration()):at,fps:frameRate,locked,nextId:()=>id()});
+  if(next.clips.some(c=>c.asset===nativeVoiceAsset))ensureNativeVoice();
   playing=false;
   change(()=>{
-   if(!clips.length){ratio=orientation==='portrait'?'9:16':'16:9';$('ratio').value=ratio;dimensions(screen)}
-   if(p){
-    ensureNativeVoice();
-    for(const c of p.clips.filter(x=>!x.ir?.motion))clips.push({...c,id:id(),start});
-   }
-   const c={id:id(),kind:'scene',scene:'generated',track:2,name:ir.title,start,duration:ir.duration,offset:0,ir};
-   clips.push(c);selected=c.id;objectId='';time=start;
+   if(!clips.length){ratio=sample.ratio;$('ratio').value=ratio;dimensions(screen)}
+   clips.push(...next.clips);selected=next.selected;objectId='';time=next.at;
   });
-  say('动效已加入统一时间轴 · 选择图层继续编辑');
+  say((full?'可编辑示例已加入统一时间轴':'动效已加入统一时间轴')+' · 选择图层继续编辑');
   oneWorkspace?.refresh();
   const props=$('oneProperties');
   if(props&&props.getAttribute('aria-expanded')!=='true')props.click();
   if(!matchMedia('(max-width: 750px)').matches)document.querySelector('.center .bar')?.scrollIntoView({block:'start',behavior:'instant'});
-
  }catch(e){say(e.message)}
 }
 function addScene(scene,at=time,params={}){if(locked.has(params.track??1))return say('目标轨道已锁定');const c={id:id(),track:1,kind:'scene',name:names[scene],scene,start:Math.max(0,at),duration:10,offset:0,voltage:scene==='buck'?12:5,speed:1,opacity:1,resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0,...params};change(()=>{clips.push(c);selected=c.id})}
@@ -1626,6 +1632,7 @@ async function importProductionAudio(file,track){
 
 if(!localRender&&workspaceRoute==='native'){
  const oneUI=oneWorkspace=installOneWorkspace({
+  installCreationModes,
   app,production,authorizeExport:revision=>{oneExportConsent=revision},
   read:()=>({count:clips.length,ratio,fps:frameRate,playing,exporting,blocked:productionBlocked(),
    sample:app.dataset.sampleState==='ready',selection:selectedClip()?.name??''}),

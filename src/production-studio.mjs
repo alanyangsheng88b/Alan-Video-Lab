@@ -1,6 +1,7 @@
 // Project-wide actions sit beside the frame- and annotation-scoped editor.
 // No second project store: all seven stages are derived from the actual clips,
 // and every accepted proposal is a single native change / undo transaction.
+import {createMotionScene} from './motion-studio-project.mjs';
 import {planGuidedFilm,reviseGuidedFilm} from './guided-science.mjs';
 import {compileFilm} from './film-director.mjs';
 import {speechEnvelope} from './science-film.mjs';
@@ -242,6 +243,71 @@ function visualPlan(s,p){
  return patchPlan(s,new Map([[c,changed]]),c,summary,[],[{id:c.id,field:key,before,after}]);
 }
 
+// Suggestions always go through plan → accept. Provider content cannot add
+// assets, invoke a renderer, replace the project or change the lock state.
+const frameAt=(n,fps)=>Math.round(n*fps)/fps;
+function graphicPlan(s,p){
+ exact(p,['op','revision','preset','at'],['title']);
+ editable(s,{track:2});
+ assert(['type','science','ui','cinema','text','subtitle','particles'].includes(p.preset),'请选择支持的动效');
+ assert(finite(p.at,0,60),'请检查插入位置');
+ const start=frameAt(p.at,s.fps);
+ const ir=createMotionScene(p.preset,s.ratio==='9:16'?'portrait':'landscape',false);
+ if(Object.hasOwn(p,'title')){
+  assert(typeof p.title==='string'&&p.title.trim()&&p.title.length<=100&&p.preset!=='particles','请检查动效文字');
+  ir.motion.layers[0].title=p.title.trim();
+ }
+ assert(start+ir.duration<=60,'请将插入位置提前，浏览器导出最多 60 秒');
+ const clip={id:uid(),kind:'scene',scene:'generated',track:2,start,offset:0,duration:ir.duration,name:ir.title,ir:validateScene(ir)};
+ const overlaps=s.clips.some(c=>enabled(s,c)&&[0,1,2].includes(c.track)&&c.start<end(clip)&&end(c)>start);
+ const summary=ir.title+' · '+start.toFixed(2)+'–'+end(clip).toFixed(2)+' 秒'+(overlaps&&!ir.motion.transparent?' · 全屏动效会覆盖下层画面':'');
+ return {change:{clips:s.clips.concat(clip),ratio:s.ratio,fps:s.fps,selected:clip.id,time:start},
+  result:{title:ir.title,at:start,added:1,removed:0,duration:Math.max(span(s.clips),end(clip)),ratio:s.ratio,fps:s.fps,shots:[],summary,
+   diff:[{field:'第 2 轨',before:'新增动效',after:ir.motion.layers[0].title}]}};
+}
+
+function timingPlan(s,p){
+ const updates=new Map(),diff=[];
+ function place(c,start,duration){
+  editable(s,c);
+  assert(!(s.notes??[]).some(n=>n.clipId===c.id),'该片段带有批注，请先处理批注');
+  const next={...c,start,duration};
+  updates.set(c,next);
+  const range=clip=>clip.start.toFixed(3)+'–'+end(clip).toFixed(3)+' 秒';
+  diff.push({id:c.id,field:'轨道 '+c.track,before:range(c),after:range(next)});
+ }
+ let summary;
+ if(p.op==='timing'){
+  exact(p,['revision','op','id'],['at','duration']);
+  const c=locate(s,p.id,()=>true);
+  assert(!Object.hasOwn(p,'at')||finite(p.at,0,60),'不支持该开始时间');
+  assert(!Object.hasOwn(p,'duration')||finite(p.duration,.1,c.duration),'只能缩短片段，至少 0.1 秒');
+  const start=p.at===undefined?c.start:frameAt(p.at,s.fps);
+  const duration=p.duration===undefined?c.duration:Math.min(c.duration,frameAt(p.duration,s.fps));
+  assert(duration>=.1&&start+duration<=60,'时间范围应在 0 至 60 秒内');
+  assert(!same(start,c.start)||!same(duration,c.duration),'时间没有变化');
+  place(c,start,duration);
+  summary='调整所选片段 · 其他轨道不移动，请复核音画同步';
+ }else{
+  exact(p,['revision','op']);
+  // Count even muted material: only whole-frame gaps empty on EVERY
+  // track may be collapsed. Each overlapping cluster moves as one unit.
+  let right=0,frames=0;
+  for(const c of s.clips.slice().sort(byTime)){
+   if(c.start>right)frames+=Math.floor((c.start-right)*s.fps+1e-8);
+   right=Math.max(right,end(c));
+   if(frames)place(c,Math.max(0,c.start-frames/s.fps),c.duration);
+  }
+  assert(frames,'没有跨轨道的整帧空白可移除');
+  assert(!s.notes?.length,'请先处理画面批注，再移除空白');
+  summary='移除全轨空白 '+(frames/s.fps).toFixed(3)+' 秒 · 平移 '+updates.size+' 个片段';
+ }
+ const first=updates.values().next().value;
+ const proposal=patchPlan(s,updates,first,summary,[],diff);
+ proposal.result.duration=span(proposal.change.clips);
+ return proposal;
+}
+
 export function createProductionStudio({read,commit,undo,narrate:localVoice,render:localExport}){
  let revision,stamp,project,proposal,lastAccepted;
  const journal=[];let mediaBusy=false;
@@ -261,9 +327,10 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  function plan(packet){
   const s=current();check(s);
   const op=packet&&typeof packet==='object'?Object.getOwnPropertyDescriptor(packet,'op')?.value:null;
-  assert(['film','storyboard','script','scene','motion','camera'].includes(op),'不支持该制作指令');
+  assert(['film','storyboard','script','scene','motion','camera','graphic','timing','compact'].includes(op),'不支持该制作指令');
   assert(Object.getOwnPropertyDescriptor(packet,'revision')?.value===revision,'工程版本已变更，请重新预览');
-  const {result,change}=op==='film'||op==='storyboard'?filmPlan(s,packet):op==='script'?scriptPlan(s,packet):visualPlan(s,packet);
+  const {result,change}=op==='film'||op==='storyboard'?filmPlan(s,packet):op==='script'?scriptPlan(s,packet):
+   op==='graphic'?graphicPlan(s,packet):op==='timing'||op==='compact'?timingPlan(s,packet):visualPlan(s,packet);
   if(proposal)proposal.entry.status='stale';
   const entry={id:uid(),op,revision,status:'pending',...result};
   remember(entry);

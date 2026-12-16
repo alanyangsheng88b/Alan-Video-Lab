@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Native Motion & Unified AI Studio
+
+- The existing material shelf now exposes ten editable landscape/portrait templates, with a combined Alan, GaN CAD and science example that uses native clips, not a canned movie.
+- Optional collaboration stays in the same project and requires review; manual authoring does not require AI.
+- CAD Pro verifies the complete authored state across a stale locked proposal, without disabling lock serialization or dropping existing scene assertions.
+
+
 ## Alan 3D Character Studio 4.0.0-alpha.1 — Gate A
 
 - Owner-only CPU studio is deployable with explicit provider capabilities and result validation. Static review does not generate images.

@@ -31,7 +31,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
+export function installOneWorkspace({installCreationModes,app,production,read,pause,playFromStart,emptyProject,authorizeExport}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -70,7 +70,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
  secondary.append(reset,close);
  form.append(title,field(topic,'视频主题'),settings,plan,review,notice,secondary);
  topic.enterKeyHint='go';
- start.title='从主题创建分镜，预览后再加入时间轴';
+ start.title='独立创作或 AI 协作，预览后再加入时间轴';
  folder.title='导入本地素材或添加场景';
  properties.title='查看和编辑所选片段、人物或部件';
  mark.title='在当前画面标记需要调整的区域';
@@ -138,20 +138,28 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
   if(draft)focusInDrawer(apply,review);else focusInDrawer(topic);
  }
  function error(err){notice.textContent=err?.message??'请重试。'}
- function makePlan(){
+ function reviewPacket(packet,source=''){
+  noDraft();
+  draft=production.plan(packet);
+  reviewTitle.textContent=(source?source+' · ':'')+draft.summary;
+  for(const row of draft.shots)list.append(el('li',null,row.start.toFixed(1)+'–'+row.end.toFixed(1)+' 秒 · '+row.text));
+  const print=value=>typeof value==='string'?value:JSON.stringify(value);
+  for(const diff of draft.diff??[])list.append(el('li',null,(diff.field?diff.field+' · ':'')+print(diff.before)+' → '+print(diff.after)));
+  apply.firstElementChild.textContent=draft.removed?'确认替换 '+draft.removed+' 个片段':draft.added?'加入时间轴':'接受修改';
+  review.hidden=false;start.dataset.pending='true';setText(start.lastElementChild,draft.shots.length?'继续分镜':'继续审阅');
+  formRevision=packet.revision;
+  notice.textContent='确认后才会修改时间轴。';focusInDrawer(apply,review);
+ }
+ const modes=installCreationModes({form,topic,settings,plan,review,notice,production,reviewPacket,noDraft,focusInDrawer});
+ async function makePlan(){
+  if(plan.disabled)return;
   try{
    pause();
+   if(modes.mode.value!=='manual'){await modes.run();return}
    if(!topic.value.trim())throw Error('先输入一个视频主题。');
    if(!seconds.validity.valid)throw Error('请输入 6 至 60 秒的整数时长。');
-   noDraft();
    const r=production.describe();
-   draft=production.plan({revision:r.revision,op:'film',topic:topic.value,duration:Number(seconds.value),ratio:ratio.value,fps:Number(fps.value),placement:placement.value});
-   reviewTitle.textContent=draft.summary;
-   for(const row of draft.shots)list.append(el('li',null,row.start.toFixed(1)+'–'+row.end.toFixed(1)+' 秒 · '+row.text));
-   apply.firstElementChild.textContent=draft.removed?'确认替换 '+draft.removed+' 个片段':'加入时间轴';
-   review.hidden=false;start.dataset.pending='true';setText(start.lastElementChild,'继续分镜');
-   formRevision=r.revision;
-   notice.textContent='确认后才会修改时间轴。';focusInDrawer(apply,review);
+   reviewPacket({revision:r.revision,op:'film',topic:topic.value,duration:Number(seconds.value),ratio:ratio.value,fps:Number(fps.value),placement:placement.value});
   }catch(e){error(e)}
  }
  plan.onclick=makePlan;
@@ -165,7 +173,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
    const result=production.accept(draft.id);noDraft();
    form.hidden=true;left.classList.remove('drawer-open');
    notice.textContent='';
-   $('notice').textContent='已将 '+result.shots.length+' 段分镜加入当前时间轴。';refresh();
+   $('notice').textContent=['film','storyboard'].includes(result.op)?'已将 '+result.shots.length+' 段分镜加入当前时间轴。':'已应用：'+result.summary+'。可撤销。';refresh();
   }catch(e){error(e)}
  };
  reset.onclick=()=>{if(read().blocked)return;try{if(emptyProject()){noDraft();notice.textContent='';form.hidden=true;left.classList.remove('drawer-open');refresh()}}catch(e){error(e)}};
@@ -174,7 +182,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
   const r=read();
   if(r.sample&&r.count){playFromStart();return}
   if(r.blocked&&!r.playing)return;
-  showStarter();if(draft)return;topic.value='氮化镓为什么能高速开关？';seconds.value='12';makePlan();
+  showStarter();if(draft)return;modes.manual();topic.value='氮化镓为什么能高速开关？';seconds.value='12';makePlan();
  };
  folder.onclick=()=>toggle(folder,()=>{showLeft(null);focusInDrawer($('import'))});
  properties.onclick=()=>{
@@ -233,7 +241,7 @@ export function installOneWorkspace({app,production,read,pause,playFromStart,emp
   const enabled=!r.blocked||r.playing;
   setText(focus,r.selection|| (r.sample&&r.count?'示例工程':r.count?'当前工程':'空白工程'));
   focus.title=focus.textContent;
-  setText(phrase,r.exporting?'正在编码视频':r.playing?'暂停后可编辑当前画面':r.selection?'点「属性」修改，拖动片段两端裁剪。':r.count?'点下方片段开始编辑。':'输入主题，先看分镜再决定。');
+  setText(phrase,r.exporting?'正在编码视频':r.playing?'暂停后可编辑当前画面':r.selection?'点「属性」修改，拖动片段两端裁剪。':r.count?'点下方片段开始编辑。':'建分镜或加素材 → 剪辑与配音 → 预览导出');
   example.hidden=r.count>0&&!r.sample;example.disabled=!enabled;
   setText(example.lastElementChild,r.sample&&r.count?'从头播放':'试用科普分镜');
   properties.disabled=!r.selection;

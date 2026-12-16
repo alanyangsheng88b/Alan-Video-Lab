@@ -1,5 +1,10 @@
 # Project state — 2026-12-13
 
+## Native Motion & Unified AI Studio (2026-12-16)
+
+Branch `feature/native-motion-unified-ai` continues `af5a5f2`. The same editor exposes the ten editable templates across both aspects and a combined Alan/GaN production. CAD remesh tests compare the complete authored state before and after user lock, rejection, unlock and attempted replay. See [operation and deployment](unified-motion-studio.md), [OpenSpec](../openspec/changes/add-unified-motion-studio/tasks.md) and [draft PR #4](https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/4). No main, live deployment or DNS writes.
+
+
 ## V4.0 Gate A — CPU production / guarded GPU research (2026-12-16)
 
 Independent branch `feature/alan-v4-gpu-hybrid-avatar` from `e20df24`. See [public provider research and validation boundaries](neural-v4/research.md) and the [OpenSpec change](../openspec/changes/alan-v4-gpu-hybrid-avatar/tasks.md). Preserve main and all old previews. No unrestricted GPU job or production promotion.
