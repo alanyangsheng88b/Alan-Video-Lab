@@ -26,6 +26,10 @@ jobs:
           python -m pip install numpy scipy
           cd server/character-reconstruction/provider/bin
           python -m unittest -v test_fidelity_bake
+          cd ../../../../tools/character-studio/neural/v32
+          python -m unittest -v test_regional_skin
+          cd ..
+          python -m unittest -v test_infer_hands
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -49,7 +53,7 @@ jobs:
             python -c 'import torch, torchvision, xatlas, onnxruntime, studio; assert not torch.cuda.is_available()'
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             --mount type=bind,src="$PWD/provider/bin",dst=/test,readonly --workdir /test \
-            alan-reconstruction:ci python -m unittest -v test_sampling test_eyewear_candidate
+            alan-reconstruction:ci python -m unittest -v test_sampling test_eyewear_candidate test_face_relief test_regional_material
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             alan-reconstruction:ci python -c '
           import os, tempfile, sys, asyncio

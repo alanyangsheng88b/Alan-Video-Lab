@@ -96,6 +96,12 @@ try {
       gallery.append(fig)
     }
     article.append(gallery, node('p', row.observation))
+    for(const clip of row.videos??[]){
+      const panel=node('figure'), video=node('video');panel.className='recording'
+      video.controls=true;video.preload='metadata';video.playsInline=true
+      video.src=urlFor(clip.filename);video.setAttribute('aria-label',clip.label)
+      panel.append(video,node('figcaption',clip.label));article.append(panel)
+    }
     const links = node('p')
     links.className = 'links'
     for (const file of row.files) {

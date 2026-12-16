@@ -1,0 +1,77 @@
+{
+  "sourceSha256": "ef619df321c10203930d057a026acfa6166d766080453c83270d353806148559",
+  "candidateOnly": true,
+  "defaultEngine": false,
+  "status": "inferred-not-detected",
+  "sourceUnits": "GLB units, not measured meters",
+  "faceSolved": false,
+  "graspSolved": false,
+  "clothSolved": false,
+  "hands": {
+    "Right": {
+      "wristSeamVertices": 44,
+      "inferredTriangles": 4532,
+      "sourceTrianglesRemoved": 400,
+      "span": 0.09014151401502567,
+      "handToHeight": 0.08855052794547912,
+      "radius": 0.029671809717377713,
+      "observedDigits": 0,
+      "inferredDigits": 5,
+      "frame": [
+        [
+          0.989766088606229,
+          -0.13138963059677303,
+          -0.055676339829138985
+        ],
+        [
+          -0.008134645697648588,
+          0.3375806463548254,
+          -0.941261459290686
+        ],
+        [
+          0.14246725021737444,
+          0.9320815802161856,
+          0.3330570678385285
+        ]
+      ],
+      "center": [
+        -0.22047928333803024,
+        -0.07617322751984815,
+        0.06792635456841538
+      ]
+    },
+    "Left": {
+      "wristSeamVertices": 41,
+      "inferredTriangles": 4529,
+      "sourceTrianglesRemoved": 332,
+      "span": 0.09515739249205601,
+      "handToHeight": 0.09347787681580502,
+      "radius": 0.026430610009535713,
+      "observedDigits": 0,
+      "inferredDigits": 5,
+      "frame": [
+        [
+          -0.17483083045102746,
+          -0.770239572124896,
+          -0.6133230651595138
+        ],
+        [
+          0.9778267908958361,
+          -0.06289573199128291,
+          -0.19974707483122608
+        ],
+        [
+          -0.11527769832085821,
+          0.634645671560232,
+          -0.7641570020877303
+        ]
+      ],
+      "center": [
+        0.1927584483998701,
+        0.03641131034820046,
+        -0.14591648026125295
+      ]
+    }
+  },
+  "glbSha256": "6a83bedea486c2857c14de52d59b397939cc4cb4e245b68527fcb785e538a946"
+}

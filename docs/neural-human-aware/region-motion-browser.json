@@ -1,0 +1,18 @@
+{
+  "three": "170",
+  "bones": 65,
+  "triangles": 14712,
+  "texture": 2048,
+  "measurements": {
+    "experimental-explain": {
+      "max": 0.0709832421563631,
+      "peak": 6
+    },
+    "experimental-wave": {
+      "max": 0.47805853560319744,
+      "peak": 5
+    }
+  },
+  "glbSha256": "a0146cfa73c0077cf039c90a2413e8b6150ab70af2d6ddc445cd533dd879cf61",
+  "browser": "Chromium 158.0.8127.0"
+}

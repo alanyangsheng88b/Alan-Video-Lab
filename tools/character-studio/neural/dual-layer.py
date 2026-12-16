@@ -179,7 +179,7 @@ def fit(points, faces, bridge):
     return {name:q*height+base for name,q in joints.items()},height
 
 
-def skin(p,tri,joints,height,ids):
+def skin(p,tri,joints,height,ids,regional=None):
     # Blend nearest anatomical segments, then diffuse *on the cage* to avoid
     # leaking down a Euclidean gap from a sleeve to a different garment.
     d = np.full((len(p),len(ids)),np.inf)
@@ -200,6 +200,11 @@ def skin(p,tri,joints,height,ids):
     w=np.exp(-(d*d - np.min(d*d,axis=1,keepdims=True))/.00145)
     w/=w.sum(1,keepdims=True)
     adj=adjacency(p,tri)
+    if regional is not None:
+        region = runpy.run_path(str(SIBLING / 'v32' / 'regional_skin.py'))
+        fence, rows = region['arm_fences'](p,adj,joints,height,ids)
+        regional.update(rows)
+        return top4(region['constrained_diffuse'](w,adj,fence))
     for _ in range(3):
         avg=np.array([w[list(neighbors)].mean(0) if neighbors else w[i] for i,neighbors in enumerate(adj)])
         w=w*.40+avg*.60
@@ -464,6 +469,7 @@ def main():
     parser.add_argument('--sha256',required=True)
     parser.add_argument('--bridge',type=Path,required=True)
     parser.add_argument("--control-triangles", type=int, default=2200, choices=range(1200,6001), metavar="1200..6000")
+    parser.add_argument('--regional-arms',action='store_true',help='V3.2 candidate: partition arm weights by surface distance')
     parser.add_argument('--out',type=Path,required=True)
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     start=time.perf_counter()
@@ -474,7 +480,8 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     cage,tri,unique,inv=cage_mesh(v,t,args.control_triangles)
     joints,height=fit(unique,inv[t],bridge)
-    weights=skin(cage,tri,joints,height,ids)
+    regional={} if args.regional_arms else None
+    weights=skin(cage,tri,joints,height,ids,regional)
     appearance,residual=transfer(cage,tri,weights,unique,inv)
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -495,6 +502,8 @@ def main():
                 limitations=['No face shapes, garment separation or finger tracking.',
                  'Coordinates follow input pose, not V2.5 T-pose. Use included motion only.',
                  'GLB has barycentric skin weight transfer, not Blender modifiers.'])
+    if regional is not None:
+        report["v32ArmPartition"]=regional
     report.update(bind_master(glb,v,cage,tri,weights,ids,master))
     report.update(blendSha256=digest(master),seconds=time.perf_counter()-start)
     inspect['report'](out/'audit.json',report)

@@ -1,0 +1,418 @@
+{
+  "schema": "alan-independent-visual/v3.2.1",
+  "status": "REJECT_DEFAULT_REPLACEMENT",
+  "reason": "No held case passes all regions. No identity score or new default.",
+  "scope": "Two already published regression inputs + two fresh independent original procedural illustrations. Not photos. No per-input tuning, face retries, or manual keypoints. The older 10-file V3.0 holdout was not replayed. Expert task here is visual review by an independent agent, not user signoff.",
+  "recipe": {
+    "angles": [
+      0,
+      45,
+      90,
+      180
+    ],
+    "projection": "orthographic",
+    "upright": "glTF +Y up, front +Z",
+    "elevation": 0,
+    "orthoHeights": 1.2,
+    "illumination": [
+      [
+        "key",
+        [
+          -1.4,
+          -1.6,
+          1.1
+        ],
+        71,
+        1.75,
+        [
+          1,
+          0.92,
+          0.88
+        ]
+      ],
+      [
+        "fill",
+        [
+          1.4,
+          -1.5,
+          0.42
+        ],
+        38,
+        1.8,
+        [
+          0.89,
+          0.93,
+          1
+        ]
+      ],
+      [
+        "rim",
+        [
+          1.25,
+          1.1,
+          1.1
+        ],
+        76,
+        1.2,
+        [
+          0.87,
+          0.91,
+          1
+        ]
+      ]
+    ]
+  },
+  "render": "Blender 4.3.2 CPU Cycles 512x512, AgX; same orthographic camera per subject height and same lights. V2.5 T pose is not pose matched. All neural comparisons use rest mesh and same input pose; single-view backs are inferred.",
+  "variants": {
+    "v25": "V2.5 parametric, rest pose only",
+    "std": "V3.0-style raw 96^3 / 512 native neural texture",
+    "hi-p": "V3.1 visible 2K projection, 144^3 (no XY correction)",
+    "m": "V3.2 PBR only from hi-p, not combined with face",
+    "face": "V3.2 first frozen automatic relief from hi-p; not D02 later development passes"
+  },
+  "provenance": {
+    "held/sealed.json": "95d315ffe5e75ec80e0ba9c3ad90aa9829c354e331adfdbf0228aa8b563ce56f",
+    "../v31-visual/held/sealed.json": "bf79310e7c5157b9f13f07b2f9e486ceae2fd9532915c20983967ff3a56d96ff",
+    "tools/face.py": "97f5f3f9400f803558a7328c070a4f33b86610ce2428af7dde1f2132c9ccb80b",
+    "tools/regional_material.py": "dc8f5b6686b04fd92fa270fb691cd6cb2a8439d72175adf567bbdd15ffe18b6f",
+    "evidence/landmark-audit-v32.json": "23fd12848303df04254b6a4efd134995795d4af488945f7ae694989b3da45423"
+  },
+  "resources": "Three CPU threads, TripoSR offline alpha input; times in seconds per image excluding shared startup (one load per two-image batch). RSS = cumulative process peak KiB, not GPU memory. Shared cloud load; no speed claims.",
+  "cases": {
+    "h31a": {
+      "inputSha256": "dae23a4cb5b35f201935ebf3e787b73923404c24f45002f24662c28dc01e3cae",
+      "newThisRound": false,
+      "visualVerdict": "fail",
+      "observation": "Front scarf, satchel and hat graphics present; hair is a squared block from the side, face has very little depth and fingers remain fused.",
+      "plateSha256": "c8c2275605364e609ef6d7d6d1cef2f300dfc1390aafc32e997b5a78db1caa33",
+      "variants": {
+        "v25": {
+          "status": "rendered",
+          "glbSha256": "7871fa26d2375409ff2e2686eed45e29ce5fbf361d26aa1e10d33dc12ef082bd",
+          "glbBytes": 3374352,
+          "frameSha256": {
+            "view0.png": "271af32b3b041a570f6b0f290dd5256f1073b3b073c1e70ab43cc69f22b70835",
+            "view45.png": "b517508c11463463c6049f1b73d35a1c7b09e762375ae4a85d0a5656a6daed73",
+            "view90.png": "13076fca605a65b66f4346914deb7eb7f23e16ceadaa96a593a3e3066f767cda",
+            "view180.png": "8919462508008873b10191cda202a06c6e42c464aa24e75547ee07d4d09885da"
+          }
+        },
+        "std": {
+          "status": "rendered",
+          "glbSha256": "adeea8d41ba458dc1bec331b07d2bad72130d91192e2ad25ef7347442b935273",
+          "glbBytes": 683908,
+          "frameSha256": {
+            "view0.png": "80f47004b35d84910be236f3c601bdba50d1c01c6437c5598bd043c5a6616481",
+            "view45.png": "ba27adf64100d353a14d49a14d53859421c47f5bf946d6846db4bb15bd854be1",
+            "view90.png": "c771e302467d647cc035a4efce9a4210e45e09371ff799399010db0debcaa35a",
+            "view180.png": "8d932f8f9d3176fa8d33ed02e542bd8bf539500362ca3a38a9b7ba3dcebce2ea"
+          }
+        },
+        "hi-p": {
+          "status": "rendered",
+          "glbSha256": "2e49dceaf4d5506e5d2fa477554b0b8b4d742a49a5fbb989b606396c56b8eb87",
+          "glbBytes": 2489812,
+          "frameSha256": {
+            "view0.png": "ec0e7da170284d64d8d0e7107225c42c90b11ca1545703f7cc6e7b98843d5bcc",
+            "view45.png": "e32f844a5cf37d420ed739849613f2dd9e35ebc518390b9d8364aabace4261e9",
+            "view90.png": "b42be4826d5a2e202f08497ee3a3ca0be7829c503423b5b120444e88f8ffc08c",
+            "view180.png": "bf02c0cfc4b3017ed7544e3cfc31455014bd82c91b806e8f15441e9fc51fa545"
+          }
+        },
+        "m": {
+          "status": "rendered",
+          "glbSha256": "89524d89d15b4b62a568bf9b97a96aeb139b4ba165a02110e1fcc02b3f0dffda",
+          "glbBytes": 2766504,
+          "frameSha256": {
+            "view0.png": "4366c6dc546e23b0d1300c24d83959d8412e190a1319287dfb566ac646c18f76",
+            "view45.png": "25ae5b5a8f1ba220d9e5e3013eeaca4303f267d5444248aed2cd755d049bb910",
+            "view90.png": "34d3cca8041ac6dfb6037a26307f0c979d428e0f833dccdcc5d53ce258e0e2ed",
+            "view180.png": "025773dfb8bad5f7ca321ca6a4e3c1b271e281036745c8e75ab94d3673f46b3a"
+          }
+        },
+        "face": {
+          "status": "rendered",
+          "glbSha256": "e4557cdbda1cf9894c95ac6f43901238490f2bfe3598b3199594a5737f8cfa68",
+          "glbBytes": 3018524,
+          "frameSha256": {
+            "view0.png": "455088b5928f7a89978ea9e66afa7d889548d61aa53f181639c2296509210ce1",
+            "view45.png": "56d8584d3d69397a24c2f83fa34f22f600a44427dc5212536ea16b251e7ac90d",
+            "view90.png": "04afde77d481ef050bc29a97742dc9c301c95b4106e93a94a64cb2ced307ddbf",
+            "view180.png": "389688b1da4ac965de9369d2b81f6c64804c8f4fa9f0f0e1e47d7801b9235a3c"
+          }
+        }
+      }
+    },
+    "h31b": {
+      "inputSha256": "a3d471478b479b698c27b1c21c016d03ad62f8201b9e0f4b6649563cbefd22c5",
+      "newThisRound": false,
+      "visualVerdict": "fail",
+      "observation": "Front lenses and collar graphics present; the brim sticks out behind the head, face and torso extremely thin, back mostly blue.",
+      "plateSha256": "2367852bb54dcb157491d2c37e0407b939702532c94110b2db39888d1937e2d5",
+      "variants": {
+        "v25": {
+          "status": "rendered",
+          "glbSha256": "e66ffc17fcad5c3110deb7b1c13df2334b08769c81314c5efb34adfd3225e794",
+          "glbBytes": 3260260,
+          "frameSha256": {
+            "view0.png": "28d759f78ff1393a05a15e66c1e6a52a8ecd548f4867589b87e69f7790cbe6c5",
+            "view45.png": "d6cf7447cd8803476f404a86d92a355e1486e0857fd7fdb95deb656ef22466c8",
+            "view90.png": "7121e4a113ee50c5ce11beca70bf56f4b49923af2c8056843e016bea8d959459",
+            "view180.png": "e87a8ef9090730d283b3f9e3071dbfe4b08ee5da63f8ba02a13bf9ff5cf7cde9"
+          }
+        },
+        "std": {
+          "status": "rendered",
+          "glbSha256": "d91b69597517494d0bff6acedb9592d22a91cefaaf912b0e9451f2327d14e232",
+          "glbBytes": 547620,
+          "frameSha256": {
+            "view0.png": "112696272d3767fc54c8829742fbf82c9968ad19b841cf5ffdfd24dd046db531",
+            "view45.png": "8d2c5f992cae9325c6f8d1eb15ad7037daa9d4009bcb640110e94088989abb99",
+            "view90.png": "c169fa95cba369086765c54f809052aa25e8a5d043135b781af7582065648a66",
+            "view180.png": "b373ae9fea8894fc4494bd5c78e9cdfedacba741088d5b4a9ea303cf4ba4c50c"
+          }
+        },
+        "hi-p": {
+          "status": "rendered",
+          "glbSha256": "6fb8c6cbb95d6d0a9c3e5188d06e2021f122e25f07de1b89c5c021fe01034358",
+          "glbBytes": 2253328,
+          "frameSha256": {
+            "view0.png": "4988a33a9454024486d29333fa9f1e92cf1961ad4a432dddde6fa0878616aaf4",
+            "view45.png": "2d7c5e8629d50a216e894570bf6ff5557019b15ee54469192f5286195ae42d90",
+            "view90.png": "f8357c356e0c58c24cdd6f2eb5b3a965cd62cc59b6f7f2eb0e3f01975b2c8b97",
+            "view180.png": "164422eecb03ea2d1bff1373547de86c1dcc6c3855564beebde72c7e9f79cccc"
+          }
+        },
+        "m": {
+          "status": "rendered",
+          "glbSha256": "fa6bc220ea4ea727d714ce351ce3fed1d6b248f8a56fc93f02d077777cfd7839",
+          "glbBytes": 2525120,
+          "frameSha256": {
+            "view0.png": "06535ba1158033970f292c5d81103372622b62bf28b5a4f178d186f154a6fb9e",
+            "view45.png": "038c9af7e41221815684b3c3eff60f6a36a7f7eb0f245f99c17316bbff2910cd",
+            "view90.png": "a43cc1808be4906c4e3dc9bd89ad2f137bc34e83539feed774c72bd9f5380371",
+            "view180.png": "e539486a4b298190eb0f14907871a649924c7f6b5ce2006397c73821065617ad"
+          }
+        },
+        "face": {
+          "status": "rendered",
+          "glbSha256": "f5d7b95284944f958521eee73b64782d315f0a17485ec003736ccf3dae78dbb9",
+          "glbBytes": 2932324,
+          "frameSha256": {
+            "view0.png": "224fd8fe9a809f2024c2bd4d7726a841b90f4c45132664d1bea98da205debde3",
+            "view45.png": "07ac8873705fe19abf8a68580a7727e9b622d3d1234f6eba928dcf7a76103443",
+            "view90.png": "a8dcca3069aa28c8464798902451f2476440e4a33087ef19ea0ecb96552f48a3",
+            "view180.png": "1495faa1a1469cf1970b99088774f6d329c754dfd9c9d5409fb1d3edbfb3da1b"
+          }
+        }
+      }
+    },
+    "h32a": {
+      "inputSha256": "670782602d0166de5ac1d3cba4cb8f9dff18383001212bf555feb56f42c93544",
+      "newThisRound": true,
+      "visualVerdict": "fail",
+      "observation": "Front ring glasses, scarf and strap read well after projection. Long box of hair joins torso in profile; no round eye geometry, hand silhouettes remain mitten-like.",
+      "plateSha256": "cb449ae07417f6f1f806b50ec7030ff22649f9ec26d5c190270dccc3d30611f9",
+      "variants": {
+        "v25": {
+          "status": "rendered",
+          "glbSha256": "8e7eb27bb67df4c4e1c78a49d6a9b392f79c5edd8acbea6f5dab514434c59acc",
+          "glbBytes": 3248268,
+          "frameSha256": {
+            "view0.png": "40c5fa22f30f240529861829fcdb85e57afc95dd1451ad03b2844d61fea997d3",
+            "view45.png": "c1a62f0a52a671e5f22b47f5515bb694e800be374084679632d1c9600bfa768b",
+            "view90.png": "3d1eefc4718574b18ec1d3da5c9acd247cdcdbebb6538f9ebc6c8a077ca38822",
+            "view180.png": "da8d1fc46f54d3f02d9d2e7215bef85f24be2475928c8ab160d7cb48535e8fa4"
+          }
+        },
+        "std": {
+          "status": "rendered",
+          "glbSha256": "09c49e1a6da41564c120ecf5ba82b3182bd11889df795912c67d087ec53df6c9",
+          "glbBytes": 726572,
+          "frameSha256": {
+            "view0.png": "26945a5f44432c6a03b31a7f701bafb63f70be5b3d1d61d20be861b3ab23044c",
+            "view45.png": "e3f1a85ca1a6b7532397b4d6a13333a1bc1fbd16709adbb74afd23e882c7d704",
+            "view90.png": "5cf984b757c036ca3c84dc5c2ec7211f7eec46092e19843e57306abf1564c9a0",
+            "view180.png": "343f97112705f696651ac4119f1307137d474bc6754cf6e9d881ccacccebd9f0"
+          }
+        },
+        "hi-p": {
+          "status": "rendered",
+          "glbSha256": "ede0e066476e68a854ec65b6c94cf3ac2b518ad8c21ec16b487e1c441f71b6f3",
+          "glbBytes": 2420628,
+          "frameSha256": {
+            "view0.png": "e71b23871952e3368cd6b6b453ee38e886be0ebf50acfeb36bf785bd33895484",
+            "view45.png": "adb594622804c113d899e46b3fc5b15bd2cd6e8c5df1715d487b2aaae19990b3",
+            "view90.png": "44675594ea024f07ae654394ae71027053b1106ddea7657ecfc64f296c215f51",
+            "view180.png": "25f49c585954d70857cb234489bbd9371221a86d6d75f147c73c76601376557a"
+          }
+        },
+        "m": {
+          "status": "rendered",
+          "glbSha256": "c34ad4a2d12fbbea7d804a1a9179b1b7110092a0e47e3f9481227d2bc6737d82",
+          "glbBytes": 2712616,
+          "frameSha256": {
+            "view0.png": "eefdfcc6324803d3b08c2a0029f8ec21bca37feeec3a04d459caa5676349fb0f",
+            "view45.png": "09d51d65564d43f613171a1de00a46e78ca03943ba3106bbf7767187f897a26c",
+            "view90.png": "5928a8a5c32a14b11aac2a63d009e7489f28249748e50b26d84723ef07754c1d",
+            "view180.png": "294ff162c73dd87b4cf88c8bfa403ae31206a77c153ba37f3b9aa1ab53e6a61b"
+          }
+        },
+        "face": {
+          "status": "rendered",
+          "glbSha256": "a6d594fc14ec6edaf8de956c7c7e0192419f1aca3586601aea156f7c17943b1b",
+          "glbBytes": 3067876,
+          "frameSha256": {
+            "view0.png": "2d4009867e15ade9d9d8ea3cde2ae610fbe139a4e5880946afece0771daea030",
+            "view45.png": "05ef5c731a573f1af163493eef1246e5802acf2eff0f5599cfd4773f00eae2f9",
+            "view90.png": "0129eecd03a388aa9955660c6873cdeddcabcbed007c53979ffac9f284cfdd93",
+            "view180.png": "bbad03ad65e276960031b153c7f807d9f144d88ad7db8c98d91042c441df5243"
+          }
+        }
+      },
+      "tripo": {
+        "standard": {
+          "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+          "grid": 96,
+          "textureSize": 512,
+          "glbSha256": "09c49e1a6da41564c120ecf5ba82b3182bd11889df795912c67d087ec53df6c9",
+          "threads": 3,
+          "rssPeakKiB": 2365040,
+          "seconds": {
+            "preprocess": 0.0498023390000526,
+            "neuralForward": 36.276936748000026,
+            "densityAndMesh": 1.1185159239998939,
+            "uvAndNeuralBake": 4.413833496999814,
+            "glbExport": 0.08195003400032874,
+            "imageTotal": 41.941038542000115,
+            "sharedStartup": 10.711505446000047
+          }
+        },
+        "high": {
+          "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+          "grid": 144,
+          "textureSize": 1024,
+          "glbSha256": "a801e1fd0a670a33c795130c2e63ac0e85be0325a47677838b9bf5a00848ae0c",
+          "threads": 3,
+          "rssPeakKiB": 2370196,
+          "seconds": {
+            "preprocess": 0.03039634200013097,
+            "neuralForward": 16.651081359999807,
+            "densityAndMesh": 3.9184053590001895,
+            "uvAndNeuralBake": 10.908945446999951,
+            "glbExport": 0.2494468820000293,
+            "imageTotal": 31.758275390000108,
+            "sharedStartup": 4.964455949999774
+          }
+        }
+      }
+    },
+    "h32b": {
+      "inputSha256": "8819b93cc4f6f42b6f0632ed547eb9f5c34e34af81d4f44d4986deaab4cf33ba",
+      "newThisRound": true,
+      "visualVerdict": "fail",
+      "observation": "Raised arm, asymmetrical shoes and front star survive. Thin side, dark blue reverse, no articulated fingers. Automatic eye localization refused; no override.",
+      "plateSha256": "04d717fe478143bff95a758804c74f78120df6b1f8c37728d151cd843bab05d0",
+      "variants": {
+        "v25": {
+          "status": "rendered",
+          "glbSha256": "06e875f8939ed811c2cb0c172c64d3b0d14c933d17c8ac865012b29dc7aabdd2",
+          "glbBytes": 3125680,
+          "frameSha256": {
+            "view0.png": "04b505af1f71ef0cc9cc47a587e62ebfb921d4e06c0ef1fce136d6e6ac98d55d",
+            "view45.png": "887db4cb2236cb7b0a36c4c007cbc9956506e9e3b0f8cb01cdb5e279df797606",
+            "view90.png": "deba69a432885c07d6aeb601e905a2caa8b9438e6c4d62c121c95af839d15d12",
+            "view180.png": "69271447b3595a98bb82ad6b92c00d2a789c8382ad494eb7e2a994fbb41146e7"
+          }
+        },
+        "std": {
+          "status": "rendered",
+          "glbSha256": "cac9ac733f76413a2b345b8626eb019f10e1cbccdd3eeaa7deda6c5dbbc3ee71",
+          "glbBytes": 501920,
+          "frameSha256": {
+            "view0.png": "5b6a297d208f14036990cfeed9034673d239dab1edbccdbabc8f5b2f16388fa6",
+            "view45.png": "bc3b07ec7c253f5bd59c058db365bb30731210041b2d80b519ea9dedf323fbbc",
+            "view90.png": "79a99d95e465b075d6fc20ff30eabefd821ea8faa1228309c345f674f2816b1f",
+            "view180.png": "370c51a19df87120c6de0b6ccacfd35f57c4b1cadb7a9d8d27aaef41ae3142ac"
+          }
+        },
+        "hi-p": {
+          "status": "rendered",
+          "glbSha256": "fbb50d857d238f9e9fa7e986fb7e2ae09cba9a52f191930512dc5e062938572b",
+          "glbBytes": 2068948,
+          "frameSha256": {
+            "view0.png": "b07840e91eedeb1a39f23259e7ea97eb321e12dd96d935b0efababe5506ade0e",
+            "view45.png": "62769457c538578759fbe0a78a88d25e33c9a00ad4f849413079073d30f7c877",
+            "view90.png": "c0b4b13f917ef163b315b989a0fdf610354c4e5aebe931113fa0c433adb076b6",
+            "view180.png": "b8c1464f60ab5dbeadf7f8d85922f686528266b5777017a9b2a9265e367389bd"
+          }
+        },
+        "m": {
+          "status": "rendered",
+          "glbSha256": "cdc9c8662490163781f463861eb66b2756373f6df5bf771bc60638869dc2d32d",
+          "glbBytes": 2375068,
+          "frameSha256": {
+            "view0.png": "ac94d5ad4b64524d7fe36ebfc84e18e0d55c5e10db39115e0a5cd6692e6e4d05",
+            "view45.png": "cca709bb01602ae4f7e0a5b654ee020124b11890ed1907b68cb4abe6ef876ecb",
+            "view90.png": "8311e9b49af02ac33373ea7433b720a8df79a2e0bb29bbb34ff46cdabe98029f",
+            "view180.png": "11a843b1cb899f5c655849a856a09bc81000aa7bfa91378e8af9f5ff41fce98e"
+          }
+        },
+        "face": {
+          "status": "declined",
+          "reason": "Unresolved eye pair; no manual landmark correction."
+        }
+      },
+      "tripo": {
+        "standard": {
+          "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+          "grid": 96,
+          "textureSize": 512,
+          "glbSha256": "cac9ac733f76413a2b345b8626eb019f10e1cbccdd3eeaa7deda6c5dbbc3ee71",
+          "threads": 3,
+          "rssPeakKiB": 2462416,
+          "seconds": {
+            "preprocess": 0.01796088500032056,
+            "neuralForward": 20.534129538999878,
+            "densityAndMesh": 0.9989284049997877,
+            "uvAndNeuralBake": 1.2684216460002062,
+            "glbExport": 0.10227161300008447,
+            "imageTotal": 22.921712088000277,
+            "sharedStartup": 10.711505446000047
+          }
+        },
+        "high": {
+          "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+          "grid": 144,
+          "textureSize": 1024,
+          "glbSha256": "d2e2ff92afb49af97a9615487031ac969dd2f5c356d831b7d68e56372751b838",
+          "threads": 3,
+          "rssPeakKiB": 2478636,
+          "seconds": {
+            "preprocess": 0.01571059299976696,
+            "neuralForward": 21.447637880000002,
+            "densityAndMesh": 4.64859314000023,
+            "uvAndNeuralBake": 5.796156736999819,
+            "glbExport": 0.3160400660003688,
+            "imageTotal": 32.22413841600019,
+            "sharedStartup": 4.964455949999774
+          }
+        }
+      }
+    }
+  },
+  "separateD02DevelopmentReview": {
+    "hands": "Experimental inferred fingers distinguishable, fist and point readable, blunt ends and wrist seams. No observed hand landmarks.",
+    "face03": "Light/dark transverse cheek transition remains beneath eyeglasses, nose wedge in profile. Compare only.",
+    "material": "No compelling evidence of an improvement over visible projection alone on the front view.",
+    "skin3": "Torso less distorted than baseline in wave; elbow, profile and shoulder still suspect. Not a general DQ or motion pass."
+  },
+  "missing": [
+    "Independent human signoff",
+    "Real-photo generalization",
+    "True back-view ground truth",
+    "Same-pose V2.5 export",
+    "Integrated rig + face + cloth + trained Gaussian validation",
+    "Physical Mac / iPhone"
+  ]
+}

@@ -27,3 +27,5 @@ button{font:inherit;background:#173747;color:#e9fbff;border:1px solid #39727e;pa
 #clips label{display:flex;align-items:center;gap:5px;font-size:12px}
 #clips select{background:#0b1e32;color:#ecf8ff;border:1px solid #4b6884;border-radius:9px;padding:6px;min-height:36px;font:inherit}
 #clips select:focus-visible{outline:2px solid #78dffa}
+
+.recording{margin:12px 0 5px}.recording video{display:block;width:min(100%,650px);height:auto;border:1px solid #2e4663;border-radius:10px;background:#101c2e}

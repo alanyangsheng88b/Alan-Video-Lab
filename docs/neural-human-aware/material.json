@@ -1,0 +1,60 @@
+{
+  "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+  "bodySHA256": "1cafa12e53705960340c19ac84a63fe64046183fe78bf2a56fecf24cee34b12a",
+  "baseline": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+  "pbrOnly": "301857d6e1877254083ce74a11cd915cb7d5396d7a74623f2b7f8f0d920c74f6",
+  "frames": "e4a0a111c0b9b7c2ace690629e0fdb13cbf54daf368ddbc5fc2bffc47da4d67c",
+  "renderer": "Blender 4.3.2 Cycles CPU AgX",
+  "glossTest": {
+    "resolution": 512,
+    "samples": 12,
+    "rgbMAE255": {
+      "studio": {
+        "n": 37826,
+        "before": 35.043,
+        "after": 32.593
+      },
+      "reverse": {
+        "n": 37826,
+        "before": 36.871,
+        "after": 34.699
+      }
+    },
+    "baseColorBytePixelsIdentical": true,
+    "note": "Single outlined development figure. These are image colour errors, not identity or material truth."
+  },
+  "eyewear": {
+    "rails": [
+      0.45271453590192645,
+      0.48774080560420313,
+      0.5017513134851138,
+      0.5385288966725044,
+      0.16199649737302976,
+      0.19001751313485113,
+      0.17162872154115585
+    ],
+    "depth": {
+      "sampleCount": 2214,
+      "oldMedianClearance": 0.015438073251084254,
+      "newMedianClearance": 0.006519381555573814,
+      "minClearance": 0.0013644519633556917,
+      "units": "glTF units, projected vertex sample against 3x3 front depth; not a collision proof"
+    },
+    "inkRGB": [
+      61.0,
+      68.0,
+      86.5
+    ],
+    "inferredPixels": 494,
+    "protectedPixelChanges": 0,
+    "triangles": 8124,
+    "closed": true,
+    "loops": 2,
+    "affectedAtlasSamples": 7688,
+    "changedVisibleUVTexels": 7685,
+    "inkNearBefore": 3915,
+    "inkNearAfter": 445,
+    "note": "Euclidean RGB distance <=35 to inferred ink, measured only on changed visible atlas samples; not a measure of all residual lines."
+  },
+  "verdict": "Local double rail reduced at 45 degrees. Faint print residue, broad temples, boxy profile and unresolved underlying anatomy remain. Not a general release pass."
+}

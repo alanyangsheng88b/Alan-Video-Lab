@@ -1,0 +1,98 @@
+{
+  "sourceSha256": "8448e14c164fba649638a961ebf459919f22bab12dcef7117ff7806b40e263a8",
+  "sourceTextureSha256": "2bd604880384e1bf3e737d06acf9da1d51264df4ad673d2703e70d8944cc6ef1",
+  "reloadedTextureSha256": "2bd604880384e1bf3e737d06acf9da1d51264df4ad673d2703e70d8944cc6ef1",
+  "glbSha256": "a0146cfa73c0077cf039c90a2413e8b6150ab70af2d6ddc445cd533dd879cf61",
+  "rawUvTriangleCount": 14712,
+  "controlTriangles": 2200,
+  "directlyWeighted": 22,
+  "weightedJoints": [
+    "Hips",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase",
+    "Spine",
+    "Spine1",
+    "Spine2",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "Neck",
+    "Head",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand"
+  ],
+  "maxWeightError": 1.1920928955078125e-07,
+  "morphs": 0,
+  "candidateOnly": true,
+  "defaultEngine": false,
+  "handFingersValidated": false,
+  "faceValidated": false,
+  "clothValidated": false,
+  "animations": [
+    "experimental-explain",
+    "experimental-wave"
+  ],
+  "maxCageOffset": 0.007347578648477793,
+  "height": 1.0179669857025146,
+  "units": "original GLB units, not a measured person",
+  "limitations": [
+    "No face shapes, garment separation or finger tracking.",
+    "Coordinates follow input pose, not V2.5 T-pose. Use included motion only.",
+    "GLB has barycentric skin weight transfer, not Blender modifiers."
+  ],
+  "v32ArmPartition": {
+    "Left": {
+      "armOnly": 111,
+      "bodyOnly": 906,
+      "reach": 0.33800571495022286,
+      "palmToElbow": 0.14171880609166576
+    },
+    "Right": {
+      "armOnly": 103,
+      "bodyOnly": 906,
+      "reach": 0.36960480243680655,
+      "palmToElbow": 0.16898349269035418
+    }
+  },
+  "joints": 65,
+  "surfaceBound": true,
+  "sourceVertexDrift": 1.8162461732698836e-07,
+  "reloadedUvTriangleCount": 14712,
+  "motionMeasurements": {
+    "experimental-explain": {
+      "frames": 65,
+      "nativeMotionMax": 0.07098323588352745,
+      "glbMotionMax": 0.07098322717775257,
+      "nativeVsGLBMax": 0.0032210121501353084,
+      "seamMax": 0.0,
+      "maxRestDrift": 1.828051231262877e-07,
+      "nativeLoopError": 1.828051231262877e-07,
+      "portableLoopError": 5.960464477539063e-08
+    },
+    "experimental-wave": {
+      "frames": 49,
+      "nativeMotionMax": 0.4780595365733332,
+      "glbMotionMax": 0.4781098961151287,
+      "nativeVsGLBMax": 0.014315420433534095,
+      "seamMax": 0.0,
+      "maxRestDrift": 1.828051231262877e-07,
+      "nativeLoopError": 1.828051231262877e-07,
+      "portableLoopError": 5.960464477539063e-08
+    }
+  },
+  "nativeMotionMax": 0.4780595365733332,
+  "glbMotionMax": 0.4781098961151287,
+  "nativeVsGLBMax": 0.014315420433534095,
+  "seamMax": 0.0,
+  "blendSha256": "ea99ee2f7f1be23e570ba128e54316568a3adbf846495c36b74a5f080789a0d2",
+  "seconds": 2.5270417570000063
+}

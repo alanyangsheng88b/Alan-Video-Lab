@@ -1,0 +1,247 @@
+{
+  "schema": "alan-armature-comparison/1",
+  "glbSha256": "a0146cfa73c0077cf039c90a2413e8b6150ab70af2d6ddc445cd533dd879cf61",
+  "blender": "4.3.2",
+  "restHash": "ed5230477ad8702b5138010e6285673aa2f1092d10fca922d4874eeeffd663db",
+  "textureSha256": "2bd604880384e1bf3e737d06acf9da1d51264df4ad673d2703e70d8944cc6ef1",
+  "height": 1.0179669857025146,
+  "center": [
+    0.0018804073333740234,
+    -0.10477590840309858,
+    0.00641179084777832
+  ],
+  "fps": 20,
+  "metric": "For each unique edge take peak |log(length / rest length)| over all frames, then aggregate within fixed rest regions. Not anatomical or identity validation.",
+  "regionNote": "Blender +Z up. Left arm (image right). Radius/height elbow .07, shoulder .085, palm .038. Trunk is a waist-proximal coordinate window, not a segmentation.",
+  "stillsRecipe": "V3.1 orthographic AgX review settings, 512², six samples, rest-bounds at all frames",
+  "scope": "Same GLB on Blender ARMATURE modifier only, not the Surface Deform cage. DQ is diagnostic only; portable GLB uses LBS.",
+  "clips": {
+    "explain": {
+      "frames": 65,
+      "lbs": {
+        "minRatio": 0.35279588534207923,
+        "maxRatio": 1.8573787058852105,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.03749442110117926,
+            "p99": 0.09421957343481686,
+            "max": 1.0418656177800998,
+            "outsideFactor1p2": 75
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.021183322677171688,
+            "p99": 0.03098348062732595,
+            "max": 0.04912878861034469,
+            "outsideFactor1p2": 0
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.07657831640318552,
+            "p99": 0.11672837333766131,
+            "max": 0.2683446976410592,
+            "outsideFactor1p2": 1
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.00364342434526301,
+            "p99": 0.008297275255458475,
+            "max": 0.011773377281787949,
+            "outsideFactor1p2": 0
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.046841014238524846,
+            "p99": 0.19952103317597497,
+            "max": 1.0418656177800998,
+            "outsideFactor1p2": 22
+          }
+        },
+        "motionMax": 0.07098321832206138,
+        "seamMax": 0.0
+      },
+      "dq": {
+        "minRatio": 0.2935667000596571,
+        "maxRatio": 1.848844545935037,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.03677890451315637,
+            "p99": 0.09314807539112822,
+            "max": 1.2256504080895816,
+            "outsideFactor1p2": 73
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.019516395115702665,
+            "p99": 0.028953686016092186,
+            "max": 0.048390448347302224,
+            "outsideFactor1p2": 0
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.0768042980164481,
+            "p99": 0.11308502014674064,
+            "max": 0.26288020746977564,
+            "outsideFactor1p2": 1
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.0033746670748035002,
+            "p99": 0.008181180839237386,
+            "max": 0.011205657984371613,
+            "outsideFactor1p2": 0
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.04842115573097609,
+            "p99": 0.19528675321938055,
+            "max": 1.2256504080895816,
+            "outsideFactor1p2": 23
+          }
+        },
+        "motionMax": 0.07098322458770838,
+        "seamMax": 0.0
+      },
+      "poseHash": "eeaa80aa338b9d9c8622c330b15c53af937ca5578b5ae791b64f0cbe35ec4358"
+    },
+    "wave": {
+      "frames": 49,
+      "lbs": {
+        "minRatio": 0.3519388154753318,
+        "maxRatio": 3.265765815007303,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.17486905046186738,
+            "p99": 0.44977713257895674,
+            "max": 1.1834942880604935,
+            "outsideFactor1p2": 1052
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.5531305019393863,
+            "p99": 0.6545019775136379,
+            "max": 1.0442979381647828,
+            "outsideFactor1p2": 585
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.37259272315165565,
+            "p99": 0.5677116942274835,
+            "max": 1.1834942880604935,
+            "outsideFactor1p2": 183
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.08286337457430207,
+            "p99": 0.13329291714647265,
+            "max": 0.22842759729508968,
+            "outsideFactor1p2": 2
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.05047852429367611,
+            "p99": 0.13010204206431603,
+            "max": 0.30700177505963233,
+            "outsideFactor1p2": 11
+          }
+        },
+        "motionMax": 0.4781098961151287,
+        "seamMax": 0.0
+      },
+      "dq": {
+        "minRatio": 0.3847565638142454,
+        "maxRatio": 3.2442386053614864,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.12109442528126256,
+            "p99": 0.30649072293955243,
+            "max": 1.1768806863724228,
+            "outsideFactor1p2": 613
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.25632876851334896,
+            "p99": 0.3696932791316304,
+            "max": 0.5337215454383523,
+            "outsideFactor1p2": 156
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.4497211528512765,
+            "p99": 0.6445813037709494,
+            "max": 1.1768806863724228,
+            "outsideFactor1p2": 189
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.08621549892619988,
+            "p99": 0.12617726017031303,
+            "max": 0.15188640954415225,
+            "outsideFactor1p2": 0
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.050758386388869016,
+            "p99": 0.11937263015716959,
+            "max": 0.3073064867811013,
+            "outsideFactor1p2": 5
+          }
+        },
+        "motionMax": 0.47815131210498807,
+        "seamMax": 0.0
+      },
+      "poseHash": "1fc3a65ca50b147e067b92346f808e949e9fa3a1fc74629aa916e70fc2c0c625"
+    }
+  },
+  "renders": [
+    {
+      "file": "lbs-wave-0-view0.png",
+      "sha256": "b107e4f581e6448fef439e4652a03f374d13c5fb0db6ef0d01eadfdbc870a3a2",
+      "angle": 0
+    },
+    {
+      "file": "lbs-wave-0-view45.png",
+      "sha256": "8c0bd580161ea034829c683c50069c9330f5d27ac773d83d233823dcd23b59fa",
+      "angle": 45
+    },
+    {
+      "file": "lbs-wave-0-view90.png",
+      "sha256": "24ffd0836b788ecbe6318723b5dfcc0313c4445e37ca5a8e409ac10f8cc8a3fe",
+      "angle": 90
+    },
+    {
+      "file": "lbs-wave-24-view0.png",
+      "sha256": "6f2cc06464428a12df5e3311ac78c61b81e229ad05b70dbd607edb8da12c9ed9",
+      "angle": 0
+    },
+    {
+      "file": "lbs-wave-24-view45.png",
+      "sha256": "cbdcae709044c1270ac456e5dde150ee163a449d3cffe6958d06e24ac7dc2872",
+      "angle": 45
+    },
+    {
+      "file": "lbs-wave-24-view90.png",
+      "sha256": "540555735fe23fb78f5d4d16651dc4aee8c12bf40c115d3c8ea7600740e9dd93",
+      "angle": 90
+    },
+    {
+      "file": "dq-wave-24-view0.png",
+      "sha256": "bfc3be0d946550d66a5303b6c6c9488ed94c0e9b93825edbd6269813c3348133",
+      "angle": 0
+    },
+    {
+      "file": "dq-wave-24-view45.png",
+      "sha256": "71904296affe0272852a35f969e056c32d3844afe126628a29fb0334ed902308",
+      "angle": 45
+    },
+    {
+      "file": "dq-wave-24-view90.png",
+      "sha256": "9612a30005af2317e51c0589294227ad473ba9219c72e1d1e1329aecef54cc4a",
+      "angle": 90
+    }
+  ]
+}
