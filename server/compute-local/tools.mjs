@@ -1,17 +1,15 @@
 import {execFile, fork} from 'node:child_process';
-import {constants as FS, createReadStream} from 'node:fs';
+import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {access, lstat, rm, writeFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
+import {lstat, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {CAPABILITY_SCHEMA} from '../../src/compute-routing.mjs';
 
 const exec=promisify(execFile);
 const root=new URL('../motion-renderer/',import.meta.url);
 const childPath=fileURLToPath(new URL('./run-job.mjs',import.meta.url));
-const defaultFonts=['/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc','/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'];
 export const MAX_RESULT_BYTES=96*1024*1024;
 export const MAX_BODY_BYTES=520*1024;
 export const MAX_MOTION_FRAMES=360;
@@ -24,7 +22,7 @@ export function childEnv(home){
    if(process.env[k])env[k]=process.env[k];
  return env;
 }
-const run=(cmd,args,env)=>exec(cmd,args,{timeout:4000,maxBuffer:256*1024,env}).then(r=>r.stdout,()=>null);
+const run=(cmd,args,env,timeout=4000)=>exec(cmd,args,{cwd:env.HOME,timeout,maxBuffer:256*1024,env}).then(r=>r.stdout,()=>null);
 const field=(text,prefix)=>text?.match(new RegExp('^'+prefix+' (?:version )?(\\d[0-9a-z.-]{0,29})(?=[+\\s]|$)','i'))?.[1]??null;
 
 export async function inspectLocalTools(workdir){
@@ -36,17 +34,10 @@ export async function inspectLocalTools(workdir){
  const tools={ffmpeg:field(f,'ffmpeg'),ffprobe:field(p,'ffprobe'),blender:field(b,'Blender')};
  const coders=(encoders&&/\blibx264\s/.test(encoders)&&/\baac\s/.test(encoders));
  const media=Boolean(tools.ffmpeg&&tools.ffprobe&&coders&&filters&&/\btestsrc2\b/.test(filters)&&/\bsine\b/.test(filters));
- let motion=false;
- if(media)try{
-   const require=createRequire(new URL('encode.mjs',root));
-   require.resolve('@napi-rs/canvas');
-   for(const path of [env.ALAN_CJK_REGULAR??defaultFonts[0],env.ALAN_CJK_BOLD??defaultFonts[1]])
-    await access(path,FS.R_OK);
-   // Confirm the native Canvas dependency actually loads and the expected CJK faces can be registered.
-   const [renderer,canvas]=await Promise.all([import(new URL('project.mjs',root)),import(pathToFileURL(require.resolve('@napi-rs/canvas')))]);
-   const fonts=[env.ALAN_CJK_REGULAR??defaultFonts[0],env.ALAN_CJK_BOLD??defaultFonts[1]];
-   motion=typeof renderer.normalizeProject==='function'&&fonts.every(path=>canvas.GlobalFonts?.registerFromPath(path,'Alan Local Capability'));
- }catch{/* Dependencies are optional. Merely finding a command never enables its jobs. */}
+ // Probe with the same executable, cwd isolation, ESM loader, font registration and
+ // sanitized env as the real child. createRequire in the parent can see a CJS-only
+ // NODE_PATH copy that the worker's bare ESM imports cannot resolve.
+ const motion=media&&(await run(process.execPath,['--max-old-space-size=256',childPath,'--probe-motion'],env,8000))==='motion-ready\n';
  function op(task,available,reason='dependency_missing'){return {task,available,reason:available?'ready':reason}}
  return {schema:CAPABILITY_SCHEMA,provider:'local',cost:'local',capturedAt:Date.now(),platform:process.platform,arch:process.arch,
   operations:[op('media-smoke',media,tools.ffmpeg&&tools.ffprobe?'tool_check_failed':'dependency_missing'),op('motion-render',motion),

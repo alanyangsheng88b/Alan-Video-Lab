@@ -20,7 +20,7 @@ node server/compute-local/cli.mjs forget <已等待或完成ID>
 node server/compute-local/cli.mjs cancel <任务ID>
 ```
 
-状态可由本人显式导出到本机 JSON（例如把 `capabilities` 的标准输出写到新文件），只记录平台/架构、有限软件版本和时间，不含路径、机器名、账号或授权。它最多代表五分钟内的一次探测；不是真机视觉验收、密码学签名、常在线证明或网页/云端操作授权。读取状态仅确认依赖能力；真正成片需提交并查看结果。依赖变更最多等待约一分钟重新探测。
+状态可由本人显式导出到本机 JSON（例如把 `capabilities` 的标准输出写到新文件），只记录平台/架构、有限软件版本和时间，不含路径、机器名、账号或授权。它最多代表五分钟内的一次探测；不是真机视觉验收、密码学签名、常在线证明或网页/云端操作授权。读取状态仅确认依赖能力；真正成片需提交并查看结果。依赖变更最多等待约一分钟重新探测。动效必须在与实际任务相同的隔离 ESM 子进程中加载 Canvas 和字体；仅父进程能看见的全局 NODE_PATH 模块不会标记为可用。
 
 - **media-smoke**：精确一秒 640×360 或 360×640，30 帧，CPU FFmpeg 合成画面和 48 kHz 合成音，ffprobe 真解码检验 H.264/AAC 和实际帧数。不会打开项目、图像、麦克风或摄像头。
 - **motion-render**（可选）：复用 [原生二维动效 Renderer](../motion-renderer/README.md)。仅接受已校验的 SceneIR v2 纯动效，最多 8 个纯动效片段、每片 6 层、总计 12 秒/360 帧、30 fps。需要其已安装 Canvas 和 CJK 字体；Mac 可按照其 README 配置字库。多人/3D/CAD/外置音频等工程不会被删轨导出，请留在浏览器或已有 [完整场景 CLI](../render.mjs)。`node server/compute-local/cli.mjs submit motion-render project.json` 仅通过本机 socket，不会上传。
@@ -32,4 +32,4 @@ Socket 0600，Bearer + Unix 文件访问；禁止浏览器 Origin / Sec-Fetch-Si
 
 正常关闭会清理临时作业内容和 socket；意外断电或强制终止可能留下专有目录内的 socket/数据。无法确认原进程已停止时不要覆盖旧 socket，可选择新的 0700 私有目录启动独立会话并保留旧目录供本人检查。用完主动 `forget` 或正常关闭。
 
-测试：`node --test tests/one-compute*.test.mjs`。Router、真实 FFmpeg、权限控制、缓存篡改和队列取消都独立检测。Unix socket 往返只在宿主允许监听时实测；需强制验证时设 `ALAN_REQUIRE_UNIX_TRANSPORT=1`，不允许用 controller 测试冒充 Mac socket 或在线验收。
+测试：`node --test tests/one-compute*.test.mjs`。Router、真实 FFmpeg、权限控制、缓存篡改和队列取消都独立检测。若需强制验证可选 Canvas/CJK 动效路径，先安装相关依赖，再设 `ALAN_REQUIRE_LOCAL_MOTION=1`。Unix socket 往返只在宿主允许监听时实测；需强制验证时设 `ALAN_REQUIRE_UNIX_TRANSPORT=1`，不允许用 controller 测试冒充 Mac socket 或在线验收。

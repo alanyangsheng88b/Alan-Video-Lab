@@ -18,7 +18,7 @@ export async function digest(path) {
 
 // Explicit aliases are essential: some Skia builds load only the first JP face
 // of the Debian TTC by default. On macOS set both vars to the desired SC OTFs.
-function loadFonts() {
+export function loadFonts() {
   for (const [suffix,weight,env] of [
     ['Regular','400','ALAN_CJK_REGULAR'], ['Bold','700','ALAN_CJK_BOLD']
   ]) {

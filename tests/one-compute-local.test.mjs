@@ -161,8 +161,10 @@ test('Unix-only transport permissions and capability roundtrip',async t=>{
 test('the optional local runner reuses the existing strict native motion renderer',async t=>{
  const {get,post}=await fixture(t);
  const {json:cap}=await get('/capabilities');
- if(!cap?.operations.find(x=>x.task==='motion-render')?.available)
-  return t.skip('Optional native Canvas/CJK font installation unavailable');
+ if(!cap?.operations.find(x=>x.task==='motion-render')?.available){
+  if(process.env.ALAN_REQUIRE_LOCAL_MOTION)assert.fail('Required native Canvas/CJK runtime could not load in clean child');
+  return t.skip('Optional native Canvas/CJK runtime unavailable in clean child');
+ }
  const {scene,clip}=await import('../server/motion-renderer/test/scene.mjs');
  const schema=ir=>({task:'motion-render',params:{project:ir}});
  const ir=scene('ui','portrait',1);
