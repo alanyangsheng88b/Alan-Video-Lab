@@ -58,3 +58,11 @@ test('V11.3 opts into immutable V11.2 comparison and reads its prior isolated au
  assert.equal(priorCharacterSlot(old),null);
  assert.throws(()=>verifyManifest({...m,review:undefined}));
 });
+
+test('actor-only staging preserves the current workspace, with explicit example and public escape routes', async()=>{
+ const {sampleMode}=await import('../src/private-sample.mjs');
+ assert.equal(sampleMode('?studio=editor',true),'actor');
+ assert.equal(sampleMode('?studio=editor&workspace=example',true),'example');
+ assert.equal(sampleMode('?studio=editor&workspace=local',true),'local');
+ assert.equal(sampleMode('?studio=editor',false),'example');
+});

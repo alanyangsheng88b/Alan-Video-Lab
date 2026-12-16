@@ -1,7 +1,8 @@
 // Local deterministic frame renderer. No network listener except Vite on loopback.
-import {readFile,writeFile,mkdtemp,rm,mkdir,rename,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp,rm,mkdir,rename,stat,lstat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {preview} from 'vite';
 import {chromium} from '@playwright/test';
@@ -25,6 +26,15 @@ try{
  }
  await page.route('**/*',route=>{const u=new URL(route.request().url());return u.origin==='http://127.0.0.1:4175'?route.continue():route.abort()});
  await page.goto('http://127.0.0.1:4175/?alan-render=1');await page.waitForFunction(()=>Boolean(window.__alanRender));
+ const actorPath=process.env.ALAN_RENDER_ACTOR;
+ if(actorPath){
+  const file=resolve(actorPath), meta=await lstat(file), sha=process.env.ALAN_RENDER_ACTOR_SHA256;
+  if(!meta.isFile()||meta.size<28||meta.size>20*1024*1024||!sha||!/^[a-f0-9]{64}$/.test(sha))throw Error('Actor render requires an explicit local verified GLB');
+  const bytes=await readFile(file);
+  if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('Actor render GLB fingerprint mismatch');
+  const actor=await page.evaluate(b=>window.__alanRender.actor(b),bytes.toString('base64'));
+  console.log('Verified render actor:',actor);
+ }
  const info=await page.evaluate(p=>window.__alanRender.prepare(p),picture);
  const fps=requestedFps===undefined?(info.fps??30):Number(requestedFps);if(![30,60].includes(fps))throw Error('Invalid fps');
  const h=Number(quality),long=Math.round(h*16/9/2)*2,[width,height]=info.ratio==='9:16'?[h,long]:info.ratio==='1:1'?[h,h]:info.ratio==='4:3'?[Math.round(h*4/3/2)*2,h]:[long,h];

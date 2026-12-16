@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## Unified Studio deployment regression (2026-12-16)
+
+Branch `feature/unified-studio-regression` addresses the gap between Git ancestry and deployed routes/private actor staging. See the [regression matrix](unified-studio-regression.md). Keep main, production and all older character sites unchanged.
+
 ## Native Motion & Unified AI Studio (2026-12-16)
 
 Branch `feature/native-motion-unified-ai` continues `af5a5f2`. The same editor exposes the ten editable templates across both aspects and a combined Alan/GaN production. CAD remesh tests compare the complete authored state before and after user lock, rejection, unlock and attempted replay. See [operation and deployment](unified-motion-studio.md), [OpenSpec](../openspec/changes/add-unified-motion-studio/tasks.md) and [draft PR #4](https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/4). No main, live deployment or DNS writes.

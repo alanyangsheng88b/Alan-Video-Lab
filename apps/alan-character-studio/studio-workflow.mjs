@@ -96,7 +96,7 @@ export function mountStudioWorkflow(root,opts={}) {
  tools.querySelector('h2').remove();
  top.querySelector('strong')?.prepend(icon('model'));
  const links=q('.av-footer');
- links.prepend(top.querySelector('a'));
+ if(top.querySelector('a')?.getAttribute('href')!=='/?studio=editor')links.prepend(top.querySelector('a'));
  const notes=element('details','av-notes',element('summary','','识别依据与限制'),intro,evidence);
  const file=by('photo'), drop=q('.av-drop'), analyze=by('analyze'), confirmation=by('analysis-confirm');
  const directGLB=by('local-glb');

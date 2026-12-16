@@ -29,12 +29,12 @@ export function checkGlb(b){
  check(model.skins?.[0]?.joints?.length===65&&model.meshes?.length>0,'示例角色骨骼无效');
  return model;
 }
-export function checkTimeline(bytes){
+export function checkTimeline(bytes,{motion=false}={}){
  const p=JSON.parse(bytes.toString('utf8'));
- check(p.fps===30&&p.ratio==='16:9'&&p.duration===30&&Array.isArray(p.clips)&&p.clips.length===15&&!p.assets,
+ check(p.fps===30&&p.ratio==='16:9'&&p.duration===30&&Array.isArray(p.clips)&&p.clips.length===(motion?20:15)&&!p.assets,
   '需要 30 秒、16:9、30 fps 的五镜头工程，无额外媒体');
  const ids=new Set(['sample-voice','sample-music']);
- for(const n of [1,4,7]){
+ for(const n of motion?[1,2,4,7]:[1,4,7]){
   const clips=p.clips.filter(c=>c.track===n);
   check(clips.length===5,'需要五个镜头、五段角色和五条字幕');
   for(const [i,c] of clips.entries()){
@@ -44,6 +44,7 @@ export function checkTimeline(bytes){
    else{
     check(c.kind==='scene'&&c.scene==='generated','需要可编辑三维场景');
     const ir=validateScene(c.ir);
+    if(n===2)check(ir.motion?.layers.some(l=>l.kind==='text'||l.type==='text'),'缺少原生可编辑标题');
     if(n===7)check(ir.presenter?.face?.speech?.length&&ir.presenter.face.visemes?.length,'缺少口型时序');
    }
   }
@@ -71,7 +72,7 @@ export async function stage([guard,source,output,project,voice,music,model,diges
   voice:await privateBytes(voice,8<<20),music:await privateBytes(music,12<<20)};
  check(sha(bytes.actor)===digest,'角色指纹不匹配');
  const actorDoc=checkGlb(bytes.actor);
- checkTimeline(bytes.project);checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
+ checkTimeline(bytes.project,{motion:process.env.ALAN_PRIVATE_MOTION_SAMPLE==='1'});checkWav(bytes.voice,1,30);checkWav(bytes.music,2,30);
  let reviewBytes={},review,geometryTiers,tierBytes;
  if(['V10','V11','V113'].includes(actor)){
   const comparison=await privateBytes(extra[0],20<<20),reference=await privateBytes(extra[1],4<<20);
@@ -111,7 +112,8 @@ export async function stage([guard,source,output,project,voice,music,model,diges
   const folder=join(out,'sample',tier.sha256);await mkdir(folder,{recursive:true,mode:0o700});
   await writeFile(join(folder,'actor.glb'),tierBytes[tier.id],{mode:0o600,flag:'wx'});
  }
- const marker='<meta name="alan-private-sample" content="'+Buffer.from(JSON.stringify(manifest)).toString('base64')+'">';
+ const actorOnly=process.env.ALAN_PRIVATE_ACTOR_ONLY==='1';
+ const marker='<meta name="alan-private-sample"'+(actorOnly?' data-actor-only':'')+' content="'+Buffer.from(JSON.stringify(manifest)).toString('base64')+'">';
  await writeFile(join(out,'index.html'),html.replace('</head>',marker+'</head>'));
  return manifest;
 }

@@ -414,3 +414,5 @@ dialog form>div{display:flex;justify-content:flex-end;gap:6px}
  .seq-grid{touch-action:pan-x pan-y}
  .seq-lane[data-tip]:empty::after{content:'点左侧 ◇ 打帧，或在上方添加片段'}
 }
+.video-return,#busy a,#cloth-startup a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;font-size:14px;white-space:nowrap}
+#busy:has(.video-return),#cloth-startup:has(.video-return){overflow:auto;justify-content:safe center;gap:6px}

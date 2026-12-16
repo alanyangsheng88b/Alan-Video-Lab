@@ -1,0 +1,2 @@
+# Design
+Use the existing Vite character and esbuild reconstruction entrypoints, not a second implementation. Put character bundles under their own base path and keep absolute routes for verified assets, models and APIs. Include only public synthetic illustrations. Never infer availability from an HTTP 200: an SPA fallback is neither a valid model nor a worker. A separate authorized deployment must supply private character data and the optional inference service.

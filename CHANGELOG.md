@@ -1,5 +1,11 @@
 # Changelog
 
+## Unified Studio deployment regression
+
+- Restore the reachable character, CAD, motion and production workflow in one editor release.
+- Report build commit/time, verify explicit owner-only character staging, and keep the optional editable 30-second mixed sample separate from current projects.
+
+
 ## Unreleased · Native Motion & Unified AI Studio
 
 - The existing material shelf now exposes ten editable landscape/portrait templates, with a combined Alan, GaN CAD and science example that uses native clips, not a canned movie.
