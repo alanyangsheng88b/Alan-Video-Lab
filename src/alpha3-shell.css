@@ -1,0 +1,32 @@
+#alpha3Rail{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #243b58;background:#101b2d;color:#eaf1ff;max-width:100%;box-sizing:border-box}
+#alpha3Rail button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:7px 18px;border:1px solid transparent;border-radius:8px;background:#16253b;color:#eaf1ff;white-space:nowrap}
+#alpha3Rail button[aria-current=page]{background:#1b55c4;border-color:#6096ff;color:#fff;font-weight:650}
+#alpha3Rail button:focus-visible,#a3Motion :is(button,input):focus-visible,#a3-draft-confirm button:focus-visible{outline:2px solid #35d6e7;outline-offset:-2px}
+#alpha3Rail svg{width:19px;height:19px;flex:none}
+#alpha3Rail #a3-status{color:#ffbf9b;font-size:12px;overflow-wrap:anywhere;margin-left:auto}
+#alpha3Rail #a3-status:empty{display:none}
+#app[data-alpha3-workspace] > #alpha2ModuleRail,
+#app[data-a3-special] > :is(main,.studio,.timeline),
+#app[data-a3-special] > footer {display:none!important}
+#a3Motion[hidden]{display:none!important}
+#app[data-a3-special] #a3Motion[hidden]{display:none!important}
+#a3Motion{background:#0b1220;color:#eaf1ff;padding:10px 14px 16px;min-height:calc(100dvh - 122px);box-sizing:border-box}
+.a3-workspace-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.a3-workspace-head h1{font-size:23px;margin:0}
+.a3-workspace-head button{min-height:44px}
+#a3-draft-confirm{max-width:min(370px,calc(100vw - 26px));background:#101b2d;color:#eaf1ff;border:1px solid #30486b;border-radius:12px;padding:17px}
+#a3-draft-confirm::backdrop{background:#020920aa}
+#a3-draft-confirm form{display:block;padding:0}
+#a3-draft-confirm h2{margin:0 0 8px}
+#a3-draft-confirm button{min-height:44px;margin-right:6px}
+@media(max-width:650px){#alpha3Rail{gap:4px;padding:4px 6px;flex-wrap:wrap}#alpha3Rail button{flex:1 0 auto;padding:6px 5px;font-size:12px;min-width:0}#alpha3Rail svg{width:15px;height:15px}#alpha3Rail #a3-status{width:100%}#a3Motion{padding:8px}}
+@media(max-height:500px) and (orientation:landscape){#alpha3Rail{padding-block:3px}#alpha3Rail button{padding-block:4px}}
+/* The older cinematic shell docks the library as a direct child at desktop widths. */
+#app[data-a3-special] > :is(#studioLibrary,.workspace-nav){display:none!important}
+#app[data-alpha3-workspace] #oneModules{display:none}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-one-workspace=true] > #alpha3Rail{grid-row:2;grid-column:1/-1}
+ #app.cine-shell[data-one-workspace=true][data-a3-special] > :is(#a3Motion,#alpha3Catalog){grid-row:3;grid-column:1/-1;min-width:0}
+}
+#app.cine-shell[data-a3-special] > :is(.studio-action-strip,.studio-quick,.workspace-tools,.studio-editing){display:none!important}
+#app[data-a3-special] > header :is(#new,#open,#oneExport,#oneMaterials,#cineAssistant,#export,#workspaceMode,#sampleSwitch,#ratio,#frameRate){display:none!important}

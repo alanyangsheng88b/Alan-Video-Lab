@@ -1,5 +1,6 @@
 import {mountAlpha2Home} from './alpha2-home.js';
 import {records} from './alpha2-project-index.mjs';
+import {installAlpha3Navigation} from './alpha3-shell.js';
 const icons={
  home:'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
  editing:'M3 8h18v13H3zM3 8l17-5m-13 1 3 3m4-5 3 3M9 13l6 2.5-6 2.5z',
@@ -27,12 +28,13 @@ function button(id,label,fn){
  return b;
 }
 
-export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getProject,openProjectFile,example,privateActor}) {
+export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getProject,openProjectFile,example,privateActor,alpha3}) {
  const lookup=id=>document.getElementById(id);
- let home,visible=false;
+ let home,visible=false,workspaces=null;
  const tabs=new Map(),name=document.createElement('strong');name.id='alpha2ProjectName';
  const rail=document.createElement('nav');rail.id='alpha2ModuleRail';rail.setAttribute('aria-label','切换制作模块');
  function openModule(id) {
+  if(workspaces)return workspaces.open(id);
   unshow();
   for(const [key,tab] of tabs)tab.setAttribute('aria-pressed',String(id===key));
   if(id==='editing'){
@@ -46,13 +48,14 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
   const b=button(id,label,()=>openModule(id));b.setAttribute('aria-label','模块：'+label);b.dataset.alpha2Module=id;b.setAttribute('aria-pressed',String(id==='editing'));
   tabs.set(id,b);rail.append(b);
  }
- const header=app.querySelector('header'),back=button('home','首页',()=>show());back.id='alpha2HomeButton';
+ const header=app.querySelector('header'),back=button('home','首页',()=>requestHome());back.id='alpha2HomeButton';
  header.prepend(back);header.querySelector('.brand').after(name);header.after(rail);
  function refresh(){
   const r=read();
   if(name.textContent!==r.title)name.textContent=r.title;
   name.title=r.title;
  }
+ function requestHome(){if(workspaces)workspaces.requestHome(show);else show()}
  function show(){
   if(read().busy)return;
   if(getProject()==='example'){
@@ -76,6 +79,7 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
  function route(id,guide=false){
   const u=new URL(location.href);
   u.searchParams.set('studio','editor');
+  if(alpha3){u.searchParams.set('layout','alpha3');u.searchParams.delete('tool')}
   u.searchParams.delete('workspace');u.searchParams.delete('project');u.searchParams.delete('flow');
   if(id==='example')u.searchParams.set('workspace','example');
   else if(privateActor)u.searchParams.set('workspace','actor');
@@ -105,10 +109,15 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
  },getRecent:projects,canResume:()=>projects().length>0,
  getStatus:()=>({local:'未连接',cloud:'未连接'}),
  example:example?{title:'功率管拆解与工作原理',duration:30,clips:22}:null});
- document.addEventListener('alan:home',show);
+ document.addEventListener('alan:home',requestHome);
  document.addEventListener('alan:editor',unshow);
  // A dedicated entry keeps explicit legacy/editor URLs backwards compatible.
  if(initialHome&&!app.inert)show();
+ if(alpha3)workspaces=installAlpha3Navigation({app,home:{reveal:unshow,isHome:()=>visible,ui:{openEditing:()=>{
+   app.querySelector('.library')?.classList.remove('drawer-open');
+   app.querySelector('.assistant')?.classList.remove('drawer-open');
+   if(lookup('timelineToggle')?.getAttribute('aria-expanded')==='false')lookup('timelineToggle').click();
+ }}},...alpha3});
  refresh();
- return {refresh,isHome:()=>visible,activateGuide:()=>document.dispatchEvent(new CustomEvent('alan:guide',{detail:read().count?{}:{step:1}}))};
+ return {refresh(){refresh();workspaces?.refresh()},openModule,isHome:()=>visible,activateGuide:()=>document.dispatchEvent(new CustomEvent('alan:guide',{detail:read().count?{}:{step:1}}))};
 }

@@ -1,0 +1,136 @@
+/* Isolated stage: no editor timeline or drawer styles can lay out these panels. */
+#a3Motion .a3m {
+  --am-border:#263c58;--am-muted:#a6b9d6;--am-teal:#55dfeb;
+  color:#eaf1ff;color-scheme:dark;font-size:13px;line-height:1.45;
+  display:grid;gap:10px;min-width:0;
+  grid-template:"library stage controls" minmax(0,1fr) "keys keys controls" auto /
+    clamp(210px,19vw,320px) minmax(0,1fr) clamp(264px,22vw,340px);
+  height:clamp(530px,calc(100dvh - 193px),1200px);
+}
+#a3Motion .a3m *{box-sizing:border-box;min-width:0}
+#a3Motion .a3m [hidden]{display:none!important}
+#a3Motion .a3m :is(button,input,select) {
+  font:inherit;line-height:1.25;color:inherit;margin:0;min-height:40px;
+  padding:7px 9px;border:1px solid #304865;background:#0b1626;border-radius:7px;
+  max-width:100%;accent-color:var(--am-teal)
+}
+#a3Motion .a3m button{cursor:pointer;background:#1b304b;min-height:44px}
+#a3Motion .a3m :is(button,select):enabled:hover{border-color:#73bbef;background:#213c60}
+#a3Motion .a3m button:disabled{cursor:not-allowed;opacity:.5}
+#a3Motion .a3m :focus-visible{outline:2px solid var(--am-teal);outline-offset:-2px}
+#a3Motion .a3m input:invalid{border-color:#fa907e}
+#a3Motion .a3m input[type=range]{width:100%;border:0;background:none;padding:0;cursor:pointer}
+#a3Motion .a3m button[aria-pressed=true]{background:#153851;border-color:var(--am-teal);color:#dcffff}
+#a3Motion .a3m :is(h2,strong){font-weight:650;font-size:14px;color:#eaf1ff;margin:0}
+#a3Motion .am-panel {
+  min-height:0;background:#101b2d;border-radius:12px;border:1px solid var(--am-border);
+  overflow:hidden;scrollbar-width:thin;scrollbar-color:#426080 transparent;
+}
+#a3Motion .am-library{grid-area:library;padding:12px;overflow:auto}
+#a3Motion .am-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+#a3Motion .am-grid .am-card{padding:3px;background:#142337;overflow:hidden;text-align:left}
+#a3Motion .am-card canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:4px;background:#091220}
+#a3Motion .am-card span{display:block;padding:5px 3px 2px;font-size:12px}
+#a3Motion .am-previous{border-top:1px solid var(--am-border);margin-top:14px;padding-top:10px}
+#a3Motion .am-project{display:grid;gap:6px;margin-top:9px}
+#a3Motion .am-existing{text-align:left;overflow-wrap:anywhere}
+#a3Motion .am-existing span{display:block;font:12px monospace;color:var(--am-teal)}
+#a3Motion .am-stage{grid-area:stage;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#a3Motion .am-top,#a3Motion .am-transport{display:flex;gap:10px;align-items:center;padding:4px 12px;min-height:48px}
+#a3Motion .am-top .am-resolution{font-size:12px;color:var(--am-muted)}
+#a3Motion .am-top button{margin-left:auto;white-space:nowrap;background:transparent}
+#a3Motion .am-frame{
+  min-height:0;display:grid;grid-template-rows:minmax(0,1fr);
+  background-color:#080f1c;background-image:radial-gradient(#27374b 1px,transparent 1px);background-size:12px 12px
+}
+#a3Motion #a3MotionCanvas{display:block;width:100%;height:100%;object-fit:contain;background:transparent;min-height:0}
+#a3Motion .am-ab{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;align-items:stretch;padding:6px}
+#a3Motion .am-ab figure{margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;min-height:0}
+#a3Motion .am-ab img{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
+#a3Motion .am-ab figcaption{text-align:center;color:var(--am-muted)}
+#a3Motion .am-transport button{flex:none;width:44px;padding:8px;border:0;background:transparent;color:var(--am-teal)}
+#a3Motion .am-transport svg{display:block;fill:currentColor;width:22px;height:22px;margin:auto}
+#a3Motion .am-clock{flex:none;font:13px ui-monospace,monospace;letter-spacing:.03em;color:var(--am-teal)}
+#a3Motion .am-controls{grid-area:controls;display:flex;flex-direction:column}
+#a3Motion .am-inspector{overflow:auto;padding:12px;flex:1;scrollbar-color:#426080 transparent;scrollbar-width:thin}
+#a3Motion .am-layers,#a3Motion .am-field-pair,#a3Motion .am-buttons{display:grid;gap:8px}
+#a3Motion .am-layers{grid-template-columns:minmax(0,1fr) 88px;margin:10px 0 12px}
+#a3Motion .am-field-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+#a3Motion .am-actions{padding:10px 12px;background:#15243b;border-top:1px solid var(--am-border)}
+#a3Motion .am-where,#a3Motion .am-status{font-size:12px;color:var(--am-muted);line-height:1.45;overflow-wrap:anywhere}
+#a3Motion .am-status[data-warning=true]{color:#ffbd91}
+#a3Motion .am-buttons{grid-template-columns:auto minmax(0,1fr);margin:7px 0}
+#a3Motion .am-buttons button[data-a3-motion-apply]{color:white;background:#215ce1;border-color:#578dff;font-weight:650}
+#a3Motion .am-buttons button[data-a3-motion-apply]:enabled:hover{background:#326dea}
+#a3Motion .am-input{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;color:var(--am-muted);margin:0 0 9px;font-size:12px}
+#a3Motion .am-input :is(select,input){width:100%;font-size:13px;color:#edf3ff}
+#a3Motion .am-input input[type=color]{padding:3px;width:56px;cursor:pointer}
+#a3Motion .am-input input[type=checkbox]{width:20px;cursor:pointer}
+#a3Motion .am-input.am-range{display:grid;grid-template-columns:auto 1fr auto;row-gap:4px;margin:0}
+#a3Motion .am-input.am-range output{color:#d9edff;font-size:12px;text-align:right;min-width:32px;font-variant-numeric:tabular-nums}
+#a3Motion .am-input .am-key-link{padding:4px 8px;grid-column:1/-1;justify-self:stretch}
+#a3Motion .am-inspector details{margin:0;border:0;border-top:1px solid var(--am-border);background:transparent;padding:0}
+#a3Motion .am-inspector summary{padding:12px 0;min-height:44px;color:#93c5fd;cursor:pointer}
+#a3Motion .am-drop{width:100%;color:#ffbeab}
+#a3Motion .am-keys{
+  grid-area:keys;display:grid;align-items:center;gap:8px 15px;padding:10px 12px;
+  grid-template-columns:minmax(0,1.1fr) minmax(292px,1fr);
+}
+#a3Motion .am-key-tools,#a3Motion .am-key-edit{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#a3Motion .am-key-tools h2{margin-right:5px}
+#a3Motion .am-key-tools button[data-a3-motion-key-add]{color:#96f6fe;background:#113b52;border-color:#226275}
+#a3Motion .am-graph{position:relative;grid-column:2;grid-row:1/3;align-self:stretch;min-height:80px;overflow:hidden;border-radius:6px;background:#081626}
+#a3Motion .am-graph canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#a3Motion .am-head{position:absolute;top:0;bottom:0;width:2px;transform:translateX(-1px);background:#f7a773;pointer-events:none}
+#a3Motion .am-key-edit label{display:flex;align-items:center;gap:5px;color:var(--am-muted);font-size:12px;margin:0}
+#a3Motion .am-key-edit label :is(input,select){width:88px;color:#eaf1ff;font-size:13px}
+#a3Motion .am-hint{grid-column:1/-1;color:var(--am-muted);font-size:12px}
+@media (max-width:1060px){
+  #a3Motion .a3m{grid-template-columns:170px minmax(0,1fr) 245px;gap:7px}
+  #a3Motion .am-library,#a3Motion .am-inspector{padding:8px}
+  #a3Motion .am-grid{grid-template-columns:minmax(0,1fr)}
+  #a3Motion .am-top .am-resolution{display:none}
+  #a3Motion .am-keys{grid-template-columns:minmax(0,1fr) minmax(145px,30%)}
+}
+@media (max-width:760px) and (orientation:portrait),(max-width:615px){
+  #a3Motion .a3m{display:flex;flex-direction:column;height:auto;gap:9px}
+  #a3Motion .am-stage{order:-1;min-height:275px;height:clamp(275px,38dvh,445px)}
+  #a3Motion .am-top .am-resolution{display:inline}
+  #a3Motion .am-library{padding:8px}
+  #a3Motion .am-grid,#a3Motion .am-project{display:flex;overflow-x:auto;gap:7px;padding:2px 0 6px;margin-top:4px}
+  #a3Motion .am-grid .am-card,#a3Motion .am-existing{flex:0 0 124px}
+  #a3Motion .am-previous{padding-top:5px;margin-top:3px}
+  #a3Motion .am-actions{order:-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:7px 9px}
+  #a3Motion .am-actions .am-buttons{grid-row:1/3;grid-column:2;gap:5px;margin:0}
+  #a3Motion .am-inspector{padding:12px;overflow:visible}
+  #a3Motion .am-keys{grid-template-columns:minmax(0,1fr);padding:9px}
+  #a3Motion .am-graph{grid-column:1;grid-row:auto}
+  #a3Motion .a3m :is(select,input){min-height:44px}
+  #a3Motion .am-input input:not([type=range]){font-size:16px}
+}
+@media (max-height:500px) and (orientation:landscape) and (min-width:616px){
+  #a3Motion .a3m{
+    height:auto;grid-template-areas:"library stage controls" "keys keys keys";
+    grid-template-columns:clamp(110px,18vw,169px) minmax(0,1fr) clamp(196px,26vw,260px);
+    grid-template-rows:max(208px,calc(100dvh - 169px)) auto;
+  }
+  #a3Motion .am-stage{grid-template:"canvas canvas" minmax(0,1fr) "play compare" 48px / minmax(0,1fr) auto}
+  #a3Motion .am-frame{grid-area:canvas}
+  #a3Motion .am-top{grid-area:compare;padding:2px 3px}
+  #a3Motion .am-top strong{display:none}
+  #a3Motion .am-transport{grid-area:play;gap:4px;padding:2px 5px}
+  #a3Motion .am-top button{font-size:12px;padding:6px 5px}
+  #a3Motion .am-key-edit label :is(input,select){width:80px}
+  #a3Motion .am-layers{margin:6px 0}
+  #a3Motion .am-inspector h2{display:none}
+  #a3Motion .am-clock{font-size:11px}
+  #a3Motion .am-actions{padding:6px 7px}
+  #a3Motion .am-actions .am-buttons{margin:4px 0}
+  #a3Motion .am-where,#a3Motion .am-status{font-size:11px}
+  #a3Motion .am-keys{grid-template-columns:minmax(0,1fr) minmax(160px,30%)}
+  #a3Motion .a3m :is(select,input){min-height:44px}
+}
+@media (min-width:616px) and (max-width:730px) and (orientation:landscape) and (max-height:500px){
+  #a3Motion .am-clock{display:none}
+}
+@media (max-width:355px){#a3Motion .am-top .am-resolution{display:none}}

@@ -11,9 +11,9 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  const ctx=canvas.getContext('2d',{alpha:false});
  let clip,rt,queued=[],time=.88,playing=false,ready=false,closed=false;
  let lens='face',orbit=home(),quality=mobile?'edit':'preview',reference=null,isBaseline=false;
- let dirty=false,raf=0,clock=null,revision=0,loading=false;
+ let suspended=false,dirty=false,raf=0,clock=null,revision=0,loading=false;
  const schedule=()=>{
-  if(!closed&&ready&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
+  if(!closed&&!suspended&&ready&&!raf&&!document.hidden)raf=requestAnimationFrame(tick);
  };
  const refresh=()=>{
   if(!playing)canvas.dataset.rendered='false';
@@ -88,7 +88,7 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  }
  function tick(now){
   raf=0;
-  if(!ready||closed||document.hidden)return;
+  if(!ready||closed||suspended||document.hidden)return;
   try{
    if(playing&&clock!==null)time=(time+Math.max(0,now-clock)/1000)%clip.duration;
    clock=playing?now:null;
@@ -117,6 +117,13 @@ export function createCharacterViewport({canvas,onFrame,onError,onReady}){
  document.addEventListener('visibilitychange',visibility);
  return {
   load,
+  // Keep the last rendered pixels but do not run a second GPU job behind
+  // a discard prompt. Resume the same renderer and thumbnail queue on stay.
+  suspend(active){
+   suspended=active;
+   if(active){halt();playing=false;report()}
+   else if(dirty||queued.length)schedule();
+  },
   change(scene,at=time){clip=scene;time=clamp(at,0,clip.duration);clock=null;refresh()},
   cards(items){queued=items.slice();schedule()},
   useLens(name){if(name==='body')isBaseline=false;lens=name;orbit.zoom=1;orbit.panX=orbit.panY=0;refresh()},

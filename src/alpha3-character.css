@@ -1,0 +1,112 @@
+/* Full character workspace. Keep the deep-linked review dialog independent. */
+#characterStudio[data-alpha3-view="character"][open] {
+ --cs-line:#263954; --cs-ink:#eaf1ff; --cs-hint:#a6b9d6; --cs-accent:#35d6e7;
+ width:100%;height:100dvh;border:0;border-radius:0;margin:0;box-shadow:none;background:#0b1220;
+ font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#characterStudio[data-alpha3-view] :is(.cs-heading,.cs-foot,.cs-inspector,.cs-picker,.cs-tabs,.cs-panel){background:#101b2d}
+#characterStudio[data-alpha3-view] .cs-stage{background:#0b1220}
+#characterStudio[data-alpha3-view] .cs-heading strong{color:var(--cs-ink);white-space:nowrap}
+#characterStudio[data-alpha3-view] .cs-heading strong svg{color:var(--cs-accent)}
+#characterStudio[data-alpha3-view] #a3-character-motion{flex:none}
+#characterStudio[data-alpha3-view] .cs-close{flex:none;margin-left:0}
+#characterStudio[data-alpha3-view] .cs-tabs button[aria-pressed=true]{
+ background:#1e355b;color:#e7f0ff;border-color:#335e9c;box-shadow:inset 0 -2px #4c7dff;
+}
+#characterStudio[data-alpha3-view] button:not(:disabled):hover{border-color:#789fe1}
+#characterStudio[data-alpha3-view] .cs-card[aria-pressed=true]{background:#214891;border-color:#75a6ff;box-shadow:0 0 0 2px #4c7dff}
+#characterStudio[data-alpha3-view] .cs-card[aria-pressed=true]::after{
+ content:"✓";position:absolute;right:5px;top:5px;color:white;background:#244ebd;border-radius:50%;
+ line-height:19px;width:19px;font-weight:700;pointer-events:none;
+}
+#characterStudio[data-alpha3-view] .cs-current{background:#172a46;border-left:3px solid #4c7dff}
+#characterStudio[data-alpha3-view][data-dirty=true] .cs-current>span::after{content:"  ·  未应用";color:#ffcb84}
+#characterStudio[data-alpha3-view] #characterApply{background:#3366e6;border:1px solid #608cf7;min-height:44px}
+#characterStudio[data-alpha3-view] #characterApply:not(:disabled):hover{background:#4275f6}
+#characterStudio[data-alpha3-view] #characterStatus{color:#c9d8ed}
+#characterStudio[data-alpha3-view] .cs-angles button{padding-inline:6px}
+#characterStudio[data-alpha3-view] .cs-controls output{flex:none}
+#characterStudio[data-alpha3-view] :is(.cs-angles button,.cs-controls button,.cs-zoom button,select){min-height:42px}
+#characterStudio[data-alpha3-view] .cs-zoom button{width:42px}
+#characterStudio[data-alpha3-view] .cs-slider input{height:40px}
+#characterStudio[data-alpha3-view] .cs-grid:has([data-cs-expression]){margin-top:10px}
+#characterStudio[data-alpha3-view] .cs-card:has(canvas[data-rendered=false])::before{font-size:11px}
+#characterStudio[data-alpha3-view] .cs-advanced summary{min-height:44px}
+#a3-character-discard{
+ color:#eaf1ff;background:#101b2d;border:1px solid #3d5276;border-radius:14px;
+ max-width:min(360px,92vw);padding:22px;font-size:15px;box-shadow:0 18px 60px #04091a99;
+}
+#a3-character-discard::backdrop{background:#070f20bf}
+#a3-character-discard form{display:grid;gap:13px;margin:0}
+#a3-character-discard form p{margin:0;color:#bccce5}
+#a3-character-discard form div{display:flex;gap:10px;margin-top:6px}
+#characterStudio #a3-character-discard form button{flex:auto;min-height:44px;padding:6px 9px}
+#characterStudio #a3-character-discard [value=stay]{background:#3366e6;border-color:#608cf7}
+#characterStudio #a3-character-discard [value=discard]{color:#ffbcbc}
+@media(min-width:970px) and (min-height:550px){
+ #characterStudio[data-alpha3-view="character"][open]{
+  grid-template-columns:clamp(260px,24vw,374px) minmax(0,1fr) clamp(226px,21vw,360px);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"title title title" "tabs stage inspector" "panel stage inspector" "footer footer footer";
+ }
+ #characterStudio[data-alpha3-view] .cs-tabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:13px 12px 10px;
+  border-bottom:1px solid var(--cs-line);overflow:visible;
+ }
+ #characterStudio[data-alpha3-view] .cs-tabs button{min-height:54px;padding:5px;gap:4px}
+ #characterStudio[data-alpha3-view] .cs-tabs :is([data-cs-tab=model],[data-cs-tab=render]){
+  grid-column:span 2;flex-direction:row;min-height:38px;gap:6px;
+ }
+ #characterStudio[data-alpha3-view] .cs-tabs :is([data-cs-tab=model],[data-cs-tab=render]) svg{width:17px;height:17px}
+ #characterStudio[data-alpha3-view] :is(.cs-picker,.cs-inspector){scroll-padding-block:12px}
+ #characterStudio[data-alpha3-view] .cs-heading{gap:12px}
+ #characterStudio[data-alpha3-view] .cs-picture{border-radius:12px;margin-inline:12px}
+ #characterStudio[data-alpha3-view] .cs-angles{justify-content:center}
+ #characterStudio[data-alpha3-view] .cs-angles button{max-width:90px}
+ #characterStudio[data-alpha3-view] :is(.cs-tune>button,.cs-heading button){min-height:44px}
+ #characterStudio[data-alpha3-view] .cs-foot .cs-line select{min-width:170px}
+}
+@media(max-width:969px),(max-height:549px){
+ /* Keep the expression strength next to the portrait in compact layouts.
+    The original range remains the only input, even during rotation. */
+ #characterStudio[data-alpha3-view][data-section=face] .cs-panel{display:flex;flex-direction:column}
+ #characterStudio[data-alpha3-view][data-section=face] :is(.cs-inspector,.cs-tune){display:contents}
+ #characterStudio[data-alpha3-view][data-section=face] .cs-panel :is(.cs-picker,.cs-current,.cs-advanced,.cs-slider,.cs-tune>button){flex:none}
+ #characterStudio[data-alpha3-view][data-section=face] .cs-slider:has(#characterIntensity){
+  order:-1;display:flex;gap:8px;white-space:nowrap;min-height:44px;margin:0 0 6px;font-size:13px;
+ }
+ #characterStudio[data-alpha3-view][data-section=face] .cs-slider:has(#characterIntensity) output{order:2;min-width:45px}
+ #characterStudio[data-alpha3-view][data-section=face] .cs-slider:has(#characterIntensity) input{flex:1}
+ #characterStudio[data-alpha3-view][data-section=face] .cs-link{display:none}
+ #characterStudio[data-alpha3-view][data-section=face] .cs-current{margin:14px 0 4px}
+ #characterStudio[data-alpha3-view] :is(.cs-heading button,.cs-tabs button,.cs-tune>button){min-height:44px}
+ #characterStudio[data-alpha3-view] .cs-panel{padding-top:5px}
+ #characterStudio[data-alpha3-view] .cs-angles{gap:4px}
+ #characterStudio[data-alpha3-view] .cs-angles button{padding-inline:3px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #characterStudio[data-alpha3-view] .cs-heading{padding:5px 10px;gap:6px}
+ #characterStudio[data-alpha3-view] .cs-heading button{padding-inline:9px}
+ #characterStudio[data-alpha3-view] .cs-heading strong{font-size:14px}
+ #characterStudio[data-alpha3-view] .cs-heading .cs-model{font-size:11px}
+ #characterStudio[data-alpha3-view] .cs-tabs{padding:4px 6px}
+ #characterStudio[data-alpha3-view] .cs-tabs button{min-height:48px}
+ #characterStudio[data-alpha3-view] .cs-foot{padding:6px 10px}
+ #characterStudio[data-alpha3-view] .cs-foot select{font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #characterStudio[data-alpha3-view] .cs-heading{grid-area:tabs;display:flex;gap:5px;padding:0 5px;justify-self:end;position:relative;z-index:1}
+ #characterStudio[data-alpha3-view] .cs-heading button{font-size:12px;padding-inline:7px;min-height:42px}
+ #characterStudio[data-alpha3-view] .cs-tabs{padding:2px 136px 2px 5px}
+ #characterStudio[data-alpha3-view] .cs-tabs button{min-height:42px}
+ #characterStudio[data-alpha3-view] .cs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #characterStudio[data-alpha3-view] .cs-zoom{gap:2px}
+ #characterStudio[data-alpha3-view] .cs-foot{padding-block:3px}
+ #characterStudio[data-alpha3-view] #characterStatus{font-size:11px}
+ #characterStudio[data-alpha3-view] .cs-foot .cs-line{font-size:0;gap:0}
+}
+/* Keep all 12 expression labels above the application bar on short laptops. */
+@media(min-width:1180px) and (min-height:675px) and (max-height:875px){
+ #characterStudio[data-alpha3-view] .cs-grid:has([data-cs-expression=wink]){grid-template-columns:repeat(4,minmax(0,1fr))}
+}

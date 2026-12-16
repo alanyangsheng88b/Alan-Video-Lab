@@ -31,7 +31,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -258,7 +258,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   focusInDrawer(summary);
  }
  const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,renderThumbnail,
-  resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion});
+  resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion,openDedicated});
  const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,
   openGuide(step,target){
    showStarter();
