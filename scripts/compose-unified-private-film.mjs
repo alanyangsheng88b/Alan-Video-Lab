@@ -11,7 +11,7 @@ export function layerPrivateFilm(p){
   const ir=createMotionScene('blank','landscape',true);
   ir.title='科学动效 · '+title;
   ir.motion.layers=[
-   {...motionLayer('text','chapter-title'),title,subtitle,start:.1,end:5.8,x:.35,y:-.35,
+   {...motionLayer('text','chapter-title'),title,subtitle,start:.1,end:5.8,x:0,y:-.39,
     scale:.39,speed:1.65,color,keys:[{time:5.15,opacity:1,ease:'smooth'},{time:5.8,opacity:0}]},
    ...(shot===0||shot===4?[{...motionLayer('particles','chapter-light'),blend:'screen',particleCount:16,opacity:.18}]:[])
   ];
