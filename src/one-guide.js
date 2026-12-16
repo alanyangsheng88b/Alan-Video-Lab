@@ -111,5 +111,9 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   }
  }
  document.addEventListener('alan:export-outcome',()=>sync(true));
- return {sync};
+ function openStep(step,target){
+  panel.hidden=false;toggle.setAttribute('aria-expanded','true');visit(step-1);
+  const field=target&&by(target);if(field)focusInDrawer(field);
+ }
+ return {sync,openStep};
 }

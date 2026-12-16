@@ -438,3 +438,77 @@ test.describe('native guide by touch', () => {
     expect(await story(page)).toEqual(initial);
   });
 });
+
+test.describe('V2 professional navigator',()=>{
+ test('switches all twelve contexts without routing or editing; changes subtitle through same inspector', async({page})=>{
+  await page.goto('/?studio=editor');
+  if(await page.locator('meta[name=alan-private-sample]').count())
+   await expect(page.locator('#app')).toHaveAttribute('data-sample-state','ready',{timeout:90000});
+  const initial=await story(page);
+  const canvas=await page.locator('#screen').elementHandle(), lanes=await page.locator('#lanes').elementHandle();
+  const launch=page.locator('#oneModules');
+  await launch.click();
+  const module=(id:string)=>page.locator('[data-studio-module="'+id+'"]');
+  const ids=['character','writing','motion','scene','electronics','three','voice','music','editing','assets','render','project'];
+  await expect(page.locator('[data-studio-module]')).toHaveCount(ids.length);
+  for(const id of ids){
+   await module(id).click();
+   await expect(module(id)).toHaveAttribute('aria-pressed','true');
+   await expect(page.locator('#oneModuleDetail button').first()).toBeEnabled();
+  }
+  expect(await story(page)).toEqual(initial);
+  await module('writing').click();
+  await page.locator('[data-studio-action="writing-guide"]').click();
+  await expect(page.locator('[data-guide-step="2"]')).toHaveAttribute('aria-current','step');
+  if(!initial.clips.some(c=>c.track===4)) await page.locator('#oneGuideActions').getByRole('button',{name:'新增字幕'}).click();
+  await launch.click();
+  await module('writing').click();
+  await page.locator('[data-studio-action="writing-guide"]').click();
+  await page.locator('#oneGuideInspect').click();
+  const selectedId=(await story(page)).selected;
+  await subtitle(page).fill('科普内容：经过门极的信号控制电流。');
+  await subtitle(page).press('Tab');
+  const {state}=driver(page);
+  await expect.poll(async()=>(await state()).script.find(s=>s.id===selectedId)?.text).toBe('科普内容：经过门极的信号控制电流。');
+  await page.locator('#undo').click();
+  await expect.poll(async()=>(await state()).script.find(s=>s.id===selectedId)?.text).not.toBe('科普内容：经过门极的信号控制电流。');
+  expect(new URL(page.url()).pathname+new URL(page.url()).search).toBe('/?studio=editor');
+  expect(await canvas!.evaluate(el=>el===document.getElementById('screen'))).toBe(true);
+  expect(await lanes!.evaluate(el=>el===document.getElementById('lanes'))).toBe(true);
+ });
+ test.describe('touch',()=>{
+  test.use({hasTouch:true,isMobile:true});
+  test('professional launcher and tools stay reachable after rotation; novice draft remains',async({page})=>{
+   await page.setViewportSize({width:320,height:640});
+   await page.goto('/?studio=production');
+   if(await page.locator('meta[name=alan-private-sample]').count())
+    await expect(page.locator('#app')).toHaveAttribute('data-sample-state','ready',{timeout:90000});
+   await page.locator('#studioMenu').tap();
+   await expect(page.locator('#studioProjectMenu #oneModules')).toBeVisible();
+   await page.locator('#oneModules').tap();
+   await expect(page.locator('#oneModulesPanel')).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await page.locator('#studioLibrary > .drawer-toggle').tap();
+   await page.setViewportSize({width:390,height:844});
+   await page.locator('#oneStart').tap();
+   await page.locator('#oneTopic').fill('氮化镓的高频开关');
+   await page.locator('#onePlan').tap();
+   const before=await page.locator('#oneReview').innerText(),initial=await story(page);
+   const launch=page.locator('#oneModules'),panel=page.locator('#oneModulesPanel');
+   await reachable(launch);
+   await launch.tap();
+   await expect(launch).toHaveAttribute('aria-expanded','true');
+   await page.locator('[data-studio-module="motion"]').tap();
+   await page.setViewportSize({width:844,height:390});
+   await expect(page.locator('[data-studio-module="motion"]')).toHaveAttribute('aria-pressed','true');
+   expect(await panel.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+   await page.locator('[data-studio-action="motion-shelf"]').tap();
+   await expect(page.locator('#motionShelf')).toHaveJSProperty('open',true);
+   await reachable(page.locator('#motionShelf summary'));
+   await page.locator('#oneStart').tap();
+   await expect(page.locator('#oneReview')).toBeVisible();
+   expect(await page.locator('#oneReview').innerText()).toBe(before);
+   expect(await story(page)).toEqual(initial);
+  });
+ });
+});

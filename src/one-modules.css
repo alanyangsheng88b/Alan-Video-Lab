@@ -1,0 +1,32 @@
+#oneModules{display:inline-flex;align-items:center;gap:5px;border-color:#387191;white-space:nowrap}
+#oneModules svg{width:17px;height:17px;flex:none;color:var(--accent,#7deae7)}
+#oneModules[aria-expanded=true]{background:#084b6b;color:#fff;border-color:#4ceaff}
+#oneModulesPanel{grid-template-columns:minmax(0,1fr);gap:7px}
+#oneModulesPanel h3{margin:0}
+#oneModulesNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.one-module-group{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.one-module-group small{color:var(--muted);padding-inline:2px}
+#oneModulesPanel button{min-height:44px;white-space:normal;font-size:.8rem;padding:4px 5px;overflow-wrap:anywhere}
+#oneModulesPanel [aria-pressed=true]{color:#e3faff;border-color:#56dffc;background:#123f55}
+#oneModuleDetail{display:grid;gap:6px;padding:9px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#oneModuleDescription{font-size:.8rem;margin:0;line-height:1.55;overflow-wrap:anywhere}
+#oneModuleActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#oneModuleBack{justify-self:start;color:var(--accent)}
+#oneModuleStatus:empty{display:none}
+#oneModuleStatus{color:#ffc697}
+#app .library:has(#oneModulesPanel:not([hidden]))>:not(.drawer-toggle,#oneModulesPanel,.sheet-resize){display:none}
+@media(max-width:1024px),(max-height:500px){
+ #app.cine-shell[data-one-workspace=true]>header #oneModules{min-width:44px;min-height:44px;justify-content:center;padding:4px;font-size:.72rem}
+}
+@media(max-width:660px){
+ #oneModules span{display:none}
+ #app.cine-shell[data-one-workspace=true]>header .brand{min-width:0}
+}
+
+.one-runtime {
+ width:min(34rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;
+ border-radius:.75rem;border:1px solid #45627a;background:#122337;color:#e5f2ff;
+}
+.one-runtime p{line-height:1.5}
+.one-runtime-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+.one-runtime :is(select,input,button){min-height:44px;max-width:100%}
