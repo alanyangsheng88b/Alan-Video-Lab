@@ -1,3 +1,4 @@
+import {performanceCaptureOptions,verifyPerformanceCaptureCommands} from './capture-performance-scope.mjs'
 import {icon} from './icons.mjs'
 import {showCaptureEvidence,sourceClock} from './capture-inspector.mjs'
 import {parseCaptureRepair} from './capture-take.mjs'
@@ -11,7 +12,7 @@ const cap=(v,a,b)=>Math.min(b,Math.max(a,v))
 const fmt=t=>Number.isFinite(+t)?(+t).toFixed(2):'—'
 const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30],[30,32],[0,11],[0,12]]
 const fingers=[1,5,9,13,17].flatMap(i=>[[0,i],[i,i+1],[i+1,i+2],[i+2,i+3]])
-const labels={body:'全身',upper:'上半身',hands:'双手',face:'面部',all:'身体、手和面部'}
+const labels={performance:'身体和双手 · 保留配音与口型',body:'全身',upper:'上半身',hands:'双手',face:'面部',all:'身体、手和面部'}
 const MAX_SECONDS=30, MAX_SOURCES=4
 
 export function createCapture(ui){
@@ -20,7 +21,7 @@ export function createCapture(ui){
  let adaptive=true,observations=new Map(),importing=null
  const readiness=createCaptureReadiness({onChange:()=>render()})
  const takeEnabled=()=>readiness.ready&&ui.current()
- let sources=[],selected=0,samples=[],range=[0,0],mode='natural',part='all',fps=12,mirror=false,cali=false,over=true,
+ let sources=[],selected=0,samples=[],range=[0,0],mode='natural',part=new URLSearchParams(location.search).get('intent')==='performance'?'performance':'all',fps=12,mirror=false,cali=false,over=true,
    rate=1,angle='front',raw=null,origin=null,applied=null,report=null,job=null,phase='',percent=0,error='',position=NaN,
    focusPart='rightHand',focusStart=0,focusEnd=0,repairText='',strength=1,loading=false,sound=false,subject=null,selecting=false,drag=null
  const active=()=>sources[selected]
@@ -71,7 +72,7 @@ export function createCapture(ui){
   const r=await fetch(s.url,{credentials:'same-origin'});if(!r.ok)throw Error('预览样片暂不可用。')
   await addFiles([new File([await r.blob()],s.url.split('/').at(-1),{type:'video/webm'})])
   if(s.angle)angle=s.angle
-  if(s.parts&&labels[s.parts])part=s.parts
+  if(part!=='performance'&&s.parts&&labels[s.parts])part=s.parts
   render()
  }
  input.onchange=e=>{void addFiles(e.currentTarget.files).catch(fail);e.currentTarget.value=''}
@@ -208,7 +209,7 @@ export function createCapture(ui){
   try{
    if(!local){
     // Hand disambiguation uses body wrists even when only hand animation is requested.
-    const parts=part==='face'?['face']:part==='hands'?['body','hands']:part==='all'?['body','hands','face']:['body']
+    const parts=part==='face'?['face']:part==='hands'||part==='performance'?['body','hands']:part==='all'?['body','hands','face']:['body']
     const [{sampleVideo},{createVision}]=await Promise.all([importVideo(),import('../../packages/alan-character-capture/vision.mjs')])
     initializing=true
     engine=await createVision({parts,subject:subject??undefined,signal:j.signal,onProgress:p=>{if(!j.signal.aborted){phase='加载本地推理模型… '+(p?.message??p?.part??'');status()}}})
@@ -226,9 +227,12 @@ export function createCapture(ui){
    }
    phase='重定向骨骼，生成待审阅的分轨…';percent=.94;status()
    const {retargetCapture}=await import('../../packages/alan-character-capture/retarget.mjs')
+   const editScope=local?{range:[focusStart,focusEnd],part:focusPart}:undefined
+   const performance=part==='performance'?performanceCaptureOptions(ctx.state,segment[1]-segment[0],editScope):null
    const out=await retargetCapture(raw,{state:ctx.state,mode,parts:part==='all'?['body','hands','face']:part==='upper'?['body']:[part],
-    adaptiveRetarget:adaptive,start:segment[0],end:segment[1],aspect:files.width/files.height,mirrored:mirror,neutral:cali?{t0:segment[0],t1:segment[0]+.4}:false,
-    strengths:{face:strength,hands:strength,body:strength},upperBody:part==='upper',angle,...local&&{range:[focusStart,focusEnd],part:focusPart}})
+    adaptiveRetarget:adaptive,start:segment[0],end:segment[1],aspect:files.width/files.height,mirrored:mirror,neutral:!performance&&cali?{t0:segment[0],t1:segment[0]+.4}:false,
+    strengths:{face:strength,hands:strength,body:strength},upperBody:part==='upper',angle,...editScope,...performance})
+   if(performance)verifyPerformanceCaptureCommands(out.commands)
    if(j.signal.aborted||!ui.current())return
    if(ui.stale()||session.document.version!==ctx.version||session.document.hash!==ctx.hash)throw Error('工程已变化，建议未应用。请基于新版本重试。')
    if(!out.commands?.length)throw Error('没有有效的捕捉关键帧。请检查目标人物、光照和置信度。')
@@ -241,7 +245,7 @@ export function createCapture(ui){
    const comparison=session.begin(plan,{...ctx,scope:out.scope},before)
    comparison.take={schema:1,version:'1.3.0',id:files.id,mode,part:local?focusPart:part,angle,timing:files.timing,sourceRange:segment.slice(),
     ...(local&&{localRange:[focusStart,focusEnd]}),fps,geometry:[files.width,files.height],frames:raw.length,
-    vision:Object.fromEntries(Object.entries(VISION_ASSETS).filter(([k])=>k==='wasm'||(part==='all'||part===k||(part==='upper'&&k==='body')||(part==='hands'&&k==='body'))).map(([k,v])=>[k==='body'?'pose':k,v.sha256]))}
+    vision:Object.fromEntries(Object.entries(VISION_ASSETS).filter(([k])=>k==='wasm'||(part==='all'||part===k||(part==='upper'&&k==='body')||(part==='hands'&&k==='body')||(part==='performance'&&['body','hands'].includes(k)))).map(([k,v])=>[k==='body'?'pose':k,v.sha256]))}
 
    comparison.validating=true
    if(ctx.locks.bones.length){
@@ -331,15 +335,16 @@ export function createCapture(ui){
    const endMax=s.duration
    const rangeRow=el('div',undefined,'capture-inline')
    rangeRow.append(row('起点（秒）',num('capture-start',Number(range[0].toFixed(3)),0,endMax,.01,v=>range[0]=v)),row('终点（秒）',num('capture-end',Number(range[1].toFixed(3)),0,endMax,.01,v=>range[1]=v)))
-   settings.append(rangeRow,row('捕捉范围',sel('capture-part',labels,part,v=>part=v)),row('动作风格',sel('capture-mode',{faithful:'忠于原视频',natural:'自然优化',cartoon:'卡通演绎'},mode,v=>mode=v)))
+   settings.append(rangeRow,row('捕捉范围',sel('capture-part',labels,part,v=>{part=v;if(v==='performance'&&['face','gaze'].includes(focusPart))focusPart='rightHand';render()})),row('动作风格',sel('capture-mode',{faithful:'忠于原视频',natural:'自然优化',cartoon:'卡通演绎'},mode,v=>mode=v)))
    R.append(settings)
+   if(part==='performance')R.append(el('p','只应用身体与双手分轨。原工程时长、配音、嘴型、表情与视线轨保持原样；只使用与现有角色时长重合的片段。','capture-muted'))
    const b=button('capture-analyze','分析并预览',()=>run(),'primary capture-wide','play');b.disabled=disable||!readiness.ready;R.append(b)
    if(job)R.append(button('capture-cancel','取消分析',()=>{job?.abort(new DOMException('已取消','AbortError'));phase='正在取消…';status()},'capture-wide'))
    if(applied&&raw){
     const phrase=el('input');Object.assign(phrase,{type:'text',maxLength:100,id:'capture-local-instruction',placeholder:'只优化 3–5 秒的右手动作',value:repairText})
     phrase.oninput=()=>repairText=phrase.value
     const section=more('只重新求解一个片段',row('中文指令（本地规则）',phrase),
-      el('small','可留空直接使用时间和部位设置。不会放宽已有锁定。','capture-muted'),row('局部范围',sel('capture-local-part',{rightHand:'右手',leftHand:'左手',hands:'双手',face:'表情',gaze:'头部与视线',body:'身体'},focusPart,v=>focusPart=v)),
+      el('small','可留空直接使用时间和部位设置。不会放宽已有锁定。','capture-muted'),row('局部范围',sel('capture-local-part',{rightHand:'右手',leftHand:'左手',hands:'双手',...(part!=='performance'&&{face:'表情',gaze:'头部与视线'}),body:'身体'},focusPart,v=>focusPart=v)),
       row('开始（角色时间）',num('capture-local-start',focusStart,0,actor.duration,.01,v=>focusStart=v)),row('结束（角色时间）',num('capture-local-end',focusEnd,0,actor.duration,.01,v=>focusEnd=v)),
       row('优化强度',num('capture-strength',strength,0,1,.05,v=>strength=cap(v,0,1))),button('capture-recalculate','预览局部修复',recalc,'capture-wide'))
     section.inert=disable;R.append(section)

@@ -2,7 +2,7 @@
 // the filename, bytes, facial landmarks and local file URL.
 const modes=['faithful','natural','cartoon']
 const angles=['front','side','back','quarter']
-const parts=['all','body','upper','hands','face','leftHand','rightHand','gaze','speech']
+const parts=['performance','all','body','upper','hands','face','leftHand','rightHand','gaze','speech']
 const timings=['webcodecs-pts','packet-pts','native-pts']
 const number=(n,min,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max
 function digest(v){return typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)}

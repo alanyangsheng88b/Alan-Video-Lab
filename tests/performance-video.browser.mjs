@@ -87,7 +87,7 @@ try{
  await expect(video).toBeHidden();
  assert.equal(await video.getAttribute('src'),null);
  const capture=pane.getByRole('link',{name:'打开人物视频捕捉与动作审阅'});
- assert.equal(await capture.getAttribute('href'),'/character-studio/?studio=capture');
+ assert.equal(await capture.getAttribute('href'),'/character-studio/?studio=capture&intent=performance');
  assert.equal(await capture.getAttribute('target'),'_blank');
  if(process.env.PERFORMANCE_REQUIRE_UNSTAGED_VISION==='1')assert.equal(await (await p.request.get(url.origin+'/vision/manifest.json')).status(),404);
  const after=await saved();

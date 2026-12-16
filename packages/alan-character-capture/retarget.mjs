@@ -227,6 +227,7 @@ export function retargetCapture(input,options={}){
     const time=clamp(f.t-start,0,duration);
     if(time<bounds[0]-1e-8||time>bounds[1]+1e-8)continue;
     for(const lane of LANES){
+      if(options.preserveGaze===true&&lane==='gaze')continue;
       if(active!=='all'&&active!==lane)continue;
       let value=f[lane];
       if(!value)continue;
