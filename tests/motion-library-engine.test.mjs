@@ -69,3 +69,39 @@ test('compositing is non-destructive and end times are exclusive', () => {
   calls.length=0; drawMotion(ctx,m,4);
   assert.ok(!calls.some(([k])=>k==='fillText'));
 });
+
+test('kinetic text scrim is an explicit, validated opt-in with bounded paint order', () => {
+  const plain=motionTemplate('text');
+  assert.deepEqual(validateMotion(structuredClone(plain),6),plain);
+  assert.equal('backdrop' in plain.layers[0],false);
+  const scrim=structuredClone(plain);
+  Object.assign(scrim.layers[0],{backdrop:'scrim',x:.26,y:-.39,scale:.39});
+  assert.deepEqual(validateMotion(structuredClone(scrim),6),scrim);
+  for(const wrong of ['solid','#fff',true,{},null]) {
+    const other=structuredClone(plain); other.layers[0].backdrop=wrong;
+    assert.throws(()=>validateMotion(other,6),/Scene IR motion/);
+  }
+  const other=motionTemplate('subtitle');
+  other.layers[0].backdrop='scrim';
+  assert.throws(()=>validateMotion(other,6),/Scene IR motion/);
+
+  const paint=(m,t)=>{
+    const calls=[];
+    const ctx=new Proxy({canvas:{width:1600,height:900},globalAlpha:1}, {
+      get:(o,k)=>o[k]??((...args)=>{
+        calls.push([k,...args]);
+        if(k==='measureText')return {width:String(args[0]).length*90};
+        if(k==='createLinearGradient')return {addColorStop:(...stop)=>calls.push(['stop',...stop])};
+      })
+    });
+    drawMotion(ctx,m,t);
+    return calls;
+  };
+  assert.ok(!paint(plain,2).some(([k])=>k==='createLinearGradient'));
+  const records=paint(scrim,2);
+  const i=records.findIndex(([k])=>k==='createLinearGradient');
+  assert.ok(i>=0&&i<records.findIndex(([k])=>k==='fillText'));
+  assert.deepEqual(records.find(([k])=>k==='rect'),['rect',96,54,1408,792]);
+  assert.ok(records.some(([k,p,color])=>k==='stop'&&p>0&&p<1&&color.endsWith('e5')));
+  assert.ok(!paint(scrim,6).some(([k])=>k==='createLinearGradient'));
+});

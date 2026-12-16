@@ -61,7 +61,7 @@ function markup(count){
     <div class="fp-top">
       <div class="fp-brand">
         <svg viewBox="0 0 46 40" aria-hidden="true"><path fill="#ff3447" d="M0 39 26 1h13l5 38H33L30 14 13 39z"/><path fill="#dc203b" d="m17 30 5-7h14l3 7z"/></svg>
-        <strong>Alan Video Lab</strong><span>AI 科普视频创作工作室</span><small>V1.3 · Alpha 17</small>
+        <strong>Alan Video Lab</strong><span>大A 科普视频工作室</span><small>人物表情工作台</small>
       </div>
       ${button('undo','undo','撤销')}${button('redo','redo','重做')}
       ${button('close','back','返回视频编辑','返回编辑器')}

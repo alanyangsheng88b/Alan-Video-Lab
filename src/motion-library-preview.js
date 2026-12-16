@@ -7,7 +7,9 @@ const initialOrbit=()=>({yaw:0,pitch:0,zoom:1});
 const visible=canvas=>{
  if(!canvas?.isConnected||!canvas.clientWidth||!canvas.clientHeight)return false;
  const r=canvas.getBoundingClientRect();
- return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;
+ if(r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;
+ const grid=canvas.closest('.ml-motion-grid')?.getBoundingClientRect();
+ return !grid||r.bottom>grid.top&&r.top<grid.bottom&&r.right>grid.left&&r.left<grid.right;
 };
 function stamp(canvas,motion,time){
  const d=canvas.dataset;
@@ -17,6 +19,31 @@ function stamp(canvas,motion,time){
 // A recognisable contact or gesture, not frame zero of ten identical idle takes.
 const featured={wave:.89,walk:.91,run:.64,jump:.54,turn:.82,think:1.3,point:1.12,explain:1.08,show:.75};
 const cycles={wave:1.9,jump:.9,turn:3.2,run:.73,walk:1.1};
+// Card loops are independent of the project clock. Always present the next
+// authored pose, even if a slow frame would have skipped a complete period.
+export function nextCardPose(card,now,n){
+ const {cache,index,start,id}=card;
+ const current=cache[index].slot;
+ let next=0;
+ for(let j=1;j<cache.length;j++){
+  const slot=cache[j].slot;
+  if(slot>current&&(next===0||slot<cache[next].slot))next=j;
+ }
+ const span=(cache[next].slot-current+n)%n;
+ return now-start>=1000*(cycles[id]??2.5)*span/n?next:index;
+}
+// Give each visible action its first frame before warming second frames.
+// Bound a batch to two draws; during initial warm-up a repeating hero yields
+// at most every other batch, never on user input or on the final still.
+export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true}){
+ const warming=cards.some(c=>c.cache.length<2);
+ const hero=heroDue&&(dirty||!warming||!shared);
+ if(!warming&&!cardDue)return {hero,tiles:[]};
+ const tiles=cards.filter(c=>c.cache.length<count);
+ tiles.sort((a,b)=>a.cache.length-b.cache.length||Number(b===preferred)-Number(a===preferred));
+ return {hero,tiles:tiles.slice(0,warming&&!hero?2:1)};
+}
+
 function sampleCard(id,index,n){
  // Sample across the authored animation first; warming in time order
  // makes slow poses appear frozen until the last tile has fully loaded.
@@ -34,7 +61,7 @@ function sampleCard(id,index,n){
 export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=()=>{}}){
  const count=mobile?9:12,edge=mobile?144:176;
  const context=canvas.getContext('2d',{alpha:false});
- let runtime,clip,cards=[],revision=-1,token=0,ready=false,disposed=false;
+ let runtime,clip,cards=[],parked=[],revision=-1,token=0,ready=false,disposed=false;
  let orbit=initialOrbit(),raf=0,wake=0,lastHero=0,clock=null,time=0,playing=false;
  let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0;
  const report=()=>onFrame({time,duration:clip?.duration??0,playing});
@@ -50,9 +77,9 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   ready=false;playing=false;stop();report();onError(err);
  }
  function visibility(){if(document.hidden)stop();else refresh()}
- function clearCard(card){
-  for(const item of card.cache){item.canvas.width=0;item.canvas.height=0}
-  card.cache=[];card.index=-1;card.view.dataset.rendered='false';
+ function clearCard(card,keep=0){
+  for(const item of card.cache.splice(keep)){item.canvas.width=0;item.canvas.height=0}
+  card.index=-1;card.view.dataset.rendered='false';
  }
  function film(card){
   const {time:t,slot}=sampleCard(card.id,card.cache.length,count);
@@ -63,12 +90,12 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   card.cache.push({canvas:tile,time:t,motion:shot.motion,slot});
   return card.cache.length-1;
  }
- function drawCard(card,index){
+ function drawCard(card,index,now){
   if(card.index===index)return;
   const view=card.view,pose=card.cache[index];
   if(view.width!==edge||view.height!==edge){view.width=edge;view.height=edge}
   view.getContext('2d',{alpha:false}).drawImage(pose.canvas,0,0);
-  stamp(view,pose.motion,pose.time);card.index=index;
+  stamp(view,pose.motion,pose.time);card.index=index;card.start=now;
  }
  function drawHero(still){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -98,29 +125,26 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
     }
    }
    clock=showHero&&playing?now:null;
-   const interactive=showHero&&dirty&&!playing;
-   if(showHero&&(dirty||(playing&&now-lastHero>=(mobile?40:29)))){
-    drawHero(false);lastHero=now;dirty=false;refine=!playing;
-   }else if(showHero&&refine&&!waitingCards&&now-lastHero>180){
-    // Refine a stopped frame only after the first visible card pass.
-    drawHero(true);refine=false;
+   if(runtime.previewFence.ready()){
+    const interactive=showHero&&dirty&&!playing;
+    const still=showHero&&refine&&!waitingCards&&now-lastHero>180;
+    const heroDue=showHero&&(dirty||still||(playing&&now-lastHero>=(mobile?40:29)));
+    const preferred=list.find(c=>c.cache.length<2&&c.view.closest('button:focus,button[aria-pressed="true"]'));
+    const {hero,tiles}=planAudition(interactive?[]:list,{
+     count,heroDue,preferred,shared:latestCard===lastHero,dirty:dirty||still,cardDue:!playing||now-latestCard>45
+    });
+    if(hero){
+     drawHero(still);lastHero=now;dirty=false;refine=!still&&!playing;
+    }
+    for(const card of tiles){
+     const index=film(card);latestCard=now;
+     if(card.cache.length===1)drawCard(card,index,now);
+    }
+    if(hero||tiles.length)runtime.previewFence.submit();
    }
-   if(list.length){
-    // Choose by *authored* frames, not tick number. At 30/120 Hz the
-    // 45 ms throttle otherwise skips the same tiles for entire warm-up
-    // rounds. Prioritise newly visible cards without holding back others.
-    const next=list.reduce((a,b)=>b.cache.length<a.cache.length?b:a);
-    if(!interactive&&next.cache.length<count&&(waitingCards||!playing||now-latestCard>45)){
-     const newIndex=film(next);latestCard=now;
-     if(next.cache.length===1){next.start=now;drawCard(next,newIndex)}
-    }
-    // A card with two real 3D frames can already animate. Interleave
-    // remaining samples at their true phase rather than jumping across poses.
-    for(const card of list)if(card.cache.length>1){
-     const slot=Math.floor((now-card.start)/1000*count/(cycles[card.id]??2.5))%count;
-     const chosen=card.cache.reduce((i,pose,j)=>pose.slot<=slot&&pose.slot>card.cache[i].slot?j:i,0);
-     drawCard(card,chosen);
-    }
+   // Cached previews do not need a free GL context.
+   for(const card of list)if(card.cache.length>1){
+    drawCard(card,nextCardPose(card,now,count),now);
    }
    if(list.length||showHero&&(playing||dirty||refine))schedule();
    else wake=setTimeout(schedule,240);
@@ -143,7 +167,10 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
     runtime.setLODPreview(false);
    }
    const version=presenterAssetRevision();
-   if(version!==revision){cards.forEach(clearCard);revision=version}
+   if(version!==revision){
+    for(const card of [...cards,...parked])clearCard(card);
+    parked=[];revision=version;
+   }
    await runtime.prepare(ir);
    if(disposed||epoch!==token)return;
    ready=true;refresh();
@@ -151,14 +178,22 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  }
  function setCards(list){
   if(disposed)return;
-  const next=[];
+  // Keep only the initial pair for at most one previous page (8 × 2
+  // bitmaps). Never schedule hidden cards or reuse a changed model.
+  const pool=[...cards,...parked],next=[];
   for(const {id,canvas:view} of list){
-   if(!view||next.some(c=>c.view===view))continue;
-   const current=cards.find(card=>card.id===id&&card.view===view);
-   if(current)next.push(current);
-   else next.push({id,view,ir:motionLibraryIR({action:id}),cache:[],index:-1});
+   if(!view||next.some(c=>c.view===view||c.id===id))continue;
+   const card=pool.find(c=>c.id===id)??{id,view,ir:motionLibraryIR({action:id}),cache:[],index:-1};
+   if(card.view!==view){card.view=view;card.index=-1}
+   if(card.cache.length&&card.index<0)drawCard(card,0,performance.now());
+   next.push(card);
   }
-  for(const card of cards)if(!next.includes(card))clearCard(card);
+  parked=[];
+  for(const card of pool)if(!next.includes(card)){
+   const keep=card.cache.length&&parked.length<8;
+   clearCard(card,keep?2:0);
+   if(keep)parked.push(card);
+  }
   cards=next;schedule();
  }
  function setOrbit({yaw=orbit.yaw,pitch=orbit.pitch,zoom=orbit.zoom}={}){
@@ -177,7 +212,8 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   dispose(){
    if(disposed)return;
    disposed=true;++token;stop();resize.disconnect();document.removeEventListener('visibilitychange',visibility);
-   cards.forEach(clearCard);cards=[];runtime?.dispose();runtime=null;clip=null;playing=false;
+   for(const card of [...cards,...parked])clearCard(card);
+   cards=[];parked=[];runtime?.dispose();runtime=null;clip=null;playing=false;
   }
  };
 }

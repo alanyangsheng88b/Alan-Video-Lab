@@ -55,7 +55,7 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
   if(name.textContent!==r.title)name.textContent=r.title;
   name.title=r.title;
  }
- function requestHome(){if(workspaces)workspaces.requestHome(show);else show()}
+ function requestHome(){if(workspaces)workspaces.open('home');else show()}
  function show(){
   if(read().busy)return;
   if(getProject()==='example'){
@@ -65,11 +65,11 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
   pause();refresh();visible=true;app.hidden=true;
   home.show();
  }
- function unshow(){
+ function unshow({routed=false}={}){
   if(!visible)return;
   visible=false;home.hide();app.hidden=false;
   const u=new URL(location.href);
-  if(u.searchParams.get('studio')==='home'){
+  if(!routed&&u.searchParams.get('studio')==='home'){
    u.searchParams.set('studio','editor');
    if(privateActor)u.searchParams.set('workspace','actor');
    window.history.replaceState(null,'',u);
@@ -113,7 +113,7 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
  document.addEventListener('alan:editor',unshow);
  // A dedicated entry keeps explicit legacy/editor URLs backwards compatible.
  if(initialHome&&!app.inert)show();
- if(alpha3)workspaces=installAlpha3Navigation({app,home:{reveal:unshow,isHome:()=>visible,ui:{openEditing:()=>{
+ if(alpha3)workspaces=installAlpha3Navigation({app,home:{show,privateActor,reveal:()=>unshow({routed:true}),isHome:()=>visible,ui:{openEditing:()=>{
    app.querySelector('.library')?.classList.remove('drawer-open');
    app.querySelector('.assistant')?.classList.remove('drawer-open');
    if(lookup('timelineToggle')?.getAttribute('aria-expanded')==='false')lookup('timelineToggle').click();

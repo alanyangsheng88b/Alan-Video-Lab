@@ -264,12 +264,30 @@ export function rcPoint(d,timeMs) {
   return {tauMs,volts:-d.voltage*Math.expm1(-Math.max(0,timeMs)/tauMs)};
 }
 
+function kineticScrim(c,w,p,f,d,face,size,y,titleWidth) {
+  c.save();
+  // A title's blend is independent of the scrim: its dark core must obscure
+  // the shot even when a custom title itself blends with the image.
+  c.globalCompositeOperation='source-over';
+  const sub=d.subtitle?fit(c,d.subtitle,p?26:32,w*.85,face):0;
+  c.font='700 '+sub+'px '+face;
+  const width=Math.max(titleWidth,sub?c.measureText(d.subtitle).width:0);
+  const pad=size*.15, feather=size*.35;
+  const left=(w-width)*.5-pad-feather, right=w-left;
+  const top=y-size*1.12, bottom=y+(sub?sub*2.6:size*.28);
+  const edge=feather/(right-left);
+  c.fillStyle=grad(c,left,top,right,top,
+    [[0,'#06132300'],[edge,'#061323e5'],[1-edge,'#061323e5'],[1,'#06132300']]);
+  alpha(c,ease(ramp(f,0,18)),()=>rect(c,left,top,right-left,bottom-top,size*.1,c.fillStyle));
+  c.restore();
+}
 function kinetic(c,w,h,p,f,d) {
   const face=font(d), chars=[...d.title];
   const size=fit(c,d.title,p?105:122,w*.85,face);
   c.font="700 "+size+"px "+face;
   let x=(w-c.measureText(d.title).width)*.5;
   const y=h*.5+size*.35;
+  if(d.backdrop==='scrim')kineticScrim(c,w,p,f,d,face,size,y,w-2*x);
   for(let i=0;i<chars.length;i++){
     const width=c.measureText(chars[i]).width;
     const delay=i*Math.min(4,70/chars.length);

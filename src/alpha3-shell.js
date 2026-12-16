@@ -1,6 +1,7 @@
 import {alpha3Href,alpha3View,alpha3Routes} from './alpha3-route.mjs';
 import './alpha3-shell.css';
-const all=new Set(alpha3Routes);
+// Home is a navigation destination, not a thirteenth editor.
+const all=new Set([...alpha3Routes,'home']);
 const tabs=[['editing','剪辑','M4 7h16v13H4zM4 7l15-4M7 11h10'],['character','人物','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 21v-3a7 7 0 0 1 14 0v3z'],['motion','动效','M2 13h4l3-7 4 12 3-7h6'],['directory','全部工作台','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z']];
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function tabIcon(d){
@@ -42,7 +43,7 @@ export function installAlpha3Navigation({app,home,pause,isBusy,mountMotion,openC
  }
  function say(text){status.textContent=text;notice?.(text)}
  function sync(next,replace=false){
-  const u=alpha3Href(location.href,next);
+  const u=alpha3Href(location.href,next,home.privateActor);
   if(u.href!==location.href)window.history[replace?'replaceState':'pushState'](null,'',u);
  }
  function closeCurrent(){
@@ -52,8 +53,16 @@ export function installAlpha3Navigation({app,home,pause,isBusy,mountMotion,openC
  function switchTo(id,{fromPop=false}={}){
   const fromEditor=mode==='editing'&&!home.isHome();
   if(fromEditor&&id!=='editing')editScroll=window.scrollY;
-  home.reveal();
   closeCurrent();status.textContent='';
+  // Carry the intended destination through the existing async draft guards.
+  // A cancelled dialog never reaches here; no pending callback can leak.
+  if(id==='home'){
+   setMode('editing');
+   home.show();
+   sync(home.isHome()?'home':'editing',fromPop);
+   return true;
+  }
+  home.reveal();
   if(id==='character'){
    character=openCharacter({onExit(next,info){
     character=null;
@@ -78,9 +87,9 @@ export function installAlpha3Navigation({app,home,pause,isBusy,mountMotion,openC
  }
  function open(id,opts={}){
   if(!all.has(id))return false;
-  if(showingDraft)return false;
+  if(showingDraft){if(opts.fromPop)sync(mode,true);return false}
   if(isBusy()){say('请先结束当前录制或导出。');if(opts.fromPop)sync(mode,true);return false}
-  if(id===mode&&!home.isHome())return true;
+  if(home.isHome()?id==='home':id===mode)return true;
   pause();
   if(character){
    character.requestExit(id,opts);
@@ -104,18 +113,11 @@ export function installAlpha3Navigation({app,home,pause,isBusy,mountMotion,openC
  }
  header.querySelector('#oneModules')?.addEventListener('click',goModules,true);
  function goModules(e){e.preventDefault();e.stopImmediatePropagation();open('directory')}
- function onPop(){if(!home.isHome())open(alpha3View(location.search),{fromPop:true})}
+ const initialHome=home.isHome()?location.href:null;
+ function onPop(){open(location.href===initialHome?'home':alpha3View(location.search),{fromPop:true})}
  window.addEventListener('popstate',onPop);
  setMode('editing');
  const tool=alpha3View(location.search);
  if(!home.isHome()&&tool!=='editing')open(tool);
- return {open,refresh(){motion?.refresh();if(app.dataset.a3Special==='catalog')catalog.refresh?.()},requestHome(action){
-   if(mode==='editing'){action();return}
-   if(motion?.dirty()){
-    open('editing');return; // resolve the draft explicitly before switching projects
-   }
-   if(mode==='character'){open('editing');return}
-   if(!open('editing'))return;
-   if(mode==='editing')action();
-  }};
+ return {open,refresh(){motion?.refresh();if(app.dataset.a3Special==='catalog')catalog.refresh?.()}};
 }

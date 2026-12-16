@@ -378,18 +378,28 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      hint('此模型没有绑定可拆卸服装。请使用带服装分区的 Alan 模型。');
      info('当前角色不支持换装。');mark();view.cards(queue);return;
     }
+    function previewWardrobe(next,part){
+     const before=state.wardrobe;
+     if(!Object.keys(garments).some(key=>(before[key]??'original')!==(next[key]??'original')))return;
+     refresh({wardrobe:next});
+     if(before===state.wardrobe)return;
+     // Each card overrides its own garment. Changing that garment only
+     // invalidates the other rows, not the entire DOM or the focused button.
+     view.cards(queue.filter(item=>!part||item.canvas.parentElement?.dataset.csPart!==part),{merge:true});
+    }
     for(const part of parts){
      section(garments[part]);const g=grid();
      for(const [style,label] of [['original','原装'],['studio','棚拍'],['off','卸下']]){
       const one=()=>updateCostume(state.wardrobe,part,style);
       card(g,label,{csPart:part,csStyle:style},()=>characterTake({...still,wardrobe:one()}),
-       ()=>{view.pause();view.useLens(part==='cap'?'face':'body');refresh({wardrobe:one()})},part==='cap');
+       ()=>{view.pause();view.useLens(part==='cap'?'face':'body');const next=one();
+        if((state.wardrobe[part]??'original')!==style)previewWardrobe(next,part)},part==='cap');
       g.lastChild.setAttribute('aria-label',garments[part]+' · '+label);
      }
     }
     subtitle('服装搭配');
     note('点卡片切换单件服装。棚拍为换色材质，卸下衣物后部分区域可能露空。');
-    const restore=button('恢复试穿前的搭配',()=>{view.pause();refresh({wardrobe:editing?costume:{}});show()});
+    const restore=button('恢复试穿前的搭配',()=>{view.pause();previewWardrobe(editing?costume:{})});
     tools.append(restore);info('服装只写入目标片段，其他片段不变。');
    }
    if(tab==='face'){
