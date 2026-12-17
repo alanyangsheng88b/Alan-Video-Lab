@@ -36,7 +36,8 @@ export function nextCardPose(card,now,n){
 // Give each visible action its first frame before warming second frames.
 // Bound a batch to two draws; during initial warm-up a repeating hero yields
 // at most every other batch, never on user input or on the final still.
-export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true}){
+export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true,yieldAfterCard=false}){
+ if(yieldAfterCard&&!dirty)return {hero:false,tiles:[]};
  const warming=cards.some(c=>c.cache.length<2);
  const hero=heroDue&&(dirty||!warming||!shared);
  if(!warming&&!cardDue)return {hero,tiles:[]};
@@ -64,7 +65,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  const context=canvas.getContext('2d',{alpha:false});
  let runtime,clip,cards=[],parked=[],revision=-1,token=0,ready=false,disposed=false;
  let orbit=initialOrbit(),wake=0,lastHero=0,clock=null,time=0,playing=false;
- let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0;
+ let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0,gpuBatchMs=0,yielded=false;
  const report=()=>onFrame({time,duration:clip?.duration??0,playing});
  const ticket=previewTicket(tick);
  function schedule(urgent=false){
@@ -72,7 +73,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   clearTimeout(wake);wake=0;ticket.request(urgent||dirty);
  }
  function stop(){
-  ticket.cancel();clearTimeout(wake);wake=0;clock=null;
+  ticket.cancel();clearTimeout(wake);wake=0;clock=null;gpuBatchMs=0;yielded=false;
  }
  function refresh(){dirty=true;refine=false;schedule()}
  function fail(err){
@@ -92,12 +93,13 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   card.cache.push({canvas:tile,time:t,motion:shot.motion,slot});
   return card.cache.length-1;
  }
- function drawCard(card,index,now){
+ function drawCard(card,index){
   if(card.index===index)return;
   const view=card.view,pose=card.cache[index];
   if(view.width!==edge||view.height!==edge){view.width=edge;view.height=edge}
   view.getContext('2d',{alpha:false}).drawImage(pose.canvas,0,0);
-  stamp(view,pose.motion,pose.time);card.index=index;card.start=now;
+  stamp(view,pose.motion,pose.time);card.index=index;card.start=performance.now();
+  return true;
  }
  function drawHero(still){
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -126,26 +128,37 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
     }
    }
    clock=showHero&&playing?now:null;
+   // Canvas copies are independent of the GPU fence. Publish them before
+   // any new WebGL work, using a fresh clock rather than a delayed rAF stamp.
+   const paintTime=performance.now();
+   let changed=false;
+   for(const card of list)if(card.cache.length>1){
+    if(drawCard(card,nextCardPose(card,paintTime,count)))changed=true;
+   }
+   // Under overload, return to the browser after a changed card on at most
+   // one consecutive turn. Input and paused stills keep their priority.
+   const paintFirst=changed&&gpuBatchMs>50&&!yielded;
+   yielded=false;
    if(runtime.previewFence.ready()){
     const interactive=showHero&&dirty&&!playing;
     const still=showHero&&refine&&!waitingCards&&now-lastHero>180;
     const heroDue=showHero&&(dirty||still||(playing&&now-lastHero>=(mobile?40:29)));
+    const started=performance.now();
     const preferred=list.find(c=>c.cache.length<2&&c.view.closest('button:focus,button[aria-pressed="true"]'));
     const {hero,tiles}=planAudition(interactive?[]:list,{
-     count,heroDue,preferred,shared:latestCard===lastHero,dirty:dirty||still,cardDue:!playing||now-latestCard>45
+     count,heroDue,preferred,shared:latestCard===lastHero,dirty:dirty||still,cardDue:!playing||now-latestCard>45,yieldAfterCard:paintFirst
     });
     if(hero){
      drawHero(still);lastHero=now;dirty=false;refine=!still&&!playing;
     }
     for(const card of tiles){
      const index=film(card);latestCard=now;
-     if(card.cache.length===1)drawCard(card,index,now);
+     if(card.cache.length===1)drawCard(card,index);
     }
-    if(hero||tiles.length)runtime.previewFence.submit();
-   }
-   // Cached previews do not need a free GL context.
-   for(const card of list)if(card.cache.length>1){
-    drawCard(card,nextCardPose(card,now,count),now);
+    if(hero||tiles.length){
+     runtime.previewFence.submit();
+     gpuBatchMs=performance.now()-started;
+    }else if(paintFirst){yielded=true}
    }
    if(list.length||showHero&&(playing||dirty||refine))schedule(list.some(c=>c.cache.length<2)||refine);
    else wake=setTimeout(schedule,240);
@@ -186,7 +199,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
    if(!view||next.some(c=>c.view===view||c.id===id))continue;
    const card=pool.find(c=>c.id===id)??{id,view,ir:motionLibraryIR({action:id}),cache:[],index:-1};
    if(card.view!==view){card.view=view;card.index=-1}
-   if(card.cache.length&&card.index<0)drawCard(card,0,performance.now());
+   if(card.cache.length&&card.index<0)drawCard(card,0);
    next.push(card);
   }
   parked=[];

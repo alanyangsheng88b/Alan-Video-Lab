@@ -82,3 +82,24 @@ test('V6 post-processes a candidate, preserves original audio until apply, and p
  await voice.getByRole('button',{name:'撤销上次编辑'}).click();
  await expect(keep).toBeEnabled();
 });
+
+test('the voice workbench explains and supports a local-recording workflow without Mac or cloud services',async({page})=>{
+ test.setTimeout(90000);
+ const remote:string[]=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin==='http://127.0.0.1:4173')return route.continue();
+  remote.push(url.origin);return route.abort();
+ });
+ await page.goto('/?studio=editor&layout=alpha3&tool=voice');
+ const voice=page.locator('#alpha3Catalog[data-view=voice]');
+ await expect(voice.getByText('Mac 关机也能继续剪辑', {exact:true})).toBeVisible();
+ await voice.getByRole('button',{name:'＋ 插入文案'}).click();
+ const field=voice.getByRole('textbox',{name:'当前句文案'});
+ await field.fill('先把音频留在工程里。');
+ await voice.getByLabel('本句本机录音').setInputFiles({name:'offline-check.wav',mimeType:'audio/wav',buffer:take});
+ await voice.getByRole('button',{name:'应用本句音画'}).click();
+ await expect(voice.getByRole('button',{name:'A  原旁白'})).toBeEnabled();
+ await expect(field).toHaveValue('先把音频留在工程里。');
+ expect(remote).toEqual([]);
+});

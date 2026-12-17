@@ -93,3 +93,11 @@ test('initial warm-up shares two draws, gives every tile a still before seconds 
  assert.equal(motion.planAudition(cold,{count:12,heroDue:false,shared:false}).tiles.length,2);
  assert.deepEqual(motion.planAudition(cards,{count:2,heroDue:false,shared:false}).tiles,[]);
 });
+
+test('an overloaded audition yields a paint after updating cached cards without blocking urgent hero work',()=>{
+ const a={id:'wave',cache:[{slot:0},{slot:6}]};
+ const next={count:12,heroDue:true,shared:false,cardDue:true};
+ assert.deepEqual(motion.planAudition([a],{...next,yieldAfterCard:true}),{hero:false,tiles:[]});
+ assert.deepEqual(motion.planAudition([a],{...next,yieldAfterCard:true,dirty:true}),{hero:true,tiles:[a]});
+ assert.deepEqual(motion.planAudition([a],next),{hero:true,tiles:[a]});
+});
