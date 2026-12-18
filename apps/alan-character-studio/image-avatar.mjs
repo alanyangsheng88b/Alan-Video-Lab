@@ -16,6 +16,7 @@ import {recommendAvatar} from './studio-recommendation.mjs';
 import {refineIdentity} from './identity-refinement.mjs';
 import {currentSourceMatches,openSourceLane,snapshotSha256,exportInputTrace} from './avatar-provenance.mjs';
 import './image-avatar.css';
+import {mountUnifiedV51} from './unified-v51.mjs';
 
 const views={front:[0,0,1],quarter:[1,.07,1],side:[1,0,0],back:[0,0,-1]};
 const emotions={
@@ -925,7 +926,8 @@ export function startImageAvatar(){
   if(imageUrl)URL.revokeObjectURL(imageUrl);controls.dispose();ground.geometry.dispose();ground.material.dispose();env.dispose();renderer.dispose();
  },{once:true});
  describeRecommendation(true);ui();
- mountStudioWorkflow(root,playback);
+ mountStudioWorkflow(root,{...playback,stayOnGenerate:import.meta.env.VITE_ALAN_UNIFIED_V51==='1'});
+ if(import.meta.env.VITE_ALAN_UNIFIED_V51==='1')mountUnifiedV51(root);
  const modeObserver=new MutationObserver(ui);modeObserver.observe(root,{attributes:true,attributeFilter:['data-mode']});
  addEventListener('pagehide',e=>{if(!e.persisted)modeObserver.disconnect()},{once:true});
 }
