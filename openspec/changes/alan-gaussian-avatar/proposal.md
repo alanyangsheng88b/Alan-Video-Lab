@@ -1,0 +1,2 @@
+# Mesh-bound appearance for independent CPU avatars
+V2.1 remains the canonical editable low/medium/high mesh. Add a browser-local, optional Gaussian layer to generated characters. A splat binds to an existing triangle in rest pose and follows the deformation of its three vertices. It may use a restrained cue from the masked, frontal source image; no image is required to replay a package. This is an approximation, neither neural photo reconstruction nor time-optimized 4DGS.

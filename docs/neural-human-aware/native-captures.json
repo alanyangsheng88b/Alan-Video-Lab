@@ -1,0 +1,22 @@
+{
+  "capture": "Chromium WebGL live canvas recorded as VP9; decoded frame counts verified with FFprobe, variable frame cadence.",
+  "width": 742,
+  "height": 440,
+  "codec": "VP9",
+  "clips": [
+    {
+      "name": "inferred-digit-study",
+      "decodedFrames": 50,
+      "seconds": 4.39168,
+      "videoSha256": "1b7ebcda9fa5990b7c335da1934524628b21870acb4916e2dd3132e2882b8020",
+      "modelSha256": "6a83bedea486c2857c14de52d59b397939cc4cb4e245b68527fcb785e538a946"
+    },
+    {
+      "name": "regional-wave",
+      "decodedFrames": 73,
+      "seconds": 4.316774,
+      "videoSha256": "e8d75648cc061bc86e7a63281ccdfa0f7ad239ecefed51cc11291eedfa6f4f03",
+      "modelSha256": "a0146cfa73c0077cf039c90a2413e8b6150ab70af2d6ddc445cd533dd879cf61"
+    }
+  ]
+}

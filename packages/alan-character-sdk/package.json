@@ -1,0 +1,1 @@
+{"name":"alan-character-sdk","private":true,"type":"module","version":"1.0.0","exports":{".":{"types":"./index.d.mts","import":"./index.mjs"}},"peerDependencies":{"three":"0.170.0"}}

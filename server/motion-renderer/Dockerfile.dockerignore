@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!src/
+src/**
+!src/*.mjs
+!src/core.ts
+!server/
+server/**
+!server/motion-renderer/
+server/motion-renderer/**
+!server/motion-renderer/*.mjs
+!server/motion-renderer/package.json
+!server/motion-renderer/package-lock.json

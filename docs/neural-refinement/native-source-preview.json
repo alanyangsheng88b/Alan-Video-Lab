@@ -1,0 +1,23 @@
+{
+  "quality": "source-preview",
+  "seconds": 39.417,
+  "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+  "glbSha256": "eb4ab0155c8df2ca188e907eaa6a36b7ab6c994c611e69efc68012b8c379fd64",
+  "bytes": 2855464,
+  "triangles": 14712,
+  "stages": [
+    "starting",
+    "segmentation",
+    "inference",
+    "meshing",
+    "texture",
+    "export",
+    "reference_texture",
+    "complete"
+  ],
+  "anonymous": 401,
+  "delete": 204,
+  "afterDelete": 404,
+  "externalRequests": 0,
+  "responsive": "Chromium viewports, not physical devices"
+}

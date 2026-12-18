@@ -11,11 +11,16 @@ export function syllableVisemes(syllable){
 export function visemeTimeline(text,duration,intervals=null){
  if(!(duration>0&&duration<=60))throw Error('Invalid viseme duration');
  const tokens=intervals??[{text,start:0,end:duration}];const keys=[{time:0,value:[0,0,0,0,0,0]}];
- for(const token of tokens){const start=clamp(Number(token.start),0,duration),end=clamp(Number(token.end),start,duration);if(!Number.isFinite(start+end)||end<=start)continue;
+ const rest=time=>keys.push({time:round(time),value:[0,0,0,0,0,0]});
+ for(const [i,token] of tokens.entries()){const start=clamp(Number(token.start),0,duration),end=clamp(Number(token.end),start,duration);if(!Number.isFinite(start+end)||end<=start)continue;
   const units=pinyin(String(token.text),{toneType:'none',type:'array'}).flatMap(s=>syllableVisemes(s));if(!units.length)continue;const step=(end-start)/units.length;
+  // Do not stretch the first or last syllable across a silent gap.
+  // Contiguous word timings retain their original coarticulation.
+  if(intervals&&start>(tokens[i-1]?.end??0))rest(start);
+  if(intervals&&end<(tokens[i+1]?.start??duration))rest(end);
   units.forEach((v,i)=>{const idx=VISEMES.indexOf(v)-1,pose=[0,0,0,0,0,0];if(idx>=0)pose[idx]=.85;keys.push({time:round(start+step*(i+.5)),value:pose})})
  }
- keys.push({time:duration,value:[0,0,0,0,0,0]});keys.sort((a,b)=>a.time-b.time);const unique=keys.filter((k,i)=>!i||k.time>keys[i-1].time);return unique.length<=601?unique:[...unique.slice(0,600),unique.at(-1)];
+ keys.push({time:duration,value:[0,0,0,0,0,0]});keys.sort((a,b)=>a.time-b.time);const unique=keys.filter((k,i)=>!i||k.time>keys[i-1].time);if(intervals&&unique.length>601)throw Error('口型关键帧超过 601，请分段导入');return unique.length<=601?unique:Array.from({length:601},(_,i)=>unique[Math.round(i*(unique.length-1)/600)]);
 }
 // Calibrated on the authorized 9796-vertex ALAN body (same coordinates in original and V3.1 Lite).
 // Fused painted lips: these are surface-deformation morphs, not an anatomically open mouth.

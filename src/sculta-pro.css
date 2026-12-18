@@ -1,0 +1,89 @@
+/* A large editing surface on the desktop; one continuous touch sheet on a phone. */
+#scultaLaunch{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:30px;color:#8ceeff;background:#0c4158;border:1px solid #237186;font-size:12px;font-weight:650;padding:4px 10px;white-space:nowrap}
+#scultaLaunch svg{width:17px;height:17px}
+#scultaDialog #scultaPro{font-size:12px;white-space:nowrap;margin-left:auto}
+#scultaDialog #scultaUndo{margin-left:0}
+#scultaPaths,#scultaDialog .pro-pair,#scultaDialog .pro-query,#scultaDialog .pro-values{display:grid;gap:6px}
+#scultaPaths{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#scultaDialog #scultaPaths button{white-space:nowrap;font-size:13px;padding:4px;gap:4px}
+#scultaDialog #scultaPaths button[aria-pressed=true]{color:#e6fdff;border-color:#3cd4e6;background:linear-gradient(130deg,#155372,#0a3a53)}
+#scultaDialog #scultaPaths svg{width:17px;height:17px}
+#scultaDialog :is(.pro-pair,.pro-query){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#scultaDialog .pro-query{grid-template-columns:minmax(0,1fr) auto}
+#scultaDialog .pro-values{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:end}
+#scultaDialog .pro-values>button{justify-self:start}
+#scultaDialog .pro-values label,#scultaDialog .pro-query label{display:grid;gap:4px;font-size:12px}
+#scultaDialog #scultaSolidColor{width:78px}
+#scultaDialog :is(#scultaLibrary,#scultaRecipe,#scultaRecipeChat,#scultaBuild,#scultaFeatureFields,#scultaRules){display:grid;gap:10px;align-content:start}
+#scultaCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#scultaDialog #scultaCards button{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 9px;justify-items:start;align-content:center;text-align:left;min-height:70px;padding:8px 9px;background:linear-gradient(115deg,#122b46,#0c1d34);border:1px solid #254361}
+#scultaDialog #scultaCards button:hover,#scultaDialog #scultaCards button:focus-visible{background:#143b52;border-color:var(--alan-studio-focus,#5ccce9)}
+#scultaDialog #scultaCards svg{grid-row:span 2;width:48px;color:#63daff;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
+#scultaDialog #scultaCards button:nth-child(3n+2) svg{color:#94dccc}
+#scultaDialog #scultaCards button:nth-child(3n) svg{color:#ffce85}
+#scultaDialog #scultaCards :is(b,small){overflow-wrap:anywhere}
+#scultaDialog #scultaCards b{align-self:end;font-size:14px}
+#scultaDialog #scultaCards small{align-self:start;font-size:11px;margin-top:3px}
+#scultaViewport.can-orbit{touch-action:none;cursor:grab;user-select:none}
+#scultaViewport.can-orbit:active{cursor:grabbing}
+#scultaStageActions,#scultaOrbit{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#scultaStageActions{margin-bottom:6px}
+#scultaTour{margin-left:auto}
+#scultaDialog #scultaTour{color:#98ecff;border-color:#27708e;background:#0f304e}
+#scultaDialog #scultaOrbit button{padding:5px}
+#scultaPrecision,#scultaSelected,#scultaDescription,#scultaBuild,#scultaRecipeRaw{font-size:12px;color:#b4cce2}
+#scultaPrecision,#scultaSelected{margin:8px 0;padding:9px;background:#10233a;border:1px solid #1e3f59;border-radius:9px;overflow-wrap:anywhere}
+#scultaPrecision{font:12px/1.7 ui-monospace,monospace;color:#91d3eb}
+#scultaSelected .cad-row{margin:7px 0}
+#scultaSelected .cad-row button{flex:1;white-space:nowrap}
+#scultaDescription:empty{display:none}
+#scultaDialog :is(#scultaRecipeCheck,#scultaBuildReview){background:#15506b;border-color:#2584a3;color:#b5eeff}
+#scultaDialog .pro-profile svg{width:100%;height:118px;background:#09172a;border:1px solid #205276;border-radius:10px}
+#scultaDialog .pro-profile polygon{stroke:#71dcfb;fill:#2784b455;stroke-width:1.5}
+#scultaChanges pre{white-space:pre-wrap;max-height:40dvh;overflow:auto;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;background:#041226;padding:10px}
+#scultaRecipeRaw textarea{margin-bottom:8px}
+#scultaRecipeBrief,#scultaRecipePatch{font-family:ui-monospace,monospace}
+#scultaDialog.cad-expert #scultaRecipeBrief{min-height:135px}
+#scultaDialog #scultaRecipeRaw summary{font-size:13px}
+@media(min-width:811px) and (min-height:590px){
+ #scultaBody{overflow:hidden}
+ #scultaBody :is(.cad-stage,.cad-editor){overflow:auto;overscroll-behavior:contain}
+ #scultaBody .cad-editor{padding-top:0}
+ #scultaPaths{position:sticky;z-index:1;top:0;padding-top:13px;background:#0b192d}
+ #scultaViewport{max-height:min(34dvh,370px);margin-inline:auto}
+}
+@media(max-width:1024px){
+ #scultaLaunch{min-height:44px}
+}
+@media(max-height:500px){
+ #scultaLaunch{min-height:30px}
+}
+@media(max-width:810px){
+ #scultaDialog>#scultaPaths{margin:0;padding:4px 9px 6px;background:#0b192d;flex:none}
+ #scultaDialog #scultaOrbitHint{display:none}
+ #scultaDialog #scultaPaths button{font-size:12px}
+ #scultaDialog #scultaRecipeRequest{font-size:16px}
+ #scultaDialog #scultaLibrary,#scultaDialog #scultaRecipe{gap:8px}
+ #scultaDialog #scultaCards button{grid-template-columns:38px minmax(0,1fr);gap:2px 5px;padding:8px 5px}
+ #scultaDialog #scultaCards svg{width:36px}
+ #scultaDialog #scultaCards b{font-size:13px}
+}
+@media(max-width:430px){
+ #scultaDialog #scultaPaths button{flex-direction:column;font-size:12px;gap:3px}
+ #scultaDialog #scultaPro{font-size:12px;padding-inline:7px}
+ #scultaDialog .cad-head{gap:4px;padding-inline:8px}
+ #scultaDialog .cad-head button:not(#scultaPro){padding:4px}
+ #scultaDialog #scultaTitle{font-size:16px;gap:5px;margin-right:0}
+ #scultaDialog #scultaTitle svg{width:20px}
+ #scultaDialog .pro-pair button{padding-inline:4px}
+ #scultaDialog #scultaSelected button{font-size:12px;padding-inline:4px}
+ #scultaLaunch,#reviewOpen{padding-inline:6px;gap:3px}
+}
+@media(max-width:355px){
+ #scultaDialog #scultaTitle svg{display:none}
+ #scultaDialog #scultaTitle{font-size:15px}
+ #scultaDialog #scultaPro{padding-inline:4px}
+ #scultaDialog #scultaCards button{grid-template-columns:1fr;justify-items:center;text-align:center;min-height:96px}
+ #scultaDialog #scultaCards svg{grid-row:auto;width:39px}
+ #scultaDialog #scultaTour{padding-inline:6px}
+}

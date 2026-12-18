@@ -4,7 +4,7 @@ import {validateScene} from './scene-ir.mjs';
 // Local static, uncompressed GLB only. No external references, textures,
 // animated or skinned data. Retain baked world geometry, per-mesh editability
 // and original dimensions (glTF meters); normalized preview is not a CAD solver.
-export async function importCAD(buffer,name='local.glb'){
+export async function importCAD(buffer,name='local.glb',{onMeshBounds}={}){
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<24||buffer.byteLength>8*1024*1024)throw Error('GLB 文件大小不支持（最大 8 MiB）');
  const view=new DataView(buffer);
  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==buffer.byteLength||view.getUint32(16,true)!==0x4e4f534a)throw Error('需要 glTF 2.0 二进制 GLB');
@@ -19,7 +19,9 @@ export async function importCAD(buffer,name='local.glb'){
  const resources=new Set();
  try{
   gltf.scene.updateMatrixWorld(true);
-  const box=new T.Box3().setFromObject(gltf.scene),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),max=Math.max(size.x,size.y,size.z);
+  // For reviewed assemblies compute actual bounds from transformed vertices,
+  // not untrusted accessor min/max. Ordinary static imports keep their path.
+  const box=new T.Box3().setFromObject(gltf.scene,!!onMeshBounds),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),max=Math.max(size.x,size.y,size.z);
   if(!Number.isFinite(max)||max<=1e-12||max>10000)throw Error('无有效模型尺寸');
   const factor=3/max,objects=[],meshIds=new Map();let vertices=0,indices=0;
   const q=n=>Math.round(n*1e6)/1e6,limit=n=>T.MathUtils.clamp(n,0,1);
@@ -31,6 +33,7 @@ export async function importCAD(buffer,name='local.glb'){
    vertices+=n;indices+=ni;if(n<3||ni%3||vertices>6000||indices>18000||objects.length>=50)throw Error('移动端导入限额：6000 顶点、6000 三角形、50 个网格');
    const worldBox=new T.Box3(),p=new T.Vector3(),positions=[],normals=[],uvs=[],normalMatrix=new T.Matrix3().getNormalMatrix(m.matrixWorld);
    for(let i=0;i<n;i++){p.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld);worldBox.expandByPoint(p)}
+   onMeshBounds?.(m.name,{min:worldBox.min.toArray().map(v=>v*1000),max:worldBox.max.toArray().map(v=>v*1000)});
    const pivot=worldBox.getCenter(new T.Vector3()),position=pivot.clone().sub(center).multiplyScalar(factor);
    for(let i=0;i<n;i++){p.fromBufferAttribute(attr,i).applyMatrix4(m.matrixWorld).sub(pivot).multiplyScalar(factor);positions.push(...p.toArray().map(q));if(normal){p.fromBufferAttribute(normal,i).applyMatrix3(normalMatrix).normalize();normals.push(...p.toArray().map(q))}if(uv)uvs.push(q(uv.getX(i)),q(uv.getY(i)))}
    const ix=Array.from({length:ni},(_,i)=>index?index.getX(i):i);if(m.matrixWorld.determinant()<0)for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];

@@ -1,0 +1,26 @@
+#motionShelf,#motionInspector{border:1px solid #325367;border-radius:10px;padding:10px;margin:6px 0 12px;background:#0e2133;color:#e6f3ff}
+#motionShelf h3,#motionInspector h4{margin:0 0 .55em;color:#e6f3ff}
+#motionShelf summary,#motionInspector summary{cursor:pointer;color:#85ebdf}
+.motion-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px}
+.motion-presets button{width:100%;padding:4px;white-space:normal;min-height:44px}
+.motion-presets canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-bottom:4px;border-radius:5px}
+.motion-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.motion-fields label{display:flex;flex-direction:column;min-width:0;gap:4px;font-size:.76rem}
+.motion-fields input,.motion-fields select{width:100%;box-sizing:border-box;min-width:0}
+.motion-row{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.motion-row select{max-width:100%}
+.motion-layer-list{display:grid;gap:3px;max-height:10rem;overflow:auto}
+.motion-layer-list button[aria-pressed=true]{border-color:#56e9d7;color:#85ebdf}
+.motion-key-rail{position:relative;height:32px;background:#091522;border:1px solid #456177;border-radius:6px;margin:.45em 7px}
+.motion-key-rail button{position:absolute;transform:translateX(-50%);top:6px;padding:0;width:18px;min-height:20px;border:1px solid #83eddb;color:#83eddb;background:#112637;touch-action:none}
+#motionInspector pre{white-space:pre-wrap}
+#motionInspector small,#motionShelf small{color:#abc4d8;display:block;margin-block:5px}
+@media(max-width:750px){#motionShelf button,#motionInspector .motion-row button{min-height:44px}}
+
+#motionShelf{grid-column:1/-1}
+#lanes.native-motion-drag .lane:has(.tracklabel[data-track="2"]){display:flex!important}
+/* Existing desktop material drawer has room for a full-width preview shelf. */
+@media(min-width:1020px){.library.drawer-open .motion-presets{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}}
+#motionShelf .motion-featured{width:100%;text-align:left;min-height:44px;padding:9px 11px;border-color:#3d9b9a;background:#163641;color:#dcfff9}
+#motionShelf .motion-presets button small{margin:2px 0 0;line-height:1.35}
+#motionShelf select,#oneStartForm #oneCreationMode,#oneStartForm .one-fields select{appearance:none;color-scheme:dark;color:#e6f3ff;background:#091a2a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2385ebdf' stroke-width='1.7'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center / 16px;border:1px solid #456177;border-radius:6px;padding:8px 30px 8px 10px;min-height:42px}

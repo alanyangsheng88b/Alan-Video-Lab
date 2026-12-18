@@ -1,0 +1,21 @@
+{
+  "seconds": 57.023,
+  "inputSha256": "7bc8da6f476a0350323de53bb48744cace7367aef5c45423b355f942cb734a84",
+  "glbSha256": "96f198de198cd16de17a1f8126c11666531c69201351e4479124ef9afe52b4cf",
+  "bytes": 518852,
+  "triangles": 6380,
+  "stages": [
+    "starting",
+    "segmentation",
+    "inference",
+    "meshing",
+    "texture",
+    "export",
+    "complete"
+  ],
+  "anonymous": 401,
+  "delete": 204,
+  "afterDelete": 404,
+  "externalRequests": 0,
+  "responsive": "Chromium viewports, not physical devices"
+}

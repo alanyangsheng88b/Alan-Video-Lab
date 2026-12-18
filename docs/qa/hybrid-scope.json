@@ -1,0 +1,57 @@
+{
+  "mode": "external handoff",
+  "build": {
+    "name": "alan-video-lab",
+    "version": "1.3.0-alpha.17.hybrid.1",
+    "commit": null
+  },
+  "asset": "3b041b0071a0f6fe188beb7e6fb4828b6c1c7d367c49f728ce2a2f8346b743ec",
+  "source": "e7ddae8f84e22d77addb5aa575ed536cd975c13908908231cc13566bf3d868dc",
+  "browser": "158.0.8127.0",
+  "display": {
+    "quality": [
+      {
+        "quality": "edit",
+        "shadowMapSize": 0,
+        "postActive": false,
+        "fxaa": false,
+        "lightingProfile": "studio"
+      },
+      {
+        "quality": "preview",
+        "shadowMapSize": 1024,
+        "postActive": true,
+        "fxaa": true,
+        "lightingProfile": "studio"
+      },
+      {
+        "quality": "final",
+        "shadowMapSize": 2048,
+        "postActive": true,
+        "fxaa": true,
+        "lightingProfile": "studio"
+      }
+    ],
+    "modeHistory": true
+  },
+  "comparison": {
+    "width": 640,
+    "height": 360,
+    "changed": 6474,
+    "near": 6186
+  },
+  "scoped": {
+    "first": 234,
+    "last": 269,
+    "frame": 240,
+    "objectId": "body",
+    "framesCompared": 360,
+    "changed": 36,
+    "before": "25d7c5ce784dc171661deb767a5b9a55768c5bd5c2a248ae25e9c67aa26840b0",
+    "after": "069edf54046cff7a92cd35fafd88f2ef059650f48ffd5957da4add926e48bf16",
+    "reject": true,
+    "undo": true,
+    "redo": true,
+    "reimport": true
+  }
+}

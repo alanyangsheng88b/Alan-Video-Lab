@@ -1,0 +1,8 @@
+## Scope and reversibility
+Use the existing annotation transaction and exact operation vocabulary. A material adjustment targets an existing generated object, not its profile, a presentation child or its CAD solid. Reserve `@lighting` for a base generated scene with an existing v2 cinema rig. The track-7 presenter overlay does not own the composite lighting. The mark must span the entire shot; these are static fields, not animated curves. Never silently grow the selection or split a CAD/actor shot. Normal frame-scoped controls remain available unchanged. A valid lighting mark also protects its shot against destructive trims.
+
+## Rendering and review
+Three independent finite multipliers in [0,2] scale the freshly evaluated key, fill and rim intensities once per frame. Absent means 1, including after leaving an edited shot. Existing exposure, environment, bloom, grade and SSAO use their native ranges. Object roughness and metalness modify the validated numeric factors only, excluding glass metalness which the renderer forces to zero. Restrict information in briefs to the relevant editable parameters. The localized percentage parser is optional and deterministic; arbitrary natural language still requires a separate authorized assistant and a checked JSON response.
+
+## Verification
+Compare full editor state on accepted, rejected, invalid and undone edits against a real teaching MOSFET. Test the native annotation flow with rendered frame comparisons. Recheck existing partial marks, schema constraints and the regression suite; keep integrated-browser evidence separate from CI, production, and hardware acceptance.

@@ -1,0 +1,14 @@
+{
+  "sha256": "94061d25a4c40f06e17abac0af7bb4e94122de62b8f6c5041b28d872fc3cb431",
+  "rigJoints": 65,
+  "animationReloaded": true,
+  "samples": [
+    1,
+    13,
+    25
+  ],
+  "forearmRadians": 0.5999998450279236,
+  "fixture": "existing-public-alan-not-neural-output",
+  "visualQualityOrNewAvatarBindingVerified": false,
+  "blender": "4.3.2"
+}

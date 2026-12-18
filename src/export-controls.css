@@ -1,0 +1,10 @@
+#exportFallback {max-width:min(430px,calc(100vw - 24px));max-height:90dvh;border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--panel);color:var(--fg);box-shadow:0 16px 52px #02071190;line-height:1.65;font-size:14px}
+#exportFallback::backdrop {background:#020a17b8;backdrop-filter:blur(3px)}
+#exportFallback strong {font-size:18px}
+#exportFallback p {margin:10px 0;color:var(--muted)}
+#exportFallback #exportChoice {color:var(--fg)}
+#exportFallback div {display:flex;justify-content:flex-end;gap:10px;padding-top:8px}
+#exportFallback button {min-height:44px;padding-inline:18px}
+#exportFallback button:focus-visible {outline:2px solid #26c4d1;outline-offset:2px}
+#exportFallback .primary {color:#062435;background:#38d2da;border-color:transparent;font-weight:bold}
+.exporting #cancel:not([hidden]) {position:fixed;z-index:100;right:14px;bottom:max(14px,env(safe-area-inset-bottom));min-height:44px;padding-inline:16px;border-color:#df725b;box-shadow:0 4px 16px #0006}

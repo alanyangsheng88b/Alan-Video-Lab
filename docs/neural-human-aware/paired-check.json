@@ -1,0 +1,17 @@
+{
+  "validatedIdenticalGeometry": {
+    "indices": true,
+    "positions": true,
+    "uv": true,
+    "normals": true
+  },
+  "pairedViewYaw": -180,
+  "pairedViewSha256": "4ce9a25fc013423d5b28c6f48a60264660933e7968427268df97742026a11207",
+  "bakedTextureChangedPixels": 1315699,
+  "textureSize": [
+    2048,
+    2048
+  ],
+  "screenComparison": "Blender 4.3.2 identical camera",
+  "limits": "One procedural test mannequin rendered from two known camera directions; not an identity/generic quality benchmark."
+}

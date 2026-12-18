@@ -1,0 +1,761 @@
+{
+  "96": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "fe2b4c33f41b44316eecf8912a9f2406e0b78358a760b76635b14df0a7df9ae3",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 96,
+      "textureSize": 1024,
+      "coverageTexels": 550752,
+      "textureRgbSha256": "4b918fdd77f743f850cf5077c5bc4aa8125a96467fa16baedc5bbc6022a4229d",
+      "faces": 6416,
+      "verticesBeforeUV": 3210,
+      "vertices": 4940,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.2650303244590759,
+          -0.5036436319351196,
+          -0.2286551594734192
+        ],
+        [
+          0.265383243560791,
+          0.5034130811691284,
+          0.22866225242614746
+        ]
+      ],
+      "area": 0.8609198270706603,
+      "bytes": 1101912,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 2.916700009336637e-05,
+        "neuralForward": 3.9260999983525835e-05,
+        "densityAndMesh": 1.3645621450000363,
+        "uvAndNeuralBake": 1.6483117979998951,
+        "glbExport": 0.3312154120001196,
+        "imageTotal": 3.344157783000128,
+        "imageTotalWithSharedEncode": 20.996644419000177
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "fe2b4c33f41b44316eecf8912a9f2406e0b78358a760b76635b14df0a7df9ae3",
+      "bytes": 1101912,
+      "appearance": "embedded-uv",
+      "triangles": 6416,
+      "textures": 1
+    }
+  },
+  "144": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "2eaba4b3306333a949afb52d8bc82f052b85e45a1341a35570f7968bd4088709",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 1024,
+      "coverageTexels": 555723,
+      "textureRgbSha256": "fce8a55eec8f2426375ce881842e1ce24162d3b6a5f9584eb52377549c118a23",
+      "faces": 14712,
+      "verticesBeforeUV": 7358,
+      "vertices": 10747,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.26076775789260864,
+          -0.5047459602355957,
+          -0.22496771812438965
+        ],
+        [
+          0.2712526321411133,
+          0.5043066740036011,
+          0.23629796504974365
+        ]
+      ],
+      "area": 0.8321581920527712,
+      "bytes": 1353388,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 1.101900011235557e-05,
+        "neuralForward": 3.18679999509186e-05,
+        "densityAndMesh": 3.794226222999896,
+        "uvAndNeuralBake": 2.9429815640000925,
+        "glbExport": 0.4071330009999201,
+        "imageTotal": 7.144383674999972,
+        "imageTotalWithSharedEncode": 24.79687031100002
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "2eaba4b3306333a949afb52d8bc82f052b85e45a1341a35570f7968bd4088709",
+      "bytes": 1353388,
+      "appearance": "embedded-uv",
+      "triangles": 14712,
+      "textures": 1
+    }
+  },
+  "192": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "237697d2a7aa0223ce8e10f07be538687f5c7ef82513fc4e700d5a52d10b6bd4",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 192,
+      "textureSize": 1024,
+      "coverageTexels": 511973,
+      "textureRgbSha256": "ebbf1b12e660db4e445e2c9da2bae95f59d17f028b10fd6affd7032f7cf8d407",
+      "faces": 26728,
+      "verticesBeforeUV": 13364,
+      "vertices": 19661,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.2587226629257202,
+          -0.5050946474075317,
+          -0.2231050729751587
+        ],
+        [
+          0.2680485248565674,
+          0.5039685964584351,
+          0.23201048374176025
+        ]
+      ],
+      "area": 0.8251016959740709,
+      "bytes": 1751244,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 1.172400016002939e-05,
+        "neuralForward": 6.801699987590837e-05,
+        "densityAndMesh": 8.789984612000126,
+        "uvAndNeuralBake": 6.801065237999865,
+        "glbExport": 0.31976740200002496,
+        "imageTotal": 15.910896993000051,
+        "imageTotalWithSharedEncode": 33.5633836290001
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "237697d2a7aa0223ce8e10f07be538687f5c7ef82513fc4e700d5a52d10b6bd4",
+      "bytes": 1751244,
+      "appearance": "embedded-uv",
+      "triangles": 26728,
+      "textures": 1
+    }
+  },
+  "256": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "9504a1aae3434e9c2e18c7d1aa7a4568ce7cdd24dffff6c86c3523d532487cf5",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 256,
+      "textureSize": 1024,
+      "coverageTexels": 451121,
+      "textureRgbSha256": "5c313194b87e2381cbc5ba3940cfe8bc3b4b54da15605cff1f939ceeaab2f032",
+      "faces": 48040,
+      "verticesBeforeUV": 24022,
+      "vertices": 36604,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.25584834814071655,
+          -0.5058260560035706,
+          -0.22504037618637085
+        ],
+        [
+          0.26817846298217773,
+          0.5012657642364502,
+          0.22856557369232178
+        ]
+      ],
+      "area": 0.8137705798712317,
+      "bytes": 2524232,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 1.2042999969708035e-05,
+        "neuralForward": 6.411699996533571e-05,
+        "densityAndMesh": 23.9729115130001,
+        "uvAndNeuralBake": 16.897578938999914,
+        "glbExport": 1.1040471750000052,
+        "imageTotal": 41.97461378699995,
+        "imageTotalWithSharedEncode": 59.627100423
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "9504a1aae3434e9c2e18c7d1aa7a4568ce7cdd24dffff6c86c3523d532487cf5",
+      "bytes": 2524232,
+      "appearance": "embedded-uv",
+      "triangles": 48040,
+      "textures": 1
+    }
+  },
+  "320": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "fad927c6f9a5ac7eca7a09345ee846e62b2617acee90241804bcc195f582238c",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 320,
+      "textureSize": 1024,
+      "coverageTexels": 386232,
+      "textureRgbSha256": "2cf18ee62fefd29479ad69697ce628eb528e74b8a45a19f27aeb3be3a76ba622",
+      "faces": 76132,
+      "verticesBeforeUV": 38070,
+      "vertices": 58940,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.25719642639160156,
+          -0.5041137933731079,
+          -0.2250734567642212
+        ],
+        [
+          0.2676057815551758,
+          0.5014486312866211,
+          0.2313307523727417
+        ]
+      ],
+      "area": 0.8153200480241607,
+      "bytes": 3553244,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2506612,
+      "seconds": {
+        "preprocess": 2.8728999950544676e-05,
+        "neuralForward": 3.3090000215452164e-05,
+        "densityAndMesh": 49.51911020999978,
+        "uvAndNeuralBake": 26.23189366099996,
+        "glbExport": 0.4619802150000396,
+        "imageTotal": 76.21304590499994,
+        "imageTotalWithSharedEncode": 96.26840251899966
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 10.375760880000144,
+        "preprocess": 1.319123842999943,
+        "forward": 18.736232770999777
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "fad927c6f9a5ac7eca7a09345ee846e62b2617acee90241804bcc195f582238c",
+      "bytes": 3553244,
+      "appearance": "embedded-uv",
+      "triangles": 76132,
+      "textures": 1
+    }
+  },
+  "t2048": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "e1e9037017f0d6be0a4224faf8a3785b30e00307c8e8f99c809ea691205a17c7",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 2048,
+      "coverageTexels": 2287356,
+      "textureRgbSha256": "c5a06e2c094c165bb5ff26864a0a8ca6214ee33e769dfb36d551079a87169a71",
+      "faces": 14712,
+      "verticesBeforeUV": 7358,
+      "vertices": 10747,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.26076775789260864,
+          -0.5047459602355957,
+          -0.22496771812438965
+        ],
+        [
+          0.2712526321411133,
+          0.5043066740036011,
+          0.23629796504974365
+        ]
+      ],
+      "area": 0.8321581920527712,
+      "bytes": 2843764,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 3.386699995644449e-05,
+        "neuralForward": 7.62250001571374e-05,
+        "densityAndMesh": 15.954895808999936,
+        "uvAndNeuralBake": 7.697582410999985,
+        "glbExport": 0.9665076920000502,
+        "imageTotal": 24.619096004000085,
+        "imageTotalWithSharedEncode": 42.27158264000013
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "e1e9037017f0d6be0a4224faf8a3785b30e00307c8e8f99c809ea691205a17c7",
+      "bytes": 2843764,
+      "appearance": "embedded-uv",
+      "triangles": 14712,
+      "textures": 1
+    }
+  },
+  "t4096": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "a742b5f72b072dec2d054c2b51afe737e653c64d7d15f1164c36ea895d7cbc6a",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 4096,
+      "coverageTexels": 9064087,
+      "textureRgbSha256": "367fcef4ca443dc1f136788018629c43231f09ffe6c76d620a1bae3895b649ca",
+      "faces": 14712,
+      "verticesBeforeUV": 7358,
+      "vertices": 10747,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.26076775789260864,
+          -0.5047459602355957,
+          -0.22496771812438965
+        ],
+        [
+          0.2712526321411133,
+          0.5043066740036011,
+          0.23629796504974365
+        ]
+      ],
+      "area": 0.8321581920527712,
+      "bytes": 6982440,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2699636,
+      "seconds": {
+        "preprocess": 2.3631999965800787e-05,
+        "neuralForward": 3.533799986144004e-05,
+        "densityAndMesh": 4.4454348840001785,
+        "uvAndNeuralBake": 25.15717995499972,
+        "glbExport": 4.6820228020001196,
+        "imageTotal": 34.284696610999845,
+        "imageTotalWithSharedEncode": 51.93718324699989
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "a742b5f72b072dec2d054c2b51afe737e653c64d7d15f1164c36ea895d7cbc6a",
+      "bytes": 6982440,
+      "appearance": "embedded-uv",
+      "triangles": 14712,
+      "textures": 1
+    }
+  },
+  "d16": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "55d88d60ef0c233a6ec42852ce61c2f070f02aa7e90bbfc4636dc7b71e0f2432",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 16.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 1024,
+      "coverageTexels": 545196,
+      "textureRgbSha256": "af5eb6e61c4467cd6506716a396b2ba2fe28d4a2302b2f1f54184e09d9679d11",
+      "faces": 14996,
+      "verticesBeforeUV": 7500,
+      "vertices": 11246,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.2610786557197571,
+          -0.5048983097076416,
+          -0.22502249479293823
+        ],
+        [
+          0.27225053310394287,
+          0.504584550857544,
+          0.23665940761566162
+        ]
+      ],
+      "area": 0.8560221780916228,
+      "bytes": 1450236,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2699636,
+      "seconds": {
+        "preprocess": 2.887599976020283e-05,
+        "neuralForward": 9.237399990524864e-05,
+        "densityAndMesh": 10.518351087000156,
+        "uvAndNeuralBake": 3.784007481000117,
+        "glbExport": 0.353420498000105,
+        "imageTotal": 14.655900316000043,
+        "imageTotalWithSharedEncode": 32.30838695200009
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "55d88d60ef0c233a6ec42852ce61c2f070f02aa7e90bbfc4636dc7b71e0f2432",
+      "bytes": 1450236,
+      "appearance": "embedded-uv",
+      "triangles": 14996,
+      "textures": 1
+    }
+  },
+  "d40": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "b2239d9d408c85fec0872dc8516cef17c16cc8b14cb93b214c30c99565d43c99",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 40.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 1024,
+      "coverageTexels": 546775,
+      "textureRgbSha256": "2afab92f09534ac6d9f8d352f597f0ad510f9e5cd4500c3fa8172f3767e7354d",
+      "faces": 14376,
+      "verticesBeforeUV": 7190,
+      "vertices": 10614,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.2602495551109314,
+          -0.5044920444488525,
+          -0.22487634420394897
+        ],
+        [
+          0.2695894241333008,
+          0.5038436651229858,
+          0.23569536209106445
+        ]
+      ],
+      "area": 0.8053677164885635,
+      "bytes": 1269120,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2699636,
+      "seconds": {
+        "preprocess": 1.4441999610426137e-05,
+        "neuralForward": 3.0731000151718035e-05,
+        "densityAndMesh": 6.589447666000069,
+        "uvAndNeuralBake": 7.232285676000174,
+        "glbExport": 0.4040476229997694,
+        "imageTotal": 14.225826137999775,
+        "imageTotalWithSharedEncode": 31.878312773999824
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim"
+    },
+    "inspection": {
+      "sha256": "b2239d9d408c85fec0872dc8516cef17c16cc8b14cb93b214c30c99565d43c99",
+      "bytes": 1269120,
+      "appearance": "embedded-uv",
+      "triangles": 14376,
+      "textures": 1
+    }
+  },
+  "fitted": {
+    "receipt": {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "e51d6820512a891bca0fadd3608460486ee0b09bfa88c2c69c55603479717edb",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "offline-control",
+      "densityThreshold": 25.0,
+      "foregroundRatio": 0.85,
+      "encoderSize": 512,
+      "sharedLatent": true,
+      "grid": 144,
+      "textureSize": 1024,
+      "coverageTexels": 555723,
+      "textureRgbSha256": "fce8a55eec8f2426375ce881842e1ce24162d3b6a5f9584eb52377549c118a23",
+      "faces": 14712,
+      "verticesBeforeUV": 7358,
+      "vertices": 10747,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.256748765707016,
+          -0.502571702003479,
+          -0.22496771812438965
+        ],
+        [
+          0.25557780265808105,
+          0.5153952836990356,
+          0.23629796504974365
+        ]
+      ],
+      "area": 0.8335815606722166,
+      "bytes": 1353356,
+      "rigged": false,
+      "threads": 3,
+      "rssPeakKiB": 2516088,
+      "seconds": {
+        "preprocess": 1.101900011235557e-05,
+        "neuralForward": 3.18679999509186e-05,
+        "densityAndMesh": 3.794226222999896,
+        "uvAndNeuralBake": 2.9429815640000925,
+        "glbExport": 0.4071330009999201,
+        "imageTotal": 7.144383674999972,
+        "imageTotalWithSharedEncode": 24.79687031100002
+      },
+      "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+      "sharedEncodeSeconds": {
+        "startup": 5.598474287999807,
+        "preprocess": 0.6240202999999838,
+        "forward": 17.028466336000065
+      },
+      "scope": "serial variants, process high-water, one shared forward, no identity or animation claim",
+      "geometryCorrection": {
+        "method": "bounded frontal XY silhouette flow; inference depth and UV unchanged",
+        "sourceGlbSha256": "2eaba4b3306333a949afb52d8bc82f052b85e45a1341a35570f7968bd4088709",
+        "camera": [
+          0.7952956103387792,
+          0.8292956103387792,
+          0.5007296312287053,
+          0.5058158741400183
+        ],
+        "silhouetteIoU384": [
+          0.9161062817779235,
+          0.9457894078919955,
+          0.9608469164846244,
+          0.9705535428426995,
+          0.9777890380879993
+        ],
+        "identityClaim": false,
+        "poseOrDepthRecovered": false,
+        "maxDisplacementFractionOfHeight": 0.01902873069047928,
+        "seconds": 2.492383130999997,
+        "rawBounds": [
+          [
+            -0.26076775789260864,
+            -0.5047459602355957,
+            -0.22496771812438965
+          ],
+          [
+            0.2712526321411133,
+            0.5043066740036011,
+            0.23629796504974365
+          ]
+        ],
+        "rawArea": 0.8321581920527712
+      }
+    },
+    "inspection": {
+      "sha256": "e51d6820512a891bca0fadd3608460486ee0b09bfa88c2c69c55603479717edb",
+      "bytes": 1353356,
+      "appearance": "embedded-uv",
+      "triangles": 14712,
+      "textures": 1
+    }
+  },
+  "fitted-2k": {
+    "receipt": {
+      "provider": "TripoSR-CPU + V3.1 visible reference texture",
+      "rawGLB": "e51d6820512a891bca0fadd3608460486ee0b09bfa88c2c69c55603479717edb",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+      "textureSize": 2048,
+      "cameraFit": "bounded orthographic extrinsics, isotropic scale, translation",
+      "silhouetteFitIoU128": {
+        "initial": 0.9185962373371924,
+        "fitted": 0.931047197640118
+      },
+      "views": [
+        {
+          "yawDegrees": 0.0,
+          "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+          "imageConditioning": "u2netp-onnx-cpu",
+          "size": [
+            571,
+            571
+          ],
+          "correctionYXZDegrees": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "camera": [
+            0.81928344861932,
+            0.81928344861932,
+            0.4996098445959741,
+            0.5074412198946836
+          ],
+          "worldToCamera": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "silhouetteFitIoU128": {
+            "initial": 0.9185962373371924,
+            "fitted": 0.931047197640118
+          }
+        }
+      ],
+      "depthSize": 2048,
+      "visibleTexels": 748379,
+      "validTexels": 2222793,
+      "visibilitySha256": "7aeb16450d6ae6be3b8148c7ad7c61cb674e2747c4c86dd31aa859c252843a6b",
+      "visibility": "UV-space source weight 0..255. 0 means inferred or gutter.",
+      "seconds": 7.585389056000167,
+      "rssPeakKiB": 397620,
+      "faces": 14712,
+      "rigged": false,
+      "geometryAndUVUnchanged": true,
+      "limitations": "Texture only, retains source lighting. Occluded/back surfaces remain learned estimates unless covered by a supplied view. Not geometry, a rig or an identity score."
+    },
+    "inspection": {
+      "sha256": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+      "bytes": 2860656,
+      "appearance": "embedded-uv",
+      "triangles": 14712,
+      "textures": 1
+    }
+  }
+}

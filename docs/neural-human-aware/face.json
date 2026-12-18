@@ -1,0 +1,96 @@
+{
+  "provider": "V3.2 frontal facial relief experiment",
+  "sourceGlbSha256": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+  "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+  "glbSha256": "88ef8dac311c3d512b8be5a2533658662302e20067a8df6bb1c7b10c312f6d1a",
+  "sourceReceiptSha256": "31425945c0af93ea19528707bba034e599fedfc2f0b272358c2d845515244b11",
+  "views": [
+    {
+      "yawDegrees": 0.0,
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "size": [
+        571,
+        571
+      ],
+      "correctionYXZDegrees": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "camera": [
+        0.81928344861932,
+        0.81928344861932,
+        0.4996098445959741,
+        0.5074412198946836
+      ],
+      "worldToCamera": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "silhouetteFitIoU128": {
+        "initial": 0.9185962373371924,
+        "fitted": 0.931047197640118
+      }
+    }
+  ],
+  "textureSize": 2048,
+  "landmarkMode": "paired spectacle interiors",
+  "mesh": {
+    "style": "illustrated",
+    "requestedStrength": 1.0,
+    "appliedStrength": 1.0,
+    "minLocalStrength": 0.34809999999999997,
+    "deformedVertices": 6077,
+    "maxDepthDeltaEyeSpacings": 0.13959587379102648,
+    "maxProjectionShiftNormalized": 0.0018845120164893165,
+    "fairing": 0.6,
+    "minTriangleCosine": 0.27812488439273353,
+    "affectedTriangleAreaRatio": [
+      0.45497297811554605,
+      1.4723054103679922
+    ],
+    "depthInferred": true,
+    "derivedControlsEyeUnits": [
+      [
+        0.06813161452504653,
+        0.5386472537351076
+      ],
+      [
+        0.13102233562509008,
+        1.0163155730851086
+      ]
+    ],
+    "eyeCentersCrop": [
+      [
+        0.4702276707530648,
+        0.17600700525394045
+      ],
+      [
+        0.520140105078809,
+        0.17600700525394045
+      ]
+    ],
+    "interocularModelUnits": 0.06092205867195057
+  },
+  "faces": 26462,
+  "sourceFaces": 14712,
+  "textureUnchanged": true,
+  "rigged": false,
+  "seconds": 2.9664,
+  "rssPeakKiB": 431764,
+  "limitations": "Inferred frontal bas-relief. No independent eye, mouth cavity, 52 channels or rig; reject if appearance or profile regresses."
+}

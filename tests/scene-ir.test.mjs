@@ -139,6 +139,68 @@ test('one-line GaN production has exact editable 60s timeline, 8 shots and face 
  const sub=extractTake(actor.ir,1,3);assert.equal(sub.duration,2);assert.ok(sub.presenter.face.speech.every(k=>k.time<=2));
 });
 
+test('31s GaN scene and film keep terminal samples inside the declared interval',()=>{
+ const scene=electronicsScene('gan',{duration:31,section:.72});
+ assert.equal(scene.captions.at(-1).end,31);
+ const ir=createScienceFilm('31 秒氮化镓',{duration:31}).clips[0].ir;
+ assert.equal(ir.electrical.gate.at(-1).time,31);
+ assert.deepEqual(ir,validateScene(ir));
+});
+test('local science films fit complete Chinese cues to all six topics and 55 durations',()=>{
+ for(const [kind,prompt] of ELECTRONICS){
+  for(let duration=6;duration<=60;duration++){
+   const p=createScienceFilm(prompt,{duration}),actors=p.clips.filter(c=>c.track===7);
+   assert.equal(p.kind,kind);assert.equal(p.duration,duration);
+   assert.equal(p.clips[0].ir.duration,duration);
+   assert.equal(actors.length,p.narration.length);
+   assert.deepEqual(narrationCues(p.clips),p.narration);
+   let at=0;
+   for(const [i,cue] of p.narration.entries()){
+    const actor=actors[i],span=cue.end-cue.start;
+    assert.equal(cue.start,at);assert.equal(actor.start,at);
+    assert.equal(actor.duration,span);assert.equal(actor.ir.duration,span);
+    assert.equal(actor.ir.presenter.face.visemes.at(-1).time,span);
+    assert.equal(actor.ir.presenter.face.speech.at(-1).time,span);
+    assert.match(cue.text,/[。！？]$/);
+    assert.ok(cue.text.length<=span*6,kind+' '+duration+'s: '+cue.text+' in '+span+'s');
+    at=cue.end;
+   }
+   assert.equal(at,duration);
+  }
+ }
+});
+test('short GaN storyboard explains switching, not only a greeting',()=>{
+ const p=createScienceFilm('做一条氮化镓短片',{duration:10});
+ assert.match(p.narration.map(x=>x.text).join(''),/栅/);
+ assert.ok(p.narration.length<8);
+});
+
+test('GaN camera keeps the speaker beside the device and above signal plots',async()=>{
+ const {PerspectiveCamera,Vector3,Spherical}=await import('three');
+ for(const ratio of ['16:9','4:3','1:1','9:16']){
+  const {clips}=createScienceFilm('氮化镓',{duration:60,ratio}),ir=clips[0].ir;
+  const [w,h]=ratio.split(':').map(Number),cam=new PerspectiveCamera(ir.camera.fov,w/h,.01,100);
+  const target=new Vector3(...ir.camera.target);
+  const path=ir.tracks.find(tr=>tr.object==='@camera'&&tr.property==='position');
+  assert.equal(ir.labels.length,7);
+  for(let t=0;t<60;t+=.5){
+   const actor=clips.find(c=>c.track===7&&c.start<=t&&t<c.start+c.duration);
+   const p=actor.ir.presenter,[yaw,pitch,zoom]=sample(p.cameraOrbit,t-actor.start);
+   const view=new Spherical().setFromVector3(new Vector3(...sample(path.keys,t)).sub(target));
+   view.theta+=yaw;view.phi+=pitch;view.radius*=zoom;
+   cam.position.copy(target).add(new Vector3().setFromSpherical(view));
+   cam.lookAt(target);cam.updateMatrixWorld();
+   const feet=new Vector3(...p.position),head=feet.clone().add(new Vector3(0,p.height,0));
+   const screen=v=>v.clone().project(cam).multiply(new Vector3(.5,-.5,1)).add(new Vector3(.5,.5,0));
+   const nearEdge=screen(new Vector3(-4,0,1.44));
+   assert.ok(screen(head).x>.08&&screen(feet).x+.08<nearEdge.x,ratio+' occluded at '+t);
+   assert.ok(screen(head).y>.32&&screen(feet).y<.6,ratio+' outside safe height at '+t);
+   const facing=Math.atan2(cam.position.x-feet.x,cam.position.z-feet.z);
+   assert.ok(p.take.every(frame=>Math.abs(frame.yaw-facing)<.35),ratio+' facing away at '+t);
+  }
+ }
+});
+
 import {compileFilm} from '../src/film-director.mjs';
 import {visemeTimeline,syllableVisemes} from '../src/facial-rig.mjs';
 import {electricalAt} from '../src/electrical-state.mjs';
@@ -159,7 +221,9 @@ test('GaN electrical state drives current, field and carriers from the same norm
  assert.deepEqual(evaluateObjects(ir,21).get(e.carriers[0]).position,off.get(e.carriers[0]).position);assert.equal(ir.signals[1].samples.find(k=>k.time===30).value,e.drain);assert.deepEqual(validateScene(ir),ir);
 });
 test('MiniMax voice adapter sends custom voice id and accepts only successful hex payload',async()=>{
- let sent;const mock=async(url,req)=>{sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global'},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
+ let sent;const mock=async(url,req)=>{
+  if(url.endsWith('/get_voice'))return Response.json({base_resp:{status_code:0},voice_cloning:[{voice_id:'authorized-alan'}]});
+  sent={url,body:JSON.parse(req.body),authorization:req.headers.Authorization};return new Response(JSON.stringify({base_resp:{status_code:0},data:{audio:'494433'},extra_info:{audio_length:1200}}),{status:200})};const out=await synthesizeVoice('测试',{key:'test-key',voiceId:'authorized-alan',model:'speech-2.8-hd',region:'global',paidEnabled:true},undefined,mock);assert.equal(sent.body.voice_setting.voice_id,'authorized-alan');assert.equal(sent.body.subtitle_type,'word');assert.equal(out.audio.toString(),'ID3');assert.equal(out.duration,1.2);assert.equal(sent.authorization,'Bearer test-key');
  await assert.rejects(synthesizeVoice('测试',{key:'',voiceId:''},undefined,mock),/Configure/);
 });
 
@@ -360,3 +424,59 @@ alpha97Test('Alpha 10.1 capsule BVH detects centerline crossings, edge proximity
 
 import {fitCapsuleRadius} from '../src/hand-proxy-fit.mjs';
 alpha97Test('Alpha 10.1 weighted rest radius robust quantile and invalid/undersampled fallback',()=>{const p=[[0.25,0.1,0],[0.5,0.1,0],[0.75,0.1,0],[0.5,0,0.1],[0.6,0,-0.1],[0.4,0,0.1],[0.5,0.9,0],[9,9,9]],f=fitCapsuleRadius([0,0,0],[1,0,0],p,10);alpha97Assert.ok(Math.abs(f.radius-.1)<1e-9);alpha97Assert.equal(f.samples,7);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[0,0,0],p,10),null);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[1,0,0],p.slice(0,2),10),null);alpha97Assert.equal(fitCapsuleRadius([0,0,0],[1,0,0],Array(5).fill([.5,1,0]),10),null)});
+
+test('wave and jump clocks cross a cycle seam without rewinding the whole action',()=>{
+ for(const [mode,period] of [['wave',1.9],['jump',.9]]){
+  const frames=authorMotion(mode,{duration:4});
+  assert.ok(Math.abs(sampleTake(frames,period-.05).actionTime-(period-.05))<1e-8);
+  for(const speed of [.45,1,1.25,2]){
+   const take=authorMotion(mode,{duration:5,speed});
+   for(let i=1;i<300;i++){
+    const t=i/60,actual=sampleTake(take,t).actionTime,expected=(t*speed)%period;
+    const d=Math.abs(actual-expected);
+    assert.ok(Math.min(d,Math.abs(period-d))<1e-6,mode+' '+speed+'x at '+t);
+   }
+  }
+ }
+});
+
+import './face-timing.test.mjs';
+import './face-expressions.test.mjs';
+import './edit-commands.test.mjs';
+import './kokoro-alignment.test.mjs';
+
+test('timed Mandarin cues keep the mouth closed before, between and after words',()=>{
+ const keys=visemeTimeline('',4,[{text:'妈',start:.5,end:1},{text:'发',start:2,end:3}]);
+ for(const t of [.1,.5,1,1.5,2,3,3.9])assert.deepEqual(sample(keys,t),[0,0,0,0,0,0]);
+ assert.ok(sample(keys,.625)[4]>.8);assert.ok(sample(keys,2.25)[5]>.8);
+});
+
+test('face tracks are bounded, canonical and survive a trimmed take',async()=>{
+ const {ARKIT_CHANNELS,parseFaceTrack}=await import('../src/face-channels.mjs');
+ assert.equal(new Set(ARKIT_CHANNELS).size,52);
+ const track=parseFaceTrack([{time:0,value:{eyeBlink_L:0,jawOpen:1}},{time:2,value:{eyeBlinkLeft:1}}],3);
+ assert.deepEqual(track.channels,['eyeBlinkLeft','jawOpen']);
+ assert.deepEqual(sample(track.keys,1),[.5,.5]);
+ const s=studioShowcase();s.presenter.face={blink:true,arkitTrack:track};
+ const trimmed=extractTake(validateScene(s),.5,1.5);
+ assert.deepEqual(trimmed.presenter.face.arkitTrack.keys,[{time:0,value:[.25,.75]},{time:1,value:[.75,.25]}]);
+ for(const value of [{eyeBlink:1},{jawOpen:1.01},{jawOpen:null},{jawOpen:1,Jaw_Open:0},{smileLeft:1}]){
+  assert.throws(()=>parseFaceTrack([{time:0,value}],2));
+ }
+ assert.throws(()=>parseFaceTrack([{time:1,value:{jawOpen:0}},{time:1,value:{jawOpen:1}}],2));
+ s.presenter.face.arkitTrack.channels[0]='x';assert.throws(()=>validateScene(s));
+});
+
+test('the 30 s quick start estimates mouth shapes for every caption with quiet boundaries',()=>{
+ const ir=naturalPerformanceProject().clips[0].ir;
+ for(const cue of ir.captions){
+  const keys=ir.presenter.face.visemes;
+  assert.ok(keys?.some(k=>k.time>cue.start&&k.time<cue.end&&k.value.some(v=>v>.5)));
+  assert.deepEqual(sample(keys,cue.start),[0,0,0,0,0,0]);
+ }
+});
+import './guided-science.test.mjs';
+
+import './local-narration.test.mjs';
+
+import './browser-audio.test.mjs';

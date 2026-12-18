@@ -1,28 +1,85 @@
+import {performanceBeat} from './performance-beats.mjs';
+import {alanGait} from './v11-gait.mjs';
+import {v11PerformanceAt,prepareV11Layers} from './v11-performance.mjs';
+import {createAlanWardrobe,partitionAlanWardrobe} from './alan-wardrobe.mjs';
+import {v9PerformanceAt} from './v9-performance.mjs';
+import {v10PerformanceAt} from './v10-performance.mjs';
+import {strideAt,stageDistance,phraseGesture,pelvisBounce,gestureTransitionWeight} from './production-performance.mjs';
 import * as T from 'three';
+import {presenterFinish,preparePresenterSurface,isReconstructedAlan} from './presenter-finish.mjs';
 import {fitCapsuleRadius} from './hand-proxy-fit.mjs';
 import {speechAccent} from './render-profiles.mjs';
 import {pinchContactTarget,contactResiduals} from './component-grasp.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {sample} from './scene-ir.mjs';
-import {alanMouthDeltas,VISEMES} from './facial-rig.mjs';
+import {applyOralAccents,expressionSupport} from './face-expressions.mjs';
+import {faceSegmentWeight,fitsFaceGroup} from './face-pro-segments.mjs';
+import {alanMouthDeltas} from './facial-rig.mjs';
+import {bindFaceChannels,blinkEnvelope,driveFaceChannels,v11GazeAxes} from './face-channels.mjs';
 import {twoBone} from './dynamics.mjs';
-import {sampleTake,motionBlend,stanceAnchor,phaseAnchor} from './motion-controller.mjs';
-import {naturalMotion,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
+import {sampleTake,motionBlend,phaseAnchor} from './motion-controller.mjs';
+import {naturalMotion,speakerBeat,fingerCurl,customFingerCurl,sphereCorrection,capsuleCorrection,gazeWeight} from './natural-motion.mjs';
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;const defaultAssets=new Map();
 export const presenterAssetRevision=()=>assetRevision;
-export async function usePresenterAsset(file){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=await new GLTFLoader().parseAsync(data,'');const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;probe.dispose();assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
+export async function usePresenterAsset(file,{qualify}={}){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=preparePresenterSurface(await new GLTFLoader().parseAsync(data,''));const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;probe.dispose();if(qualify&&!qualify(capabilities))throw Error('角色表情或骨骼不符合此精度档');assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
 export function loadAlan(quality='2048'){if(assetPromise)return assetPromise;const name=quality==='original'?'Alan_textured.glb':quality==='1024'?'Alan_preview_1024.glb':'Alan_preview_2048.glb';if(!defaultAssets.has(name))defaultAssets.set(name,new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/'+name).catch(e=>{defaultAssets.delete(name);throw Error('大A模型加载失败：'+e.message)}));return defaultAssets.get(name)}
 export function createPresenter(gltf){
  const root=new T.Group(),model=clone(gltf.scene);root.add(model);const bones=new Map(),rest=new Map(),skins=[],ownedMaterials=new Set(),ownedGeometry=new Set(),ownedSkeletons=new Set();
- model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){const fix=m=>{const n=m.clone();ownedMaterials.add(n);if(n.isMeshStandardMaterial){n.metalness=0;n.roughness=Math.max(.65,n.roughness);if(n.map){n.emissive.set(0xffffff);n.emissiveMap=n.map;n.emissiveIntensity=.28}else{n.emissive.copy(n.color);n.emissiveIntensity=.18}}o.castShadow=true;o.receiveShadow=false;return n};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)}});
- const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();ownedGeometry.add(o.geometry);o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});const faceNames=new Set(faceMeshes.flatMap(o=>Object.keys(o.morphTargetDictionary)));const faceCapabilities={blink:[...faceNames].some(n=>/blink/i.test(n)),mouth:[...faceNames].some(n=>/jawOpen|mouthOpen|viseme_aa/i.test(n)),gaze:gazeMeshes.length>0,expression:[...faceNames].some(n=>/smile|brow|frown/i.test(n))};
+ model.traverse(o=>{if(o.isBone){bones.set(o.name.replace(/^mixamorig[:_]?/,''),o);rest.set(o,{q:o.quaternion.clone(),p:o.position.clone()})}if(o.isSkinnedMesh){skins.push(o);ownedSkeletons.add(o.skeleton);o.frustumCulled=false}if(o.isMesh){
+  const fix=m=>{const n=presenterFinish(m,o);ownedMaterials.add(n);return n};
+  o.castShadow=true;o.receiveShadow=false;
+  o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)
+ }});
+ const faceMeshes=[];model.traverse(o=>{if(o.isSkinnedMesh&&o.geometry?.attributes?.position?.count===9796&&!o.geometry.morphAttributes.position?.length){const data=alanMouthDeltas(o.geometry.attributes.position.array);if(data){o.geometry=o.geometry.clone();ownedGeometry.add(o.geometry);o.geometry.morphTargetsRelative=true;o.geometry.morphAttributes.position=data.deltas.map((v,i)=>{const a=new T.BufferAttribute(v,3);a.name=data.names[i];return a});o.updateMorphTargets()}}if(o.morphTargetDictionary&&o.morphTargetInfluences)faceMeshes.push(o)});const gazeMeshes=[];model.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.position&&/^Alan_(Iris|Pupil)/.test(o.name))gazeMeshes.push({o,base:o.position.clone()})});
  const required=['Hips','Spine','Head','LeftArm','LeftForeArm','LeftHand','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];if(!required.every(n=>bones.has(n))||!skins.length)throw Error('大A骨骼或蒙皮无效');
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model,true),height=bounds.max.y-bounds.min.y;if(!Number.isFinite(height)||height<.01)throw Error('大A模型尺寸无效');
  model.position.y-=bounds.min.y;root.updateMatrixWorld(true);let diagnostics=null;
+ const wardrobe=createAlanWardrobe(model,skins);
+ // Use the lowest heel/toe edge of the fitted boot shell, not the angled
+ // ToeBase bone. All measurements are normalized by the actual asset height.
+ const bootProfile={};
+ const boot=skins.find(o=>o.material?.name==='tripo_mat_af9a3f0f');
+ const soles=boot&&partitionAlanWardrobe(boot.geometry)?.slots;
+ for(const side of ['Left','Right']){
+  const ankle=world(bones.get(side+'Foot'));
+  let heel=Infinity,toe=-Infinity;
+  if(soles){
+   const edge=new T.Vector3(),p=boot.geometry.attributes.position;
+   for(const i of soles[side.toLowerCase()+'Shoe'][0]){
+    if(p.getY(i)>.0001)continue;
+    edge.fromBufferAttribute(p,i).applyMatrix4(boot.matrixWorld);
+    heel=Math.min(heel,edge.z);toe=Math.max(toe,edge.z);
+   }
+  }
+  bootProfile[side]=Number.isFinite(heel)&&toe>heel?
+   {heel:(heel-ankle.z)/height,toe:(toe-ankle.z)/height,depth:ankle.y/height}:
+   {heel:-.062,toe:.126,depth:ankle.y/height};
+ }
+ const subjectSide=mesh=>{
+  const left=world(bones.get('LeftArm')),right=world(bones.get('RightArm'));
+  const mid=left.clone().lerp(right,.5),axis=left.sub(right);
+  const center=new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).getCenter(new T.Vector3());
+  const x=mesh.localToWorld(center).sub(mid).dot(axis);
+  return Math.abs(x)<1e-8?null:x>0?'Left':'Right';
+ };
+ const faceRig=bindFaceChannels(faceMeshes,gazeMeshes.length>0,subjectSide),faceCapabilities=faceRig.capabilities;
+ const reconstructedV9=skins.some(isReconstructedAlan)&&faceCapabilities.arkitChannels.length>=25;
+ if(reconstructedV9)faceCapabilities.reconstructedV9=true;
+ const reconstructedV10=reconstructedV9&&skins.some(mesh=>
+  isReconstructedAlan(mesh)&&(mesh.userData?.alanFacialRevision===10||mesh.parent?.userData?.alanFacialRevision===10));
+ if(reconstructedV10)faceCapabilities.reconstructedV10=true;
+ const reconstructedV11=reconstructedV10&&skins.some(mesh=>mesh.userData?.alanCharacterRevision===11||mesh.parent?.userData?.alanCharacterRevision===11);
+ if(reconstructedV11){
+  faceCapabilities.reconstructedV11=true;
+  // Mesh children of a two-primitive glTF may inherit extras from their node.
+  if(skins.some(mesh=>mesh.userData?.alanSculptRevision===113||mesh.parent?.userData?.alanSculptRevision===113))
+   faceCapabilities.reconstructedV113=true;
+  for(const eye of gazeMeshes)eye.axes=v11GazeAxes(faceRig,eye.o);
+ }
  const restWorld=new Map([...rest.keys()].map(b=>[b,b.getWorldQuaternion(new T.Quaternion())])),parentRest=new Map([...rest.keys()].map(b=>[b,b.parent.getWorldQuaternion(new T.Quaternion())]));
- const clamp01=v=>Math.max(0,Math.min(1,v));const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
+ const sideNames=['Left','Right'],unit=(v,fallback)=>v.lengthSq()>1e-10?v.normalize():fallback.clone().normalize();
  const frame=(direction,thumb)=>{const y=direction.clone().normalize(),x=unit(thumb.clone().addScaledVector(y,-thumb.dot(y)),Math.abs(y.z)<.8?new T.Vector3(0,0,1):new T.Vector3(1,0,0));x.addScaledVector(y,-x.dot(y)).normalize();const z=x.clone().cross(y).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
  const hands={};for(const side of sideNames){const hand=bones.get(side+'Hand'),middle=bones.get(side+'HandMiddle1'),index=bones.get(side+'HandIndex1'),pinky=bones.get(side+'HandPinky1');if(!middle||!index||!pinky)continue;
   const dir=world(middle).sub(world(hand)).normalize(),thumb=world(index).sub(world(pinky)).normalize(),basis=frame(dir,thumb),palm=dir.clone().cross(thumb).normalize().multiplyScalar(side==='Left'?1:-1),fingerAxes=new Map();
@@ -66,15 +123,43 @@ export function createPresenter(gltf){
    const actual=fingertip(side,digit);if(!actual||Math.abs(actual.point.distanceTo(goal.point)-targetGap)>error+1e-8||b.quaternion.angleTo(rest.get(b).q)>1.55||b.quaternion.angleTo(base.get(b))>.33*weight)b.quaternion.copy(old);
   }
  }
- function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0){
+ function poseHand(side,style,yaw,target=null,weight=1,digits=null,layer=null,targetGap=0,lecture=null){
   const h=hands[side];if(!h)return;const wrist=world(h.hand),elbow=world(bones.get(side+'ForeArm')),fore=unit(wrist.clone().sub(elbow),Y);
   const forward=Z.clone().applyAxisAngle(Y,yaw),up=Y.clone(),inward=new T.Vector3(side==='Left'?-1:1,0,0).applyAxisAngle(Y,yaw);
-  let direction=fore.clone(),thumb=forward.clone();
-  if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
+  // When a bent running forearm swings past straight ahead, projecting
+  // forward onto the palm plane is singular. Use the actor's lateral axis.
+  const lateralThumb=new T.Vector3(-1,0,0).applyAxisAngle(Y,yaw).cross(fore);
+  const reference=(style==='run'||style==='wave')&&lateralThumb.lengthSq()>.01?lateralThumb:forward;
+  let direction=fore.clone(),thumb=reference.clone();
+  if(lecture&&style==='point'&&target){
+   const toward=unit(target.clone().sub(wrist),fore),angle=fore.angleTo(toward);
+   direction=unit(fore.clone().lerp(toward,Math.min(.60,.26/Math.max(.001,angle))),fore);
+   thumb=up.clone().addScaledVector(forward,.36);
+   if(thumb.clone().cross(direction).lengthSq()<.03)thumb=forward;
+  }
+  else if(lecture&&side==='Left'){
+   // The speaker starts palm-up, turns the open palm to greet the audience
+   // and recovers to the object. Keep a forward component at the zenith.
+   direction=unit(fore.clone().lerp(up,.08),fore);
+   const palm=forward.clone().addScaledVector(up,style==='wave'?.77*(1-lecture.wave):1.42);
+   thumb=palm.cross(direction);
+  }
+  else if(lecture&&side==='Right'){
+   const palm=inward.clone().addScaledVector(forward,-.83);
+   thumb=palm.cross(direction).negate();
+  }
+  else if(style==='wave'){direction=unit(fore.clone().lerp(up,.16),fore);thumb=inward}
   else if(style==='lift'||style==='flip'){thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?1:-1);if(style==='flip')thumb.negate();if(thumb.lengthSq()<.01)thumb=forward}
-  else if(style==='show'||style==='explain'){direction=unit(fore.clone().lerp(forward,.10),fore);thumb=up.clone().cross(direction).multiplyScalar(side==='Left'?-1:1);if(thumb.lengthSq()<.01)thumb=forward}
+  else if(style==='show'||style==='explain'){
+   direction=unit(fore.clone().lerp(forward,.10),fore);
+   // Palm = direction × thumb, with opposite handedness. Build from the
+   // desired up/inward palm, not a reversed thumb that shows knuckles.
+   const palm=up.clone().addScaledVector(inward,style==='show'?.38:.72);
+   thumb=palm.cross(direction).multiplyScalar(side==='Left'?1:-1);
+   if(thumb.lengthSq()<.01)thumb=forward;
+  }
   else if(style==='point'&&target){const toward=unit(target.clone().sub(wrist),fore);const ang=fore.angleTo(toward);direction=unit(fore.clone().lerp(toward,Math.min(.25,.30/Math.max(.001,ang))),fore)}
-  const relaxed=frame(fore,forward).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
+  const relaxed=frame(fore,reference).multiply(h.basis.clone().invert()).multiply(h.restQ),wanted=frame(direction,thumb).multiply(h.basis.clone().invert()).multiply(h.restQ);
   wanted.copy(relaxed.slerp(wanted,weight));
   // Share axial rotation with the forearm instead of concentrating all pronation at the wrist.
   const lower=bones.get(side+'ForeArm'),now=h.hand.getWorldQuaternion(new T.Quaternion()),delta=wanted.clone().multiply(now.clone().invert()).normalize();
@@ -82,7 +167,15 @@ export function createPresenter(gltf){
   const along=delta.x*fore.x+delta.y*fore.y+delta.z*fore.z,twist=2*Math.atan2(along,delta.w),shared=T.MathUtils.clamp(twist*.80,-1.55,1.55),parent=lower.parent.getWorldQuaternion(new T.Quaternion());
   lower.quaternion.premultiply(parent.clone().invert().multiply(Q(fore,shared)).multiply(parent)).normalize();
   h.hand.quaternion.copy(h.hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wanted)).normalize();
-  for(const [bone,{axis,digit,j}] of h.fingerAxes){const base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight),angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()}
+  for(const [bone,{axis,digit,j}] of h.fingerAxes){
+   let base=T.MathUtils.lerp(fingerCurl('relax',digit,j),customFingerCurl(style,digit,j,digits),weight);
+   if(lecture&&!digits){
+    const curl=style==='point'?(digit==='Index'?0:.68):side==='Right'?.70:lecture.curl;
+    base=T.MathUtils.lerp(base,fingerCurl('grip',digit,j),curl);
+   }
+   const angle=layer?T.MathUtils.lerp(base,customFingerCurl(style,digit,j,layer),layer[5]):base;
+   bone.quaternion.copy(rest.get(bone).q).multiply(Q(axis,angle)).normalize()
+  }
   if((style==='pinch'||style==='ok')&&!digits&&!(layer?.[5]>.001))opposeThumb(side,weight,targetGap);
  }
  function graspFrame(event,profile,origin){
@@ -143,59 +236,226 @@ export function createPresenter(gltf){
  }
  function aim(bone,child,goal){const a=world(bone),from=world(child).sub(a).normalize(),to=goal.clone().sub(a).normalize();if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;const q=new T.Quaternion().setFromUnitVectors(from,to),parentQ=bone.parent.getWorldQuaternion(new T.Quaternion());bone.quaternion.premultiply(parentQ.clone().invert().multiply(q).multiply(parentQ)).normalize();}
  function limb(side,target,pole,leg=false){const upper=bones.get(side+(leg?'UpLeg':'Arm')),lower=bones.get(side+(leg?'Leg':'ForeArm')),hand=bones.get(side+(leg?'Foot':'Hand'));const a=world(upper),b=world(lower),c=world(hand);const l1=a.distanceTo(b),l2=b.distanceTo(c),minBend=.035,maxBend=leg?2.45:2.65,reach=bend=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(bend)),delta=target.clone().sub(a),requested=delta.length();if(requested<1e-8)delta.copy(world(lower).sub(a));const limited=a.clone().add(delta.setLength(T.MathUtils.clamp(requested,reach(maxBend),reach(minBend))));const sol=twoBone(a.toArray(),limited.toArray(),pole.toArray(),[l1,l2]);aim(upper,lower,V(sol.points[1]));aim(lower,hand,V(sol.points[2]));const actual=world(hand);return {solver:'two-bone',error:actual.distanceTo(target),solvedError:sol.error,reachable:sol.reachable&&Math.abs(requested-limited.distanceTo(a))<.001,limited:Math.abs(requested-limited.distanceTo(a))>.001,iterations:sol.iterations,points:[world(upper).toArray(),world(lower).toArray(),actual.toArray()],target:target.toArray()}}
- function poseRaw(config,t,target,targets={}){
+ // After the first rotation, remeasure links under the non-uniform parent
+ // scales. Refine only small, reachable pin errors; never chase distant goals.
+ function solvePin(side,goal,pole,leg,height){
+  const pin=limb(side,goal,pole,leg);
+  if(!pin.reachable||pin.error<=1e-7||pin.error>=height*.001)return pin;
+  const next=limb(side,goal,pole,leg);
+  next.iterations+=pin.iterations;
+  return next;
+ }
+ function poseRaw(config,t,target,targets={},performance){
  for(const [bone,r] of rest){bone.quaternion.copy(r.q);bone.position.copy(r.p)}
  const take=config.take?sampleTake(config.take,t):null;
  const h=config.height,yaw=take?.yaw??config.yaw,forward=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),yaw);
- const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,style=naturalMotion(mode??'point',elapsed,t,take?.actionTime??(wave?t%1.9:t),config.take?.at(-1)?.time??10);
- root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,Math.min(h*.55,speed*elapsed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
- const anchors={},footQ={},stanceTargets={};for(const side of ['Left','Right']){const foot=bones.get(side+'Foot');anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());const anchor=stanceAnchor(config.take,t,side==='Left'?0:.5);if(anchor&&!jump){const offset=anchors[side].clone().sub(root.position).applyAxisAngle(new T.Vector3(0,1,0),anchor.yaw-yaw);stanceTargets[side]=V(anchor.position).add(offset)}}
+ const mode=take?.mode??config.motion,walk=mode==='walk'||mode==='run',wave=mode==='wave',jump=mode==='jump',elapsed=take?take.phase:walk?Math.max(0,t):0,speed=take?.mode==='run'?.65:h*.20,clock=take?.motionTime;
+ // Library keys carry independent performance time. Their explicit in/out poses
+ // blend through solvePose instead of re-closing every gesture at the clip edge.
+ const style=naturalMotion(mode??'point',elapsed,clock===undefined?t:clock+.36,
+  take?.actionTime??(wave?t%1.9:t),clock===undefined?config.take?.at(-1)?.time??10:Infinity);
+ root.position.set(...(take?.position??config.position));if(!take&&walk)root.position.addScaledVector(forward,stageDistance(elapsed,h,speed));if(take&&jump)root.position.y+=h*.18*Math.sin(Math.PI*Math.min(1,take.actionTime/.9));root.rotation.set(0,yaw,0);root.scale.setScalar(h/height);
+ // The short shins of this rig tuck behind the shell of the shorts under
+ // a large swing. Keep the shoe clear of the hem on the bounded stage.
+ if(clock!==undefined&&walk)style.swingLift=style.run?.035:.024;
+ const gait=alanGait(config.take,take,style),step={};
+ const anchors={},footQ={},stanceTargets={},stepOrigins={},duty=style.run?.42:.55;
+ const support=new T.Vector3();let totalLoad=0;
+ const speaker=take&&['wave','point','show','explain','idle'].includes(mode)&&config.speechAccent>0&&config.face?.speech?.length
+  ?speakerBeat(config.face.speech,t,config.take.at(-1).time,config.speechAccent):null;
+ for(const side of sideNames){
+  const foot=bones.get(side+'Foot'),sidePhase=side==='Left'?0:.5;
+  anchors[side]=world(foot);footQ[side]=foot.getWorldQuaternion(new T.Quaternion());
+  if(speaker&&config.footLock>0&&!targets[side+'Foot'])stanceTargets[side]=anchors[side];
+  if(!walk||!take)continue;
+  if(gait){
+   step[side]=gait.sampleFoot(side==='Left',bootProfile[side]);
+   continue;
+  }
+  const origin=stepOrigins[side]=phaseAnchor(config.take,t,sidePhase);
+  if(!origin)continue;
+  const phase=(elapsed+sidePhase)%1;
+  const offset=anchors[side].clone().sub(root.position).applyAxisAngle(Y,origin.yaw-yaw);
+  const plant=V(origin.position).add(offset);
+  if(phase<duty)stanceTargets[side]=plant;
+  // Transfer weight over a fraction of the stride, independently of the
+  // exact foot lock. In flight the remaining support fades toward neutral.
+  const ramp=.18,release=Math.min(duty,.5);
+  const load=T.MathUtils.smoothstep(phase,0,ramp)*(1-T.MathUtils.smoothstep(phase,release,release+ramp));
+  support.addScaledVector(plant,load);totalLoad+=load;
+ }
  // Lower the pelvis slightly to give the knees room to bend; all offsets reset on every seek.
- const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0;hip.y+=h*style.bob;if(!targets.Hips&&accent)hip.add(new T.Vector3(.018*h*accent,0,0).applyAxisAngle(Y,yaw));if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}if(!targets.Hips){const support=Object.values(stanceTargets);if(support.length){const center=support.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(support.length);const delta=center.sub(hip);delta.y=0;hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10))}}hips.position.copy(hips.parent.worldToLocal(hip));
- modelPose('Hips',Q(Y,style.hipYaw));modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent).multiply(Q(X,style.lean-.07*accent)));modelPose('Head',Q(Y,style.headYaw).multiply(Q(X,-style.lean*.35)));
+ const hips=bones.get('Hips'),hip=world(hips);hip.y-=h*(walk?.035+.008*Math.cos(elapsed*4*Math.PI):.025);const accent=speaker?.stroke??(!walk&&!jump?speechAccent(config.face?.speech,t)*(config.speechAccent??0):0);
+ // Replace the sharp |sin| cusp by a smooth step without lowering the peak.
+ if(gait){
+  hip.y=world(hips).y-gait.sink*h;
+  hip.add(new T.Vector3(gait.sway*h,0,0).applyAxisAngle(Y,yaw));
+ }else hip.y+=h*(walk?pelvisBounce(style.bob,elapsed):style.bob);
+ if(!targets.Hips&&(speaker||accent))hip.add(new T.Vector3(h*(speaker ? .025*speaker.load : .018*accent),0,0).applyAxisAngle(Y,yaw));
+ if(targets.Hips){hip.copy(V(targets.Hips));const base=world(hips);hip.sub(base).clampLength(0,h*.22).add(base)}
+ if(!targets.Hips&&totalLoad>0){
+  // Do not normalize fading weights back to a full foot of support.
+  const delta=support.addScaledVector(hip,-totalLoad);delta.y=0;
+  hip.add(delta.multiplyScalar(.12+.38*(config.balanceStrength??.25)).clampLength(0,h*.10));
+ }
+ hips.position.copy(hips.parent.worldToLocal(hip));
+ const load=speaker?.load??0,nod=speaker?.nod??0;
+ const audition=clock!==undefined;
+ const lecturing=speaker&&mode!=='idle'||audition&&['wave','point','explain','show'].includes(mode);
+ const phrase=reconstructedV10&&performance&&speaker&&(mode==='show'||mode==='explain')
+  ?phraseGesture(config.face.speech,t,config.take.at(-1).time,config.speechAccent):null;
+ const lecture=lecturing?{wave:style.gestureWeight,curl:.032+.018*Math.sin((clock??t)*3.4-.45)+(phrase?.curl??0)}:null;
+ const breath=speaker ? .012*Math.sin(1.69*t-.9) : 0;
+ // Look to the exhibit, then meet the audience as the greeting lifts.
+ const attention=lecture&&wave&&!targets.Head ? 1-lecture.wave : 0;
+ modelPose('Hips',Q(Y,style.hipYaw-.058*load).multiply(Q(Z,gait?.roll??0)));
+ modelPose('Spine2',Q(Y,style.torsoYaw+.08*accent+.14*load).multiply(Q(X,style.lean-.07*accent+breath)).multiply(Q(Z,-.07*load-(gait?.roll??0)*1.2)));
+ // Breathe *before* solving arm IK. A post-solve chest rotation moves pinned
+ // hands away from their target even during a locked, motionless gesture.
+ if(performance&&!targets.Hips){
+  const chest=bones.get('Spine2')??bones.get('Spine');
+  chest.quaternion.multiply(Q(X,performance.chest-(phrase?.lean??0))).normalize();
+ }
+ modelPose('Head',Q(Y,style.headYaw-.06*load+.235*attention).multiply(Q(X,-style.lean*.35+.095*nod-breath*.65-.055*attention)).multiply(Q(Z,.042*load)));
  const localOffset=(x,y,z)=>new T.Vector3(x*h,y*h,z*h).applyAxisAngle(new T.Vector3(0,1,0),yaw);
  const point=V(target),limbs={},contacts={};
  for(const side of ['Left','Right']){
-  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,duty=style.run?.42:.55,stance=phase<duty;
+  const sign=side==='Left'?1:-1,phase=(elapsed+(side==='Left'?0:.5))%1,stance=phase<duty;
   const foot=anchors[side].clone();
-  if(walk){const u=Math.max(0,(phase-duty)/(1-duty)),smooth=u*u*(3-2*u);const a=phaseAnchor(config.take,t,side==='Left'?0:.5),b=phaseAnchor(config.take,t,side==='Left'?0:.5,true);if(a&&b){const local=anchors[side].clone().sub(root.position);const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(new T.Vector3(0,1,0),f.yaw-yaw));foot.copy(anchor(a).lerp(anchor(b),smooth))}else foot.addScaledVector(forward,(take?.65:speed)*(stance?-phase:-phase+smooth));foot.y+=stance?0:style.swingLift*h*Math.sin(Math.PI*u);}
+  let orientation=footQ[side];
+  const rocker=targets[side+'Foot']?null:step[side];
+  if(rocker){
+   const {from,to,heading,pitch,dy,dz,travel}=rocker;
+   const local=anchors[side].clone().sub(root.position);
+   const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(Y,f.yaw-yaw));
+   foot.copy(anchor(from).lerp(anchor(to),travel));
+   foot.add(new T.Vector3(0,dy*h,dz*h).applyAxisAngle(Y,heading));
+   orientation=Q(Y,heading).multiply(Q(X,pitch)).multiply(Q(Y,-yaw)).multiply(footQ[side]);
+   if(rocker.planted)stanceTargets[side]=foot;
+  }else if(walk&&!targets[side+'Foot']){
+   const a=stepOrigins[side],b=take?phaseAnchor(config.take,t,side==='Left'?0:.5,true):null;
+   const stride=strideAt(phase,duty,a?.yaw??yaw,b?.yaw??yaw);
+   if(a&&b){
+    const local=anchors[side].clone().sub(root.position);
+    const anchor=f=>V(f.position).add(local.clone().applyAxisAngle(Y,f.yaw-yaw));
+    foot.copy(anchor(a).lerp(anchor(b),stride.travel));
+   }else{
+    // A free walk stops translating at the edge of the stage. Anchor to
+    // the actual bounded path; linear extrapolation slides through the floor.
+    const distance=time=>stageDistance(time,h,speed),start=elapsed-phase;
+    const step=T.MathUtils.lerp(distance(start),distance(start+1),stride.travel);
+    foot.addScaledVector(forward,step-distance(elapsed));
+    if(stance)stanceTargets[side]=foot;
+   }
+   foot.y+=style.swingLift*h*stride.lift;
+   // Hold the planted heading through root turns. Pitch about the actor's
+   // transverse axis (not the world's X), then turn on the shortest arc.
+   orientation=Q(Y,stride.heading).multiply(Q(X,-.16*stride.lift)).multiply(Q(Y,-yaw)).multiply(footQ[side]);
+  }
   const footTarget=targets[side+'Foot']?V(targets[side+'Foot']):stanceTargets[side]??foot;
-  const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*.03,-.08,.40));
-  limbs[side+'Foot']=limb(side,footTarget,knee,true);
-  // Preserve the rest world-space foot orientation after the two-bone solve.
-  const fb=bones.get(side+'Foot'),u=clamp01((phase-duty)/(1-duty)),ankle=walk&&!stance&&!targets[side+'Foot']?-.16*Math.sin(Math.PI*u):0;fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(Q(X,ankle).multiply(footQ[side]))).normalize();
-  contacts[side]={planned:!targets[side+'Foot']&&!jump&&(!walk||stance),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
+  const knee=world(bones.get(side+'UpLeg')).add(localOffset(sign*(rocker?.014:.03),-.08,.40));
+  limbs[side+'Foot']=targets[side+'Foot']?solvePin(side,footTarget,knee,true,h):limb(side,footTarget,knee,true);
+  const fb=bones.get(side+'Foot');
+  fb.quaternion.copy(fb.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation)).normalize();
+  contacts[side]={...(rocker?{phase:rocker.contact,pitch:rocker.pitch}:{}),
+   planned:!targets[side+'Foot']&&!jump&&(!walk||(rocker?rocker.planted:stance)),locked:!!stanceTargets[side]&&!targets[side+'Foot'],target:footTarget.toArray(),error:limbs[side+'Foot'].error};
   const baseArm=style.arms[side],arm=accent?{...baseArm,bend:baseArm.bend+.12*accent,forward:baseArm.forward+.07*accent}:baseArm,fk=armFK(side,arm,yaw),shoulder=world(bones.get(side+'Arm')),explicit=targets[side+'Hand'];
   // Automatic pointing is reach-limited; user-authored IK targets remain exact where reachable.
   let goal=explicit?V(explicit):null;
-  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*.88)),style.gestureWeight)}
+  if(!goal&&mode==='point'&&side==='Left'){const delta=point.clone().sub(shoulder),reach=shoulder.distanceTo(fk.elbow)+fk.elbow.distanceTo(fk.wrist);if(delta.lengthSq()>.0001)goal=fk.wrist.clone().lerp(shoulder.clone().add(delta.clampLength(reach*.52,reach*(lecture?.937:.88))),style.gestureWeight)}
   if(!goal&&mode==='think'&&side==='Right'){goal=fk.wrist.clone().lerp(world(bones.get('Head')).add(localOffset(-.045,-.035,.13)),style.gestureWeight)}
-  if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));goal=fk.wrist.clone().lerp(raised,style.gestureWeight)}
-  if(goal){const pole=wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=limb(side,goal,pole)}
+  if(!goal&&lecture&&wave){
+   if(side==='Left'){
+    const approach=shoulder.clone().add(localOffset(.207,.061+.012*accent,.057));
+    const high=shoulder.clone().add(localOffset(.149+.019*Math.sin(take.actionTime*9),.147,.076));
+    goal=approach.lerp(high,lecture.wave);
+   }else{
+    // Bend the other elbow beside the waist instead of mirroring the beat.
+    goal=world(hips).add(localOffset(-.148,.044,.108));
+   }
+  }
+  // Keep the open hand visible in front of the exhibit across the
+  // point-to-explain blend. Do not aim it down the lens on the return cut.
+  if(!goal&&lecture&&side==='Left'&&(mode==='show'||mode==='explain')){
+   const rise=(audition ? .039 : phrase ? .007 : .014)*Math.sin(2.31*(clock??t)-.42)+.017*accent+(phrase?.rise??0);
+   const reach=phrase?.forward??0;
+   const open=mode==='show'?localOffset(audition?.235:.193,.024+rise,.076+reach):localOffset(.181,-.017+rise,.078+reach);
+   goal=fk.wrist.clone().lerp(shoulder.clone().add(open),style.gestureWeight);
+  }
+  if(!goal&&audition&&side==='Right'&&(mode==='show'||mode==='explain')){
+   // Give a demonstration two open hands; keep a single leading hand for a
+   // lecture. Avoid pointing both forearms straight into the portrait lens.
+   goal=mode==='show'?shoulder.clone().add(localOffset(-.22,.014-.029*Math.cos(2.15*clock),.081)):
+     world(hips).add(localOffset(-.149,.049+.016*Math.sin(2.17*clock),.11));
+  }
+  if(!goal&&wave&&side==='Left'&&style.gestureWeight>.001){
+   const raised=shoulder.clone().add(localOffset(.10+.025*Math.sin((take?.actionTime??t)*10),.14,.08));
+   // Arc the hand in front of the elbow pole during lift/lower. A straight
+   // chord through that pole reverses the forearm in just a couple frames.
+   const w=style.gestureWeight;
+   goal=fk.wrist.clone().lerp(raised,w).addScaledVector(forward,.09*h*4*w*(1-w));
+  }
+  if(!explicit&&['explain','show'].includes(mode)&&!config.handTracks?.[side]&&!config.handPose?.[side]){
+   const strength=performanceBeat(config.performanceBeats?.[side],t);
+   if(strength>0){
+    const target=shoulder.clone().add(localOffset(.17*sign,-.025,.12));
+    goal=(goal??fk.wrist.clone()).lerp(target,strength);
+   }
+  }
+  if(goal){const pole=lecture&&!explicit?shoulder.clone().add(localOffset(.19*sign,-.065,.014)):wave&&side==='Left'?shoulder.clone().add(localOffset(.18,-.045,.04)):fk.elbow.clone().add(localOffset(sign*.05,-.035,-.015));limbs[side+'Hand']=explicit?solvePin(side,goal,pole,false,h):limb(side,goal,pole)}
   else limbs[side+'Hand']={solver:'natural-fk',error:0,solvedError:0,reachable:true,limited:false,iterations:0,points:[shoulder.toArray(),fk.elbow.toArray(),fk.wrist.toArray()],target:fk.wrist.toArray()};
-  const override=config.handPose?.[side];poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,override?.weight??(explicit?1:style.gestureWeight),override?.digits,config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null);
+  const override=config.handPose?.[side],automatic=explicit||override||(!wave&&side==='Right')?null:lecture;
+  poseHand(side,override?.style??(explicit?'relax':arm.hand),yaw,mode==='point'?point:null,
+   override?.weight??(explicit||automatic?1:style.gestureWeight),override?.digits??(!override&&!explicit?arm.digits:undefined),
+   config.handTracks?.[side]?.length?sample(config.handTracks[side],t):null,0,automatic);
  }
- if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
+ if(targets.Head){const head=bones.get('Head'),neck=world(head),direction=V(targets.Head).sub(neck);if(direction.lengthSq()>.0001){const current=new T.Vector3(0,0,1);
+   // Mixamo's head joint may have a rolled bind frame: +Z in head-local
+   // coordinates is not the character's forward axis. Keep legacy hosts opt-in.
+   if(config.bindSpaceAim)current.applyQuaternion(restWorld.get(head).clone().invert());
+   current.applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));const delta=new T.Quaternion().setFromUnitVectors(current.normalize(),direction.normalize());const limited=new T.Quaternion().slerp(delta,Math.min(1,.85/Math.max(.001,delta.angleTo(new T.Quaternion()))));const parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();}}
  const controls=Object.fromEntries(['LeftHand','RightHand','LeftFoot','RightFoot','Hips','Head'].map(n=>[n,world(bones.get(n)).toArray()]));if(!targets.Head)controls.Head=world(bones.get('Head')).add(new T.Vector3(0,0,h*.17).applyQuaternion(bones.get('Head').getWorldQuaternion(new T.Quaternion()))).toArray();else controls.Head=targets.Head;
  diagnostics={...limbs.LeftHand,limbs,contacts,motion:mode??'point',takeTime:take?.time??null,rootPosition:root.position.toArray(),pelvis:world(hips).toArray(),controls};return diagnostics;
  }
- function solvePose(config,t,target,targets={}){
+ function solvePose(config,t,target,targets={},performance){
   const blend=motionBlend(config.take,t,config.blendDuration??.3);
-  if(!blend)return poseRaw(config,t,target,targets);
-  const current=sampleTake(config.take,t);
-  poseRaw({...config,take:[{...blend.from,position:current.position,yaw:current.yaw,phase:current.phase}]},t,target,targets);
-  const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}])),oldY=root.position.y;
-  poseRaw(config,t,target,targets);
+  if(!blend)return poseRaw(config,t,target,targets,performance);
+  if(reconstructedV10&&performance&&config.speechAccent>0){
+   const speaking=['wave','point','show','explain','idle'];
+   const mode=sampleTake(config.take,t).mode;
+   if(speaking.includes(blend.from.mode)&&speaking.includes(mode))blend.weight=gestureTransitionWeight(blend.weight);
+  }
+  // Reconstruct the true outgoing pose instead of a one-key clip that
+  // prematurely closes its gesture envelope and loses the stance history.
+  poseRaw(config,blend.outgoingTime,target,targets,motionFaceCues(config,blend.outgoingTime));
+  const old=new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]));
+  const plants=diagnostics.contacts;
+  const oldOffsetY=root.position.y-sampleTake(config.take,blend.outgoingTime).position[1];
+  poseRaw(config,t,target,targets,performance);
   for(const [b,p] of old){b.quaternion.copy(p.q.clone().slerp(b.quaternion,blend.weight));b.position.copy(p.p.clone().lerp(b.position,blend.weight))}
-  root.position.y=oldY+(root.position.y-oldY)*blend.weight;
+  root.position.y=T.MathUtils.lerp(sampleTake(config.take,t).position[1]+oldOffsetY,root.position.y,blend.weight);
   for(const [name,limbData] of Object.entries(diagnostics.limbs)){
    const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
    const chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];
+   // Slerping two valid IK poses does not preserve a world-space pin. Project
+   // it back before applying user-authored IK strength and bone overrides.
+   if(targets[name]){
+    const end=bones.get(name),rotation=end.getWorldQuaternion(new T.Quaternion());
+    const solved=solvePin(side,V(targets[name]),world(bones.get(chain[1])),leg,config.height);
+    end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)).normalize();
+    Object.assign(limbData,solved);
+   }
    limbData.points=chain.map(n=>world(bones.get(n)).toArray());limbData.error=V(limbData.points[2]).distanceTo(V(limbData.target));
   }
-  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
+  Object.assign(diagnostics,diagnostics.limbs.LeftHand,{blendFrom:blend.from.mode,blendWeight:blend.weight,rootPosition:root.position.toArray(),pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
-  for(const side of ['Left','Right']){diagnostics.contacts[side].planned=false;diagnostics.contacts[side].locked=false;diagnostics.contacts[side].error=diagnostics.limbs[side+'Foot'].error}
+  for(const side of sideNames){
+   // A stationary speaker changes gestures, not supporting feet. Replant
+   // after interpolation only when both solves agree on the same anchor.
+   const c=diagnostics.contacts[side],old=plants[side];
+   const keep=config.footLock>0&&c.locked&&old.locked&&V(c.target).distanceToSquared(V(old.target))<1e-12;
+   c.planned=keep;c.locked=keep;c.error=diagnostics.limbs[side+'Foot'].error;
+  }
   return diagnostics;
  }
  // Optional bounded wrist proxy correction. Explicit authored IK targets retain priority.
@@ -222,29 +482,113 @@ export function createPresenter(gltf){
  }
  let previousFeet=null;
  function pose(config,t,target,targets={}){
-  solvePose(config,t,target,targets);
+  const performance=motionFaceCues(config,t);
+  solvePose(config,t,target,targets,performance);
   correctHandContacts(config,t,target,targets);
   const ikWeight=config.ikWeight??1;if(ikWeight<1){for(const [bone,base] of rest){bone.quaternion.copy(base.q.clone().slerp(bone.quaternion,ikWeight));bone.position.copy(base.p.clone().lerp(bone.position,ikWeight))}}
   for(const tr of config.boneTracks??[]){const bone=bones.get(tr.bone);if(!bone)continue;const max=/Head|Neck/.test(tr.bone)?1.35:/Spine/.test(tr.bone)?1.1:Math.PI;const v=sample(tr.keys,t).map(x=>T.MathUtils.clamp(x,-max,max));bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...v,'XYZ'))).normalize()}
   
   if((config.footLock??0)>0){for(const side of ['Left','Right']){const contact=diagnostics.contacts[side];if(!contact.locked)continue;const foot=bones.get(side+'Foot'),actual=world(foot),goal=actual.clone().lerp(V(contact.target),config.footLock),upper=bones.get(side+'UpLeg'),knee=world(bones.get(side+'Leg'));const footRotation=foot.getWorldQuaternion(new T.Quaternion());limb(side,goal,knee.distanceTo(world(upper))>.001?knee:world(upper).add(new T.Vector3(0,-.2,.4)),true);foot.quaternion.copy(foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(footRotation)).normalize();}}
   const gaze=config.face?.gaze??0,head= bones.get('Head');
-  if(gaze>0&&!targets.Head){const pos=world(head),front=Z.clone().applyAxisAngle(Y,root.rotation.y),look=V(target).sub(pos);if(look.lengthSq()>.0001){const amount=gaze*gazeWeight(diagnostics.motion,t,config.face?.speech?.length?sample(config.face.speech,t):0),dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
-  diagnostics.faceTarget=targets.Head??target;return measurePose(config,t);
+  if(gaze>0&&!targets.Head){const pos=world(head),front=Z.clone().applyAxisAngle(Y,root.rotation.y),look=V(target).sub(pos);if(look.lengthSq()>.0001){
+   const speech=config.face?.speech?.length?sample(config.face.speech,t):0;
+   const incoming=gazeWeight(diagnostics.motion,t,speech);
+   const amount=gaze*(diagnostics.blendFrom?T.MathUtils.lerp(gazeWeight(diagnostics.blendFrom,t,speech),incoming,diagnostics.blendWeight):incoming);
+   const dir=front.clone().lerp(look.normalize(),amount).normalize(),delta=new T.Quaternion().setFromUnitVectors(front,dir),limited=new T.Quaternion().slerp(delta,Math.min(1,.45/Math.max(.001,delta.angleTo(new T.Quaternion())))),parent=head.parent.getWorldQuaternion(new T.Quaternion());head.quaternion.premultiply(parent.clone().invert().multiply(limited).multiply(parent)).normalize();diagnostics.autoHeadGaze=amount}}
+  if(performance&&!targets.Head){
+   head.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(...performance.head,'XYZ'))).normalize();
+  }
+  diagnostics.faceTarget=targets.Head??target;return measurePose(config,t,performance);
  }
- function applyFace(config,t){const f=config.face??{blink:false,gaze:0,expression:'neutral'};const period=3.7,phase=(t+.8)%period,blink=f.blink===false?0:Math.max(0,1-Math.abs(phase-2.8)/.12),speech=f.speech?.length?sample(f.speech,t):0,vis=f.visemes?.length?sample(f.visemes,t):null,expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;for(const o of faceMeshes){for(const [name,i] of Object.entries(o.morphTargetDictionary)){if(/blink/i.test(name))o.morphTargetInfluences[i]=Math.max(blink,expression?(/left|_l$|\.l$/i.test(name)?expression[2]:/right|_r$|\.r$/i.test(name)?expression[3]:Math.max(expression[2],expression[3])):0);else if(name.startsWith('viseme_')){const index=VISEMES.indexOf(name.slice(7))-1;o.morphTargetInfluences[i]=index>=0?(vis?vis[index]*(f.speech?.length?Math.max(.15,speech):1):index===0?speech:0):0}else if(/jawOpen|mouthOpen/i.test(name))o.morphTargetInfluences[i]=speech;else if(/smile/i.test(name))o.morphTargetInfluences[i]=expression?expression[0]:f.expression==='happy'?.45:0;else if(/brow.*up/i.test(name))o.morphTargetInfluences[i]=expression?expression[1]:f.expression==='curious'?.3:0}}for(const {o,base} of gazeMeshes){o.position.copy(base);if(f.gaze&&diagnostics.faceTarget&&o.parent){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const center=o.geometry.boundingBox.getCenter(new T.Vector3());const local=o.parent.worldToLocal(V(diagnostics.faceTarget)).sub(center).normalize();o.position.x+=T.MathUtils.clamp(local.x,-1,1)*.004*f.gaze;o.position.y+=T.MathUtils.clamp(local.y,-1,1)*.002*f.gaze}}diagnostics.face={...faceCapabilities,blink,speechCue:speech,expression:f.expression??'neutral',gaze:f.gaze??0,mouthSynchronized:false,expressionTrack:!!expression,expressionWeights:expression,visemeDriven:!!vis&&faceCapabilities.mouth,headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(f.gaze&&gazeMeshes.length&&diagnostics.faceTarget)}}
- function measurePose(config,t){
+ function motionFaceCues(config,time){
+  // A clip-local body clock must not restart the independent facial track.
+  time=config.faceTime??time;
+  const f=config.face;
+  if(reconstructedV11)return v11PerformanceAt(time,f,faceCapabilities.reconstructedV113);
+  if(!reconstructedV9||!Number.isInteger(f?.performanceSeed))return null;
+  if(reconstructedV10)return v10PerformanceAt(time,f.performanceSeed,f.speech);
+  return v9PerformanceAt(time,f.performanceSeed,f.speech?.length?sample(f.speech,time):0);
+ }
+ const layerCache=new WeakMap();
+ function applyFace(config,t,cues){
+  t=config.faceTime??t;
+  const f=config.face??{blink:false};
+  const blink=f.blink===false?0:cues?.blink??blinkEnvelope(t);
+  const mouthEnvelope=f.mouthSpeech?.length?f.mouthSpeech:f.speech;
+  const speech=mouthEnvelope?.length?sample(mouthEnvelope,t):0;
+  const visemes=f.visemes?.length?sample(f.visemes,t).map(v=>v*(mouthEnvelope?.length?speech:1)):null;
+  const expression=f.expressionKeys?.length?sample(f.expressionKeys,t):null;
+  const automatic=[f.expression==='happy'?.45:0,f.expression==='curious'?.3:0,0,0];
+  const track=f.arkitTrack,weights=track?sample(track.keys,t):[];
+  const explicit=track?Object.fromEntries(track.channels.map((name,i)=>[name,weights[i]])):{};
+  const gaze=f.gaze??0,aim=gaze&&diagnostics.faceTarget;
+  const look=aim?bones.get('Head').worldToLocal(V(aim)).normalize().multiplyScalar(gaze):new T.Vector3();
+  if(aim&&config.bindSpaceAim)look.applyQuaternion(restWorld.get(bones.get('Head')));
+  const controls={};
+  const implicitEyeDrift=cues&&!config.targets?.Head&&!track?.channels?.some(k=>k.startsWith('eyeLook'))&&!Object.keys(f.controls??{}).some(k=>k.startsWith('iris')||k.startsWith('eyeLook'));
+  if(implicitEyeDrift&&!faceCapabilities.gazeMeshes){look.x+=cues.eyeX*.13;look.y+=cues.eyeY*.10}
+  if(f.controls)for(const [id,keys] of Object.entries(f.controls))controls[id]=sample(keys,t);
+  if(f.oralAccents)applyOralAccents(f,t,faceCapabilities,controls);
+  let layers=[];
+  if(f.clips?.length){
+   let prepared=layerCache.get(f);
+   if(!prepared){
+    prepared=f.clips.flatMap(item=>{
+     const support=expressionSupport(faceCapabilities,item.preset,f);
+     const keys=Object.fromEntries(Object.entries(support.weights).filter(([name])=>fitsFaceGroup(name,item.group)));
+     return reconstructedV11?prepareV11Layers(item,keys):[{item,keys}];
+    });
+    layerCache.set(f,prepared);
+   }
+   layers=prepared.map(({item,keys})=>({strength:faceSegmentWeight(item,t),weights:keys})).filter(x=>x.strength>0);
+  }
+  // Local +X is Alan's left. Reuse the legacy iris curves as offsets
+  // in morph space, but move each primitive only once on each axis.
+  const dx=(controls.irisLeft??0)-(controls.irisRight??0)+(implicitEyeDrift?cues.eyeX*.31:0);
+  const dy=(controls.irisUp??0)-(controls.irisDown??0)+(implicitEyeDrift?cues.eyeY*.22:0);
+  if(reconstructedV11&&faceCapabilities.gazeMeshes){look.x+=dx;look.y+=dy}
+  const {drivenCount,applied}=driveFaceChannels(faceRig,{blink,expression:expression??automatic,serious:f.expression==='serious',
+   speech,visemes,explicit,controls,layers,lookX:look.x,lookY:look.y});
+  for(const {o,base,axes=0} of gazeMeshes){
+   o.position.copy(base);
+   if(axes===3)continue;
+   if(aim&&o.parent){
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const center=o.geometry.boundingBox.getCenter(new T.Vector3()).applyQuaternion(o.quaternion).add(base);
+    const local=o.parent.worldToLocal(V(aim)).sub(center).normalize();
+    o.position.x+=local.x*.004*gaze;o.position.y+=local.y*.002*gaze;
+   }
+   if(dx||dy){
+    o.position.x=base.x+T.MathUtils.clamp(o.position.x-base.x+dx*.004,-.004,.004);
+    o.position.y=base.y+T.MathUtils.clamp(o.position.y-base.y+dy*.002,-.002,.002);
+   }
+   if(axes&1)o.position.x=base.x;
+   if(axes&2)o.position.y=base.y;
+  }
+  diagnostics.face={...faceCapabilities,canBlink:faceCapabilities.blink,canGaze:faceCapabilities.gaze,
+   blink,speechCue:speech,expression:f.expression??'neutral',gaze,mouthSynchronized:false,expressionTrack:!!(expression||f.controls||layers.length),
+   expressionLayerCount:layers.length,reconstructedV9,naturalPerformance:!!cues,
+   expressionWeights:expression,visemeDriven:!!visemes&&faceCapabilities.mouth,visemeWeights:visemes,
+   headLookAt:!!config.targets?.Head,eyeGazeApplied:!!(aim&&faceCapabilities.gaze||faceCapabilities.gazeMeshes&&(controls.irisLeft||controls.irisRight||controls.irisUp||controls.irisDown)),
+   applied,
+   trackCount:weights.length,drivenCount};
+ }
+ function measurePose(config,t,performance=motionFaceCues(config,t)){
+  wardrobe.apply(config.wardrobe);diagnostics.wardrobeParts=[...wardrobe.parts];
   root.updateMatrixWorld(true);
   
   for(const [name,data] of Object.entries(diagnostics.limbs)){const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot'),chain=[side+(leg?'UpLeg':'Arm'),side+(leg?'Leg':'ForeArm'),name];data.points=chain.map(n=>world(bones.get(n)).toArray());data.error=V(data.points[2]).distanceTo(V(data.target))}
   Object.assign(diagnostics,diagnostics.limbs.LeftHand,{pelvis:world(bones.get('Hips')).toArray()});
   for(const n of ['LeftHand','RightHand','LeftFoot','RightFoot','Hips'])diagnostics.controls[n]=world(bones.get(n)).toArray();
   const feet={};for(const side of ['Left','Right']){const contact=diagnostics.contacts[side],actual=world(bones.get(side+'Foot')).toArray(),target=contact.target,prev=previousFeet?.feet[side],dt=t-(previousFeet?.time??t);
-   const same=previousFeet?.config===config&&dt>0&&dt<=.25&&prev?.locked&&contact.locked&&Math.hypot(...target.map((v,i)=>v-prev.target[i]))<.001;
-   feet[side]={actual,target,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
+   // A rocker pins the heel or toe while the ankle moves. Only two flat
+   // samples measure ankle slip; whole-sole contact is checked on the skin.
+   const flat=contact.phase===undefined||contact.phase==='flat';
+   const same=flat&&prev?.flat&&previousFeet?.config===config&&dt>0&&dt<=.25&&prev?.locked&&contact.locked&&Math.hypot(...target.map((v,i)=>v-prev.target[i]))<.001;
+   feet[side]={actual,target,flat,locked:!!contact.locked,anchorError:contact.locked?Math.hypot(actual[0]-target[0],actual[2]-target[2]):null,slipSpeed:same?Math.hypot(actual[0]-prev.actual[0],actual[2]-prev.actual[2])/dt:null};
    contact.error=V(actual).distanceTo(V(target));
   }
-  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
+  previousFeet={config,time:t,feet};diagnostics.footSlip=feet;diagnostics.handPose=Object.fromEntries(sideNames.map(side=>[side,measureHand(side)]));diagnostics.motionEngine='alan-3d-natural-fk-ik';applyFace(config,t,performance);diagnostics.bones=[...bones].map(([name,bone])=>({name,position:world(bone).toArray()}));updateSkeleton();return diagnostics;
  }
  function capturePose(){return {root:root.position.clone(),rotation:root.quaternion.clone(),scale:root.scale.clone(),bones:new Map([...rest.keys()].map(b=>[b,{q:b.quaternion.clone(),p:b.position.clone()}]))}}
  function restorePose(p){root.position.copy(p.root);root.quaternion.copy(p.rotation);root.scale.copy(p.scale);for(const [b,v] of p.bones){b.quaternion.copy(v.q);b.position.copy(v.p)}}
@@ -268,5 +612,28 @@ export function createPresenter(gltf){
   previousFeet=null;return measurePose(base.config,base.time);
  }
  function updateSkeleton(){diagnostics.skeleton=[];for(const bone of bones.values()){if(bone.parent?.isBone)diagnostics.skeleton.push([world(bone.parent).toArray(),world(bone).toArray()])}const feet=Object.values(diagnostics.contacts).filter(c=>c.planned).map(c=>c.target);const center=feet.length?feet.reduce((a,p)=>a.add(V(p)),new T.Vector3()).divideScalar(feet.length):null;const pelvis=V(diagnostics.pelvis);diagnostics.balance={pelvis:diagnostics.pelvis,support:feet,center:center?.toArray()??null,horizontalError:center?Math.hypot(pelvis.x-center.x,pelvis.z-center.z):null,estimated:true};}
- return {root,skins,pose,poseLayers,graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,dispose(){root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
+ // Optional last pass for hosts adding FK/gesture layers after the solve.
+ // Preserve authored wrist/foot orientation; never stretch a link to reach.
+ function reprojectPins(targets,poles={}){
+  for(const [name,xyz] of Object.entries(targets)){
+   if(!/^(Left|Right)(Hand|Foot)$/.test(name))continue;
+   const side=name.startsWith('Left')?'Left':'Right',leg=name.endsWith('Foot');
+   const end=bones.get(name),q=end.getWorldQuaternion(new T.Quaternion());
+   const pole=poles[name]?V(poles[name]):world(bones.get(side+(leg?'Leg':'ForeArm')));
+   solvePin(side,V(xyz),pole,leg,height*root.scale.x);
+   end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q)).normalize();
+  }
+ }
+ // Expose copies only; editor operations cannot mutate the bind pose or rig topology.
+ function gripPose(side,amount,digit){
+  const output={};
+  for(const [bone,finger] of hands[side].fingerAxes){
+   if(digit&&finger.digit!==digit)continue;
+   const angle=T.MathUtils.lerp(fingerCurl('open',finger.digit,finger.j),fingerCurl('fist',finger.digit,finger.j),amount);
+   output[side+'Hand'+finger.digit+finger.j]=rest.get(bone).q.clone().multiply(Q(finger.axis,angle)).normalize();
+  }
+  return output;
+ }
+ return {root,skins,pose,poseLayers,reprojectPins,gripPose,
+  bootProfile:side=>({...bootProfile[side]}),graspFrame,refineGraspContacts,handCollisionSamples,faceCapabilities,wardrobe,dispose(){wardrobe.dispose();root.removeFromParent();for(const m of ownedMaterials)m.dispose();for(const g of ownedGeometry)g.dispose();for(const s of ownedSkeletons)s.dispose();root.clear()},get diagnostics(){return diagnostics}};
 }

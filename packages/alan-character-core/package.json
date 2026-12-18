@@ -1,0 +1,13 @@
+{
+  "name": "alan-character-core",
+  "version": "1.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": ["index.mjs", "index.d.mts", "catalog.mjs"]
+}

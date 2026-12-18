@@ -1,0 +1,26 @@
+.voice-panel{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+ padding-block:10px 15px;margin-block:8px 14px;
+ border-block:1px solid var(--line)
+}
+.voice-panel h3,.voice-panel p{margin:0}
+.voice-panel label,.voice-panel small{
+ color:var(--dim);font-size:12px;display:grid;min-width:0;gap:4px
+}
+.voice-panel button,.voice-panel select,.voice-panel textarea,.voice-panel input{
+ width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;
+ background:var(--field);font:inherit;font-size:13px;color:var(--ink);min-height:36px;
+ padding:6px 9px
+}
+.voice-panel textarea{resize:vertical;line-height:1.5}
+.voice-panel button.emphasis{
+ background:var(--wash);color:var(--active);font-weight:600
+}
+.voice-panel select{display:block;text-overflow:ellipsis}
+.voice-panel p{overflow-wrap:anywhere}
+.voice-panel .voice-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.voice-panel button:hover{border-color:var(--active)}
+@media (pointer:coarse){
+ .voice-panel input,.voice-panel select,.voice-panel textarea{font-size:16px}
+ .voice-panel button{min-height:44px}
+}

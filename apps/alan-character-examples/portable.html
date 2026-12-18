@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
+<title>Alan SDK · 独立离线角色包</title><link rel="stylesheet" href="./examples.css"></head>
+<body>
+<header><a href="/examples/" class="brand">返回跨应用示例</a><b>Alan <span>/</span> 独立角色包</b><div class="tag">SDK · 1.2</div></header>
+<main>
+<div class="layout">
+ <section id="stage" aria-label="已导入的角色"><canvas id="scene" aria-label="离线发布包中的真实 Alan"></canvas>
+ <div class="badge" id="asset">未加载模型</div><div class="stage-caption"><output id="now"></output><span id="clock"></span></div></section>
+ <div class="console">
+ <p class="eyebrow">SDK · PORTABLE PACKAGE</p><h1>打开本地角色包</h1>
+ <p>从 V1.2 工作室导出角色 ZIP，然后在这里打开。模型和动作从你选择的文件读取，不使用原工作室会话，也不从服务器取 GLB。</p>
+ <p><a download href="/private/release/Alan-1.2.0.zip">下载六轨示例 ZIP</a></p>
+ <label for="archive">选择 V1.2 或 V1.1 角色 ZIP</label><input type="file" id="archive" accept=".zip,application/zip">
+ <p id="packageStatus" role="status">等待文件。</p>
+ <fieldset id="controls" disabled>
+ <div class="row"><button id="run" class="primary">播放动作</button><button id="reset">回到起点</button></div>
+ <label class="range">时间<input id="seek" type="range" min="0" max="1" step=".01" value="0"></label>
+ <label>表情 <select id="expression"><option value="">使用发布包表情</option><option value="smile">微笑</option><option value="curious">疑惑</option></select></label>
+ </fieldset>
+ <p class="note">发布包含私有角色原始资产，不加密。只保存到你有权使用的设备和应用。</p>
+ </div>
+</div></main><script type="module" src="./portable.mjs"></script></body></html>

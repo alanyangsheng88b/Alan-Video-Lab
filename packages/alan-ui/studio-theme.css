@@ -1,0 +1,12 @@
+/* Stable shared semantic tokens. Local workspace overrides retain their roles. */
+:root {
+  --alan-studio-ink: #eef7ff;
+  --alan-studio-bg: #0a121e;
+  --alan-studio-surface: #111b29;
+  --alan-studio-line: #28394a;
+  --alan-studio-accent: #66e9df;
+  --alan-studio-focus: #9aeffc;
+  --alan-studio-radius: 8px;
+  --alan-studio-touch: 44px;
+  --alan-studio-font: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, "Microsoft YaHei", sans-serif;
+}

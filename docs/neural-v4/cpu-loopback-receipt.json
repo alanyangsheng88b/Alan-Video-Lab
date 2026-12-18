@@ -1,0 +1,52 @@
+{
+  "kind": "actual_triposr_cpu_on_dot_loopback_http",
+  "source": "synthetic h31a repeated V3.1 reference, not a new blind subject",
+  "sourceSha256": "dae23a4cb5b35f201935ebf3e787b73923404c24f45002f24662c28dc01e3cae",
+  "torchCheckpointSha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+  "artifact": {
+    "sha256": "adeea8d41ba458dc1bec331b07d2bad72130d91192e2ad25ef7347442b935273",
+    "bytes": 683908,
+    "appearance": "embedded-uv",
+    "triangles": 11292,
+    "textures": 1
+  },
+  "totalSecondsAfterStartup": 29.722,
+  "startupSeconds": 11.002,
+  "stages": [
+    [
+      "starting",
+      0.117
+    ],
+    [
+      "segmentation",
+      6.84
+    ],
+    [
+      "inference",
+      7.042
+    ],
+    [
+      "meshing",
+      24.966
+    ],
+    [
+      "texture",
+      26.189
+    ],
+    [
+      "export",
+      28.661
+    ],
+    [
+      "complete",
+      29.675
+    ]
+  ],
+  "unauthenticatedDownloadDenied": true,
+  "normalizedInputDeletedAtSuccess": true,
+  "serverResultDeleted": true,
+  "rssKiBProcessTreePeakReportedByTime": 2474324,
+  "gpu": null,
+  "openiCreditsSpent": 0,
+  "styleOrRigQualityAccepted": false
+}

@@ -1,0 +1,373 @@
+/* Cinematic workbench. Styling the original controls keeps keyboard shortcuts,
+   native touch targets, locks and review semantics in a single editor. */
+#app.cine-shell{
+ --edge:#2b5275;--chrome:#0b1c31;--ink:#d4e8fa;--accent:#8bebfd;
+ --surface:linear-gradient(146deg,#102943,#0a182a 78%);
+ --glow:inset 0 1px 9px #02ecff90,0 0 12px #16ccfa30;
+ --gutter:clamp(6px,.85vw,16px);
+ --label:clamp(182px,17.5vw,300px);
+}
+body:not(.light) #app.cine-shell{
+ --panel:#0a1b31;--input:#0a192d;--line:#254664;--muted:#a3c1dd;--fg:#edf6ff;
+ background:radial-gradient(ellipse at 40% 0,#132d52,transparent 64vw),#040e1c;
+}
+.light #app.cine-shell{--edge:#abc7dc;--chrome:#e8f3fc;--ink:#163b5b;--accent:#006485;--surface:linear-gradient(135deg,#f8fdff,#e5f0fc);--glow:none}
+#app.cine-shell>header{padding:8px var(--gutter);border:0;background:none;flex-wrap:nowrap;gap:6px}
+#app.cine-shell>header button,#app.cine-shell>header select{white-space:nowrap;border-color:var(--edge);border-radius:9px;min-height:38px}
+#app.cine-shell>header button:hover{border-color:#56dffc}
+#app.cine-shell .brand{font-weight:720;white-space:nowrap;min-width:0;gap:9px;line-height:1.35}
+#app.cine-shell .brand b{font-size:39px;line-height:1;font-family:Arial,sans-serif;letter-spacing:-1.5px;font-weight:900;color:#ff586e}
+#app.cine-shell .brand small{letter-spacing:.2px;text-overflow:ellipsis;overflow:hidden;font-weight:520;color:var(--ink)}
+#app.cine-shell #export{color:#fff;font-weight:650;border-color:#53e3ff;background:linear-gradient(120deg,#0799ca,#096ed7);box-shadow:inset 0 1px 7px #37ebff9e,0 1px 14px #1b9de226}
+#app.cine-shell :is(#cineProject,#cineAssistant,#cineFocus,#cineSceneTools button,#cineAnnotation button){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap
+}
+#app.cine-shell :is(#cineAssistant,#cineFocus){border-color:#348eb9;color:var(--accent)}
+#app.cine-shell .workspace-nav{
+ margin:0 var(--gutter);padding:0;gap:0;border:1px solid var(--edge);
+ background:var(--surface);border-radius:14px;overflow:visible
+}
+#app.cine-shell .workspace-nav button{
+ position:relative;flex:1 1 0;background:none;border:1px solid transparent;border-radius:12px;
+ font-weight:630;color:var(--fg);gap:clamp(6px,1vw,18px);font-size:clamp(14px,1.08vw,19px);min-height:46px
+}
+#app.cine-shell .workspace-nav .studio-export-shortcut{display:none}
+#app.cine-shell .workspace-nav button:not(:first-child):not([aria-current])::before{
+ content:'';position:absolute;left:0;top:25%;bottom:25%;width:1px;background:var(--edge)
+}
+#app.cine-shell .workspace-nav button[aria-current]+button::before{display:none}
+#app.cine-shell .workspace-nav button:hover{border-color:#30afd9}
+#app.cine-shell .workspace-nav .studio-icon{width:clamp(21px,1.7vw,28px);height:clamp(21px,1.7vw,28px)}
+#app.cine-shell :is(.workspace-nav [aria-current],.studio-rail [aria-pressed=true],.viewport-tools [aria-pressed=true],#cineFocus[aria-pressed=true],#cineAssistant){
+ color:white;border-color:#39edff;background:linear-gradient(155deg,#086281,#023553 80%);
+ box-shadow:var(--glow)
+}
+#app.cine-shell .center{background:none;min-width:0}
+#app.cine-shell .stage{background:radial-gradient(ellipse at 60% 54%,#0b223e,#061122);border:1px solid var(--edge);border-radius:14px}
+#app.cine-shell .center .bar{border:none;min-width:0}
+#app.cine-shell .studio-rail:not([hidden]){border:1px solid var(--edge);background:var(--surface);border-radius:14px}
+#app.cine-shell .studio-rail button{color:var(--fg)}
+#app.cine-shell #viewSelect{order:-4}
+#app.cine-shell #viewOrbit{order:-3}
+#app.cine-shell #cineEnvironment{order:-2}
+#app.cine-shell #viewReset{order:-1}
+#app.cine-shell .studio-preview-info{border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+#app.cine-shell .cine-readings{font-size:11px}
+#app.cine-shell .transport{
+ padding:4px 8px;flex-wrap:nowrap;border-radius:12px;background:var(--surface);
+ border:1px solid var(--edge);gap:4px
+}
+#app.cine-shell .transport :is(#back,#forward,#full){background:transparent;border-color:transparent}
+#app.cine-shell .transport :is(#back,#forward,#full):hover{border-color:var(--accent)}
+#app.cine-shell .transport #play{border-color:#47e9fb;border-radius:9px;background:linear-gradient(135deg,#0a96c5,#1059b7);box-shadow:inset 0 0 9px #52e3ff6e}
+#app.cine-shell .transport #clock{font-feature-settings:'tnum';font-weight:570;margin-inline:8px}
+#app.cine-shell #clock::after{content:attr(data-duration);color:var(--ink)}
+#app.cine-shell #seek{accent-color:#96efff;cursor:pointer;flex:1;min-width:0}
+#app.cine-shell .studio-inspector-nav{padding-block:5px;background:var(--panel);top:-1px}
+#app.cine-shell .assistant{border:1px solid var(--edge);border-radius:13px;padding:0 10px 12px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+#app.cine-shell .assistant>h3{margin:12px 0 0}
+#app.cine-shell .assistant h3{font-size:14px}
+#app.cine-shell #studioCamera[hidden]{display:none}
+#app.cine-shell #cineAnnotation{
+ --space:clamp(6px,.55vw,12px);
+ display:grid;gap:var(--space);padding-bottom:var(--space);min-width:0
+}
+#cineMarkTools,#cineSceneTools,#cineDetail strong,#cineMarkTools strong{display:flex;align-items:center;gap:6px}
+#cineMarkTools>strong{margin-right:auto;color:var(--accent);font-size:15px;white-space:nowrap}
+#cineMarkTools>button{padding:6px 9px;font-size:12px;border-color:var(--edge)}
+#cineAnnotation button:hover{border-color:var(--accent)}
+#cineBrief{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:var(--space)}
+#app.cine-shell #cineRegion{
+ position:relative;grid-row:1/3;align-self:stretch;border-radius:10px;
+ overflow:hidden;background:#06101e;border-color:var(--edge);padding:0;min-height:95px
+}
+#app.cine-shell #cineRegion:hover{border-color:#56ecff}
+#cineStill{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cineRegion .studio-icon{position:absolute;bottom:5px;right:4px;color:#9ff8ff;background:#09243aae;width:24px;height:24px;padding:2px;border-radius:6px}
+#app.cine-playing #cineStill{opacity:.3}
+#app.cine-playing #cineRegion:before{content:'点击暂停批注';position:relative;z-index:1;color:#fff;font-size:11px}
+#app.cine-shell #cineNote{margin:0;border-color:var(--edge);border-radius:9px;width:100%;min-width:0;min-height:54px;height:100%;max-height:110px;resize:vertical;font:inherit;font-size:13px;line-height:1.45;padding:7px 9px}
+#cineNote::placeholder{color:var(--muted)}
+#app.cine-shell #cineAnnotate{background:linear-gradient(105deg,#078cb0,#0951a8);color:white;border-color:#2cdffd;border-radius:9px;box-shadow:inset 0 0 7px #25ddff52;font-weight:630;min-height:40px}
+#cineCompare{border-color:var(--edge);font-weight:550;padding:8px 11px;border-radius:9px;background:var(--surface)}
+#cineCompareHint{margin-left:auto;font-weight:400;font-size:11px}
+#cineDetail{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;
+ border:1px solid var(--edge);background:var(--surface);border-radius:11px;padding:8px
+}
+#cineDetail strong{font-weight:640;grid-column:1/-1;color:var(--ink);font-size:13px}
+#cineDetail strong .studio-icon{color:var(--accent)}
+#cineDetail label{display:grid;grid-template-columns:56px minmax(0,1fr);gap:5px;align-items:center;margin:0;color:var(--ink);font-size:12px}
+#cineDetail label:first-of-type{grid-column:1/-1}
+#cineDetail :is(select,input){margin:0;width:100%;min-width:0;font-size:12px;min-height:34px;border-color:var(--edge)}
+#cineFrame{font-variant-numeric:tabular-nums}
+#app.cine-shell #cineSceneTools button{white-space:nowrap;padding:6px;font-size:12px;min-height:34px;gap:3px}
+#cineSceneTools .studio-icon{width:15px;height:15px;color:var(--accent)}
+#app.cine-shell .timeline:not(.timeline-full){
+ margin:8px var(--gutter);background:var(--surface);border-radius:14px;border:1px solid var(--edge);overflow:hidden
+}
+#app.cine-shell .timeline .bar{border-bottom:0;padding-block:5px}
+#app.cine-shell #ruler{display:grid;grid-template-columns:var(--label) minmax(0,1fr);padding:0;background:var(--chrome);font-variant-numeric:tabular-nums}
+#app.cine-shell .timeline.timeline-collapsed :is(#ruler,#lanes){display:none}
+#cineScaleHeading{display:flex;align-items:center;justify-content:center;color:var(--ink);letter-spacing:.4px}
+#cineScale{
+ position:relative;cursor:crosshair;overflow:hidden;min-height:27px;color:var(--fg);
+ background-image:linear-gradient(90deg,var(--muted) 1px,transparent 1px);
+ background-size:var(--tick,14px) 6px;background-position-y:bottom;background-repeat:repeat-x
+}
+#cineScale span{position:absolute;top:1px;pointer-events:none;border-left:1px solid var(--edge);padding-left:3px;font-size:11px}
+#app.cine-shell .tracklabel{width:var(--label);background:var(--chrome);gap:4px;padding:3px 6px}
+#app.cine-shell .tracklabel button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:28px;min-height:28px;padding:2px;background:none;border:1px solid transparent;color:var(--ink)}
+#app.cine-shell .tracklabel button:hover{border-color:var(--edge)}
+#app.cine-shell .tracklabel .track-name{font-weight:550;justify-content:flex-start;font-size:12px;color:var(--fg)}
+#app.cine-shell .tracklabel .track-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app.cine-shell .tracklabel button[aria-pressed=true]{border-color:#5680a2;background:#163651;color:#ffca7c}
+#app.cine-shell .tracklabel .studio-icon{width:17px;height:17px}
+#app.cine-shell .tracklabel button:nth-child(2){order:-1;color:var(--accent)}
+#app.cine-shell .timeline .clip{border-radius:7px;font-weight:520;font-size:12px;padding-inline:11px}
+#app.cine-shell .timeline .lane[data-track="1"] .clip{background:linear-gradient(100deg,#166aca,#173f8d);border-color:#50b3ff}
+#app.cine-shell .timeline .lane[data-track="4"] .clip{background:linear-gradient(100deg,#09615e,#063c52);border-color:#17cbc8}
+#app.cine-shell .timeline .lane[data-track="5"] .clip{background:linear-gradient(100deg,#3c397e,#22265f);border-color:#7770d6}
+#app.cine-shell .timeline .lane[data-track="6"] .clip{background:linear-gradient(100deg,#055876,#092f44);border-color:#299fb8}
+#app.cine-shell .timeline .clip.selected{box-shadow:inset 0 0 0 1px white;border-color:#ffd063}
+#app.cine-shell .cursor{background:#ffcc36;box-shadow:0 0 6px #ffc43c4d}
+#app.cine-shell .timeline .lane:first-child .cursor::before{content:'';position:absolute;top:0;left:-5px;border-inline:6px solid transparent;border-top:8px solid #ffcc36}
+/* The built-in lesson starts with its populated rows in reach. Do not reorder
+   lanes while editing normal projects or while a user moves or trims a clip. */
+#app.cine-shell[data-sample-state=ready] #lanes{display:flex;flex-direction:column;align-items:flex-start}
+#app.cine-shell[data-sample-state=ready] .lane{flex:none;order:1}
+#app.cine-shell[data-sample-state=ready] .lane:is([data-track="1"],[data-track="4"],[data-track="5"],[data-track="6"],[data-track="7"]){order:0}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell{--rail:clamp(54px,4.2vw,76px);--stage-h:clamp(475px,61.5dvh,920px)}
+ #app.cine-shell>header{gap:clamp(4px,.45vw,10px);min-height:62px}
+ #app.cine-shell>header .brand{font-size:clamp(16px,1.32vw,24px)}
+ #app.cine-shell>header .brand small{font-size:clamp(9px,.78vw,13px)}
+ #app.cine-shell>header :is(button,select){font-size:12px}
+ #app.cine-shell>header :is(#cineAssistant,#export,#cineProject){font-size:14px;padding-inline:13px;order:1}
+ #app.cine-shell>header #export{order:2}
+ #app.cine-shell>main{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(305px,28vw,490px);
+  height:var(--stage-h);margin:10px var(--gutter) 0;gap:10px;min-height:0;background:none
+ }
+ #app.cine-shell>main:has(#animationInspector[open]){height:calc(var(--stage-h) + min(30dvh,300px))}
+ #app.cine-shell.simple-workspace>main,#app.cine-shell.cine-focus>main{grid-template-columns:minmax(0,1fr)}
+ #app.cine-shell.cine-focus>main{height:max(590px,calc(100dvh - 140px))}
+ #app.cine-shell.cine-focus>main>.assistant{display:none}
+ #app.cine-shell>main>.center{
+  display:grid;grid-template-columns:var(--rail) minmax(0,1fr) auto var(--rail);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:8px;
+  min-height:0;min-width:0
+ }
+ #app.cine-shell .center>.bar{grid-row:1;grid-column:1/3;display:flex;padding:0 0 5px;gap:7px;overflow:hidden;min-width:0}
+ #app.cine-shell .center>.bar #status{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app.cine-shell .center>.bar #cineFocus{flex:none;min-height:40px}
+ #app.cine-shell .center>#animationInspector{grid-column:3/5;grid-row:1;background:transparent;border:0;padding:0 2px 5px;font-size:12px}
+ #app.cine-shell .center>#animationInspector[open]{grid-column:1/-1;grid-row:2;max-height:min(30dvh,300px);overflow:auto;margin-bottom:4px}
+ #app.cine-shell .center>.stage{grid-column:2/4;grid-row:3;min-width:0}
+ #app.cine-shell .center>.viewport-tools{grid-column:1;grid-row:3}
+ #app.cine-shell .center>#studioCamera{grid-column:4;grid-row:3}
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera){
+  display:flex;flex-direction:column;gap:3px;min-height:0;white-space:nowrap;
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+  padding:4px;border-radius:13px;border:1px solid var(--edge);background:var(--surface)
+ }
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera) button:not([hidden]){
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+  flex:1 0 44px;width:100%;min-width:44px;min-height:44px;font-size:12px;font-weight:570;
+  padding:3px;border-radius:10px
+ }
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera) button:not([aria-pressed=true]){background:none;border-color:transparent}
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera) button:hover{border-color:#38cef2}
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera) .studio-icon{width:clamp(19px,1.52vw,27px);height:clamp(19px,1.52vw,27px);color:currentColor}
+ #app.cine-shell .center>:is(.viewport-tools,#studioCamera) .studio-button-title{font-size:12px;color:inherit}
+ #app.cine-shell #viewMove{order:-4}
+ #app.cine-shell #viewRotate{order:-3}
+ #app.cine-shell #viewScale{order:-2}
+ #app.cine-shell .center>.transport{grid-column:1/-1;grid-row:4;margin-top:5px}
+ #app.cine-shell .center>.studio-preview-info{grid-column:1/-1;grid-row:5;margin-top:4px}
+ #app.cine-shell .transport button{min-width:46px;min-height:40px}
+ #app.cine-shell .transport #play{min-width:84px}
+ #app.cine-shell .transport #clock{font-size:14px}
+ #app.cine-shell>.library:not(.drawer-open){
+  margin:10px var(--gutter);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;border:1px solid var(--edge);border-radius:13px
+ }
+ #app.cine-shell>.library :is(#templates,#assets){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+ #app.cine-shell>.library.drawer-open{
+  display:flex;position:fixed;left:var(--gutter);top:clamp(106px,12.5vh,145px);bottom:16px;
+  z-index:40;width:min(356px,50vw);background:var(--panel);border:1px solid var(--edge);
+  box-shadow:0 20px 55px #020a18aa;border-radius:12px;overflow:auto
+ }
+ #app.cine-shell>.library.drawer-open>.drawer-toggle{display:block;position:sticky;top:0;z-index:1}
+ #app.cine-shell :is(#lanes,.assistant){scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+ #app.cine-shell .timeline:not(.timeline-full) #lanes{max-height:clamp(160px,21dvh,360px)}
+}
+@media(min-width:1025px) and (max-width:1320px) and (min-height:501px){
+ #app.cine-shell>header .brand{flex:1;min-width:130px}
+ #app.cine-shell>header .brand>div{min-width:0;text-overflow:ellipsis;overflow:hidden}
+ #app.cine-shell>header :is(button,select,#cineAssistant,#export,#cineProject){padding-inline:5px;gap:4px;font-size:12px}
+ #app.cine-shell>header :is(#undo,#redo,#cineAssistant,#cineProject) .studio-button-title{display:none}
+ #app.cine-shell>header :is(#undo,#redo,#cineAssistant,#cineProject){min-width:34px}
+ #app.cine-shell .center>.bar #status{display:none}
+ #app.cine-shell .center>.bar .studio-view-options{gap:4px;font-size:11px}
+ #app.cine-shell .center>.bar .studio-view-options label{gap:2px}
+ #app.cine-shell .center>.bar :is(#cineFocus,#faceStudioJump){font-size:11px;padding-inline:4px}
+ #app.cine-shell #cineMarkTools>button{padding-inline:4px}
+}
+@media(max-width:1024px),(max-height:500px){
+ #app.cine-shell{--label:clamp(119px,27.5vw,202px)}
+ #app.cine-shell>header{gap:5px;padding:5px var(--gutter);padding-top:max(5px,env(safe-area-inset-top))}
+ #app.cine-shell>header .brand{gap:5px}
+ #app.cine-shell>header .brand b{font-size:clamp(26px,7vw,42px)}
+ #app.cine-shell>header .brand>div{font-size:clamp(12px,3.55vw,20px);letter-spacing:.1px}
+ #app.cine-shell>header .brand small{font-size:clamp(8px,2.2vw,12px)}
+ #app.cine-shell>header #cineProject{display:none}
+ #app.cine-shell>header :is(#cineAssistant,#export,#studioMenu){height:44px;min-width:44px;padding:4px 6px;font-size:12px}
+ #app.cine-shell>header #export{order:0}
+ #app.cine-shell>header #cineAssistant{order:1}
+ #app.cine-shell>header #studioMenu{order:2}
+ #app.cine-shell .workspace-nav{border-radius:11px}
+ #app.cine-shell .workspace-nav button{min-height:46px;border-radius:10px;font-size:clamp(10px,2.7vw,15px);line-height:1.15;gap:3px;flex-direction:column;padding:3px 1px}
+ #app.cine-shell .workspace-nav .studio-icon{width:clamp(18px,4.9vw,25px);height:clamp(18px,4.9vw,25px)}
+ #app.cine-shell>main{padding:0 var(--gutter);margin:5px 0 0}
+ #app.cine-shell>main>.center{border:0;background:transparent;overflow:visible}
+ #app.cine-shell .center>.bar{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 44px 44px;
+  padding:0 0 5px;gap:4px
+ }
+ #app.cine-shell .center>.bar #status{display:none}
+ #app.cine-shell .center>.bar :is(#cineFocus,#faceStudioJump,.drawer-toggle,#studioRailsToggle,#studioAdvanced){
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:44px;
+  height:44px;min-width:0;padding:2px 0;font-size:11px;border-radius:9px;line-height:1.15;
+  white-space:nowrap;background:var(--surface)
+ }
+ #app.cine-shell .center>.bar :is(#cineFocus,.drawer-toggle) svg{width:17px;height:17px;color:var(--accent)}
+ #app.cine-shell .center>.bar :is(#cineFocus[aria-pressed=true],#faceStudioJump[aria-expanded=true],.drawer-toggle[aria-expanded=true],#studioAdvanced[aria-expanded=true]){background:#074c66;color:white;border-color:#41eaff}
+ #app.cine-shell .studio-rail:not([hidden]){background:#061527e8;border-color:#4276a1;box-shadow:0 3px 10px #0003}
+ #app.cine-shell .studio-rail button:not([aria-pressed=true]){color:#eff9ff}
+ #app.cine-shell .stage{min-height:190px}
+ #app.cine-shell.cine-focus:not(.immersive-preview) .center>.stage{height:clamp(240px,56dvh,760px)}
+ #app.cine-shell:not(.immersive-preview) .transport{
+  display:grid;grid-template-columns:44px minmax(54px,72px) 44px auto minmax(30px,1fr) 44px;
+  margin-block:4px 3px;gap:2px;padding:1px 3px
+ }
+ #app.cine-shell .transport #clock{margin-inline:3px;font-size:11px}
+ #app.cine-shell .transport #play{min-width:48px;padding-inline:1px}
+ #app.cine-shell .transport :is(#seek,#full){grid-row:auto;grid-column:auto}
+ #app.cine-shell .transport #seek{height:44px}
+ #app.cine-shell .studio-preview-info{gap:4px;padding:1px 3px}
+ #app.cine-shell .studio-preview-info :is(#reviewOpen,#scultaLaunch,#cinematicQuality,#cineAuto){min-width:44px;min-height:44px;font-size:11px;gap:3px}
+ #app.cine-shell .studio-preview-info :is(#reviewOpen,#scultaLaunch){padding-inline:5px}
+ #app.cine-shell .studio-preview-info .cine-readings{font-size:10px;overflow:hidden}
+ #app.cine-shell .studio-preview-info :is(#notice,#viewHint,#footSlipStatus){font-size:10px}
+ #app.cine-shell .studio-preview-info #notice:empty{display:none}
+ #app.cine-shell #cineAnnotation{
+  background:var(--surface);border:1px solid var(--edge);border-radius:13px;
+  margin:6px var(--gutter) 0;padding:6px;grid-template-columns:minmax(0,1fr) auto;gap:5px
+ }
+ #app.cine-shell.cine-empty #cineAnnotation{display:none}
+ #app.cine-shell #cineMarkTools{display:contents}
+ #app.cine-shell #cineMarkTools>strong{grid-row:1;grid-column:1;font-size:12px;margin-right:0;max-width:max-content;gap:5px}
+ #app.cine-shell #cineBrief{grid-row:2;grid-column:1/-1;grid-template-columns:minmax(0,.76fr) minmax(0,1.24fr);gap:5px}
+ #app.cine-shell #cineRegion{min-height:92px}
+ #app.cine-shell #cineNote{min-height:44px;height:44px;resize:none;padding:5px 8px;font-size:14px}
+ #app.cine-shell #cineAnnotate{font-size:13px;gap:4px;min-height:44px}
+ #app.cine-shell #cineDetail{grid-column:1/-1;grid-row:3;display:none}
+ #app.cine-shell #cineCompareHint{display:none}
+ #app.cine-shell #cineCompare,#app.cine-shell #cineMarkTools button{min-width:44px;min-height:44px;gap:4px;padding:4px 7px;font-size:11px;grid-row:1}
+ #app.cine-shell #cineCompare{grid-column:4}
+ #app.cine-shell #cineMarkBox{grid-column:2}
+ #app.cine-shell #cineMarkArrow{grid-column:3}
+ #app.cine-shell #cineBrief{grid-column:1/5}
+ #app.cine-shell #cineAnnotation{grid-template-columns:minmax(0,1fr) auto auto auto}
+ #app.cine-shell>.timeline:not(.timeline-full){display:flex;flex-direction:column;margin-block:6px}
+ #app.cine-shell .timeline:not(.timeline-full)>.bar{order:3;border-block:1px solid var(--edge);padding:3px 4px}
+ #app.cine-shell .timeline .bar button{min-height:45px;border-radius:8px}
+ #app.cine-shell .timeline .lane{height:36px}
+ #app.cine-shell .tracklabel{padding:2px;gap:2px}
+ #app.cine-shell .tracklabel button{min-width:28px;min-height:28px}
+ #app.cine-shell .tracklabel .track-name{font-size:11px;gap:4px}
+ #app.cine-shell #cineScaleHeading{font-size:10px}
+ #app.cine-shell .timeline:not(.timeline-full) #lanes{max-height:144px}
+ #app.cine-shell .studio-action-strip button{min-height:56px}
+ #app.cine-shell .studio-action-strip svg{width:20px;height:20px}
+ #app.cine-shell .assistant.drawer-open{padding-top:6px}
+}
+@media(max-width:540px){
+ #app.cine-shell>header #cineAssistant .studio-button-title,
+ #app.cine-shell .tracklabel .track-name svg,#app.cine-shell #clock::after,
+ #app.cine-shell #cineMarkTools>button .studio-button-title{display:none}
+ #app.cine-shell .center>.bar :is(#cineFocus,#faceStudioJump,.drawer-toggle,#studioAdvanced){font-size:10px}
+ #app.cine-shell .studio-preview-info .cine-quality svg{display:none}
+ #app.cine-shell .studio-preview-info #cinematicQuality{padding-left:6px}
+ #app.cine-shell .tracklabel .track-name{font-size:10px}
+ #app.cine-shell #cineMarkTools>strong{font-size:11px}
+}
+@media(max-width:365px){
+ #app.cine-shell .center>.bar{gap:2px}
+ #app.cine-shell .center>.bar :is(#cineFocus,#faceStudioJump,.drawer-toggle,#studioAdvanced){font-size:9px;letter-spacing:-.25px}
+ #app.cine-shell .studio-preview-info :is(#reviewOpen,#scultaLaunch) svg{display:none}
+ #app.cine-shell .studio-preview-info{gap:3px}
+ #app.cine-shell #cineCompare .studio-button-title{display:none}
+ #app.cine-shell .transport #clock{font-size:10px;margin:0}
+ #app.cine-shell:not(.immersive-preview) .transport{grid-template-columns:44px 50px 44px auto minmax(24px,1fr) 44px}
+}
+@media(min-width:541px) and (max-width:1024px){
+ #app.cine-shell .center>.bar :is(#cineFocus,#faceStudioJump,.drawer-toggle,#studioAdvanced){flex-direction:row;gap:5px;font-size:12px}
+ #app.cine-shell .center>.bar :is(#cineFocus,.drawer-toggle,#faceStudioJump) svg{width:19px;height:19px}
+ #app.cine-shell .center>.bar{grid-template-columns:repeat(4,minmax(0,1fr)) 44px 50px}
+ #app.cine-shell .center>.stage .studio-rail button{width:clamp(46px,7vw,62px);height:clamp(46px,7vw,62px);font-size:12px;gap:5px}
+ #app.cine-shell .center>.stage .studio-rail svg{width:24px;height:24px}
+ #app.cine-shell #cineBrief{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
+ #app.cine-shell #cineNote{font-size:16px}
+ #app.cine-shell #cineAnnotation{padding:9px;gap:7px}
+ #app.cine-shell #cineMarkTools>strong{font-size:15px}
+ #app.cine-shell #cineDetail{display:grid;grid-column:1/5;grid-template-columns:minmax(0,1fr) 145px auto}
+ #app.cine-shell #cineDetail label:first-of-type{grid-column:1}
+ #app.cine-shell #cineDetail strong{display:none}
+ #app.cine-shell #cineDetail :is(select,input,button){min-height:44px}
+}
+@media(max-height:500px){
+ #app.cine-shell>header{padding-block:3px}
+ #app.cine-shell .workspace-nav button{flex-direction:row;min-height:44px;gap:5px;font-size:12px}
+ #app.cine-shell .center>.stage .studio-rail button{min-width:44px;min-height:44px;width:44px;height:44px;gap:1px;font-size:10px}
+ #app.cine-shell .center>.stage .studio-rail .studio-icon{width:19px;height:19px}
+ #app.cine-shell:not(.immersive-preview) .center:has(#reviewOpen)>.stage{height:max(194px,calc(100dvh - 190px))}
+}
+/* Keep authoring overlays out of the film while the playhead runs. */
+#app.cine-shell:is(.cine-playing,.cine-focus) .stage>.studio-rail{visibility:hidden;pointer-events:none}
+@media(max-width:540px){
+ #app.cine-shell #cineAnnotation{margin-top:3px;padding:3px 5px;gap:3px}
+ #app.cine-shell>.timeline:not(.timeline-full){margin-top:4px}
+ #app.cine-shell .timeline:not(.timeline-full) #lanes{max-height:136px}
+ #app.cine-shell .timeline .lane{height:34px}
+ #app.cine-shell .timeline .clip{top:3px;height:27px}
+}
+/* Keep the name and the measured waveform on separate baselines. The canvas
+   still spans the entire clip, so trim position and audio remain aligned. */
+#app.cine-shell .timeline .clip:has(.clip-waveform){
+ padding-block:0 13px;font-size:10px;line-height:12px
+}
+#app.cine-shell .timeline .clip-waveform{height:13px;bottom:0}
+#app.cine-shell .lane[data-track="5"] .clip-waveform{filter:hue-rotate(93deg)}
+/* On the narrow lesson view both side rails would obscure real labels.
+   Give the tools their own row without changing the canvas or hit mapping. */
+@media(max-width:539px) and (orientation:portrait){
+ #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
+  display:grid;grid-template-columns:3fr 4fr;grid-template-rows:minmax(0,1fr) 46px;
+  height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 46px);
+  margin-inline:-3px
+ }
+ #app.cine-shell[data-sample-state=ready] .stage #screen{grid-column:1/-1;grid-row:1;min-width:0;min-height:0}
+ #app.cine-shell[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .stage>.studio-rail:not([hidden]){
+  position:static;transform:none;display:flex;visibility:visible;pointer-events:auto;
+  gap:0;padding:0;background:var(--surface);border:0;border-radius:0;box-shadow:none
+ }
+ #app.cine-shell[data-sample-state=ready] .stage>.studio-rail button{
+  flex:1 1 0;min-width:44px;min-height:44px
+ }
+ #app.cine-shell.studio-advanced[data-sample-state=ready]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
+  grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46px 46px;
+  height:calc(clamp(200px,min(56.25vw - 7.875px,42dvh),540px) + 92px)
+ }
+}

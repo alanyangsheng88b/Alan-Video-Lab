@@ -1,7 +1,65 @@
 function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab',1);q.onupgradeneeded=()=>q.result.createObjectStore('projects');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
-export async function saveProject(value){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('projects','readwrite');t.objectStore('projects').put(value,'current');t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)}})}
-export async function loadProject(){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('projects').objectStore('projects').get('current');q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();rej(q.error)}})}
+function writeProject(d,value,key){
+ return new Promise((resolve,reject)=>{
+  const t=d.transaction('projects','readwrite');
+  // A successful put can still be rolled back. Wait for the transaction.
+  let failure;
+  t.oncomplete=()=>resolve();
+  t.onerror=e=>{failure=e.target.error??t.error};
+  t.onabort=()=>reject(failure??t.error??Error('本机存储写入已中止'));
+  try{t.objectStore('projects').put(value,key)}
+  catch(error){failure=error;t.abort()}
+ });
+}
 
+// Some WebKit stores cannot prepare Blob/File data. Only that error gets
+// one atomic retry, never a quota failure, user abort or generic write error.
+const fileTag='alan-project-file-v1',byteLimit=32*1024*1024;
+async function binaryAssets(assets){
+ if(assets.reduce((n,a)=>n+a.file.size,0)>byteLimit)
+  throw Error('此浏览器无法直接保存文件，兼容保存的素材合计不能超过 32 MiB');
+ let timer;
+ try{
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('素材读取超时，请重试')),10000)});
+  const files=assets.map(async a=>{
+   const {file}=a,bytes=await file.arrayBuffer();
+   if(bytes.byteLength!==file.size)throw Error('素材读取不完整');
+   return {...a,file:{format:fileTag,bytes,size:file.size,name:file.name,type:file.type,lastModified:file.lastModified}};
+  });
+  return await Promise.race([Promise.all(files),timeout]);
+ }finally{clearTimeout(timer)}
+}
+export async function saveProject(value,key='current'){
+ const d=await db();
+ try{
+  try{await writeProject(d,value,key)}
+  catch(error){
+   const assets=value?.assets;
+   if(!/preparing Blob\/File data to be stored in object store/i.test(error?.message)||
+      !Array.isArray(assets)||!assets.length||!assets.every(a=>a.file instanceof File))throw error;
+   await writeProject(d,{...value,assets:await binaryAssets(assets)},key);
+  }
+ }finally{d.close()}
+}
+export async function loadProject(key='current'){
+ const d=await db();
+ try{
+  const value=await new Promise((resolve,reject)=>{
+   const q=d.transaction('projects').objectStore('projects').get(key);
+   q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+  });
+  let total=0;
+  for(const asset of value?.assets??[]){
+   const file=asset.file;
+   if(file?.format!==fileTag)continue;
+   if(!(file.bytes instanceof ArrayBuffer)||file.bytes.byteLength!==file.size||
+      (total+=file.size)>byteLimit||typeof file.name!=='string'||typeof file.type!=='string'||
+      !Number.isFinite(file.lastModified))throw Error('本机素材存档无效，无法还原文件');
+   asset.file=new File([file.bytes],file.name,{type:file.type,lastModified:file.lastModified});
+  }
+  return value;
+ }finally{d.close()}
+}
 // Separate database so existing project schema and autosave remain untouched.
 function cadDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab-cad',1);q.onupgradeneeded=()=>q.result.createObjectStore('catalog',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
 export async function listCAD(){const d=await cadDB();return new Promise((res,rej)=>{const q=d.transaction('catalog').objectStore('catalog').getAll();q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();rej(q.error)}})}

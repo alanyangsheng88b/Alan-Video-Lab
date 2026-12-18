@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {resolve,relative,join} from 'node:path';
+import {inspectReleaseZIP,inspectRelease} from '../../packages/alan-character-export/index.mjs';
+const [out,local]=process.argv.slice(2);
+assert.ok(local&&relative(process.cwd(),resolve(out)).startsWith('..'),'Use separate private stage output');
+const input=await readFile(join(local,'Alan-1.2.0.zip'));
+const report=JSON.parse(await readFile(join(local,'receipt.json'),'utf8'));
+function buffer(x){return x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)}
+const {manifest,character,motion}=await inspectReleaseZIP(buffer(input),{expectedSha256:report.sha256});
+assert.equal(manifest.version,'1.2.0');
+assert.ok(Object.keys(manifest.state.timeline?.tracks??{}).length===6);
+assert.ok(Object.keys(manifest.sceneData?.objects??{}).length>0);
+const a=await inspectRelease(character),b=await inspectRelease(motion);
+assert.equal(a.bones,65);assert.equal(a.morphs,52);assert.equal(b.animatedJoints,65);
+const dir=join(out,'private','release');await mkdir(dir,{recursive:true});
+await copyFile(join(local,'Alan-1.2.0.zip'),join(dir,'Alan-1.2.0.zip'));
+await writeFile(join(dir,'character.glb'),new Uint8Array(character));
+await writeFile(join(dir,'motion.glb'),new Uint8Array(motion));
+await writeFile(join(dir,'release.json'),JSON.stringify(manifest,null,2)+'\n');
+await copyFile(join(local,'receipt.json'),join(dir,'receipt.json'));
+console.log('V1.2 closed six-track release stage verified',report.sha256);

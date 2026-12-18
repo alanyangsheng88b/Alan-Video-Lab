@@ -1,0 +1,148 @@
+{
+  "schema": "alan-v31-visual-gate/1",
+  "replaceDefault": false,
+  "decision": "未通过全角度人物与动画验收。正面纹理候选可开放对比，不替换原动画引擎。",
+  "protocol": "Blender 4.3.2 CPU Cycles，512 px、4 采样，正交相机按角色高度归一，固定三点光与 AgX；保留各 GLB 材质。正面截图同框截取五官。V2.5 为 T 姿势，不能声称同姿势；神经网格为单图推测姿势，深度和背面无真值。",
+  "v25Browser": "Chromium 158.0.8127.0 / V2.5 继承代码，四张逐张上传、分析、默认动画模式生成并实际导出。",
+  "blind": "新封存两张原创带透明背景的插画，未用于调参。历史十张仅恢复摘要，未计入本轮。并非真人照片，也不是用户先前指定的玩偶图。",
+  "heldManifestSha256": "bf79310e7c5157b9f13f07b2f9e486ceae2fd9532915c20983967ff3a56d96ff",
+  "providerSha256": "cde7a17d5953a354c864249ca4f93a8f51ce4f738f6145985dbada9137f9024a",
+  "projectionSha256": "83301ff6ffaac620f1a369d1139cfd376cf21fdf0952aa2d8ec98e51fae207c2",
+  "cases": {
+    "d02": {
+      "sourceSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "v25GLB": "3ce20cbdd7b311f8948409a40a6762cd0af95b518aacea4741ac5cfd8eb1c506",
+      "plate": "d02-matched.webp",
+      "visual": {
+        "face": "眼镜、瞳孔、刘海与眉眼由模糊色带变得可辨；镜框仍是贴图，笑口浅。",
+        "clothes": "格纹与绿裙可见；V2.5 把裙子变成短裤。",
+        "depth": "侧面显示弯臂大幅向背后伸，未恢复扶腰关系。",
+        "motion": "实验性挥手能抬臂，手端仍呈斑块，无独立手指、口型与面部形变。"
+      },
+      "frontTexture": "improved vs native neural",
+      "profile": "fail",
+      "identityAndAnimation": "not accepted",
+      "v25ByteExactReplay": true,
+      "v30Raw": "e2e18686152f75e916e79d0d52d4029088dc0a944f424dae0177cfaae0338767",
+      "projectionGLB": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c"
+    },
+    "d01": {
+      "sourceSha256": "27aa1053b1a9098f0718435c180758ec043cd2391120dab05403fd6fdfa4c19e",
+      "v25GLB": "c01bd64de56677ab22d9029273c4fbaf2ed0a02c2c6a40036998db75fc374448",
+      "plate": "d01-matched.webp",
+      "visual": {
+        "face": "恢复两眼、发际线与微笑，手绘轮廓仍偏平。",
+        "clothes": "橙色上衣缝线、挎包扣与肩带可辨；侧面袖子夹杂浅色条带。",
+        "depth": "头侧和袖子有明显色斑；挎包缺少独立体积。",
+        "motion": "绑定未通过传递校验，失败例仅展示静止帧。"
+      },
+      "frontTexture": "improved vs native neural",
+      "profile": "fail",
+      "identityAndAnimation": "not accepted",
+      "v25ByteExactReplay": true,
+      "v30Raw": "b2d9b4659ca61a524391cdbeadd327f8c311f5711e75b1a41b2ce7e8f91128c9",
+      "projectionGLB": "db9f3708d3644cd9aba89e5ef6fc7bbd22a3e126e4e6f596e4f85a2899983113"
+    },
+    "h31a": {
+      "sourceSha256": "dae23a4cb5b35f201935ebf3e787b73923404c24f45002f24662c28dc01e3cae",
+      "v25GLB": "7871fa26d2375409ff2e2686eed45e29ce5fbf361d26aa1e10d33dc12ef082bd",
+      "plate": "h31a-matched.webp",
+      "visual": {
+        "face": "两档投影都恢复了眼睛高光、发带轮廓和笑口。",
+        "clothes": "围巾、背带与挎包扣清晰，色彩变浅；胸前星形部分被遮挡。",
+        "depth": "45°及侧面头发呈灰紫色方块，脸薄，鞋子扁平。",
+        "motion": "未进行绑定验收。"
+      },
+      "frontTexture": "improved vs native neural",
+      "profile": "fail",
+      "identityAndAnimation": "not accepted",
+      "inferences": [
+        {
+          "grid": 96,
+          "nativePx": 512,
+          "bakedPx": 1024,
+          "rawGLB": "adeea8d41ba458dc1bec331b07d2bad72130d91192e2ad25ef7347442b935273",
+          "bakedGLB": "0a42b14395889cb6131ecf974e6e147daaa3d8d182e838f230644617288be34f",
+          "rawSeconds": 33.49,
+          "bakeSeconds": 2.8,
+          "processPeakMiB": 2393.6
+        },
+        {
+          "grid": 144,
+          "nativePx": 1024,
+          "bakedPx": 2048,
+          "rawGLB": "5350c9b05a42551331f2dac695dcd176955b90bc0fdf9945ce1a268dc637ab0b",
+          "bakedGLB": "2e49dceaf4d5506e5d2fa477554b0b8b4d742a49a5fbb989b606396c56b8eb87",
+          "rawSeconds": 48.9,
+          "bakeSeconds": 4.53,
+          "processPeakMiB": 2390.3
+        }
+      ]
+    },
+    "h31b": {
+      "sourceSha256": "a3d471478b479b698c27b1c21c016d03ad62f8201b9e0f4b6649563cbefd22c5",
+      "v25GLB": "e66ffc17fcad5c3110deb7b1c13df2334b08769c81314c5efb34adfd3225e794",
+      "plate": "h31b-matched.webp",
+      "visual": {
+        "face": "圆框眼镜、瞳孔、笑口明显比原生网格清晰。",
+        "clothes": "帽沿、衣领、两颗纽扣和裙摆双条纹可辨；V2.5 错配为长裤。",
+        "depth": "帽子向后拉长，面部呈楔形；肩臂侧面残留深蓝色条带。",
+        "motion": "未进行绑定验收。"
+      },
+      "frontTexture": "improved vs native neural",
+      "profile": "fail",
+      "identityAndAnimation": "not accepted",
+      "inferences": [
+        {
+          "grid": 96,
+          "nativePx": 512,
+          "bakedPx": 1024,
+          "rawGLB": "d91b69597517494d0bff6acedb9592d22a91cefaaf912b0e9451f2327d14e232",
+          "bakedGLB": "0a9cc07c7b6e296e931d9fcb770ea0f49dc7b881e97462712ffacab15084876d",
+          "rawSeconds": 38.53,
+          "bakeSeconds": 2.43,
+          "processPeakMiB": 2489.1
+        },
+        {
+          "grid": 144,
+          "nativePx": 1024,
+          "bakedPx": 2048,
+          "rawGLB": "27f5a96821759c88f30090e7275910f48e2ce8814cf7475bc516f570dcb76934",
+          "bakedGLB": "6fb8c6cbb95d6d0a9c3e5188d06e2021f122e25f07de1b89c5c021fe01034358",
+          "rawSeconds": 54.08,
+          "bakeSeconds": 3.44,
+          "processPeakMiB": 2498.5
+        }
+      ]
+    }
+  },
+  "sweeps": {
+    "grid": "D02 原生纹理固定 1K。96³ → 144³ 减少衣物、发型斑块；192³、256³ 边界略平顺，但眼镜和瞳孔仍混为暗带，侧面手臂方向未修复。",
+    "projection": "D02 固定 144³ 未拟合网格。1K 已恢复正面格纹与眼镜，2K 边缘略清晰；在 512 px 视口未确认 4K 比 2K 有实质提升。",
+    "legacy": "V3.0 的投影实验已能恢复正面眼镜。相对 V3.0 原生渲染有明显提升，不能声称全面胜过旧投影实验。"
+  },
+  "plates": {
+    "d01-matched.webp": "c03107f6181cf8a73daeed33f1053c3a3fec1b45ead88fc864fdaf83daf27ca9",
+    "d02-grid.webp": "76814d96f7f8c7506497840fd41a8be33b968c266aaa96fc25aeee7b07a263ae",
+    "d02-legacy.webp": "9763d0cd6aedfdb33af9a4509f79ffcf4c17a78c8642c3d41fbc6206fd372b36",
+    "d02-matched.webp": "1d07724d74069d8224e538ca3640b899a69b819105597baafe0f5f99cb3aeeab",
+    "d02-uv.webp": "b71f5fadfeec3e9c301b57fa24294cebe11b2604d2a7220ee437cf2962254137",
+    "h31a-matched.webp": "52e3fab48194be3ac46f73196c5394a552e2f9f3d3dea8bd21a6a3e019ed5615",
+    "h31b-matched.webp": "1f0784dbf1aa1169491e426ccb115c6ee841ca530222176597b0f3abb7487b15"
+  },
+  "rig": {
+    "sourceSha256": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+    "glbSha256": "ef619df321c10203930d057a026acfa6166d766080453c83270d353806148559",
+    "joints": 65,
+    "directlyWeighted": 22,
+    "morphs": 0,
+    "animations": [
+      "experimental-explain",
+      "experimental-wave"
+    ],
+    "restRenderMAE0": 0.0,
+    "restRenderMAE45": 0.0001,
+    "restRenderMAE90": 0.0,
+    "restRenderMAE180": 0.0
+  }
+}

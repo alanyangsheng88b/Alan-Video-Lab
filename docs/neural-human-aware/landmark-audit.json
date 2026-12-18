@@ -1,0 +1,74 @@
+{
+  "engine": "Alan offline vision worker / CPU WASM",
+  "browser": "158.0.8127.0",
+  "threshold": 0.5,
+  "composite": "white behind transparent pixels",
+  "mode": "first VIDEO frame in fresh worker per sample; no tracking; detection availability, not accuracy",
+  "sha256": {
+    "vision-worker.mjs": "b5c5a9f1b2264f05dd29c9e9a4c0216e4f6a5abd1c0eaf0b154084a24ef2ffe7",
+    "pose.mjs": "b2a9a29a9715dc2322b61ab82fed3fc5d070fb8721e6bad8b7571c458e4e4c01",
+    "vision_bundle.mjs": "17897aaa970254b67480e15e574a07eefff881b837e64e686e0b09ccd1db80e6",
+    "vision_wasm_module_internal.js": "046d9379701c7dfe637daa64abfa9a7202b5600ce1ea59a8fed86a57bb7a35e7",
+    "vision_wasm_module_internal.wasm": "14066d89e6339d0a5957754adb33f95e2e8b68a1276183d77dc7125e360cf48f",
+    "hand_landmarker.task": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "face_landmarker.task": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    "pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+  },
+  "denied": [],
+  "runs": [
+    {
+      "case": "d01-reference",
+      "inputSha256": "27aa1053b1a9098f0718435c180758ec043cd2391120dab05403fd6fdfa4c19e",
+      "bodyPoints": 33,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 4034,
+      "detectionMs": 563
+    },
+    {
+      "case": "d02-reference",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "bodyPoints": 33,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 2949,
+      "detectionMs": 633
+    },
+    {
+      "case": "h31a",
+      "inputSha256": "dae23a4cb5b35f201935ebf3e787b73923404c24f45002f24662c28dc01e3cae",
+      "bodyPoints": 0,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 2667,
+      "detectionMs": 729
+    },
+    {
+      "case": "h31b",
+      "inputSha256": "a3d471478b479b698c27b1c21c016d03ad62f8201b9e0f4b6649563cbefd22c5",
+      "bodyPoints": 0,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 2210,
+      "detectionMs": 463
+    },
+    {
+      "case": "h32a",
+      "inputSha256": "670782602d0166de5ac1d3cba4cb8f9dff18383001212bf555feb56f42c93544",
+      "bodyPoints": 0,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 2905,
+      "detectionMs": 908
+    },
+    {
+      "case": "h32b",
+      "inputSha256": "8819b93cc4f6f42b6f0632ed547eb9f5c34e34af81d4f44d4986deaab4cf33ba",
+      "bodyPoints": 0,
+      "hands": [],
+      "facePoints": 478,
+      "startupMs": 3412,
+      "detectionMs": 643
+    }
+  ]
+}

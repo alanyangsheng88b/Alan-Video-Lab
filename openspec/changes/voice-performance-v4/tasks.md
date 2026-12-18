@@ -1,0 +1,6 @@
+- [x] Freeze V4 development package and confirm historical code.
+- [x] Add local video viewing and adjacent media-frame review.
+- [x] Add transient local detector sampling and a body/hand-only SDK capture mode.
+- [ ] Verify rig and real vision availability in the intended private deployment.
+- [ ] Verify motion round trip before permitting native timeline transfer.
+- [ ] Render and independently review all three modes.

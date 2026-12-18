@@ -1,0 +1,95 @@
+{
+  "motionProjectVersion": 1,
+  "ratio": "9:16",
+  "fps": 30,
+  "clips": [
+    {
+      "id": "native-motion",
+      "kind": "scene",
+      "scene": "generated",
+      "track": 2,
+      "name": "科技产品演示",
+      "start": 0,
+      "duration": 6,
+      "offset": 0,
+      "ir": {
+        "version": 2,
+        "title": "科技产品演示",
+        "duration": 6,
+        "background": "#081326",
+        "camera": {
+          "position": [
+            4,
+            3,
+            6
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "fov": 42
+        },
+        "motion": {
+          "version": 1,
+          "orientation": "portrait",
+          "safeArea": 0.06,
+          "transparent": false,
+          "layers": [
+            {
+              "id": "mg1",
+              "kind": "ui",
+              "title": "一眼看懂",
+              "subtitle": "LIVE SIGNAL WORKBENCH",
+              "start": 0,
+              "end": 6,
+              "x": 0,
+              "y": 0,
+              "scale": 1,
+              "rotation": 0,
+              "opacity": 1,
+              "color": "#69e8dc",
+              "font": "sans",
+              "intensity": 1,
+              "speed": 1,
+              "volume": 0.85,
+              "blend": "source-over",
+              "mask": "none",
+              "hidden": false,
+              "keys": [],
+              "expand": [
+                29,
+                57
+              ],
+              "switch": [
+                88,
+                115
+              ],
+              "audioCues": [
+                29,
+                88,
+                126
+              ],
+              "station": "SIGNAL STATION",
+              "labels": [
+                "信号概览",
+                "采样校准"
+              ],
+              "sampleRate": 48,
+              "buffer": 256
+            }
+          ]
+        },
+        "objects": [],
+        "tracks": [],
+        "captions": [],
+        "signals": [],
+        "review": [
+          "关键帧驱动的设计示意；非物理仿真。"
+        ],
+        "labels": [],
+        "operators": []
+      }
+    }
+  ]
+}

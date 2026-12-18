@@ -8,8 +8,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -19,8 +19,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Verify build provenance
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const b=JSON.parse(fs.readFileSync('dist/build-info.json')); const p=JSON.parse(fs.readFileSync('package.json')); assert.equal(b.name,p.name); assert.equal(b.version,p.version); assert.equal(b.commit,process.env.GITHUB_SHA);"
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run e2e
+      - name: Playwright browser tests with individual evidence
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
+        run: npm run e2e -- --reporter=list,json
+      - name: Replay scoped ChatGPT edits through the real browser review
+        run: node tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay
       - name: Upload browser screenshots and failure traces
         if: always()
         uses: actions/upload-artifact@v6
@@ -29,7 +37,9 @@ jobs:
           path: test-results
           if-no-files-found: ignore
       - name: Install FFmpeg for renderer
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y ffmpeg
+      - name: Verify local H.264 + AAC narration timing and decoded signal
+        run: node --test tests/narration-render.integration.mjs
       - name: Local deterministic renderer smoke
         run: |
           ffmpeg -version
@@ -39,6 +49,8 @@ jobs:
           npm run render:local -- /tmp/alan-production-smoke.json /tmp/alan-production-smoke.mp4 1080 mp4
           ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_read_frames -of json /tmp/alan-production-smoke.mp4 > /tmp/alan-production-probe.json
           node -e "const s=require('/tmp/alan-production-probe.json').streams[0];if(s.codec_name!=='h264'||s.width!==1440||s.height!==1080||s.r_frame_rate!=='60/1'||Number(s.nb_read_frames)<=0)throw Error(JSON.stringify(s));console.log(s)"
+      - name: Probe downloaded browser audio and visual onset
+        run: node tests/browser-audio.probe.mjs
       - uses: actions/upload-artifact@v6
         with:
           name: alan-production-4x3-60fps-smoke
@@ -49,3 +61,40 @@ jobs:
         with:
           name: alan-video-lab-dist
           path: dist
+
+  offline-science:
+    name: Offline Mandarin science film
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y ffmpeg espeak-ng fonts-noto-cjk
+      - name: Check local stock voice contracts without model downloads
+        run: node --test tests/mandarin-stock.test.mjs
+      - name: Verify an offline 180-frame GaN film with Mandarin AAC
+        run: node --test tests/science-voice.integration.mjs
+
+  openspec:
+    name: OpenSpec strict validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Validate active specifications and changes
+        env:
+          CI: 'true'
+          OPENSPEC_TELEMETRY: '0'
+          OPENSPEC_NO_UPDATE_CHECK: '1'
+        run: |
+          npx --yes --package=@fission-ai/openspec@2.4.0 openspec --version
+          npx --yes --package=@fission-ai/openspec@2.4.0 openspec validate --all --strict --json
+          npx --yes --package=@fission-ai/openspec@2.4.0 openspec validate --archived

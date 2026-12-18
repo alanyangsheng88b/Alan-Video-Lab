@@ -25,7 +25,27 @@ export function extractTake(raw,from,to,channels='all'){
  const p=ir.presenter;ir.duration=len;ir.title='提取 · '+raw.title;ir.captions=[];ir.labels=[];ir.signals=[];ir.operators=[];ir.tracks=ir.tracks.map(tr=>({...tr,keys:trim(tr.keys)}));
  if(p.take){const f=sampleTake(p.take,from),last=sampleTake(p.take,to);p.take=[{...f,time:0},...p.take.filter(k=>k.time>from&&k.time<to).map(k=>({...k,time:round(k.time-from)})),{...last,time:len}].map(k=>({...k,yaw:Math.atan2(Math.sin(k.yaw),Math.cos(k.yaw))}));p.take=validateTake(p.take,len)}
  if(p.boneTracks)p.boneTracks=p.boneTracks.map(tr=>({...tr,keys:trim(tr.keys).map(k=>({...k,value:k.value.map(v=>clamp(v,-Math.PI,Math.PI))}))}));
- if(p.handTracks)for(const side of Object.keys(p.handTracks))p.handTracks[side]=trim(p.handTracks[side]).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(p.grasps)p.grasps=p.grasps.filter(g=>g.start>=from&&g.end<=to).map(g=>({...g,start:round(g.start-from),end:round(g.end-from)}));if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.expressionKeys?.length)p.face.expressionKeys=trim(p.face.expressionKeys).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(ir.cinema?.section)ir.cinema.section.keys=trim(ir.cinema.section.keys);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
+ // A curve spanning all 120 authored points need not grow two extra
+ // constant end keys: sample() already holds the first and last values.
+ const trimExpression=keys=>{
+  const out=trim(keys);
+  if(out.length>120&&keys[0].time>from)out.shift();
+  if(out.length>120&&keys.at(-1).time<to)out.pop();
+  return out;
+ };
+ for(const curves of [p.face?.controls,p.face?.oralAccents]){
+  if(curves)for(const id of Object.keys(curves))curves[id]=trimExpression(curves[id]);
+ }
+ if(p.face?.arkitTrack)p.face.arkitTrack.keys=trim(p.face.arkitTrack.keys);
+ if(p.face?.clips)p.face.clips=p.face.clips.flatMap(x=>{
+  const a=Math.max(from,x.start),b=Math.min(to,x.start+x.duration),duration=round(b-a);
+  if(duration<1/60)return [];
+  const entry=Math.max(0,x.entry-(a-x.start)),exit=Math.max(0,x.exit-(x.start+x.duration-b));
+  const proportional=entry+exit>duration?duration/(entry+exit):1;
+  return [{...x,start:round(a-from),duration,entry:entry*proportional,exit:exit*proportional}];
+ });
+
+ if(p.handTracks)for(const side of Object.keys(p.handTracks))p.handTracks[side]=trim(p.handTracks[side]).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(p.grasps)p.grasps=p.grasps.filter(g=>g.start>=from&&g.end<=to).map(g=>({...g,start:round(g.start-from),end:round(g.end-from)}));if(p.cameraOrbit)p.cameraOrbit=trim(p.cameraOrbit);if(p.face?.expressionKeys?.length)p.face.expressionKeys=trimExpression(p.face.expressionKeys).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));if(ir.cinema?.section)ir.cinema.section.keys=trim(ir.cinema.section.keys);if(p.face?.speech?.length)p.face.speech=trim(p.face.speech).map(k=>({...k,value:clamp(k.value,0,1)}));if(p.face?.visemes?.length)p.face.visemes=trim(p.face.visemes).map(k=>({...k,value:k.value.map(v=>clamp(v,0,1))}));
  if(channels==='camera'){delete p.grasps;delete p.handTracks;delete p.handPose;delete p.boneTracks;delete p.targets;p.take=[{...initialMotion(),position:p.position.slice()}];ir.tracks=ir.tracks.filter(t=>t.object==='@camera')}
  if(channels==='pose'){delete p.cameraOrbit;p.take=[{...initialMotion(),position:p.position.slice()}]}
  return validateScene(ir)

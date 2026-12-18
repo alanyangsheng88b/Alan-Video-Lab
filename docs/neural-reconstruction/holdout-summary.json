@@ -1,0 +1,34 @@
+{
+  "scope": "FROZEN CPU holdout; authored synthetic cases only; output integrity and observed outline, not identity or garment accuracy",
+  "requested": 10,
+  "completed": 10,
+  "validStaticNeuralGLBs": 10,
+  "failed": 0,
+  "uniquePositionBufferCount": 10,
+  "riggedCount": 0,
+  "projectedCount": 10,
+  "inputConditioning": [
+    "input-alpha",
+    "u2netp-onnx-cpu"
+  ],
+  "timeSeconds": {
+    "min": 24.26,
+    "median": 27.41,
+    "max": 39.62
+  },
+  "triangleCountRange": [
+    3700,
+    13148
+  ],
+  "threads": 3,
+  "processPeakRssMiB": 2405.6,
+  "outlineScope": "Full-body front-like observed views only, one uniform bbox alignment over actual +Z exported mesh triangles; unaligned poses can still differ. No anatomy/identity score.",
+  "outlineMeasuredCount": 6,
+  "outlineIoU": {
+    "min": 0.753,
+    "median": 0.8273,
+    "max": 0.8946
+  },
+  "providerFreezeSha256": "93ec2ec7ee4889e6f903d47819e9c5179abda1dca4d2cb31ee3dc23c47d7b84e",
+  "sealedManifestSha256": "89e60a85655330c073ac0e8a8dd6141417e2f90160685d3ccdfb1eaf97a96d02"
+}

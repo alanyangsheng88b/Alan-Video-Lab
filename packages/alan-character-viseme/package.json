@@ -1,0 +1,9 @@
+{
+  "name": "alan-character-viseme",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {".": {"types": "./index.d.mts", "import": "./index.mjs"}},
+  "dependencies": {"pinyin-pro":"^3.29.5"}
+}

@@ -1,0 +1,78 @@
+{
+  "sourceSha256": "3a8a11fed3b7ae07b22305c10a887975806be4b84c123d49c99a078d7088845e",
+  "candidateOnly": true,
+  "defaultEngine": false,
+  "status": "inferred-not-detected",
+  "regionalSkin": true,
+  "sourceUnits": "GLB units, not measured meters",
+  "faceSolved": false,
+  "graspSolved": false,
+  "clothSolved": false,
+  "hands": {
+    "Right": {
+      "wristSeamVertices": 46,
+      "inferredTriangles": 4534,
+      "sourceTrianglesRemoved": 399,
+      "span": 0.08879844705748142,
+      "handToHeight": 0.08723116594611391,
+      "radius": 0.029788691013745698,
+      "observedDigits": 0,
+      "inferredDigits": 5,
+      "frame": [
+        [
+          0.9899526514832755,
+          -0.13123263142418756,
+          -0.05264735768028515
+        ],
+        [
+          -0.005575432441564871,
+          0.33581399561168124,
+          -0.9419118190703455
+        ],
+        [
+          0.14128928612715858,
+          0.9327416345380971,
+          0.3317082766903425
+        ]
+      ],
+      "center": [
+        -0.2208009824326174,
+        -0.07731710284600592,
+        0.06846186623287345
+      ]
+    },
+    "Left": {
+      "wristSeamVertices": 39,
+      "inferredTriangles": 4527,
+      "sourceTrianglesRemoved": 311,
+      "span": 0.08681913672305197,
+      "handToHeight": 0.08528679018321675,
+      "radius": 0.026743327123193616,
+      "observedDigits": 0,
+      "inferredDigits": 5,
+      "frame": [
+        [
+          -0.36133956974570886,
+          0.7051845900737984,
+          -0.6100396784295552
+        ],
+        [
+          0.8389189837981113,
+          -0.039704031659717504,
+          -0.5428061610677504
+        ],
+        [
+          0.40699957488814464,
+          0.7079112118001899,
+          0.5772461019777062
+        ]
+      ],
+      "center": [
+        0.1911154766775396,
+        0.03543936603054999,
+        0.10158732475895876
+      ]
+    }
+  },
+  "glbSha256": "32f7be4e844a945189cc3544288ec7a428daadbfa27431016cdb747db264bde2"
+}

@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ELECTRONICS} from '../src/electronics-library.mjs';
+import {narrationCues} from '../src/narration-cues.mjs';
+import {visemeTimeline} from '../src/facial-rig.mjs';
+import {speechEnvelope} from '../src/science-film.mjs';
+test('guided science reads Chinese durations and rejects over-budget drafts',async()=>{
+ const {guideSeconds,planGuidedFilm}=await import('../src/guided-science.mjs');
+ assert.equal(guideSeconds('用十二秒介绍氮化镓'),12);
+ assert.equal(guideSeconds('给我一部２５秒的 PCB 短片'),25);
+ assert.equal(guideSeconds('运放一分钟'),60);
+ assert.equal(guideSeconds('半分钟的碳化硅'),30);
+ assert.equal(guideSeconds('2DEG 和高频开关'),null);
+ for(const n of [0,5,61,7.5])assert.throws(()=>planGuidedFilm('氮化镓',n,{at:0}),/6.*60/);
+ assert.throws(()=>planGuidedFilm('氮化镓',15,{at:46}),/60/);
+ assert.throws(()=>planGuidedFilm('海洋',12,{at:0}),/主题/);
+ for(const [kind,name] of ELECTRONICS)assert.equal(planGuidedFilm(name,12,{at:48}).kind,kind);
+});
+test('guided science updates one editable cue, linked mouth keys and no fabricated sound',async()=>{
+ const {planGuidedFilm,reviseGuidedFilm}=await import('../src/guided-science.mjs');
+ const p=planGuidedFilm('氮化镓',12,{at:0,ratio:'4:3',fps:60}),lines=p.narration.map(c=>c.text);
+ const original=structuredClone(p);lines[0]='先看栅极。';
+ const revised=reviseGuidedFilm(p,lines);
+ assert.deepEqual(p,original);assert.equal(revised.ratio,'4:3');assert.equal(revised.fps,60);
+ assert.deepEqual(narrationCues(revised.clips),revised.narration);
+ const speaker=revised.clips.find(c=>c.track===7);
+ assert.equal(revised.narration[0].text,lines[0]);
+ assert.deepEqual(speaker.ir.presenter.face.visemes,visemeTimeline(lines[0],speaker.duration));
+ assert.deepEqual(speaker.ir.presenter.face.speech,speechEnvelope(lines[0],speaker.duration));
+ assert.ok(!revised.clips.some(c=>c.kind==='audio'));
+ assert.throws(()=>reviseGuidedFilm(p,[' ',...lines.slice(1)]),/第 1/);
+ assert.throws(()=>reviseGuidedFilm(p,[]),/分镜/);
+});

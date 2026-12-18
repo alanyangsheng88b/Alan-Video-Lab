@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>服务端网格重建 | Alan 3D Character Studio</title>
+<link rel="stylesheet" href="./studio-neural.css">
+<script type="module" src="./studio-neural.mjs"></script>
+</head>
+<body>
+<header class="bar">
+ <a class="brand" href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/" aria-label="Alan 3D 人物工作室首页"><span class="brand-mark" aria-hidden="true">A</span><span>Alan 3D Character Studio <small>人物工作室</small></span></a>
+ <span class="flag">V3.2 · 私有工作室</span>
+</header>
+<main>
+ <section class="lead">
+  <p class="eyebrow">人物创作 / 服务端重建</p>
+  <h1>图片转 3D 网格</h1>
+  <p>选择一张清晰的人物图，保留图中的外观线索，由服务器生成带纹理的 GLB 原始网格。</p>
+  <div class="worker" id="worker-state" role="status" aria-live="polite"><span class="status-dot"></span><span id="worker-text">正在检查生成服务</span></div>
+ </section>
+ <div class="workspace">
+  <section class="controls" id="configure" aria-labelledby="title-configure">
+   <h2 id="title-configure">生成设置</h2>
+   <ol class="steps">
+    <li><span class="step" aria-hidden="true">1</span><div>
+      <label class="step-label" for="photo">上传参考图</label>
+      <input id="photo" type="file" accept="image/png,image/jpeg,image/webp" disabled aria-describedby="format">
+      <p id="format">服务完成检查后显示可上传的格式和大小。</p>
+    </div></li>
+    <li><span class="step" aria-hidden="true">2</span><div>
+      <label class="step-label" for="quality">生成质量</label>
+      <select id="quality" disabled aria-describedby="quality-description"><option value="">暂无可用选项</option></select>
+      <p id="quality-description">只显示当前服务器实际支持的档位。</p>
+      <details id="view-panel" hidden>
+        <summary>可选：加一张侧面或背面参考</summary>
+        <p>同一人物、服装和姿势。仅补充可见纹理，不会修好错误的骨骼或深度。两图合计最多 10 MiB。</p>
+        <label for="view-photo">第二张参考图</label>
+        <input id="view-photo" type="file" accept="image/png,image/jpeg,image/webp">
+        <label for="view-yaw">参考图角度</label>
+        <select id="view-yaw"><option value="">选择角度</option></select>
+      </details>
+    </div></li>
+    <li><span class="step" aria-hidden="true">3</span><div>
+      <p class="step-label">生成网格</p>
+      <label class="check"><input id="consent" type="checkbox" disabled><span id="consent-label">同意将这张图发送到当前私有服务器生成模型</span></label>
+      <p id="retention">选择图片后只在本页显示，点「生成网格」才发送。请只使用有权处理的图。</p>
+      <button id="generate" class="primary" disabled type="button">生成网格</button>
+    </div></li>
+   </ol>
+   <div class="notice" id="unavailable" hidden>
+     <p>现在没有可用的服务端重建。此页不会上传，也不会用旧的参数拟合替代。</p>
+     <div class="tools"><button type="button" id="refresh">重新检查</button><a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">返回现有人物工作台</a></div>
+   </div>
+   <p id="workflow-status" class="message" role="status" aria-live="polite"></p>
+   <div class="tools" id="job-tools" hidden><button type="button" id="resume" hidden>继续检查任务</button><button type="button" id="erase" hidden>取消并删除</button></div>
+  </section>
+  <section class="output" aria-labelledby="title-output">
+   <div class="outheader"><h2 id="title-output">结果预览</h2><span class="label">未绑定原始网格</span></div>
+   <div class="compare-stage"><figure class="photo-frame" id="photo-frame" hidden><img id="photo-view" alt="本次选择的参考图"><figcaption>当前参考图</figcaption></figure>
+   <div class="stage">
+    <div class="placeholder" id="placeholder">
+     <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M32 5 55 18v27L32 59 9 45V18L32 5zm0 0v27m23-14L32 32 9 18m23 14v27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+     <p>等待生成结果</p><small>收到服务器网格并校验成功后才会显示。</small>
+    </div>
+    <canvas id="mesh" aria-label="3D 网格预览，拖动旋转，双指缩放" hidden></canvas>
+   </div></div>
+   <p class="limits">这个通道输出未绑骨网格。背面与被遮挡的细节是估计，不等同于原图还原。需要表情、动作或编辑旧工程？<a href="https://alan-character-studio-v25.alanyangsheng88b.chatgpt.site/avatar/">打开 V2.5 动画工作台</a>（不会代为发送图片或转移此网格）。</p>
+   <div class="result" id="result" hidden>
+    <p id="metadata"></p>
+    <div class="tools"><button type="button" id="reset-view" hidden>重置视角</button><a class="download" id="download" download="alan-raw-unrigged.glb">下载未绑定 GLB</a></div>
+   </div>
+  </section>
+ </div>
+</main>
+</body>
+</html>

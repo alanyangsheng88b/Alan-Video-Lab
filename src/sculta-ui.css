@@ -1,0 +1,116 @@
+/* Scientific CAD is a task-local editor, not another permanent column. */
+#scultaOpen,#scultaLibraryOpen{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:none;color:var(--fg);border-color:#248faa;background:color-mix(in srgb,#21cee7 12%,var(--panel));font-weight:650}
+#scultaOpen svg,#scultaLibraryOpen svg{color:#1bc5d5;flex:none}
+.studio-quick .studio-section-heading:has(#scultaOpen){justify-content:flex-start}
+.studio-quick .studio-section-heading:has(#scultaOpen) small{margin-right:auto}
+@media(max-width:580px){
+ .studio-quick .studio-section-heading:has(#scultaOpen){gap:5px}
+ .studio-quick .studio-section-heading:has(#scultaOpen) :is(strong,small){display:none}
+ .studio-quick .studio-section-heading #scultaOpen,.studio-quick .studio-section-heading #guideStart{flex:1;min-width:0;min-height:44px;padding:6px 2px;font-size:12px;white-space:nowrap}
+}
+#scultaDialog{
+ --fg:#edf7ff;--muted:#adc2d8;--line:#2a405c;--input:#10243c;--accent:#58e8fa;
+ color-scheme:dark;width:min(1110px,96vw);max-width:none;max-height:min(890px,94vh);max-height:min(890px,94dvh);
+ overflow:hidden;margin:auto;padding:0;border:1px solid #375776;border-radius:17px;
+ box-shadow:0 20px 65px #020914a0;background:#0b192d;color:var(--fg);font:14px/1.5 system-ui,sans-serif;
+}
+#scultaDialog[open]{display:flex;flex-direction:column}
+#scultaDialog::backdrop{background:#010914c9;backdrop-filter:blur(4px)}
+#scultaDialog [hidden],#scultaDialog #scultaExports:empty,#scultaDialog #scultaShape:empty{display:none!important}
+#scultaDialog *{min-width:0}
+#scultaDialog :is(button,input,select,textarea,a){min-height:44px;line-height:1.3;border-radius:9px;font-size:13px}
+#scultaDialog :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;padding:6px 11px;font-weight:570}
+#scultaDialog :is(button,a,summary) svg,#scultaTitle svg{flex:none;color:#8ad9f5}
+#scultaDialog button[aria-pressed=true]{background:#0c475d;color:#e5fdff;border-color:#34cde3}
+#scultaDialog :is(#scultaAccept,#scultaInsert,#scultaGenerate){background:#27d3e9;border-color:#6decf5;color:#062034;font-weight:700}
+#scultaDialog :is(#scultaAccept,#scultaInsert,#scultaGenerate) svg{color:currentColor}
+#scultaDialog input:not([type=range]),#scultaDialog textarea,#scultaDialog select{width:100%;background:#051323}
+#scultaDialog textarea{display:block;font:12px/1.5 ui-monospace,monospace;resize:vertical;padding:10px}
+#scultaDialog :is(small,.cad-row span){font-size:12px;color:var(--muted)}
+#scultaDialog :is(label,strong){font-weight:630}
+#scultaDialog small{display:block}
+#scultaDialog :focus-visible,#scultaOpen:focus-visible,#scultaLibraryOpen:focus-visible{outline:2px solid var(--accent,#37d4ee);outline-offset:1px}
+#scultaDialog :is(.cad-row,.cad-head,.cad-foot,#scultaSeekRow,#scultaTitle,summary,.cad-query){display:flex;align-items:center;gap:7px}
+#scultaDialog :is(.cad-head,.cad-foot){padding:10px 18px;background:#0e2139;flex:none}
+#scultaDialog .cad-head{border-bottom:1px solid var(--line)}
+#scultaTitle{font-size:18px;margin-right:4px}
+#scultaTitle svg{width:24px;height:24px;color:var(--accent)}
+#scultaDialog .cad-head span{font-size:11px;letter-spacing:1px;color:#81bbdf}
+#scultaDialog #scultaUndo{margin-left:auto}
+#scultaDialog .cad-foot{justify-content:space-between;border-top:1px solid var(--line)}
+#scultaDialog .cad-row{flex-wrap:wrap}
+#scultaDialog .cad-row :is(label,strong){margin-right:auto}
+#scultaStatus{color:#b3d7f4;font-size:13px;overflow-wrap:anywhere}
+#scultaDialog #scultaStatus.cad-error{color:#ffc583}
+#scultaDialog .cad-foot .cad-row{flex:none}
+#scultaBody{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(356px,1fr);gap:0;overflow:auto;overscroll-behavior:contain}
+#scultaBody :is(.cad-stage,.cad-editor){padding:19px}
+#scultaBody .cad-stage{background:#071426;border-right:1px solid var(--line)}
+#scultaName{font-size:15px}
+#scultaDialog #scultaSourceLabel{color:var(--accent);font-size:12px;padding:2px 8px;border-radius:5px;background:#114057}
+#scultaViewport{margin:12px 0 9px;border:1px solid #234664;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:radial-gradient(circle at 50% 46%,#132c48,#071523)}
+#scultaViewport :is(canvas,svg){display:block;width:100%;height:100%;object-fit:contain}
+#scultaDialog .cad-strip,#scultaPicks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#scultaDialog :is(.cad-strip,#scultaPicks) button{padding:6px 2px}
+#scultaDialog .cad-strip button{background:transparent;border-color:transparent}
+#scultaDialog .cad-strip button[aria-pressed=true]{background:#143552;border-color:#2c637c;color:var(--accent)}
+#scultaDialog #scultaPicks{grid-template-columns:1fr 1.45fr 1fr}
+#scultaSeek{padding:0;border:0;flex:1;accent-color:var(--accent);margin:0}
+#scultaTime{color:#b8d8f0;font-size:12px;font-variant-numeric:tabular-nums}
+#scultaExports{margin:10px 0}
+#scultaDialog #scultaExports button{font-size:12px;padding:5px 9px}
+#scultaService{margin-top:10px;border-top:1px solid var(--line)}
+#scultaDialog summary{font-size:13px;cursor:pointer;min-height:44px;font-weight:600}
+#scultaDialog summary::after{content:'＋';margin-left:auto}
+#scultaDialog details[open] summary::after{content:'－'}
+#scultaService .cad-row{margin:9px 0}
+#scultaDialog a{color:var(--accent);text-underline-offset:4px}
+#scultaTabs{margin:13px 0 17px}
+#scultaDialog #scultaFields>div,#scultaReview{display:grid;align-content:start;gap:11px}
+#scultaParameters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px}
+#scultaParameters label{display:grid;gap:3px;grid-template-columns:1fr auto;align-items:center;font-size:13px}
+#scultaParameters label input{grid-row:2;grid-column:1/-1;font-variant-numeric:tabular-nums}
+#scultaDialog #scultaParameters label small{font-size:11px}
+#scultaDialog #scultaPropose{color:#bfeeff;background:#133858;border-color:#356981;margin:0 0 4px}
+#scultaDialog .cad-query{display:grid;grid-template-columns:1fr auto}
+#scultaSuggest,#scultaDialog .cad-foot button{white-space:nowrap}
+#scultaExamples{display:flex;flex-wrap:wrap;gap:6px}
+#scultaDialog #scultaExamples button{font-size:12px;padding:6px 9px;color:#a6dcfa}
+#scultaPartList,#scultaDiff{display:grid;gap:6px}
+#scultaPartList>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px}
+#scultaPartList i{width:12px;height:12px;border:1px solid #fff6;border-radius:3px;flex:none}
+#scultaPartList small{margin-left:auto}
+#scultaShape{padding:12px;background:#071426;border-radius:9px;color:#c3daf1;font-size:13px;line-height:1.9}
+#scultaDiff>div{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;border-top:1px solid var(--line);padding:10px 0;align-items:center;overflow-wrap:anywhere;font-size:13px}
+#scultaDiff>div:first-child{color:#aac2db;font-size:12px}
+#scultaDiff strong{color:var(--accent)}
+@media(max-width:810px){
+ #scultaDialog{width:100vw;border:0;border-radius:0;max-height:100dvh;height:100dvh}
+ #scultaBody{display:block;flex:auto}
+ #scultaBody .cad-stage{border-right:none;border-bottom:1px solid var(--line)}
+ #scultaBody :is(.cad-stage,.cad-editor){padding:12px}
+ #scultaDialog :is(.cad-head,.cad-foot){padding:7px 12px}
+ #scultaDialog .cad-head{padding-top:max(7px,env(safe-area-inset-top))}
+ #scultaDialog .cad-foot{padding-bottom:max(7px,env(safe-area-inset-bottom))}
+ #scultaDialog :is(input,select,textarea){font-size:16px}
+ #scultaViewport{max-height:38dvh;width:100%;margin:8px 0}
+ #scultaDialog .cad-strip button{gap:3px;font-size:12px}
+ #scultaDialog .cad-editor .cad-strip{margin:7px 0 12px}
+}
+@media(max-width:530px){
+ #scultaDialog .cad-head span{display:none}
+ #scultaDialog .cad-foot{align-items:stretch;flex-direction:column}
+ #scultaDialog .cad-foot .cad-row{width:100%}
+ #scultaDialog .cad-foot button{flex:1}
+ #scultaStatus{font-size:12px}
+ #scultaDialog #scultaExports{gap:4px}
+ #scultaDialog #scultaExports button{padding:5px}
+}
+@media(max-width:390px){
+ #scultaDialog .cad-strip button{flex-direction:column;line-height:1.2;gap:2px}
+ #scultaDialog .cad-strip button svg{width:16px;height:16px}
+ #scultaDialog :is(.cad-head,.cad-foot){gap:4px}
+ #scultaParameters{gap:8px}
+ #scultaParameters label{font-size:12px}
+ #scultaDialog #scultaParameters label small{font-size:10px}
+}

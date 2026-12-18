@@ -1,0 +1,171 @@
+{
+  "scope": "Initial validation on owner-authorized, synthetic inputs. These are not an identity score or the entire cohort.",
+  "dev": [
+    {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "27aa1053b1a9098f0718435c180758ec043cd2391120dab05403fd6fdfa4c19e",
+      "glbSha256": "b2d9b4659ca61a524391cdbeadd327f8c311f5711e75b1a41b2ce7e8f91128c9",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "standard",
+      "densityThreshold": 25,
+      "grid": 96,
+      "textureSize": 512,
+      "coverageTexels": 130862,
+      "textureRgbSha256": "56761a1a6aa77ebdff3ca50228e4566cd885b5c87def3ba0e16d9a617fa741d8",
+      "faces": 5832,
+      "verticesBeforeUV": 2918,
+      "vertices": 4218,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.28333497047424316,
+          -0.4848155081272125,
+          -0.11808711290359497
+        ],
+        [
+          0.28356480598449707,
+          0.4839223623275757,
+          0.13696694374084473
+        ]
+      ],
+      "area": 0.8039099922142084,
+      "bytes": 476268,
+      "rigged": false,
+      "threads": 4,
+      "rssPeakKiB": 2458068,
+      "seconds": {
+        "preprocess": 0.4375064409996412,
+        "neuralForward": 14.19031799000004,
+        "densityAndMesh": 1.0679202490000534,
+        "uvAndNeuralBake": 0.7639938420002181,
+        "glbExport": 0.07591858599971602,
+        "imageTotal": 16.53565710799967,
+        "sharedStartup": 16.75687712700028
+      }
+    },
+    {
+      "provider": "TripoSR-CPU",
+      "checkpoint": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+      "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+      "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+      "glbSha256": "e2e18686152f75e916e79d0d52d4029088dc0a944f424dae0177cfaae0338767",
+      "imageConditioning": "u2netp-onnx-cpu",
+      "inputPose": "single-image (unseen surfaces inferred)",
+      "quality": "standard",
+      "densityThreshold": 25,
+      "grid": 96,
+      "textureSize": 512,
+      "coverageTexels": 135734,
+      "textureRgbSha256": "2d986a8bbf75e53de72066eb6e3b47e447af83494609deb41dc0ae7f525ee64b",
+      "faces": 6416,
+      "verticesBeforeUV": 3210,
+      "vertices": 4940,
+      "watertightBeforeUV": true,
+      "bounds": [
+        [
+          -0.2650303244590759,
+          -0.5036436319351196,
+          -0.2286551594734192
+        ],
+        [
+          0.265383243560791,
+          0.5034130811691284,
+          0.22866225242614746
+        ]
+      ],
+      "area": 0.8609198270706603,
+      "bytes": 544448,
+      "rigged": false,
+      "threads": 4,
+      "rssPeakKiB": 2426492,
+      "seconds": {
+        "preprocess": 0.5259905060001984,
+        "neuralForward": 17.7053805810001,
+        "densityAndMesh": 1.3893580449998808,
+        "uvAndNeuralBake": 0.6599448629999642,
+        "glbExport": 0.10595498400016368,
+        "imageTotal": 20.386628979000307,
+        "sharedStartup": 16.75687712700028
+      }
+    }
+  ],
+  "worker": {
+    "server": "local uvicorn single CPU process",
+    "startupSeconds": 17.181,
+    "totalSecondsAfterStartup": 37.237,
+    "stages": [
+      [
+        "starting",
+        0.132
+      ],
+      [
+        "segmentation",
+        14.779
+      ],
+      [
+        "inference",
+        15.618
+      ],
+      [
+        "meshing",
+        33.517
+      ],
+      [
+        "texture",
+        34.727
+      ],
+      [
+        "export",
+        35.954
+      ],
+      [
+        "complete",
+        37.168
+      ]
+    ],
+    "provider": "TripoSR",
+    "checkpointSha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+    "task": {
+      "quality": "standard",
+      "status": "succeeded",
+      "stage": "complete",
+      "sourceSha256": "7bc8da6f476a0350323de53bb48744cace7367aef5c45423b355f942cb734a84",
+      "error": null,
+      "providerSeconds": 36.903,
+      "metrics": {
+        "seconds": {
+          "preprocess": 0.7950137530001484,
+          "neuralForward": 17.907074642000225,
+          "densityAndMesh": 1.1693507069999214,
+          "uvAndNeuralBake": 1.1085985129998335,
+          "glbExport": 0.1065653390000989,
+          "imageTotal": 21.086602954000227,
+          "startupAndWeights": 14.562290528000176
+        },
+        "rssPeakKiB": 2395148,
+        "grid": 96,
+        "textureSize": 512,
+        "imageConditioning": "u2netp-onnx-cpu",
+        "textureRgbSha256": "cbe46fb1e040b54b55ae3f21e0adbc035a25eecdc3bceee6f5449f328bca7396",
+        "watertightBeforeUV": true,
+        "sourceCommit": "107cefdc244c39106fa830359024f6a2f1c78871",
+        "weightRevision": "5b521936b01fbe1890f6f9baed0254ab6351c04a"
+      },
+      "artifact": {
+        "sha256": "96f198de198cd16de17a1f8126c11666531c69201351e4479124ef9afe52b4cf",
+        "bytes": 518852,
+        "appearance": "embedded-uv",
+        "triangles": 6380,
+        "textures": 1
+      }
+    },
+    "inputDeletedAtSuccess": true,
+    "unauthedDownloadDenied": true,
+    "resultDeletedOnRequest": true
+  }
+}

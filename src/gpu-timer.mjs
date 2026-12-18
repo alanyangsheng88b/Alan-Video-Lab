@@ -56,3 +56,26 @@ export function makeGPUTimer(gl){
  reset();
  return {begin,end,reset,dispose(){if(disposed)return;release(gl.isContextLost());disposed=true;status='disposed'},get stats(){try{poll()}catch{unavailable()}return {gpuTimerStatus:status,gpuFrameMs:ms,gpuSamples:samples,gpuDisjoints:disjoints,gpuPending:pending.length}}};
 }
+
+// An audition may share the GPU with other tabs, the timeline and exports.
+// Submit at most one batch (hero + card) per context. Never block the JS thread:
+// a later rAF retries the latest intent, not a backlog of obsolete poses.
+export function createPreviewFence(gl){
+ let fence=null,disposed=false;
+ function reset(){
+  if(fence&&!gl.isContextLost())gl.deleteSync(fence);
+  fence=null;
+ }
+ function ready(){
+  if(disposed||gl.isContextLost())return false;
+  if(!fence)return true;
+  if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return false;
+  reset();return true;
+ }
+ function submit(){
+  if(disposed||fence||gl.isContextLost())return;
+  fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(fence)gl.flush();
+ }
+ return {ready,submit,reset,dispose(){reset();disposed=true}};
+}

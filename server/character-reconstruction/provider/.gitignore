@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+runtime/
+model.ckpt*
+config.yaml
+dino.json
+u2netp.onnx
+bootstrap.*/
+*.part

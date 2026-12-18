@@ -1,0 +1,131 @@
+{
+  "mode": "external handoff",
+  "build": {
+    "name": "alan-video-lab",
+    "version": "1.3.0-alpha.17.sculta.pro.1",
+    "commit": null
+  },
+  "browser": "158.0.8127.0",
+  "viewports": [
+    {
+      "width": 320,
+      "height": 700,
+      "buttons": 28
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "buttons": 28
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "buttons": 28
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "buttons": 28
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "buttons": 28
+    }
+  ],
+  "create": {
+    "files": {
+      "glb": {
+        "bytes": 22492,
+        "sha256": "30c4a7825ce4f80f37fcede41104713c532d771f315aaacd83bd4553ab9786d7"
+      },
+      "step": {
+        "bytes": 23561,
+        "sha256": "1948c0ef743f7aed8c844139f9d76c5067c9acc423976b6d0794f1c326c38966"
+      },
+      "stl": {
+        "bytes": 32284,
+        "sha256": "55cdc5fd02a2604b191cf51de820c9d1b30a23d1dbe3aa61db2dc424208b30e5"
+      },
+      "png": {
+        "bytes": 18086,
+        "sha256": "818d969bdc9fa6b3beaa29f9a9ed038c0aaba01a1396e16c4b294b78d2b99d7f"
+      },
+      "svg": {
+        "bytes": 75959,
+        "sha256": "44dae7d4a3553c78c56135d1a1a08c2b9955bf715ed023273c110df44b78bd41"
+      }
+    },
+    "parts": {
+      "base": "c98c97ecd59ee252407f07ec4ce04280bcd8a8e6d5529cb1b24f58016dc91602",
+      "ring": "46968c051572636f646563bad78e04af1b1cd436901c406a8d82c3a9f57a8fd6",
+      "lamp": "f42c3c53d5104107e36898713d70b4a18d4e07cb4de2feea5345488c256769ed"
+    },
+    "triangles": 644,
+    "glbMillimetres": [
+      34.00000184774399,
+      8.000000147148967,
+      21.99999988079071
+    ],
+    "stepMillimetres": [
+      34,
+      22,
+      8
+    ],
+    "providerMs": 2998,
+    "clickToPreviewMs": 4554,
+    "sourceSha256": "9a2f4416e0cb3d81a940d1cb7d74bec1607506d7c7a826663d3ca565e6354285"
+  },
+  "resize": {
+    "files": {
+      "glb": {
+        "bytes": 22488,
+        "sha256": "f71c8edc8b2c9dd558f9f094b71161e13040015ab568d3245ccd886c4061e202"
+      },
+      "step": {
+        "bytes": 23561,
+        "sha256": "8e96cfa0816762986bc4b69b515ef03bf671a10fe4d139856c7ea7c07134677b"
+      },
+      "stl": {
+        "bytes": 32284,
+        "sha256": "cf9846c13050efa43ff3d7cf969ef85d03392fde4df10a74d1c9719190786ac4"
+      },
+      "png": {
+        "bytes": 18444,
+        "sha256": "219502a7fc39537f396cc9835e9dad0215928355dee3e0a2b17a776bc399f283"
+      },
+      "svg": {
+        "bytes": 75959,
+        "sha256": "b985a3312a40a7b4fc684aaec6733eed8c2e3010ca0de6fa5504cb488cee5230"
+      }
+    },
+    "parts": {
+      "base": "c98c97ecd59ee252407f07ec4ce04280bcd8a8e6d5529cb1b24f58016dc91602",
+      "ring": "91e844503b3b446d475a10c423aa17e44ea06b35aa25b989cbcab6650d27a14f",
+      "lamp": "f42c3c53d5104107e36898713d70b4a18d4e07cb4de2feea5345488c256769ed"
+    },
+    "triangles": 644,
+    "glbMillimetres": [
+      34.00000184774399,
+      8.000000147148967,
+      21.99999988079071
+    ],
+    "stepMillimetres": [
+      34,
+      22,
+      8
+    ],
+    "providerMs": 3135,
+    "clickToPreviewMs": 4309,
+    "sourceSha256": "88c09699a3ec23957bf6e1f774c321d2084655a95059a92b88861b5c25ca8a29"
+  },
+  "timeline": {
+    "start": 2,
+    "duration": 12,
+    "tracks": 4,
+    "captions": 4,
+    "undo": true,
+    "redo": true,
+    "reloaded": true
+  }
+}

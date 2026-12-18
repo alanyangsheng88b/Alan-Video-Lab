@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+umask 077
+test "$#" = 5
+role=$1; orig=$2; glb=$3; receipt=$4; out=$5
+w=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+case "$role" in
+  neural) name=triposr ;;
+  baseline) name=v25-independent-cpu ;;
+  *) exit 2 ;;
+esac
+test ! -e "$out"
+python "$w/check-receipt.py" "$glb" "$receipt" "$orig" "$role"
+gs=$(sha256sum "$glb" | cut -d ' ' -f1)
+xs=$(sha256sum "$orig" | cut -d ' ' -f1)
+OPENBLAS_NUM_THREADS=1 blender -b --factory-startup --disable-autoexec -t 2 --python-exit-code 1 -P "$w/inspect-v3.py" -- \
+ --provider "$name" --input "$glb" --expected-sha256 "$gs" --source "$orig" --source-sha256 "$xs" \
+ --out "$out" --samples 12 --size 512 --front-turn 0

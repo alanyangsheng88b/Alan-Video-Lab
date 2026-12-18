@@ -1,0 +1,124 @@
+import {expect,test,type Page} from '@playwright/test';
+
+const open=async(page:Page,width=390,height=844)=>{
+ await page.setViewportSize({width,height});await page.goto('/');
+ await expect(page.locator('#scultaDialog')).not.toBeVisible();
+ await page.locator('#scultaLaunch').click({timeout:12000});
+ await expect(page.locator('#scultaDialog')).toBeVisible();
+};
+const mesh=async(page:Page)=>{
+ await expect(page.locator('#scultaViewport canvas')).toBeVisible({timeout:18000});
+ await expect(page.locator('#scultaInsert')).toBeEnabled({timeout:18000});
+};
+const model=(page:Page)=>page.evaluate(()=>(window as any).alanEditor.cad.read().model);
+
+test('CAD Pro: open from the monitor, search real teaching components, switch to precise controls',async({page},info)=>{
+ test.setTimeout(75000);
+ await open(page);await mesh(page);
+ await page.locator('#scultaBrowse').click();
+ await expect(page.locator('[data-cad-asset]')).toHaveCount(11);
+ await expect(page.locator('[data-cad-asset] svg')).toHaveCount(11);
+ await expect(page.locator('[data-cad-asset]').first()).toBeInViewport({ratio:0.5});
+ await page.screenshot({path:info.outputPath('library-390.png')});
+ await page.locator('#scultaLibrarySearch').fill('电阻');
+ await page.locator('[data-cad-asset=resistor]').click();
+ await expect(page.locator('#scultaReview')).toBeVisible();
+ expect((await model(page)).template).toBe('mosfet');
+ await page.locator('#scultaAccept').click();
+ await mesh(page);expect((await model(page)).template).toBe('resistor');
+ await page.locator('#scultaPro').click();
+ await expect(page.locator('#scultaPrecision')).toBeVisible();
+ await expect(page.locator('#scultaPrecision')).toContainText('mm');
+ await page.locator('#scultaUndo').click();await mesh(page);
+ expect((await model(page)).template).toBe('mosfet');
+});
+
+
+test('CAD Pro: validated recipe roundtrip keeps scoped decisions and geometry separate',async({page},info)=>{
+ test.setTimeout(120000);
+ const messages:string[]=[];
+ page.on('pageerror',err=>messages.push(err.message));
+ const posts:string[]=[];page.on('request',r=>{if(r.method()==='POST')posts.push(r.url())});
+ await open(page,1280,850);await mesh(page);
+ await page.locator('#scultaRecipeOpen').click();
+ const prompt='底板加两个孔和独立的圆衬套，座体要能沿 Y 轴旋转成型。';
+ await page.locator('#scultaRecipeRequest').fill(prompt);
+ const brief=async()=>JSON.parse(await page.locator('#scultaRecipeBrief').inputValue());
+ const task=await brief();expect(task.request).toBe(prompt);
+ expect(task.example.parameters.solids).toHaveLength(2);
+ const patch=page.locator('#scultaRecipePatch'),check=page.locator('#scultaRecipeCheck');
+ await patch.fill(JSON.stringify({...task.example,secret:'unexpected'}));await check.click();
+ await expect(page.locator('#scultaStatus')).toContainText('字段');
+ expect((await model(page)).template).toBe('mosfet');
+ // Replay only a locally generated canonical packet. No model service is simulated.
+ await patch.fill(JSON.stringify(task.example));await check.click();
+ await expect(page.locator('#scultaReview')).toBeVisible();
+ await expect(page.locator('#scultaInsert')).toBeHidden();
+ await page.locator('#scultaReject').click();
+ await expect(patch).toHaveValue(JSON.stringify(task.example));
+ await check.click();await page.locator('#scultaAccept').click();await mesh(page);
+ await expect(page.locator('#scultaSourceLabel')).toContainText('预制示例');
+ await expect(page.locator('[data-cad-mode=demo]')).toHaveAttribute('aria-pressed','true');
+ const custom=await model(page);expect(custom.template).toBe('recipe');
+ expect(custom.parts.map((p:any)=>p.id)).toEqual(['plate','bushing']);
+ await page.locator('#scultaRecipeOpen').click();
+ await page.locator('#scultaRecipeTarget').selectOption('bushing');
+ const scoped=await brief();expect(scoped.example.parameters.solids).toHaveLength(1);
+ const bad={...scoped.example,parameters:custom.parameters};
+ await patch.fill(JSON.stringify(bad));await check.click();
+ await expect(page.locator('#scultaStatus')).toContainText('实体');
+ scoped.example.parameters.solids[0].color='#DA7832';
+ await patch.fill(JSON.stringify(scoped.example));await check.click();
+ await page.locator('#scultaAccept').click();
+ const after=await model(page);expect(after.parts[0]).toEqual(custom.parts[0]);
+ expect(after.parts[1].color.toUpperCase()).toBe('#DA7832');
+ await expect(page.locator('#scultaInsert')).toBeDisabled();
+ await expect(page.locator('#scultaViewport canvas')).toHaveCount(0);
+ await page.locator('#scultaUndo').click();await mesh(page);
+ await page.locator('#scultaRecipeOpen').click();
+ await patch.fill(JSON.stringify(scoped.example));await check.click();
+ await expect(page.locator('#scultaStatus')).toContainText('版本');
+ await page.locator('#scultaBuildOpen').click();
+ await expect(page.locator('.pro-profile polygon')).toHaveCount(1);
+ await page.locator('#scultaBuildPart').selectOption('1');
+ await expect(page.locator('#scultaBuildFeature option').first()).toContainText('旋转');
+ await page.screenshot({path:info.outputPath('profile.png')});
+ await page.getByLabel('R1',{exact:true}).fill('4.25');
+ await page.locator('#scultaBuildReview').click();
+ await expect(page.locator('#scultaDiff')).toContainText('4.25');
+ await page.locator('#scultaReject').click();await mesh(page);
+ expect(posts).toEqual([]);expect(messages).toEqual([]);
+});
+
+test('CAD Pro: true orbit pixels, inspect selected clip and approve reversible geometry replacement',async({page},info)=>{
+ test.setTimeout(110000);
+ await open(page,1440,920);await mesh(page);
+ const canvas=page.locator('#scultaViewport canvas');
+ const pixels=()=>page.evaluate(()=>document.querySelector<HTMLCanvasElement>('#scultaViewport canvas')!.toDataURL());
+ const first=await pixels();
+ const rect=(await canvas.boundingBox())!;
+ await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+ await page.mouse.down();await page.mouse.move(rect.x+rect.width*.72,rect.y+rect.height*.60,{steps:4});await page.mouse.up();
+ await expect.poll(async()=>(await pixels())!==first,{timeout:20000}).toBe(true);
+ await page.locator('#scultaResetView').click();
+ await expect.poll(async()=>(await pixels())===first,{timeout:20000}).toBe(true);await mesh(page);
+ await page.locator('#scultaInsert').click();
+ await expect(page.locator('.clip')).toHaveCount(1);
+ const clip=()=>page.evaluate(()=>(window as any).alanScultaScene.target());
+ const before=await clip();expect(before.parameters.leadLength).toBe(13);
+ await page.locator('#scultaOpen').click();await mesh(page);
+ await page.locator('#scultaLong').click();await page.locator('#scultaAccept').click();await mesh(page);
+ await page.locator('#scultaUpdate').click();
+ await expect(page.locator('#scultaAffected')).toContainText('gate');
+ await page.locator('#scultaReject').click();
+ expect((await clip()).parameters.leadLength).toBe(13);
+ await page.locator('#scultaUpdate').click();
+ await expect(page.locator('#scultaAccept')).toHaveText('确认更新');
+ await page.screenshot({path:info.outputPath('selected-update.png')});
+ await page.locator('#scultaAccept').click();
+ await expect(page.locator('#scultaDialog')).toBeHidden();
+ const after=await clip();expect(after.clipId).toBe(before.clipId);expect(after.parameters.leadLength).toBe(18);
+ await expect(page.locator('.clip')).toHaveCount(1);
+ await page.locator('#undo').click();await page.locator('.clip').click();expect((await clip()).parameters.leadLength).toBe(13);
+ await page.locator('#redo').click();await page.locator('.clip').click();expect((await clip()).parameters.leadLength).toBe(18);
+});

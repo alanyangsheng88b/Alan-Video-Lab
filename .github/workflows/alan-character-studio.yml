@@ -1,0 +1,32 @@
+name: Alan Character Studio
+on:
+  push:
+    branches: ['feature/alan-character-studio', 'feature/alan-character-studio-v1.1', 'feature/alan-character-studio-v1.2-ai-collaboration', 'feature/alan-character-studio-v1.3-motion-capture', 'feature/alan-character-studio-blender-hybrid', 'feature/alan-image-to-3d-character-pro', 'feature/alan-v2.1-identity-reconstruction', 'feature/alan-v2.2-gaussian-avatar', 'feature/alan-v2.3-unified-studio', 'feature/alan-v2.4-identity-fidelity', 'feature/alan-v2.5-logic-fidelity-repair', 'feature/alan-v3.0-neural-gaussian-avatar', 'feature/alan-v3.1-neural-fidelity', 'feature/alan-v3.2-human-aware-avatar', 'feature/alan-v4-gpu-hybrid-avatar', 'feature/alan-v4.1-durable-results', 'feature/alan-v4.2-private-worker']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: SDK, asset metadata, export and integration contracts
+        run: |
+          mapfile -d '' tests < <(find packages apps -type f -name '*.test.mjs' -print0 | sort -z)
+          test "${#tests[@]}" -gt 0
+          node --test "${tests[@]}" tests/one-character-rig.test.mjs
+      - run: npm run character:build
+      - run: bash tools/character-studio/test-sdk-package.sh
+      - name: Check source-only build boundary
+        run: |
+          test -f dist/character-studio/index.html
+          test -f dist/character-studio/examples/index.html
+          test -f dist/character-studio/portable/index.html
+          test ! -e dist/character-studio/private
+          test -z "$(git ls-files -- packages apps | grep -Ei '\.(glb|gltf|bin|ktx2|blend|fbx|usdz)$' || true)"

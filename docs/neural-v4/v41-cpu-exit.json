@@ -1,0 +1,25 @@
+{
+  "archiveSha256": "a60dbf8693be759266c0f2c76c10f7bcba17f8bdc105dbbf8ce8732d353a8878",
+  "three": "170",
+  "sharp": "0.34.5",
+  "node": "v24.24.0",
+  "loader": "offline CPU Node Three.js + sharp",
+  "skinJointCounts": [],
+  "morphSlots": 0,
+  "clipMotion": [],
+  "decoded": [
+    {
+      "width": 512,
+      "height": 512,
+      "format": "png",
+      "rgbSha256": "2ae20809009e8cbaf287c2d5a97a2dba3843be526efaba8fd6b2a457074fad56"
+    }
+  ],
+  "surface": {
+    "kind": "analytic AGB1 (not trained 3DGS/4DGS)",
+    "count": 16384,
+    "fileSha256": "9b89ee2f993e10e6be2505a6d96af83665e43f294f80688d3cb38b2d36057ab7",
+    "texturedSamples": 16384
+  },
+  "visualQualityAssessed": false
+}

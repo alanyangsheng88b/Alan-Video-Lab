@@ -1,0 +1,205 @@
+/* Only the continuous editor. Historic links and dedicated studios retain their
+   existing layouts. The monitor, ruler and lanes are never replaced or cloned. */
+@media (max-width:1024px),(max-height:500px){
+ #app.cine-shell[data-one-workspace=true]{
+  --gutter:6px;--one-edge:#264562;
+  padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right));
+ }
+ #app.cine-shell[data-one-workspace=true]>header{gap:3px}
+ #app[data-one-workspace=true]>header .brand{flex:1;overflow:hidden}
+ #app.cine-shell[data-one-workspace=true]>header .brand>div{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+ #app[data-one-workspace=true]>header .brand small{font-size:9px;overflow:hidden;text-overflow:ellipsis}
+ #app[data-one-workspace=true]>header :is(#undo,#redo,#oneExport){
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:44px;min-width:44px;font-size:12px;padding:5px
+ }
+ #app[data-one-workspace=true]>header :is(#undo,#redo) .studio-button-title{display:none}
+ #app[data-one-workspace=true]>header #oneExport{
+  order:1;background:linear-gradient(135deg,#087ba9,#0b67cb);border-color:#36c9ed;color:#fff;font-weight:650
+ }
+ #app[data-one-workspace=true]>header #oneExport svg{width:16px;height:16px}
+ #app[data-one-workspace=true] .center>#oneQuick{
+  order:-3;display:flex;gap:3px;padding:0 0 5px;
+  background:none;border:none;min-width:0
+ }
+ #app[data-one-workspace=true] .center>#oneQuick button{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  flex:1 1 auto;min-width:44px;min-height:44px;padding:2px 4px;margin:0;
+  border-radius:9px;border-color:var(--one-edge);background:var(--surface);
+  font-size:12px;line-height:1.25;color:var(--fg)
+ }
+ #app[data-one-workspace=true] .center>#oneQuick button svg{display:block;width:17px;height:17px;color:var(--accent)}
+ #app[data-one-workspace=true] .center>#oneQuick button:is([aria-expanded=true],:focus-visible){
+  background:#084b6b;color:#fff;border-color:#4ceaff
+ }
+ #app[data-one-workspace=true] .center>#oneQuick button:disabled{opacity:.53}
+ #app[data-one-workspace=true] .center>#oneQuick #oneDesktopTools{display:none}
+ #app[data-one-workspace=true] .center>#oneQuick #oneStart{border-color:#23859e}
+ #app[data-one-workspace=true] .center>.workspace-nav{
+  order:-2;flex:none;margin:0 0 5px;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain
+ }
+ #app[data-one-workspace=true] .center>.workspace-nav button{min-width:72px;white-space:normal}
+ #app[data-one-workspace=true]:not(.studio-advanced) :is(.center>.bar,.workspace-nav,#cineAnnotation,#reviewOpen){display:none}
+ #app[data-one-workspace=true].studio-advanced .center>.bar{grid-template-columns:repeat(4,minmax(0,1fr)) 44px}
+ #app[data-one-workspace=true] .center>.bar #studioRailsToggle{width:44px}
+ #app[data-one-workspace=true] .center>.studio-preview-info{margin-top:0}
+ #app[data-one-workspace=true] .center .studio-preview-info #notice{font-size:11px;color:var(--accent)}
+ #app[data-one-workspace=true] .center .studio-preview-info:has(#notice:not(:empty)) #previewPerf{display:none}
+ #app[data-one-workspace=true]>.timeline:not(.timeline-full){min-height:0}
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full) #lanes{max-height:clamp(108px,24dvh,260px)}
+ #app.cine-shell[data-one-workspace=true] .timeline .lane{height:39px}
+ #app.cine-shell[data-one-workspace=true] .timeline .clip{height:31px;top:3px}
+ #app[data-one-workspace=true] #lanes{scroll-padding-block:4px}
+ #app[data-one-workspace=true] .timeline .bar{gap:3px}
+ #app[data-one-workspace=true] .timeline .bar .studio-timeline-extra.is-open{
+  grid-template-columns:repeat(6,minmax(0,1fr));gap:2px
+ }
+ #app[data-one-workspace=true] .studio-action-strip{width:100%}
+ #app[data-one-workspace=true] #oneQuick #studioAdvanced::before{
+  content:"";width:17px;height:17px;background:var(--accent);
+  mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1.8'%3E%3Cpath d='M3 6h8m4 0h6M3 12h2m4 0h12M3 18h10m4 0h4'/%3E%3Ccircle cx='13' cy='6' r='2'/%3E%3Ccircle cx='7' cy='12' r='2'/%3E%3Ccircle cx='15' cy='18' r='2'/%3E%3C/svg%3E")
+ }
+ #app[data-one-workspace=true] main aside.drawer-open{
+  overflow:auto;overflow-anchor:none;overscroll-behavior:contain;height:var(--sheet-height,min(46dvh,520px));
+  max-height:calc(100dvh - 112px - env(safe-area-inset-top));
+  padding-top:5px;border:1px solid var(--edge);scroll-padding-top:60px
+ }
+ #app[data-one-workspace=true] main aside.drawer-open>*{flex-shrink:0;min-width:0}
+ #app[data-one-workspace=true] main .library.drawer-open>.drawer-toggle{
+  min-height:44px;top:-5px;border-radius:10px;background:var(--chrome);color:var(--accent)
+ }
+ #app[data-one-workspace=true] main .assistant.drawer-open .studio-inspector-nav{top:-5px}
+ #app[data-one-workspace=true] .one-panel :is(button,input:not([type=checkbox]),select){min-height:44px}
+ #app[data-one-workspace=true] .one-panel label{margin:0}
+ #app[data-one-workspace=true] .one-panel{padding:8px;gap:6px}
+ #app[data-one-workspace=true] .one-panel :is(input,select){margin:0}
+}
+@media(max-width:660px),(max-height:500px){
+ #app[data-one-workspace=true] .center>#oneQuick #oneCurrent{display:none}
+ #app[data-one-workspace=true] .center>#oneQuick button{
+  flex-direction:column;gap:2px;padding-inline:1px;font-size:11px
+ }
+}
+@media(max-width:540px){
+ #app.cine-shell[data-one-workspace=true]>header .brand>div{font-size:11px}
+ #app[data-one-workspace=true]>header #oneExport svg,
+ #app[data-one-workspace=true]>header .brand small{display:none}
+ #app[data-one-workspace=true] .center>#oneQuick button span{letter-spacing:-.15px}
+ #app[data-one-workspace=true] .timeline .tracklabel .track-name{font-size:11px}
+ #app[data-one-workspace=true] .timeline .tracklabel button{gap:1px}
+}
+@media(max-width:365px){
+ #app.cine-shell[data-one-workspace=true]>header .brand>div{display:none}
+ #app[data-one-workspace=true] .center>#oneQuick button{font-size:10px}
+}
+@media(max-width:539px) and (orientation:portrait){
+ /* The full rendered picture remains tappable. Transform tools live on their
+    own baseline, not over the presenter or the corners of a selected object. */
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
+  --picture:clamp(155px,min(56.25vw - 6px,40dvh),330px);
+  min-height:0;margin-inline:-3px;height:calc(var(--picture) + 46px);
+  display:grid;grid-template-columns:3fr 4fr;grid-template-rows:minmax(0,1fr) 46px
+ }
+ #app[data-one-workspace=true] .stage #screen{grid-column:1/-1;grid-row:1;min-width:0;min-height:0}
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage>.studio-rail:not([hidden]){
+  position:static;transform:none;display:flex;visibility:visible;pointer-events:auto;
+  gap:0;padding:0;background:var(--surface);border:0;border-radius:0;box-shadow:none
+ }
+ #app[data-one-workspace=true] .stage>.studio-rail button{flex:1 1 0;min-width:44px;min-height:44px}
+ #app.cine-shell.studio-advanced[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
+  grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46px 46px;height:calc(var(--picture) + 92px)
+ }
+}
+@media(max-height:700px) and (orientation:portrait){
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus,.studio-advanced) .center:has(#reviewOpen) .stage:has(.studio-rail:not([hidden])){
+  display:flex;height:var(--picture)
+ }
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus,.studio-advanced) .stage>.studio-rail:not([hidden]){display:none}
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full) #lanes{max-height:clamp(78px,100dvh - 455px,195px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ /* The film and timeline fit side by side instead of requiring two screenfuls.
+    Restore the single column for intentional focus, advanced or full-screen use. */
+ #app[data-one-workspace=true]:not(.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))){
+  --split-height:calc(100dvh - 59px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-content:start
+ }
+ #app[data-one-workspace=true]>:not(main,.timeline){grid-column:1/-1}
+ #app[data-one-workspace=true]:not(.studio-advanced) >main{min-width:0;min-height:0}
+ #app[data-one-workspace=true]:not(.studio-advanced,.immersive-preview,.cine-focus)>main>.center{height:var(--split-height,auto)}
+ #app.cine-shell[data-one-workspace=true]:not(.studio-advanced,.immersive-preview,.cine-focus) .center:has(#reviewOpen)>.stage{
+  height:auto;min-height:90px;flex:1 1 0
+ }
+ #app[data-one-workspace=true]:not(.studio-advanced) .stage>.studio-rail:not([hidden]){display:none}
+}
+@media(max-height:500px),(max-height:640px) and (max-width:540px){
+ #app[data-one-workspace=true]:not(.studio-advanced) .studio-preview-info{display:none}
+ #app[data-one-workspace=true]:not(.studio-advanced) .studio-preview-info:has(#notice:not(:empty)){
+  display:flex;min-height:20px;max-height:24px;border:none;padding:0
+ }
+ #app[data-one-workspace=true]:not(.studio-advanced) .studio-preview-info>:not(.cine-readings){display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full,.timeline-collapsed){
+  height:var(--split-height,auto);min-width:0;margin:5px var(--gutter) 0 0;--label:116px
+ }
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full) #lanes{max-height:none;flex:1 1 auto;min-height:0}
+ #app[data-one-workspace=true]>.timeline .track-name svg{display:none}
+ #app[data-one-workspace=true]>.timeline .lane{height:clamp(36px,calc((var(--split-height,300px) - 82px)/5),46px)}
+ #app[data-one-workspace=true]>.timeline .bar{grid-template-columns:repeat(6,minmax(44px,1fr));gap:2px}
+ #app[data-one-workspace=true]>.timeline .bar>b{display:none}
+ #app[data-one-workspace=true]>.timeline .bar button{flex-direction:column;gap:2px;font-size:11px}
+ #app[data-one-workspace=true] .center>#oneQuick button{font-size:11px}
+}
+@media(orientation:landscape) and (max-width:1024px),(orientation:landscape) and (max-height:500px){
+ #app[data-one-workspace=true] main aside.drawer-open{
+  inset:max(52px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) auto;
+  width:clamp(300px,44vw,440px);height:auto;max-height:none;
+  border-radius:12px;box-shadow:-5px 5px 26px #020a1890;padding-inline:10px
+ }
+ #app[data-one-workspace=true] main aside.drawer-open .sheet-resize{display:none}
+ #app[data-one-workspace=true] main aside.drawer-open .studio-inspector-nav button:not(.drawer-toggle){
+  flex-direction:column;gap:1px;font-size:11px
+ }
+}
+@media(orientation:landscape) and (max-height:500px) and (max-width:665px){
+ #app[data-one-workspace=true]:not(.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))){
+  grid-template-columns:minmax(0,1fr) minmax(276px,48%)
+ }
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full){margin-right:1px}
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full) .bar{gap:0;padding-inline:1px}
+ #app[data-one-workspace=true] .timeline .bar .studio-timeline-extra.is-open{gap:0}
+ #app[data-one-workspace=true] .center>#oneQuick{gap:1px}
+ #app[data-one-workspace=true] .center>#oneQuick button{font-size:10px}
+ #app[data-one-workspace=true] .transport #clock::after{display:none}
+ #app[data-one-workspace=true]:not(.immersive-preview) .transport{grid-template-columns:44px 48px 44px auto minmax(20px,1fr) 44px}
+}
+/* The teaching diagrams put labels right against both picture edges. Even
+   when the tablet has space for all nine tools, never cover the picture. */
+@media(min-width:540px) and (max-width:1024px) and (min-height:501px){
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+  display:grid;grid-template-columns:5fr 4fr;grid-template-rows:minmax(0,1fr) 48px;
+  height:calc(min(56.25vw - 7px,42dvh) + 48px)
+ }
+ #app.cine-shell[data-one-workspace=true] .stage #screen{grid-column:1/-1;grid-row:1;min-width:0;min-height:0}
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage>.studio-rail:not([hidden]){
+  position:static;transform:none;display:flex;gap:0;padding:0;
+  background:var(--surface);border:0;border-radius:0;box-shadow:none
+ }
+ #app.cine-shell[data-one-workspace=true] .stage>.studio-rail button{
+  flex:1 1 0;min-width:44px;height:46px;gap:2px;font-size:11px
+ }
+ #app.cine-shell[data-one-workspace=true] .stage>.studio-rail button svg{width:19px;height:19px}
+}
+@media(min-width:540px) and (max-width:1024px) and (min-height:501px) and (orientation:landscape){
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage:has(.studio-rail:not([hidden])){
+  grid-template-columns:54px minmax(0,1fr) 54px;grid-template-rows:minmax(0,1fr);
+  height:clamp(226px,100dvh - 494px,440px)
+ }
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage #screen{grid-column:2}
+ #app.cine-shell[data-one-workspace=true]:not(.immersive-preview,.cine-focus) .stage>.studio-rail:not([hidden]){
+  flex-direction:column;grid-row:1;align-self:stretch;align-items:center
+ }
+ #app.cine-shell[data-one-workspace=true] .stage>.studio-rail button{width:52px}
+ #app.cine-shell[data-one-workspace=true]>.timeline:not(.timeline-full) #lanes{max-height:clamp(78px,100dvh - 528px,195px)}
+}

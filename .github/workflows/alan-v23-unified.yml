@@ -1,0 +1,22 @@
+name: V2.3 Unified Character Studio
+on:
+  push:
+    branches: ['feature/alan-v2.3-unified-studio']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test apps/alan-character-studio/identity-*.test.mjs apps/alan-character-studio/generation-*.test.mjs apps/alan-character-studio/gaussian*.test.mjs apps/alan-character-studio/studio-edits.test.mjs
+      - run: npm run character:build
+      - run: test -f dist/character-studio/avatar/index.html
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/character-studio/qa-gaussian-renderer.mjs

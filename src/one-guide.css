@@ -1,0 +1,170 @@
+/* Inline production guide, in the native create drawer. */
+#oneStartHeading{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#oneGuidePanel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:7px;border-block:1px solid var(--line);padding-block:10px}
+#oneGuideTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#oneGuideTabs button{padding-inline:0;min-width:0;font-size:12px}
+#oneGuideTabs [data-done=true]::after{content:' ✓';color:var(--accent)}
+#oneGuideOpen,#oneGuideTitle,#oneGuideTabs [aria-current]{color:var(--accent);border-color:var(--accent)}
+#oneGuideTabs [aria-current]{background:color-mix(in srgb,var(--accent) 15%,var(--panel))}
+#oneGuideDetail,#oneGuideStatus{line-height:1.5;overflow-wrap:anywhere}
+#oneGuideStatus:empty{display:none}
+#oneGuideActions{display:flex;flex-wrap:wrap;gap:6px}
+#oneGuideActions :is(select,label){flex-basis:100%;max-width:100%}
+#oneGuideActions button{flex-grow:1}
+@media(max-width:1024px),(max-height:500px){
+ #app[data-one-workspace=true] #motionShelf summary{min-height:44px;line-height:44px}
+ #oneGuideOpen,#oneGuidePanel button,#oneGuidePanel input{min-height:44px}
+}
+
+/* The guided studio moves the same native form from its compact drawer.
+   Only the current task and its navigation stay on screen. */
+#guideStudio[open] {
+ --guide-line:#233a57;--guide-blue:#397cff;--guide-soft:#9cb7d3;
+ position:fixed;inset:0;box-sizing:border-box;width:100%;height:100dvh;
+ max-width:none;max-height:none;overflow:hidden;margin:0;border:0;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ color:#eaf2ff;background:radial-gradient(ellipse at 50% -25%,#152e52,transparent 68%),#080f1d;
+ font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+#guideStudio *{box-sizing:border-box}
+#guideStudio [hidden]{display:none!important}
+#guideStudio :is(button,select,input){font:inherit;font-size:14px;line-height:1.4;min-height:40px;color:#e8f3ff;border-radius:8px;border:1px solid #304766;background:#14263e;padding:8px 14px;margin:0}
+#guideStudio button{cursor:pointer;font-weight:550;transition:background .14s,border-color .14s}
+#guideStudio button:disabled{cursor:default;opacity:.5}
+#guideStudio button:not(:disabled):hover{border-color:#6ca5fc;background:#203d66}
+#guideStudio :is(button,input,select):focus-visible{outline:2px solid #62caff;outline-offset:2px}
+#guideStudio :is(input,select){width:auto;max-width:100%;min-width:0;background:#0c192c;min-height:44px}
+#guideStudio :is(#guideForward,#oneApply,#onePlan){background:#2569e9;color:white;border-color:#4088ff;font-weight:650;padding-inline:24px}
+#guideStudio :is(#guideForward,#oneApply,#onePlan):hover{background:#307bf6}
+#guideBrand,#guideFooter{display:flex;align-items:center;gap:12px;padding:14px max(4vw,24px);background:#0c1729;border-bottom:1px solid var(--guide-line)}
+#guideBrand strong{font-size:18px;display:flex;gap:10px;align-items:center}
+#guideBrand b{display:grid;place-items:center;background:#e63245;width:32px;height:32px;border-radius:8px;color:white;font-size:23px;line-height:1;font-style:italic}
+#guideStudio #guideReturn{margin-left:auto}
+#guideStudio #guideReturn::before{content:'←';margin-right:7px}
+#guideFooter{border-block:1px solid var(--guide-line);border-bottom:0;justify-content:flex-end;padding-block:16px}
+#guideFooter small{font-size:13px;color:var(--guide-soft);margin-right:auto}
+#guideFooter small::before{content:'提示 · ';color:#83c7ff}
+#guideBody{overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3.6vh,46px) max(4vw,24px)}
+#guideStudio #oneStartForm{display:grid;gap:14px;width:min(100%,1280px);padding:0;margin:auto;border:none}
+#guideStudio #oneStartForm>:is(#oneStartHeading,#oneSecondary),#guideStudio #oneGuideNext,
+#guideStudio #oneStartForm:not([data-chapter="1"])>:not(#oneGuidePanel){display:none!important}
+#guideStudio #oneGuidePanel:not([hidden]){display:grid;gap:10px;padding:0;border:none}
+#guideStudio #oneGuideTabs{gap:0;position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 auto clamp(8px,3vh,40px);width:min(100%,940px)}
+#guideStudio #oneGuideTabs:before{content:'';position:absolute;left:7.15%;right:7.15%;height:2px;top:18px;background:#294261}
+#guideStudio #oneGuideTabs button{display:grid;position:relative;justify-items:center;gap:6px;background:none;border:none;font-size:14px;padding:0;color:var(--guide-soft)}
+#guideStudio #oneGuideTabs button::before{content:attr(data-guide-step);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#132541;box-shadow:0 0 0 5px #0f1d33;border:1px solid #334c69}
+#guideStudio #oneGuideTabs button::after{content:none}
+#guideStudio #oneGuideTabs button[data-check=ready]:not([aria-current])::before{content:'✓';background:#0e3645;color:#53dbcb;border-color:#1c887e}
+#guideStudio #oneGuideTabs button[data-check=review]::before{content:'!';color:#ffd481;border-color:#e6ad47}
+#guideStudio #oneGuideTabs button[aria-current]{color:#84c6ff;font-weight:700}
+#guideStudio #oneGuideTabs button[aria-current]::before{color:#fff;background:var(--guide-blue);border-color:#75c7ff;box-shadow:0 0 0 5px #143366,0 0 20px #2875ff59}
+#guideStudio #oneGuideTitle{font-size:clamp(20px,2vw,28px);line-height:1.3;color:white;letter-spacing:.02em}
+#guideStudio :is(#oneGuideDetail,#oneGuideStatus,#oneStartStatus){font-size:14px;line-height:1.6;color:var(--guide-soft)}
+#guideStudio #oneGuideStatus,#guideStudio #oneStartStatus{color:#ffdb9b}
+#guideStudio #oneStartStatus:empty{display:none}
+#guideStudio #oneGuideActions{gap:10px;align-items:center;margin-top:8px}
+#guideStudio #oneGuideActions :is(select,label){flex-basis:auto}
+#guideStudio #oneGuideActions button{flex-grow:0}
+#guideStudio #oneGuideActions>label{flex:1 1 240px}
+#guideStudio #oneGuideActions>label input{width:100%;font-size:13px}
+#guideStudio #oneStartForm[data-chapter="1"]>:not(#oneGuidePanel),
+#guideStudio #oneStartForm[data-chapter="1"] #oneGuidePanel>:not(#oneGuideTabs){
+ width:min(100%,760px);margin-inline:auto;
+}
+#guideStudio #oneStartForm label{gap:6px;color:#bdd1e8;margin:0;font-size:14px}
+#guideStudio #oneStartForm .one-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#guideStudio #oneStartForm #oneCreationMode{color:#b6d8ff}
+#guideStudio #oneStartForm #oneTopic{font-size:17px;padding:14px}
+#guideTopics{display:flex;gap:6px;flex-wrap:wrap}
+#guideStudio #guideTopics button{min-height:36px;padding:6px 14px;border-radius:20px;font-size:13px;color:#b8d8ff}
+#guideStudio #oneReview:not([hidden]){display:grid;grid-template-columns:auto auto;gap:12px;padding:16px;border:1px solid #33507a;background:#101d33;border-radius:10px}
+#guideStudio #oneReviewSummary{color:#8acaff;font-size:15px}
+#guideStudio #oneReview ol{line-height:1.7;font-size:14px}
+#guideStoryboard{width:100%;padding:clamp(12px,1.5vw,22px);background:#0c182c;border:1px solid var(--guide-line);border-radius:14px;margin-bottom:6px;min-width:0}
+#guideBoardHead,#guideControls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#guideBoardHead strong{font-size:18px}
+#guideBoardHead small{font-size:14px;color:#9eb8d6}
+#guideStudio #guideAddShot{margin-left:auto;background:#13305b;border-color:#285498;color:#9ccbff}
+#guideCards{display:grid;grid-auto-flow:column;grid-auto-columns:max(177px, calc((100% - 56px)/5));gap:14px;padding:5px 2px 10px;margin:12px 0 4px;overflow:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+#guideStudio #guideCards button{scroll-snap-align:start;display:grid;grid-template-rows:auto auto auto 1fr;align-items:start;gap:8px;min-width:0;padding:10px;text-align:left;background:#122038;border-color:#273c59;border-radius:10px;white-space:normal}
+#guideStudio #guideCards button[draggable=true]{cursor:grab}
+#guideStudio #guideCards button:is(:hover,[aria-pressed=true]){border-color:#4c9aff;background:#153059;box-shadow:inset 0 0 0 1px #4c9aff}
+#guideStudio #guideCards button[data-drag=true]{background:#18556e;border-color:#68ead3}
+#guideCards button>span:first-child{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:13px}
+#guideCards small{color:#9fbbd8;font-size:12px;font-variant-numeric:tabular-nums}
+#guideCards button>span:last-child{font-size:13px;line-height:1.5;color:#adc2de;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#guideCards button strong{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px}
+#guideCards .guide-frame{display:grid;place-items:center;aspect-ratio:16/9;width:100%;font-size:12px;overflow:hidden;border-radius:6px;background:#071220;color:#a5c4eb}
+#guideCards .guide-frame canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
+#guideStudio #oneStartForm #guideControls label{display:flex;align-items:center;gap:7px}
+#guideStudio #guideShotSeconds{width:86px;min-height:40px;padding:8px}
+#guideStudio #guideLine{flex:1 1 72%}
+#guideStudio #guideRemove{color:#ffacb2}
+#guideStudio #guideOpenCut{margin-left:auto;color:#9dcaff}
+@media(max-width:860px),(max-height:500px){
+ #guideStudio :is(button,input,select){min-height:44px;padding:8px 10px}
+ #guideBrand,#guideFooter{padding:8px 14px;gap:7px}
+ #guideBody{padding:14px}
+ #guideFooter small{display:none}
+ #guideStudio #guideForward{padding-inline:14px}
+ #guideStudio #oneStartForm .one-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #guideStudio #oneGuideTabs{margin-bottom:10px}
+ #guideStudio #oneGuideTabs button{font-size:13px;gap:4px}
+ #guideStudio #oneGuideTabs button::before{width:30px;height:30px}
+ #guideStudio #oneGuideTabs:before{top:15px}
+ #guideStudio #guideShotSeconds{min-height:44px}
+ #guideStudio #guideLine{flex-basis:100%}
+}
+@media(max-width:600px){
+ #guideBrand strong{font-size:0;gap:0}
+ #guideStudio #oneStartForm{gap:10px}
+ #guideStudio #oneGuideActions{margin-top:0}
+ #guideStudio #oneGuideActions>select{width:100%}
+ #guideStudio #oneGuidePanel:not([hidden]){gap:7px}
+ #guideStudio :is(#oneGuideDetail,#oneGuideStatus){font-size:13px}
+ #guideTopics{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #guideStudio #guideTopics button{padding:4px;min-height:40px}
+ #guideStudio #oneStartForm .one-fields{gap:8px}
+ #guideStudio #oneStartForm :is(input,select){font-size:16px}
+ #guideBoardHead{gap:5px}
+ #guideBoardHead strong{font-size:15px}
+ #guideBoardHead small{font-size:12px}
+ #guideCards{grid-auto-columns:min(75%,230px);margin-top:6px}
+ #guideStudio #guideAddShot{padding-inline:7px;font-size:13px}
+ #guideStudio #guideControls{gap:6px}
+ #guideStudio #guideControls button{flex-grow:1}
+ #guideStudio #guideFooter button{font-size:13px;padding-inline:8px}
+ #guideStudio #guideBack{margin-left:auto}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #guideStudio[open]{grid-template-columns:126px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ #guideBrand{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:8px;justify-content:center;background:#0a1629;border-right:1px solid #243852}
+ #guideBrand strong{font-size:0;gap:0}
+ #guideBrand button{white-space:nowrap;width:110px}
+ #guideFooter{grid-column:2;padding-block:6px}
+ #guideBody{grid-column:2;padding:10px 14px}
+ #guideStudio #oneGuideTabs{margin:0}
+ #guideStudio #oneGuideTabs button{display:flex;justify-content:center;align-items:center}
+ #guideStudio #oneGuideTabs:before{content:none}
+ #guideStudio #oneGuideTabs button::before{width:22px;height:22px;box-shadow:none}
+ #guideStudio #oneGuideTitle{font-size:18px}
+ #guideStudio #oneGuideDetail{font-size:13px}
+ #guideStudio #oneGuidePanel:not([hidden]){gap:4px}
+ #guideStudio #oneGuideActions{margin-top:2px}
+ #guideCards{margin-top:3px;grid-auto-columns:160px}
+ #guideStudio #oneStartForm .one-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#guideStudio {color-scheme:dark}
+#guideStudio #oneStartForm select{appearance:none; -webkit-appearance:none;padding-right:28px;background-color:#0c192c;background-image:linear-gradient(45deg,transparent 50%,#acd3fe 50%),linear-gradient(135deg,#acd3fe 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+@media(min-width:861px) and (min-height:501px){
+ #guideCards{grid-auto-columns:clamp(176px,calc((100% + 14px) / var(--guide-count,5) - 14px),270px)}
+}
+@media(min-width:861px) and (max-height:800px){
+ #guideBrand,#guideFooter{padding-block:9px}
+ #guideBody{padding-block:15px}
+ #guideStudio #oneGuideTabs{margin-bottom:10px}
+ #guideStudio #oneGuidePanel:not([hidden]){gap:5px}
+ #guideStoryboard{padding:12px}
+ #guideCards{margin-top:6px}
+}

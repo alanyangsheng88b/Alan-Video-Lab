@@ -1,0 +1,54 @@
+{
+  "fixture": "existing public Alan, independent edit and offline reopen; not neural output or a visual-quality evaluation",
+  "baseline": "3da4c7bdb1a514f59f6776643eafe3d32ff81692",
+  "pythonContractTests": 11,
+  "nodeEndToEndTests": 2,
+  "blenderReadback": {
+    "sha256": "94061d25a4c40f06e17abac0af7bb4e94122de62b8f6c5041b28d872fc3cb431",
+    "rigJoints": 65,
+    "animationReloaded": true,
+    "samples": [
+      1,
+      13,
+      25
+    ],
+    "forearmRadians": 0.5999998450279236,
+    "fixture": "existing-public-alan-not-neural-output",
+    "visualQualityOrNewAvatarBindingVerified": false,
+    "blender": "4.3.2"
+  },
+  "threeReadback": {
+    "archiveSha256": "9adc3ad4aac03074154541c34265f86896affbe3d0ed58b8659caa26d2a9b7f9",
+    "three": "170",
+    "sharp": "0.34.5",
+    "node": "v24.24.0",
+    "loader": "offline CPU Node Three.js + sharp",
+    "skinJointCounts": [
+      65
+    ],
+    "morphSlots": 0,
+    "clipMotion": [
+      {
+        "duration": 1.0416666269302368,
+        "samples": 9,
+        "maxVertexDisplacementSceneUnits": 0.1301408961028313,
+        "maxAgbCenterDisplacementSceneUnits": 0.1293731572248089
+      }
+    ],
+    "decoded": [
+      {
+        "width": 8192,
+        "height": 8192,
+        "format": "jpeg",
+        "rgbSha256": "a585bfcfbcda5aa8a08fca1d807fdc59e5f1f77c81da66b93510f728c267d454"
+      }
+    ],
+    "surface": {
+      "kind": "analytic AGB1 (not trained 3DGS/4DGS)",
+      "count": 16384,
+      "fileSha256": "39896d931df55777f9bca9f315679e8d1426431587e0fb4b2d941b0091cca4f7"
+    },
+    "visualQualityAssessed": false
+  },
+  "gpuOrOpenISessionUsed": false
+}

@@ -1,0 +1,40 @@
+name: CAD Studio Pro verification
+
+on:
+  push:
+    branches: ['feature/cad-studio-pro']
+
+permissions:
+  contents: read
+
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the isolated engine pin before installation
+        run: node tests/sculta-release.probe.mjs --preflight
+      - name: Install the isolated engine and editor dependencies without lifecycle hooks
+        run: |
+          npm ci --prefix server/sculta --ignore-scripts --no-audit --no-fund
+          npm install --ignore-scripts --no-audit --no-fund
+      - name: Preserve Sculta release and local provider regressions
+        run: |
+          node --test tests/sculta-model.test.mjs tests/sculta-mosfet.test.mjs tests/sculta-adapter.test.mjs
+          node --test server/sculta-edge/worker.test.mjs server/sculta-edge/real-engine.test.mjs
+          node tests/sculta-release.probe.mjs --example all --out "$RUNNER_TEMP/sculta-check"
+      - name: Exercise free-form recipes, electronic parts and the real providers
+        run: node --test tests/sculta-recipe.test.mjs tests/sculta-electronics.test.mjs tests/sculta-pro-provider.test.mjs
+      - name: Build the public editor for isolated browser acceptance
+        run: npm run build
+      - name: Install Chromium for geometry, downloads and history checks
+        run: npx playwright install --with-deps chromium
+      - name: Replay witnessed CAD proposals using the real pinned local engine
+        run: node tests/cad-pro-handoff.probe.mjs --replay --out "$RUNNER_TEMP/cad-pro-handoff"

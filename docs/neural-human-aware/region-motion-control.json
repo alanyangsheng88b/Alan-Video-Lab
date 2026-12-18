@@ -1,0 +1,201 @@
+{
+  "schema": "alan-armature-comparison/1",
+  "glbSha256": "63dfdcabe235bc817d0b2affb15f1639a1f524043e2c48e9943e000b301c7924",
+  "blender": "4.3.2",
+  "restHash": "9a880f04cf39e805a91b25dca82a7c03dd86a2b8e657813966fb77e2f69c2f29",
+  "textureSha256": "2bd604880384e1bf3e737d06acf9da1d51264df4ad673d2703e70d8944cc6ef1",
+  "height": 1.0179669857025146,
+  "center": [
+    0.0018804073333740234,
+    -0.10477590840309858,
+    0.00641179084777832
+  ],
+  "fps": 20,
+  "metric": "For each unique edge take peak |log(length / rest length)| over all frames, then aggregate within fixed rest regions. Not anatomical or identity validation.",
+  "regionNote": "Blender +Z up. Left arm (image right). Radius/height elbow .07, shoulder .085, palm .038. Trunk is a waist-proximal coordinate window, not a segmentation.",
+  "stillsRecipe": "V3.1 orthographic AgX review settings, 512², six samples, rest-bounds at all frames",
+  "scope": "Same GLB on Blender ARMATURE modifier only, not the Surface Deform cage. DQ is diagnostic only; portable GLB uses LBS.",
+  "clips": {
+    "explain": {
+      "frames": 65,
+      "lbs": {
+        "minRatio": 0.32372339014474927,
+        "maxRatio": 1.759132225706799,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.05528066842434845,
+            "p99": 0.1822323217236114,
+            "max": 1.1278658619494777,
+            "outsideFactor1p2": 220
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.022005937819203736,
+            "p99": 0.033168472890969254,
+            "max": 0.0583352048033377,
+            "outsideFactor1p2": 0
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.0645039806776422,
+            "p99": 0.10284687682697541,
+            "max": 0.23927891632703793,
+            "outsideFactor1p2": 1
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.0174069779534811,
+            "p99": 0.0258400468095835,
+            "max": 0.029670363130695744,
+            "outsideFactor1p2": 0
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.2058926244876096,
+            "p99": 0.5412248660785755,
+            "max": 1.1278658619494777,
+            "outsideFactor1p2": 116
+          }
+        },
+        "motionMax": 0.07098276536769287,
+        "seamMax": 0.0
+      },
+      "dq": {
+        "minRatio": 0.3178632323732963,
+        "maxRatio": 1.7579783807436944,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.05507904134407227,
+            "p99": 0.17907244920680557,
+            "max": 1.1461340755922746,
+            "outsideFactor1p2": 219
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.020321400673537784,
+            "p99": 0.032230817152967765,
+            "max": 0.05783729546916992,
+            "outsideFactor1p2": 0
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.06420684360213615,
+            "p99": 0.10238338979104741,
+            "max": 0.235570339350636,
+            "outsideFactor1p2": 1
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.016256828761275918,
+            "p99": 0.025490799651579743,
+            "max": 0.027141496362536235,
+            "outsideFactor1p2": 0
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.20612649663654123,
+            "p99": 0.5470932799082247,
+            "max": 1.1461340755922746,
+            "outsideFactor1p2": 115
+          }
+        },
+        "motionMax": 0.07098278292194782,
+        "seamMax": 0.0
+      },
+      "poseHash": "eeaa80aa338b9d9c8622c330b15c53af937ca5578b5ae791b64f0cbe35ec4358"
+    },
+    "wave": {
+      "frames": 49,
+      "lbs": {
+        "minRatio": 0.15527102001716336,
+        "maxRatio": 6.108133292070449,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.28338341565154457,
+            "p99": 0.6457039027036037,
+            "max": 1.8625831726980624,
+            "outsideFactor1p2": 1738
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.5716620189822554,
+            "p99": 0.6992482861017792,
+            "max": 0.907728923069258,
+            "outsideFactor1p2": 617
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.38258756766063295,
+            "p99": 0.5391536632657539,
+            "max": 0.9664682605297196,
+            "outsideFactor1p2": 196
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.17223271971295093,
+            "p99": 0.2563661272737999,
+            "max": 0.33343804274699335,
+            "outsideFactor1p2": 8
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.7797447916784476,
+            "p99": 1.4205681847679177,
+            "max": 1.8625831726980624,
+            "outsideFactor1p2": 380
+          }
+        },
+        "motionMax": 0.45938626710817015,
+        "seamMax": 0.0
+      },
+      "dq": {
+        "minRatio": 0.08191684786568987,
+        "maxRatio": 7.699678115760654,
+        "regions": {
+          "whole": {
+            "edges": 22068,
+            "p95": 0.1921722635670603,
+            "p99": 0.6035121680357306,
+            "max": 2.5020505966332722,
+            "outsideFactor1p2": 1173
+          },
+          "elbow": {
+            "edges": 1082,
+            "p95": 0.2577145331594971,
+            "p99": 0.42531482125827874,
+            "max": 0.6829421800030893,
+            "outsideFactor1p2": 166
+          },
+          "shoulder": {
+            "edges": 885,
+            "p95": 0.3817308076927425,
+            "p99": 0.6285946693977392,
+            "max": 1.0117825149919726,
+            "outsideFactor1p2": 176
+          },
+          "palm": {
+            "edges": 257,
+            "p95": 0.12423859702452446,
+            "p99": 0.18423285189478628,
+            "max": 0.19213717551347687,
+            "outsideFactor1p2": 4
+          },
+          "trunk": {
+            "edges": 1898,
+            "p95": 0.7523862317858664,
+            "p99": 1.600754916790191,
+            "max": 2.0411785248378953,
+            "outsideFactor1p2": 334
+          }
+        },
+        "motionMax": 0.46905412005283026,
+        "seamMax": 0.0
+      },
+      "poseHash": "1fc3a65ca50b147e067b92346f808e949e9fa3a1fc74629aa916e70fc2c0c625"
+    }
+  },
+  "renders": []
+}

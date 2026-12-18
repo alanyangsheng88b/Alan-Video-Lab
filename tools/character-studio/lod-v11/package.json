@@ -1,0 +1,11 @@
+{
+  "name": "alan-mobile-lod-private-build",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "meshoptimizer": "0.25.0"
+  },
+  "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}

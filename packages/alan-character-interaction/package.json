@@ -1,0 +1,8 @@
+{
+  "name": "alan-character-interaction",
+  "type": "module",
+  "version": "1.2.0",
+  "private": true,
+  "exports": {".":{"types":"./index.d.mts","default":"./index.mjs"},"./grip":"./grip.mjs"},
+  "peerDependencies":{"three":"0.170.0"}
+}

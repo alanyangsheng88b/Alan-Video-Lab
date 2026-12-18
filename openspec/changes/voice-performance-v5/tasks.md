@@ -1,0 +1,5 @@
+- [x] Rebuild editable diagrams and independent concept reference.
+- [x] Add native sentence composition and bounded local recording A/B.
+- [x] Reject mismatched revisions and protect locks and adjacent mouth curves.
+- [ ] Integrate authorized speech synthesis, style/tempo and actor motion controls.
+- [ ] Independently verify full real-character retarget and video export.

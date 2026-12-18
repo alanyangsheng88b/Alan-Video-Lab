@@ -1,0 +1,231 @@
+#app #openCharacterStudio{display:inline-flex;align-items:center;gap:5px;color:#b4faff;border-color:#2c758a;background:#0d3148}
+#openCharacterStudio svg,#characterStudio svg{width:19px;height:19px;flex:none}
+#characterStudio{
+ --cs-line:#243c54;--cs-ink:#ebf3ff;--cs-hint:#a1b8d1;--cs-accent:#65e3eb;
+ background:#0c1929;color:var(--cs-ink);border:1px solid #35516e;border-radius:17px;
+ width:min(1260px,96vw);height:min(870px,95dvh);max-width:100vw;max-height:100dvh;
+ padding:0;margin:auto;overflow:hidden;color-scheme:dark;
+ font:14px/1.45 system-ui,-apple-system,"PingFang SC",sans-serif;text-align:left;
+ box-shadow:0 24px 96px #010918aa;
+}
+/* Keep fixed drawers of the inert editor out of the page's scrollable width
+   during device rotation. Native dialog remains a sibling in the top layer. */
+body:has(> #characterStudio[open]){overflow:hidden;max-inline-size:100%}
+body:has(> #characterStudio[open]) > #app{contain:paint;overflow:clip;max-inline-size:100%}
+#characterStudio[open]{position:fixed;inset:0;box-sizing:border-box;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33%,440px);
+ grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"title title" "tabs tabs" "stage panel" "footer footer"}
+#characterStudio::backdrop{background:#030a16d9}
+#characterStudio *{box-sizing:border-box;min-width:0}
+#characterStudio :is(button,select){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ margin:0;padding:7px 12px;min-height:38px;line-height:1.25;font:inherit;
+ border:1px solid #304762;border-radius:9px;color:var(--cs-ink);
+ background:#172b40;cursor:pointer;text-decoration:none;box-shadow:none;transition:none;
+}
+#characterStudio button[aria-pressed=true]{
+ color:#b4faff;border-color:#58cedc;background:#103d51;box-shadow:inset 0 0 0 1px #58cedc44;
+}
+#characterStudio :is(button,select,input):focus-visible{outline:2px solid #86f4ff;outline-offset:2px}
+#characterStudio button:not(:disabled):hover{border-color:var(--cs-accent)}
+#characterStudio button:disabled{opacity:.52;cursor:default}
+#characterStudio input[type=range]{width:100%;height:32px;padding:0;margin:0;accent-color:var(--cs-accent);touch-action:pan-y}
+#characterStudio :is(.cs-heading,.cs-foot,.cs-angles,.cs-controls,.cs-tabs,.cs-pager,.cs-line){display:flex;align-items:center;gap:8px}
+#characterStudio .cs-heading{grid-area:title;padding:10px 18px;background:#0f2033;border-bottom:1px solid var(--cs-line)}
+#characterStudio .cs-heading strong{display:flex;align-items:center;gap:9px;font-size:17px}
+#characterStudio .cs-heading strong svg{color:var(--cs-accent)}
+#characterStudio .cs-model{color:var(--cs-hint);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#characterStudio .cs-close{margin-left:auto;padding-inline:13px;color:#cce1f7}
+#characterStudio .cs-tabs{grid-area:tabs;gap:6px;padding:7px 16px;border-bottom:1px solid var(--cs-line);background:#0d1c2f}
+#characterStudio .cs-tabs button{flex:1;min-height:40px;background:none;color:#b2c6dd;border-color:transparent}
+#characterStudio .cs-tabs button[aria-pressed=true]{background:#103749;color:var(--cs-accent);border-color:#23748a}
+#characterStudio .cs-stage{grid-area:stage;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:#091526}
+#characterStudio .cs-picture{position:relative;min-height:0;overflow:hidden;background:radial-gradient(#213f62,#0a1b30)}
+#characterStudio #characterPreview{display:block;width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;cursor:grab;touch-action:none;border:0}
+#characterStudio #characterPreview:active{cursor:grabbing}
+#characterStudio .cs-angles{padding:9px 16px;gap:6px}
+#characterStudio .cs-angles button{min-height:34px;padding:5px 12px;font-size:13px}
+#characterStudio #characterLens{margin-left:auto;color:var(--cs-accent)}
+#characterStudio .cs-zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:5px}
+#characterStudio .cs-zoom button{font-size:20px;background:#0b1e32cc;width:40px;min-height:40px;padding:0;border-color:#526983}
+#characterStudio .cs-controls{padding:10px 16px;gap:14px}
+#characterStudio .cs-controls input{flex:1}
+#characterStudio .cs-controls output{font-size:12px;font-variant-numeric:tabular-nums;color:#b6cce1}
+#characterStudio .cs-panel{grid-area:panel;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ scrollbar-color:#365672 transparent;padding:17px 18px 24px;background:#102035;border-left:1px solid var(--cs-line)}
+#characterStudio h3{font:600 15px/1.4 system-ui;margin:15px 0 10px;color:#e1efff}
+#characterStudio h3:first-child{margin-top:0}
+#characterStudio .cs-tip{margin:12px 0 0;color:var(--cs-hint);font-size:13px;line-height:1.7}
+#characterStudio .cs-stats{display:grid;grid-template-columns:repeat(3,1fr);background:#0a182a;border:1px solid var(--cs-line);border-radius:10px;padding:14px 0;margin-bottom:12px}
+#characterStudio .cs-stats>div{display:grid;gap:3px;text-align:center}
+#characterStudio .cs-stats>div+div{border-left:1px solid var(--cs-line)}
+#characterStudio .cs-stats b{font-size:20px;font-variant-numeric:tabular-nums;color:#93eef4}
+#characterStudio .cs-stats span{font-size:12px;color:var(--cs-hint)}
+#characterStudio :is(.cs-grid,.cs-options){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#characterStudio .cs-grid button.cs-card{padding:0;display:grid;gap:0;overflow:hidden;background:#0c1c2e}
+#characterStudio .cs-card[aria-pressed=true]{box-shadow:0 0 0 1px var(--cs-accent);background:#134658}
+#characterStudio .cs-card canvas{display:block;aspect-ratio:1;width:100%;height:auto;background:#142944;pointer-events:none}
+#characterStudio .cs-card span{padding:6px 3px;color:inherit;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#characterStudio .cs-pager{justify-content:space-between;margin-block:8px;color:var(--cs-hint)}
+#characterStudio .cs-line{justify-content:space-between;margin:5px 0 12px;line-height:1.3}
+#characterStudio .cs-line select{max-width:63%;min-width:46%;padding-inline:8px}
+#characterStudio .cs-slider{display:grid;grid-template-columns:1fr auto;align-items:center;margin:6px 0 12px}
+#characterStudio .cs-slider output{color:var(--cs-accent);font-variant-numeric:tabular-nums}
+#characterStudio .cs-slider input{grid-column:1/-1}
+#characterStudio .cs-foot{grid-area:footer;justify-content:space-between;padding:11px 18px;border-top:1px solid var(--cs-line);background:#0e1e32}
+#characterStudio #characterStatus{font-size:13px;color:#b7cce1;line-height:1.4;overflow-wrap:anywhere}
+#characterStudio #characterApply{background:var(--cs-accent);color:#042333;font-weight:700;padding-inline:22px;min-height:42px;flex:none;border-color:#83f2f8}
+@media(max-width:850px),(max-height:500px){
+ #characterStudio[open]{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:none;border-radius:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);font-size:13px}
+ #characterStudio .cs-heading,#characterStudio .cs-foot,#characterStudio .cs-angles,#characterStudio .cs-controls{padding:5px 10px}
+ #characterStudio .cs-heading strong{font-size:15px;gap:5px;flex:none}
+ #characterStudio .cs-close{flex:none}
+ #characterStudio .cs-angles button{flex:1;min-height:35px;padding:4px;font-size:12px}
+ #characterStudio .cs-tabs{gap:3px;padding:4px 6px}
+ #characterStudio .cs-tabs button{padding:4px;font-size:12px;gap:3px}
+ #characterStudio .cs-panel{padding:11px 12px 18px}
+ #characterStudio #characterApply{padding-inline:13px}
+ #characterStudio #characterStatus{font-size:12px}
+ #characterStudio .cs-zoom{bottom:7px;right:7px}
+ #characterStudio .cs-zoom button{width:35px;min-height:36px}
+ #characterStudio .cs-slider input,#characterStudio select{font-size:16px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #characterStudio[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1.17fr) auto minmax(110px,1fr) auto;
+  grid-template-areas:"title" "stage" "tabs" "panel" "footer"}
+ #characterStudio .cs-tabs button{flex-direction:column;gap:2px;min-height:46px;padding:3px 0}
+ #characterStudio .cs-panel{border:0;padding-inline:14px}
+ #characterStudio .cs-controls button{min-height:34px}
+ #characterStudio :is(.cs-angles,.cs-controls){padding:3px 8px}
+ #characterStudio .cs-stats{padding-block:7px}
+ #characterStudio .cs-stats b{font-size:17px}
+ #characterStudio :is(.cs-grid,.cs-options){gap:7px}
+ #characterStudio .cs-grid:has([data-cs-expression]){grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #characterStudio[open]{grid-template-columns:minmax(0,1fr) minmax(226px,40%);grid-template-areas:"tabs tabs" "stage panel" "footer footer";
+  grid-template-rows:auto minmax(0,1fr) auto}
+ #characterStudio .cs-heading{display:contents}
+ #characterStudio .cs-heading :is(strong,.cs-model){display:none}
+ #characterStudio .cs-close{grid-area:tabs;justify-self:end;position:relative;z-index:1;margin-right:5px;font-size:12px;padding-inline:7px}
+ #characterStudio .cs-tabs{padding-right:80px}
+ #characterStudio .cs-panel{padding:8px}
+ #characterStudio :is(.cs-angles,.cs-foot,.cs-controls){padding:3px 7px}
+ #characterStudio .cs-angles button{min-height:30px}
+ #characterStudio :is(.cs-tabs button,.cs-controls button,#characterApply){min-height:34px}
+ #characterStudio .cs-zoom button{min-height:31px;width:31px}
+}
+@media(max-width:665px) and (orientation:landscape){
+ #characterStudio .cs-tabs svg{display:none}
+ #characterStudio .cs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#characterStudio .cs-compare{position:absolute;left:12px;bottom:12px;background:#0b1e32ee}
+#characterStudio .cs-compare[hidden]{display:none}
+#characterStudio #characterLOD{max-width:75%}
+#characterStudio .cs-compare{display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 60px);background:none}
+#characterStudio .cs-compare[hidden],#characterStudio .cs-compare button[hidden],#characterStudio .cs-reference[hidden]{display:none}
+#characterStudio .cs-reference{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#132133}
+
+/* The same six tools live in a rail, a real gallery and a contextual
+   inspector. Portrait and short landscape share one scrollable tool pane. */
+#characterStudio{
+ --cs-line:#223751;--cs-ink:#f0f6ff;--cs-hint:#a5b9d2;--cs-accent:#66c5ff;
+ background:#0a1524;
+}
+#characterStudio .cs-heading,#characterStudio .cs-foot{background:linear-gradient(115deg,#10213a,#0e1c30)}
+#characterStudio .cs-heading strong svg{color:#70c9ff}
+#characterStudio [hidden]{display:none!important}
+#characterStudio :is(button,select){background:#192d45;border-color:#2d445f}
+#characterStudio :is(button,.cs-tabs button)[aria-pressed=true]{
+ border-color:#429df5;color:#f4fbff;background:linear-gradient(160deg,#224873,#155ba4);
+ box-shadow:inset 0 -2px 0 #5bccff;
+}
+#characterStudio .cs-grid .cs-card{border-color:#233b57;border-radius:10px}
+#characterStudio .cs-grid .cs-card[aria-pressed=true]{
+ background:#1356a6;border-color:#5fc7ff;box-shadow:0 0 0 1px #5fc7ff,0 0 13px #2382df47;
+}
+#characterStudio .cs-card canvas[data-rendered=false]{background:linear-gradient(145deg,#1d385d,#152a43)}
+#characterStudio .cs-slider output{
+ padding:4px 7px;min-width:50px;text-align:center;font-size:12px;
+ background:#0c1728;color:#cbe7ff;border:1px solid #253c57;border-radius:6px;
+}
+#characterStudio .cs-current{
+ display:grid;gap:5px;margin-bottom:16px;background:linear-gradient(130deg,#1d3555,#152942);
+ color:#9ccaf5;border-radius:10px;padding:13px;font-size:12px;
+}
+#characterStudio .cs-current b{font-size:14px;color:var(--cs-ink);overflow-wrap:anywhere}
+#characterStudio .cs-advanced{border-block:1px solid var(--cs-line);margin:12px 0}
+#characterStudio .cs-advanced summary{cursor:pointer;padding:12px 0;color:#c5d9ee}
+#characterStudio .cs-advanced input[type=checkbox]{accent-color:var(--cs-accent);width:18px;height:18px}
+#characterStudio .cs-tune>button{width:100%;margin-top:10px}
+#characterStudio .cs-foot .cs-line{margin:0 0 0 auto;flex:none;color:var(--cs-hint);font-size:13px}
+#characterStudio .cs-foot select{max-width:100%;font-size:13px}
+#characterStudio #characterApply{
+ background:linear-gradient(#3097ff,#0c63e8);color:white;border:1px solid #53adff;
+ box-shadow:inset 0 1px 0 #97c7ff52;gap:8px;
+}
+#characterStudio .cs-picker h3,#characterStudio .cs-tune h3{letter-spacing:.03em}
+#characterStudio .cs-model{padding-left:8px}
+#characterStudio :is(.cs-picker,.cs-inspector) .cs-options button{padding-inline:5px;font-size:13px}
+#characterStudio .cs-picker .cs-pager button{font-size:13px;padding-inline:8px}
+#characterStudio .cs-link{
+ float:right;padding:0 6px;color:#8ad0ff;background:none;border:none;min-height:26px;font-size:13px;
+}
+#characterStudio .cs-link+h3{margin-top:0}
+#characterStudio .cs-inspector{margin-top:16px}
+#characterStudio .cs-inspector>.cs-link{margin:10px 4px 0}
+#characterStudio .cs-picker h3:first-of-type{margin-top:0}
+@media(min-width:970px) and (min-height:550px){
+ #characterStudio[open]{width:min(1580px,98vw);height:min(1030px,96dvh);border-radius:14px;
+  grid-template-columns:82px clamp(255px,24vw,360px) minmax(0,1fr) clamp(222px,21vw,300px);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"title title title title" "tabs panel stage inspector" "footer footer footer footer"}
+ #characterStudio .cs-tabs{flex-direction:column;align-items:stretch;gap:7px;padding:10px 7px;overflow:auto;scrollbar-width:thin;
+  border-bottom:0;border-right:1px solid var(--cs-line);background:#0d1b2d}
+ #characterStudio .cs-tabs button{flex:none;flex-direction:column;gap:6px;min-height:62px;font-size:13px}
+ #characterStudio .cs-tabs button svg{width:22px;height:22px}
+ #characterStudio .cs-tabs button[aria-pressed=true]{box-shadow:inset 0 0 18px #37a4ff4a}
+ #characterStudio .cs-panel{display:contents}
+ #characterStudio :is(.cs-picker,.cs-inspector){padding:16px;margin:0;background:#101e32;overscroll-behavior:contain;
+  min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#365672 transparent}
+ #characterStudio .cs-link{display:none}
+ #characterStudio .cs-picker{grid-area:panel;border-right:1px solid var(--cs-line)}
+ #characterStudio .cs-inspector{grid-area:inspector;border-left:1px solid var(--cs-line);padding:18px}
+ #characterStudio .cs-angles{padding:10px;gap:5px}
+ #characterStudio .cs-angles button{padding-inline:8px;flex:1}
+ #characterStudio .cs-angles #characterLens{margin-left:5px}
+ #characterStudio .cs-tune .cs-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #characterStudio .cs-compare button{padding-inline:8px;font-size:12px}
+ #characterStudio #characterApply{min-width:166px}
+ #characterStudio .cs-slider{margin-top:16px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #characterStudio .cs-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px}
+ #characterStudio .cs-foot .cs-line{margin:0;width:100%;font-size:0;gap:0}
+ #characterStudio .cs-foot select{width:100%;padding:6px}
+ #characterStudio #characterStatus{grid-column:1/-1;line-height:1.3}
+ #characterStudio #characterApply{grid-column:2;min-height:40px}
+ #characterStudio .cs-foot:has(.cs-line[hidden]) #characterStatus{grid-column:1}
+ #characterStudio .cs-heading .cs-model{padding-left:0}
+}
+@media(max-width:790px) and (orientation:landscape){
+ #characterStudio .cs-foot .cs-line{font-size:0;gap:0}
+ #characterStudio .cs-foot select{min-height:34px;padding:4px}
+ #characterStudio #characterApply{font-size:12px;padding-inline:8px;min-height:34px}
+}
+#characterStudio .cs-card{position:relative}
+#characterStudio .cs-card:has(canvas[data-rendered=false])::before{
+ content:"渲染中";position:absolute;top:34%;inset-inline:0;font-size:12px;color:#b1c7de;pointer-events:none;
+}
+/* Keep comparison controls clear of a centered full-body shot and the
+   actor's feet, including small landscape phones and narrow desktop stages. */
+#characterStudio .cs-foot .cs-line{white-space:nowrap}
+#characterStudio .cs-foot .cs-line select{flex:none}
+#characterStudio .cs-compare{
+ left:8px;bottom:8px;flex-direction:column;align-items:stretch;
+}
+#characterStudio .cs-compare button{font-size:12px;padding:5px 8px;min-height:36px}
+@media(max-width:960px),(max-height:500px){
+ #characterStudio .cs-compare button{min-height:33px}
+ #characterStudio .cs-foot .cs-line{font-size:0;gap:0}
+}

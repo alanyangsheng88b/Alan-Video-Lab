@@ -1,0 +1,23 @@
+{
+  "emitted": true,
+  "inputSha256": "ba58d9e5f50fc1d6f802b767cfb90dc1760d3e05eaeca5378918088dfce5a6e3",
+  "projectedSha256": "57715984b28efdcb380e6a2754b13152aaec11926db3d3e157694b0f5be7396c",
+  "glbSha256": "6e030194ccdac69ea05c3302adb34665068d4c5aa0200275d0e6f06fbcef5df4",
+  "sourceRails": [
+    0.45271453590192645,
+    0.48774080560420313,
+    0.5017513134851138,
+    0.5385288966725044,
+    0.16199649737302976,
+    0.19001751313485113,
+    0.17162872154115585
+  ],
+  "accessoryTriangles": 8124,
+  "connectedComponents": 1,
+  "closed": true,
+  "euler": -2,
+  "signedVolume": 5.215319321040313e-06,
+  "rigged": false,
+  "originalBinaryPrefixUnchanged": true,
+  "scope": "Unrigged geometry hypothesis. Front rim shape inferred from image evidence. Depth/temples inferred; no lenses, texture cleanup or print qualification."
+}

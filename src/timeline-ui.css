@@ -1,0 +1,41 @@
+/* Enhance the native timeline without spending another row on instructions. */
+#app #studioTimelineTitle {min-width:0;white-space:nowrap}
+#timelineContext {display:none;min-width:0;max-width:min(23vw,330px);color:var(--muted);font-weight:450;font-size:12px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media (min-width:1240px) {#timelineContext {display:inline-block;margin-inline-start:8px}}
+#app #cineScale {touch-action:none;user-select:none;-webkit-user-select:none}
+#app #cineScale:focus-visible {outline:2px solid var(--alan-studio-focus,#36cde4);outline-offset:-2px}
+#app #cineScale::after {content:'';position:absolute;left:0;bottom:0;width:10px;height:10px;background:#ffcc36;clip-path:polygon(0 0,100% 0,100% 52%,50% 100%,0 52%);transform:translateX(calc(var(--head-x,-12px) - 4px));pointer-events:none}
+#app.cine-shell #cineScaleHeading[data-hint]:not([data-hint=""]) {font-size:0;letter-spacing:0;overflow:hidden}
+#app #cineScaleHeading[data-hint]:not([data-hint=""])::after {content:attr(data-hint);font-size:clamp(10px,.86vw,12px);color:var(--fg);white-space:nowrap}
+#app .timeline .clip[draggable=true] {cursor:grab}
+#app .timeline .clip[draggable=true]:active {cursor:grabbing}
+#app .timeline .clip:focus-visible {outline:2px solid white;outline-offset:1px}
+#app .timeline .clip.selected {border-color:#ffcf55;box-shadow:inset 0 0 0 1px #ffe39899}
+#app .timeline .clip .trim-handle {display:grid;place-items:center;width:min(8px,21%);background:#09192626}
+#app .timeline .clip.selected .trim-handle {width:min(10px,21%);background:#ffcb53;color:#4b3912}
+#app .timeline .clip .trim-handle::after {content:'';height:40%;width:2px;border-radius:2px;background:currentColor;opacity:.74;pointer-events:none}
+#app .timeline .clip .trim-handle:hover {background:#ffe196;color:#2d3746}
+#app .timeline .clip[data-voice-stale=true] {background-image:linear-gradient(105deg,#855312,#6d3b15);border-color:#ffb94b}
+#app .timeline .clip[data-voice-stale=true]::before {content:'!';display:inline-block;line-height:14px;width:14px;text-align:center;color:#3d2000;background:#ffd16a;border-radius:50%;margin-right:4px;font-weight:800}
+@media (pointer:coarse) {
+ #app .timeline .clip.selected .trim-handle {width:min(16px,22%)}
+ #app.cine-shell .timeline .clip.selected {padding-inline:17px}
+}
+
+/* Order only the one-workspace layout, never the model, lane IDs, or legacy UI. */
+#app[data-one-workspace=true] .timeline:not(.timeline-collapsed) #lanes {display:flex;flex-direction:column;align-items:flex-start}
+#app[data-one-workspace=true] #lanes .lane {flex:none;order:5}
+#app[data-one-workspace=true] #lanes .lane[data-track="1"] {order:0}
+#app[data-one-workspace=true] #lanes .lane[data-track="7"] {order:1}
+#app[data-one-workspace=true] #lanes .lane[data-track="4"] {order:2}
+#app[data-one-workspace=true] #lanes .lane[data-track="5"] {order:3}
+#app[data-one-workspace=true] #lanes .lane[data-track="6"] {order:4}
+#app[data-one-workspace=true] #lanes:not(.show-all-tracks,.media-drag) .lane:is([data-track="0"],[data-track="2"],[data-track="3"]):not(:has(.clip)) {display:none}
+#app[data-one-workspace=true] #oneAllTracks[aria-pressed=true] {color:var(--accent);border-color:currentColor}
+#app[data-one-workspace=true] #lanes .lane[data-track="1"] .cursor::before {content:'';position:absolute;top:0;left:-5px;border-inline:6px solid transparent;border-top:8px solid #ffcc36}
+#app[data-one-workspace=true] #lanes .lane[data-track="0"] .cursor::before {display:none}
+
+/* Move just the playhead layer and the dragged clip; do not rebuild the lanes. */
+#lanes .cursor {transform:translateX(var(--timeline-head-x,0px))}
+#app .timeline .clip[data-moving=true] {z-index:4;box-shadow:0 2px 8px #020810b0,0 0 0 1px #62e2df;will-change:transform}
+#app .timeline #snap[aria-pressed=true] {color:var(--accent);border-color:currentColor}

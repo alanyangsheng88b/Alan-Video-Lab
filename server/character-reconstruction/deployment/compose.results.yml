@@ -1,0 +1,12 @@
+# Apply only when the operator approves a separate, quota-backed results volume.
+services:
+  worker:
+    environment:
+      ALAN_PERSIST_RESULTS: "1"
+      ALAN_RESULT_ROOT: /retained-results
+    volumes:
+      - type: bind
+        source: "${ALAN_RETAINED_RESULTS_DIR:?Separate private results directory required}"
+        target: /retained-results
+        bind:
+          create_host_path: false

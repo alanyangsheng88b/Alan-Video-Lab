@@ -1,0 +1,2 @@
+# Unified image-to-character desk
+Keep one Three.js canvas and one loaded character throughout generate → model → material → rig → expression → motion → export. The primary new-user action is photo/demo → a real generation preset → result. Professional mode exposes measured or applied controls and separate evidence of inferred inputs. Retain the V2.2 pure mesh / Gaussian / mixed paths, the 65-joint rig and 52 core channels, and portable browser-local GLB + AGB1.
