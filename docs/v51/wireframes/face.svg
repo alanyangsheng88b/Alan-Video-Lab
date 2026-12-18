@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780" role="img" aria-labelledby="title">
+<title id="title">V5.1 面部表演布局</title>
+<style>text{font:17px sans-serif;fill:#e6eeee}.mono{font-size:14px;fill:#9ce8cb}.title{font-weight:bold;font-size:26px}.panel{fill:#1c262c;stroke:#415354}.active{fill:#132c24}</style>
+<rect width="1280" height="780" fill="#141b20"/>
+<text x="28" y="50" class="title">Alan 3D · 数字人工作室 / 面部表演</text>
+<text x="1000" y="48" class="mono">本机快速模式 · V5.1</text>
+<text x="240" y="98" class="">人物重建</text>
+<text x="372" y="98" class="">高斯编辑</text>
+<text x="504" y="98" class="">骨骼绑定</text>
+<rect x="622" y="72" width="122" height="40" rx="8" fill="#9ce8cb"/>
+<text x="636" y="98" class="active">面部表演</text>
+<text x="768" y="98" class="">服装编辑</text>
+<text x="900" y="98" class="">数字演员</text>
+<rect x="20" y="128" width="242" height="544" rx="11" class="panel"/>
+<rect x="273" y="128" width="760" height="544" rx="11" class="panel"/>
+<rect x="1044" y="128" width="216" height="544" rx="11" class="panel"/>
+<text x="36" y="170" class="mono">输入／资产</text>
+<text x="36" y="215" class="mono">角色来源与面部视角</text>
+<text x="288" y="164" class="">共享视口 · 可旋转的面部特写</text>
+<text x="1058" y="170" class="mono">上下文面板</text>
+<text x="1058" y="215" class="mono">表情组合、强度和下颌</text>
+<rect x="285" y="184" width="735" height="408" rx="8" fill="#23343a"/>
+<text x="548" y="391" class="title">真实 WebGL 画布</text>
+<text x="305" y="636" class="">正面　｜　侧面　｜　背面　｜　360°　｜　面部特写</text>
+<path d="M25 704h1230" stroke="#46645e"/>
+<text x="35" y="736" class="">播放　·　暂停　·　拖动进度　｜　状态和下一步公开显示</text>
+<text x="35" y="762" class="mono">真实高质量眼湿润、动态皱纹仍待验证</text>
+</svg>

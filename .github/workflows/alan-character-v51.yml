@@ -1,0 +1,29 @@
+name: Alan Character V5.1 native photo and Gaussian
+on:
+  push:
+    branches: ['feature/alan-v5.1-unified-human']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix tools/character-studio/spark-v51 ci --no-audit --no-fund
+      - run: node --test tools/character-studio/spark-v51/ply.test.mjs tools/character-studio/v50-dynamic/web/binding.test.mjs
+      - run: VITE_ALAN_UNIFIED_V51=1 npm run character:build
+      - run: npx playwright install --with-deps chromium
+      - run: ALAN_V51_OUTPUT=artifacts-v51/photo node tools/character-studio/qa-v51-upload.mjs
+      - run: ALAN_V51_OUTPUT=artifacts-v51/spark node tools/character-studio/qa-v51-spark.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: v51-browser-evidence
+          path: artifacts-v51/
+          if-no-files-found: ignore

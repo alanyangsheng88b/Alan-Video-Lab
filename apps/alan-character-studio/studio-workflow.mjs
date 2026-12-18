@@ -372,7 +372,7 @@ export function mountStudioWorkflow(root,opts={}) {
    if(was)step('generate');
   }else if(!was){
    sourcePreview.removeAttribute('src');
-   step(comparison.disabled&&by('tier').disabled?'motion':'model');
+   step(opts.stayOnGenerate?'generate':comparison.disabled&&by('tier').disabled?'motion':'model');
   }
   updateMotions();playback?.sync();
  }

@@ -1,0 +1,28 @@
+#image-avatar[data-unified="51"]{
+ --active:#9ce8cb;--bg:#141b20;--surface:#1c262c;--line:#3a484c;--field:#273439;
+ --studio-top:#192328;--ink:#eef4f4;--dim:#afc0c2;--wash:#2b4542;
+ --studio-border:#3e5154;--studio-hover:#314347;letter-spacing:.012em;
+}
+#image-avatar[data-unified="51"] .av-main{grid-template-rows:auto auto minmax(0,1fr) auto}
+#image-avatar[data-unified="51"] .av-flow{max-width:920px}
+#image-avatar[data-unified="51"] .av-flow [aria-current=step]{background:#9ce8cb;color:#152c28;border-color:#9ce8cb;font-weight:750}
+#image-avatar[data-unified="51"] .av-space{background:#253339}
+#image-avatar[data-unified="51"] .av-drop{background:#243639;border-color:#608482}
+#image-avatar[data-unified="51"] #v51-context{font-size:12px;text-align:center;color:#b6c9c8;line-height:1.42;padding-inline:8px;}
+#image-avatar[data-unified="51"] #v51-lane{padding:7px 9px;border-left:2px solid #8bdcc7;background:#263539;color:#cbdcda;font-size:12px;line-height:1.5}
+#image-avatar[data-unified="51"] :is(#v51-neural,#v51-open-ply,[id^=v51-legacy-]){color:#b6e4d4;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+@media(max-width:700px){
+ #image-avatar[data-unified="51"] .av-flow{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ #image-avatar[data-unified="51"] .av-flow button{min-height:35px;font-size:11px;padding:2px 4px;gap:3px}
+ #image-avatar[data-unified="51"] .av-flow button svg{display:none}
+ #image-avatar[data-unified="51"] .av-stage-header h2{white-space:normal;font-size:12px}
+ #image-avatar[data-unified="51"] #v51-context{font-size:11px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #image-avatar[data-unified="51"] #v51-context{display:none}
+ #image-avatar[data-unified="51"] .av-main{grid-template-rows:auto minmax(0,1fr) auto}
+}
+@media(min-width:961px) and (min-height:501px){
+ #image-avatar[data-unified="51"] .av-group:not([data-current=true]){display:none}
+ #image-avatar[data-unified="51"][data-stage="generate"] #avatar-section-export{display:flex}
+}
