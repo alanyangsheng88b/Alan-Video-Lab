@@ -22,7 +22,7 @@ function draw(now){
  const r=render(ctx,w,h,s,tab===3);
  const tick=s.time.toFixed(3);
  $('#time').value=tick;$('#counter').value=tick;
- $('#metrics').textContent=`绑定面 ${r.count.toLocaleString('zh-CN')} · 退化剔除 ${r.culled} · 机位 ${Math.round(s.yaw)}° · 形变校验 ${r.checksum.toFixed(3)}`;
+ $('#metrics').textContent=`绑定面 ${r.count.toLocaleString('zh-CN')} · 退化剔除 ${r.culled} · ${s.mode==="hybrid" ? "遮挡跳过 "+ r.occluded +" · " : ""}机位 ${Math.round(s.yaw)}° · 形变校验 ${r.checksum.toFixed(3)}`;
  canvas.dataset.frame=tick;canvas.dataset.pose=r.checksum;canvas.dataset.mode=s.mode;
 }
 function request(){if(!raf)raf=requestAnimationFrame(draw)}

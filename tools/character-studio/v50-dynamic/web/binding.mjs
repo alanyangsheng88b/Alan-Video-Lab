@@ -49,3 +49,19 @@ export function project(c,x,y){
  if(!(hi>0)||!(lo>0))return null;
  return {radii:[Math.sqrt(hi),Math.sqrt(lo)],angle:Math.atan2(2*b,a-d)/2};
 }
+
+// Direct orthographic projection: R(F C_local F^T)R^T equals
+// (RF)C_local(RF)^T. Avoid constructing world-space covariance in the viewport.
+export function projectFace(b,tri,x,y){
+ const frame=basis(tri);if(!frame)return null;
+ const u=[frame[0][0],frame[1][0],frame[2][0]];
+ const v=[frame[0][1],frame[1][1],frame[2][1]];
+ const n=[frame[0][2],frame[1][2],frame[2][2]];
+ const rx=[dot(x,u),dot(x,v),dot(x,n)],ry=[dot(y,u),dot(y,v),dot(y,n)];
+ const C=b.local,ax=[dot(C[0],rx),dot(C[1],rx),dot(C[2],rx)],ay=[dot(C[0],ry),dot(C[1],ry),dot(C[2],ry)];
+ const a=dot(rx,ax),d=dot(ry,ay),f=dot(rx,ay),delta=Math.hypot(a-d,2*f);
+ const hi=(a+d+delta)/2,lo=(a+d-delta)/2;
+ if(!(hi>0)||!(lo>0))return null;
+ const center=tri[0].map((p,i)=>p*b.bary[0]+tri[1][i]*b.bary[1]+tri[2][i]*b.bary[2]+n[i]*b.offset);
+ return {center,radii:[Math.sqrt(hi),Math.sqrt(lo)],angle:Math.atan2(2*f,a-d)/2};
+}
