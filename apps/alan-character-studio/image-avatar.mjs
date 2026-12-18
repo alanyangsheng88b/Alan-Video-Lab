@@ -555,7 +555,8 @@ export function startImageAvatar(){
    list.append(dt,dd);
   }
   text($('analysis-caution'),d.input.provider==='g4'?'G4 对照是历史母版拟合，不是独立重建。':
-   '不确定时可手动指定。保持系统建议会用参数化候选补齐；不可见后背、缝线和图案不作还原承诺。');
+   nativeGaussian?'这些是由颜色和轮廓推测的服装预设，不是服装语义识别。请先确认上衣和下装；保留建议不会还原原图衣型、褶皱或配饰。':
+    '不确定时可手动指定。保持系统建议会用参数化候选补齐；不可见后背、缝线和图案不作还原承诺。');
   $('analysis-confirm').dataset.inputSha=d.hash;
  }
  function readConfirmed(){
@@ -668,7 +669,7 @@ export function startImageAvatar(){
     fitBefore=previous;tunedAnalysis=reportResult.analysis;fitChoice=analysisCache?.a;analysis=tunedAnalysis;
     const trace=modelTrace, madeFrom=committedInput;setAvatar(pending,true);pending=null;committedInput=madeFrom;modelTrace=trace;clipPaused=true;
     fitStills=[before,checkStill(shot)];applyFitStills();recordFitReport(report,'improved');
-    status('已保留更接近可见轮廓的候选。可继续试动作，或撤回这次调整。');
+    status(nativeGaussian?'已保留更接近正面轮廓的规则网格。衣型和材质并未因此得到还原。':'已保留更接近可见轮廓的候选。可继续试动作，或撤回这次调整。');
    }else{
     fitStills=[before,before];applyFitStills();recordFitReport(report,'unchanged');
     status('没有测得可靠改善，原角色不变。');
