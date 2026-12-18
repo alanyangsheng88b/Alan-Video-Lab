@@ -5,6 +5,7 @@ export const GAUSSIAN_LOCAL_MAX_BYTES=256*1024*1024;
 const QUALITY=new Set(['fast','balanced','original']);
 const AXIS=new Set(['y+','z+','y-','z-']);
 const normalizeQuality=q=>QUALITY.has(q)?q:'balanced';
+const validOpacity=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1;
 
 // Pose uses normalized world coordinates relative to the fitted asset center.
 // Read three dense finite components explicitly; Array.every skips holes.
@@ -68,12 +69,13 @@ function validFile(name,size){
  return typeof name==='string'&&name.length>=5&&name.length<=255&&/\.(?:ply(?:\.gz)?|spz)$/i.test(name)&&
    !/[\u0000-\u001f\u007f/\\]/.test(name)&&Number.isSafeInteger(size)&&size>0&&size<=GAUSSIAN_LOCAL_MAX_BYTES;
 }
-export async function saveGaussianLocalSession(file,{quality,axis='y+',pose}={}){
+export async function saveGaussianLocalSession(file,{quality,axis='y+',pose,opacity=1}={}){
  if(!(file instanceof Blob)||!validFile(file.name,file.size))throw new Error('不支持保存此资产。请选择有效的 PLY 或 PLY.GZ 文件。');
  if(!AXIS.has(axis))throw new Error('不支持此高斯朝向；之前保存的资产未替换。');
+ if(!validOpacity(opacity))throw new Error('无法保存无效透明度；之前保存的资产未替换。');
  const camera=normalizePose(pose);
  if(pose!=null&&!camera)throw new Error('无法保存无效取景；之前保存的资产未替换。');
- const summary={name:file.name,size:file.size,quality:normalizeQuality(quality),axis,pose:camera,savedAt:Date.now()};
+ const summary={name:file.name,size:file.size,quality:normalizeQuality(quality),axis,pose:camera,opacity,savedAt:Date.now()};
  try{
   // Blob slices are not copied into an ArrayBuffer. IndexedDB's one put leaves
   // the previous asset untouched if quota or I/O aborts this transaction.
@@ -93,7 +95,7 @@ export async function loadGaussianLocalSession(){
  const lastModified=Number.isSafeInteger(record.lastModified)&&record.lastModified>=0?record.lastModified:0;
  return {file:new File([record.blob],name,{lastModified}),name,size,
   quality:normalizeQuality(record.quality),axis:validAxis?record.axis:'y+',
-  pose:validAxis?normalizePose(record.pose):null,savedAt};
+  pose:validAxis?normalizePose(record.pose):null,opacity:validOpacity(record.opacity)?record.opacity:1,savedAt};
 }
 export async function clearGaussianLocalSession(){
  try{await transact('readwrite',store=>store.delete(ASSET))}

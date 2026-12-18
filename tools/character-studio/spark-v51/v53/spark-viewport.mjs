@@ -128,7 +128,7 @@ function finishProvider(ok){
  const {id,timer}=providerTransfer;providerTransfer=null;clearTimeout(timer);
  window.parent.postMessage({type:'alan-gaussian-generation-rendered-v1',id,ok},location.origin);
 }
-async function openFile(src,{recovery=false,sourceAxis=axis.value,pose,providerId}={}){
+async function openFile(src,{recovery=false,sourceAxis=axis.value,pose,providerId,sourceOpacity}={}){
  if(disposed||phase!=='idle')return;
  const ticket=++revision,start=performance.now();file.disabled=true;axis.disabled=true;phase='validation';let candidate,adopted=false,displaced;
  note('正在校验本地高斯文件…');
@@ -154,7 +154,9 @@ async function openFile(src,{recovery=false,sourceAxis=axis.value,pose,providerI
    stat.lo=b.min.toArray();stat.hi=b.max.toArray();
   }
   if(mesh){scene.remove(mesh);mesh.dispose();}
-  mesh=candidate;adopted=true;scene.add(mesh);mesh.opacity=+opacity.value;
+  mesh=candidate;adopted=true;scene.add(mesh);
+  if(Number.isFinite(sourceOpacity)&&sourceOpacity>=0&&sourceOpacity<=1)opacity.value=String(sourceOpacity);
+  mesh.opacity=+opacity.value;
   asset={...stat,started:start,readyMs:performance.now()-start};original=src;measurement={frames:0};
   intervals.length=0;time=0;canvas.dataset.frames='0';canvas.dataset.points=String(actuallyDecoded);canvas.dataset.payloadBytes=String(stat.payloadBytes);
   delete canvas.dataset.displayedPoints;delete canvas.dataset.firstDisplayMs;canvas.dataset.pending='true';canvas.setAttribute('aria-busy','true');
@@ -199,7 +201,7 @@ if(renderer){
   try{
    if(operation==='save'){
     if(!original)throw Error('请先成功打开一个文件。');
-    const pose=poseSnapshot();const stat=await saveGaussianLocalSession(original,{quality:quality.value,axis:axis.value,pose});
+    const pose=poseSnapshot();const stat=await saveGaussianLocalSession(original,{quality:quality.value,axis:axis.value,pose,opacity:+opacity.value});
     session.textContent='已保存一份本机原文件'+(stat.pose?'和取景':'')+'：'+stat.name;
    }else if(operation==='reopen'){
     if(phase!=='idle')throw Error('请等待当前文件完成。');
@@ -207,7 +209,7 @@ if(renderer){
     if(!saved){session.textContent='还没有本机副本。';return;}
     if(Object.hasOwn(settings,saved.quality)){quality.value=saved.quality;size();}
     session.textContent='正在从浏览器本机副本打开…';
-    await openFile(saved.file,{sourceAxis:saved.axis||'y+',pose:saved.pose});
+    await openFile(saved.file,{sourceAxis:saved.axis||'y+',pose:saved.pose,sourceOpacity:saved.opacity});
     session.textContent=original===saved.file?'已从本机副本打开。':'本机副本未重新打开，请查看视口状态。';
    }else{
     await clearGaussianLocalSession();
@@ -240,7 +242,7 @@ if(renderer){
    return;
   }
   providerTransfer={id,file:incoming,timer:setTimeout(()=>finishProvider(false),69000)};
-  void openFile(incoming,{sourceAxis:up,providerId:id}).then(()=>{if(providerTransfer?.id===id&&original!==incoming)finishProvider(false);},()=>{if(providerTransfer?.id===id)finishProvider(false);});
+  void openFile(incoming,{sourceAxis:up,providerId:id,sourceOpacity:1}).then(()=>{if(providerTransfer?.id===id&&original!==incoming)finishProvider(false);},()=>{if(providerTransfer?.id===id)finishProvider(false);});
  });
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispose();file.disabled=true;axis.disabled=true;disableAsset(true);note('WebGL 上下文已中断，请刷新后重新打开文件。');});
  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose();});

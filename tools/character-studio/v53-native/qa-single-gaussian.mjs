@@ -47,9 +47,22 @@ try{
   for(const [test,expected] of [['mismatch','无法核对'],['short','大小'],['busy','正在生成另一份']]){
    behavior=test;await start.click();await expect(status).toContainText(expected);await expect(p.locator('#v53-gaussian-dock')).toBeHidden();
   }
+  // A prior user view with 0 opacity must not make a new result look blank.
+  await p.locator('#v53-gaussian-open').click();
+  await expect(frame.locator('#photo')).toBeEnabled();
+  await frame.locator('#photo').setInputFiles({name:'fixture.prior.ply',mimeType:'application/octet-stream',buffer:toy});
+  await expect(canvas).toHaveAttribute('data-displayed-points','180',{timeout:50000});
+  await frame.locator('#opacity').fill('0');await p.locator('#v53-gaussian-dismiss').click();
   behavior='success';await start.click();
   await expect(canvas).toHaveAttribute('data-displayed-points','180',{timeout:70000});
   await expect(canvas).toHaveAttribute('data-orientation','z+');await expect(status).toContainText('已绘制');
+  await expect(frame.locator('#opacity')).toHaveValue('1');
+  await frame.locator('#opacity').fill('.37');
+  await frame.locator('#save-local').click();await expect(frame.locator('#session')).toContainText('已保存');
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('#v53-gaussian-open').click();await expect(frame.locator('#reopen-local')).toBeEnabled();
+  await frame.locator('#reopen-local').click();await expect(frame.locator('#session')).toContainText('已从本机副本打开');
+  await expect(frame.locator('#opacity')).toHaveValue('0.37');
   const d=p.waitForEvent('download');await frame.locator('#download').click();
   assert.equal(sha(await readFile(await (await d).path())),sha(toy));
   assert.equal(requests,4);receipts.push({scope:'fixture-only protocol/validation; never real inference',requests});
