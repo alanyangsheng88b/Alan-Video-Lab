@@ -12,6 +12,15 @@ const origin='https://alan-v53-integrated.test';
 const dist=resolve(process.env.ALAN_V53_DIST||'dist/character-studio');
 const output=process.env.ALAN_V53_QA_OUTPUT;
 const testPersistence=process.env.ALAN_V53_QA_PERSIST==='1';
+const testOrientation=process.env.ALAN_V53_QA_ORIENTATION==='1';
+async function imageDifference(a,b){
+ const raw=async png=>sharp(png).resize(160,120,{fit:'fill'}).removeAlpha().raw().toBuffer();
+ const [aa,bb]=await Promise.all([raw(a),raw(b)]);
+ assert.equal(aa.length,bb.length);
+ let d=0;
+ for(let i=0;i<aa.length;i++)d+=Math.abs(aa[i]-bb[i]);
+ return d/(aa.length*255);
+}
 const seed=await sharp(await readFile('tools/character-studio/fixtures/identity/synthetic-hood.svg')).resize(340,570).png().toBuffer();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,
  args:process.platform==='linux'?['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']:[]});
@@ -73,17 +82,35 @@ try{
    await p.getByRole('button',{name:'面部表演',exact:true}).click();
    await p.locator('#avatar-expression').selectOption('smile');
   }
-  let assetReopenedAfterReload=false;
+  let assetReopenedAfterReload=false,orientationPoseEvidence=null;
   if(desktop&&testPersistence){
    await p.getByRole('button',{name:'高斯编辑',exact:true}).click();
    await frame.locator('#quality').selectOption('original');
+   if(testOrientation)await frame.locator('#axis').selectOption('z+');
    const gzipMaster=gzipSync(fixture());
    await frame.locator('#photo').setInputFiles({name:'qa-origin.ply.gz',mimeType:'application/gzip',buffer:gzipMaster});
    await expect(frame.locator('#status')).toContainText('无损 PLY.GZ',{timeout:50000});
    await expect(frame.locator('#view')).toHaveAttribute('data-points','180',{timeout:50000});
    await expect(frame.locator('#view')).toHaveAttribute('data-displayed-points','180',{timeout:50000});
+   let shotBefore,shotEdited,poseChange;
+   if(testOrientation){
+    const view=frame.locator('#view');
+    await expect(view).toHaveAttribute('data-orientation','z+');
+    await view.scrollIntoViewIfNeeded();
+    shotBefore=await view.screenshot();
+    const b=await view.boundingBox();
+    await p.mouse.move(b.x+b.width*.46,b.y+b.height*.53);
+    await p.mouse.down();
+    await p.mouse.move(b.x+b.width*.59,b.y+b.height*.49,{steps:9});
+    await p.mouse.up();
+    await p.waitForTimeout(350);
+    shotEdited=await view.screenshot();
+    poseChange=await imageDifference(shotBefore,shotEdited);
+    assert.ok(poseChange>.0004,'drag did not visibly change the fitted camera; delta='+poseChange);
+   }
    await frame.locator('#save-local').click();
-   await expect(frame.locator('#session')).toContainText('已保存一份本机原文件：qa-origin.ply.gz');
+   await expect(frame.locator('#session')).toContainText(/已保存一份本机原文件(?:和取景)?：qa-origin\.ply\.gz/);
+   if(testOrientation)await expect(frame.locator('#session')).toContainText('和取景');
    await p.reload();
    await p.getByRole('button',{name:'高斯编辑',exact:true}).click();
    await expect(frame.locator('#view')).toHaveAttribute('data-engine',/three\.js/,{timeout:50000});
@@ -93,6 +120,17 @@ try{
    await expect(frame.locator('#view')).toHaveAttribute('data-points','180',{timeout:50000});
    await expect(frame.locator('#view')).toHaveAttribute('data-displayed-points','180',{timeout:50000});
    await expect(frame.locator('#quality')).toHaveValue('original');
+   if(testOrientation){
+    await expect(frame.locator('#axis')).toHaveValue('z+');
+    const view=frame.locator('#view');
+    await expect(view).toHaveAttribute('data-orientation','z+');
+    const restored=await view.screenshot(),restoredDifference=await imageDifference(shotEdited,restored);
+    // Allow minor SwiftShader quantization and fit differences, but require the
+    // saved framing to be substantially closer than the original default shot.
+    assert.ok(restoredDifference<Math.max(.0002,poseChange*.32),
+     'reopened pose missed saved framing; delta='+restoredDifference+', edited='+poseChange);
+    orientationPoseEvidence={axis:'z+',poseChange,restoredDifference};
+   }
    const exportEvent=p.waitForEvent('download');
    await frame.locator('#download').click();
    const exported=await exportEvent;
@@ -103,7 +141,7 @@ try{
    assetReopenedAfterReload=true;
   }
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
-  results.push({viewport,nativeFixturePoints:180,retainedFrameAcrossStudioChanges:true,actorControlsChecked:desktop,assetReopenedAfterReload,errors,blocked});
+  results.push({viewport,nativeFixturePoints:180,retainedFrameAcrossStudioChanges:true,actorControlsChecked:desktop,assetReopenedAfterReload,orientationPoseEvidence,errors,blocked});
   await c.close();
  }
  const receipt={chromium:browser.version(),scope:'Browser integration and historical controls with original diagnostic fixtures; not hardware or visual fidelity evidence.',results};

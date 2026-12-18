@@ -4,3 +4,5 @@
 @media(max-width:650px){.embedded canvas:not([data-points]){height:min(19dvh,145px)}}
 
 canvas[data-pending]{opacity:0}
+
+.asset-select{position:relative;display:block;width:max-content;max-width:100%}.asset-button{display:flex;align-items:center;min-height:42px;padding:4px 12px;background:#334742;color:#eff8f5;border:1px solid #617a75;border-radius:8px}.asset-select input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.asset-select:focus-within .asset-button{outline:2px solid #a7ead1;outline-offset:2px}.asset-select:has(input:disabled) .asset-button{opacity:.55}.asset-select input:disabled{cursor:not-allowed}.source-file{margin:4px 0;overflow-wrap:anywhere;font-size:13px}
