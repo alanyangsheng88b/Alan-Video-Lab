@@ -57,7 +57,8 @@ try{
  const d=p.waitForEvent('download');await p.locator('#download').click();const down=await d;
  assert.equal(s(await readFile(await down.path())),s(gzip),'original compressed source changed');
  await p.locator('#save-local').click();
- await expect(p.locator('#session')).toContainText(/已保存|保留|保存完成/, {timeout:20000});
+ // This must wait for the IndexedDB transaction, not the static copy hint.
+ await expect(p.locator('#session')).toHaveText(/^已保存一份本机原文件(?:和取景)?：known-local\.ply\.gz$/, {timeout:20000});
  await p.reload(); await p.locator('#reopen-local').click(); await expectCount(180);
  await inputFile({name:'broken.ply',mimeType:'application/octet-stream',buffer:data.subarray(0,-7)});
  await expect(p.locator('#status')).toContainText(/无效|不支持|损坏|保留|不匹配|文件长度|截断|数据不完整/, {timeout:30000});

@@ -201,6 +201,7 @@ if(renderer){
   try{
    if(operation==='save'){
     if(!original)throw Error('请先成功打开一个文件。');
+    session.textContent='正在保存本机副本，请等写入完成…';
     const pose=poseSnapshot();const stat=await saveGaussianLocalSession(original,{quality:quality.value,axis:axis.value,pose,opacity:+opacity.value});
     session.textContent='已保存一份本机原文件'+(stat.pose?'和取景':'')+'：'+stat.name;
    }else if(operation==='reopen'){

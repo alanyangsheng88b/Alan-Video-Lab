@@ -46,7 +46,7 @@ export function mountGaussianGenerationV53(input,{openGenerated}){
  const pickerLabel=make('label','参考图片（PNG/JPEG）');pickerLabel.htmlFor='v53-generate-file';
  const pick=make('input');pick.type='file';pick.id='v53-generate-file';pick.accept='image/png,image/jpeg';pick.disabled=true;
  pick.setAttribute('aria-describedby','v53-generate-status');
- const start=button('高保真 3DGS 生成');start.id='v53-generate-start';start.disabled=true;
+ const start=button('生成神经 3DGS（实验）');start.id='v53-generate-start';start.disabled=true;
  const abort=button('取消等待');abort.id='v53-generate-abort';abort.hidden=true;
  const retry=button('重新检查节点');retry.id='v53-generate-retry';
  controls.append(start,abort,retry);section.append(heading,intro,status,privacy,pickerLabel,pick,controls);
@@ -73,7 +73,7 @@ export function mountGaussianGenerationV53(input,{openGenerated}){
    capability={engine:c.engine,bytes:Math.min(MAX_IMAGE,c.limits.bytes),resultBytes:Number.isSafeInteger(c.limits.resultBytes)&&c.limits.resultBytes>=128?Math.min(MAX_RESULT,c.limits.resultBytes):MAX_RESULT,timeout:Math.min(1200,Math.max(60,Number.isFinite(seconds)?seconds+30:600))*1000};
    say(ENGINES[c.engine]+' 已连接 · '+backendName[c.backend]+'。人物画质因图片而异。'+(c.engine==='triposplat'?' Built with DINOv3.':''));
    privacy.textContent='点击生成后，仅把本张图片发送到'+backendName[c.backend]+'；预览高斯文件与 G4 模式不使用此节点。';
-  }catch{if(check===checkGeneration&&!disposed)say('高保真 3DGS 不可用：当前站点没有连接就绪的授权推理节点。仍可使用已有模式或打开本机高斯文件。');}
+  }catch{if(check===checkGeneration&&!disposed)say('高保真 3DGS 不可用：这个页面还没有接通推理服务。已有 PLY 或 SPZ？可点「在工作台打开高斯资产」，或使用下方已有的人物生成方式。');}
   finally{clearTimeout(timer);if(check===checkGeneration){checking=false;availability();}}
  }
  pick.addEventListener('change',availability);
