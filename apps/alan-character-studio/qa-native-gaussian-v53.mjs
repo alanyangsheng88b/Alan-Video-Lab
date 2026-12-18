@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 const origin='https://alan-v53-integrated.test';
 const dist=resolve(process.env.ALAN_V53_DIST||'dist/character-studio');
 const output=process.env.ALAN_V53_QA_OUTPUT;
-const testPersistence=process.env.ALAN_V53_QA_PERSIST==='1';
 const testOrientation=process.env.ALAN_V53_QA_ORIENTATION==='1';
+const testPersistence=testOrientation||process.env.ALAN_V53_QA_PERSIST==='1';
 async function imageDifference(a,b){
  const raw=async png=>sharp(png).resize(160,120,{fit:'fill'}).removeAlpha().raw().toBuffer();
  const [aa,bb]=await Promise.all([raw(a),raw(b)]);
@@ -20,6 +20,31 @@ async function imageDifference(a,b){
  let d=0;
  for(let i=0;i<aa.length;i++)d+=Math.abs(aa[i]-bb[i]);
  return d/(aa.length*255);
+}
+async function waitForStillViewport(view){
+ let previous,stable=0;
+ for(let i=0;i<60;i++){
+  const stamp=await view.evaluate(canvas=>[canvas.width,canvas.height,canvas.dataset.frames].join(':'));
+  stable=stamp===previous?stable+1:0;
+  if(stable>=3)return;
+  previous=stamp;
+  await new Promise(resolve=>setTimeout(resolve,180));
+ }
+ throw new Error('Native viewport did not settle after interaction');
+}
+async function readStoredDiagnosticPose(view){
+ // This reads only the synthetic test asset from this disposable QA origin.
+ return view.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('alan-gaussian-v53-local',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('workspace');
+   const q=tx.objectStore('workspace').get('saved-original');
+   q.onsuccess=()=>resolve(q.result?.pose??null);
+   q.onerror=()=>reject(q.error);
+   tx.oncomplete=()=>db.close();tx.onabort=()=>db.close();
+  };
+ }));
 }
 const seed=await sharp(await readFile('tools/character-studio/fixtures/identity/synthetic-hood.svg')).resize(340,570).png().toBuffer();
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,
@@ -92,25 +117,30 @@ try{
    await expect(frame.locator('#status')).toContainText('无损 PLY.GZ',{timeout:50000});
    await expect(frame.locator('#view')).toHaveAttribute('data-points','180',{timeout:50000});
    await expect(frame.locator('#view')).toHaveAttribute('data-displayed-points','180',{timeout:50000});
-   let shotBefore,shotEdited,poseChange;
+   let shotBefore,shotEdited,poseChange,savedPose;
    if(testOrientation){
     const view=frame.locator('#view');
     await expect(view).toHaveAttribute('data-orientation','z+');
     await view.scrollIntoViewIfNeeded();
+    await waitForStillViewport(view);
     shotBefore=await view.screenshot();
     const b=await view.boundingBox();
     await p.mouse.move(b.x+b.width*.46,b.y+b.height*.53);
     await p.mouse.down();
     await p.mouse.move(b.x+b.width*.59,b.y+b.height*.49,{steps:9});
     await p.mouse.up();
-    await p.waitForTimeout(350);
+    await waitForStillViewport(view);
     shotEdited=await view.screenshot();
     poseChange=await imageDifference(shotBefore,shotEdited);
     assert.ok(poseChange>.0004,'drag did not visibly change the fitted camera; delta='+poseChange);
    }
    await frame.locator('#save-local').click();
    await expect(frame.locator('#session')).toContainText(/已保存一份本机原文件(?:和取景)?：qa-origin\.ply\.gz/);
-   if(testOrientation)await expect(frame.locator('#session')).toContainText('和取景');
+   if(testOrientation){
+    await expect(frame.locator('#session')).toContainText('和取景');
+    savedPose=await readStoredDiagnosticPose(frame.locator('#view'));
+    assert.ok(savedPose?.position?.length===3&&savedPose?.target?.length===3,'saved normalized camera pose missing');
+   }
    await p.reload();
    await p.getByRole('button',{name:'高斯编辑',exact:true}).click();
    await expect(frame.locator('#view')).toHaveAttribute('data-engine',/three\.js/,{timeout:50000});
@@ -124,12 +154,23 @@ try{
     await expect(frame.locator('#axis')).toHaveValue('z+');
     const view=frame.locator('#view');
     await expect(view).toHaveAttribute('data-orientation','z+');
+    await waitForStillViewport(view);
     const restored=await view.screenshot(),restoredDifference=await imageDifference(shotEdited,restored);
+    if(output){for(const [name,shot] of [['default',shotBefore],['saved',shotEdited],['reopened',restored]])
+     await writeFile(join(output,'orientation-'+name+'.png'),shot);}
+
     // Allow minor SwiftShader quantization and fit differences, but require the
     // saved framing to be substantially closer than the original default shot.
     assert.ok(restoredDifference<Math.max(.0002,poseChange*.32),
      'reopened pose missed saved framing; delta='+restoredDifference+', edited='+poseChange);
-    orientationPoseEvidence={axis:'z+',poseChange,restoredDifference};
+    await frame.locator('#save-local').click();
+    await expect(frame.locator('#session')).toContainText('和取景');
+    const restoredPose=await readStoredDiagnosticPose(view);
+    assert.ok(restoredPose?.position?.length===3&&restoredPose?.target?.length===3,'reopened camera pose not resaved');
+    const deltaKeys=['position','target'];
+    const maxPoseCoordinateDrift=Math.max(...deltaKeys.flatMap(k=>savedPose[k].map((n,i)=>Math.abs(n-restoredPose[k][i]))));
+    assert.ok(maxPoseCoordinateDrift<1e-8,'saved vs reopened camera vector drift='+maxPoseCoordinateDrift);
+    orientationPoseEvidence={axis:'z+',poseChange,restoredDifference,maxPoseCoordinateDrift};
    }
    const exportEvent=p.waitForEvent('download');
    await frame.locator('#download').click();

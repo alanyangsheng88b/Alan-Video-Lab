@@ -23,7 +23,7 @@ if(unified){
  const spark='tools/character-studio/spark-v51',viewer=dir+'/gaussian';
  await mkdir(viewer,{recursive:true});
  const source=gaussianV53?spark+'/v53':spark;
- for(const f of ['index.html','viewer.css',...(gaussianV53?['ply-worker.mjs','ply.mjs']:[])])await copyFile(source+'/'+f,viewer+'/'+f);
+ for(const f of ['index.html','viewer.css',...(gaussianV53?['ply-worker.mjs','ply.mjs','spz.mjs']:[])])await copyFile(source+'/'+f,viewer+'/'+f);
  await pack({entryPoints:[source+'/spark-viewport.mjs'],outfile:viewer+'/viewer.mjs',format:'esm',platform:'browser',bundle:true,minify:true,legalComments:'eof'});
  await copyFile(spark+'/node_modules/@sparkjsdev/spark/LICENSE',viewer+'/LICENSE-Spark.txt');
  await copyFile(spark+'/node_modules/three/LICENSE',viewer+'/LICENSE-Three.txt');

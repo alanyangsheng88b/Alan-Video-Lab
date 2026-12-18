@@ -65,7 +65,7 @@ async function transact(mode,makeRequest){
 }
 
 function validFile(name,size){
- return typeof name==='string'&&name.length>=5&&name.length<=255&&/\.ply(?:\.gz)?$/i.test(name)&&
+ return typeof name==='string'&&name.length>=5&&name.length<=255&&/\.(?:ply(?:\.gz)?|spz)$/i.test(name)&&
    !/[\u0000-\u001f\u007f/\\]/.test(name)&&Number.isSafeInteger(size)&&size>0&&size<=GAUSSIAN_LOCAL_MAX_BYTES;
 }
 export async function saveGaussianLocalSession(file,{quality,axis='y+',pose}={}){

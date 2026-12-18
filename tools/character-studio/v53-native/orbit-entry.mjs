@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import {SparkRenderer,SplatMesh,SplatFileType} from '@sparkjsdev/spark';
+const canvas=document.querySelector('canvas'),W=canvas.width,H=canvas.height;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);renderer.setClearColor('#19232a');
+const context=renderer.getContext(),g=context.getExtension('WEBGL_debug_renderer_info');
+const metadata={renderer:g&&context.getParameter(g.UNMASKED_RENDERER_WEBGL),gl:context.getParameter(context.VERSION)};
+const scene=new THREE.Scene(),spark=new SparkRenderer({renderer,autoUpdate:false,accumExtSplats:true,sortRadial:false});
+scene.add(spark);
+const camera=new THREE.PerspectiveCamera(45,W/H,.015,300);
+let mesh,centre,radius;
+window.loadOrbitAsset=async settings=>{
+ const data=await (await fetch('/asset.ply')).arrayBuffer();
+ mesh=new SplatMesh({fileBytes:data,fileType:SplatFileType.PLY,extSplats:true,lod:false,editable:false,raycastable:false});
+ await mesh.initialized;
+ if(settings.axis==='z+')mesh.rotation.x=-Math.PI/2;
+ if(settings.axis==='z-')mesh.rotation.x=Math.PI/2;
+ if(settings.axis==='y-')mesh.rotation.x=Math.PI;
+ scene.add(mesh);scene.updateMatrixWorld(true);
+ const bound=mesh.getBoundingBox(true).applyMatrix4(mesh.matrixWorld),sizes=bound.getSize(new THREE.Vector3());
+ centre=settings.camera?.centre?new THREE.Vector3(...settings.camera.centre):bound.getCenter(new THREE.Vector3());
+ radius=settings.camera?.radius??Math.max(sizes.x*1.8,sizes.z*1.8,sizes.y*1.55,.12);
+ return {...metadata,points:mesh.numSplats,pixels:[W,H],centre:centre.toArray(),radius,axis:settings.axis,sourceBytes:data.byteLength};
+};
+window.captureOrbit=async angle=>{
+ camera.position.set(centre.x+radius*Math.sin(angle),centre.y+radius*.055,centre.z+radius*Math.cos(angle));camera.lookAt(centre);camera.updateMatrixWorld(true);
+ await spark.update({scene,camera});renderer.render(scene,camera);context.finish();
+ const item=spark.display.mapping.find(x=>x.node===mesh);
+ return {points:item?.count||0,img:canvas.toDataURL('image/png').split(',')[1]};
+};
+renderer.render(scene,camera);window.blankRaster=canvas.toDataURL('image/png').split(',')[1];

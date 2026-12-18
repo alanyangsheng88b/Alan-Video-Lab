@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {SparkRenderer,SplatMesh,SplatFileType} from '@sparkjsdev/spark';
 import {EDIT_LIMITS} from './ply.mjs';
+import {SPZ_LIMITS} from './spz.mjs';
 import {saveGaussianLocalSession,loadGaussianLocalSession,clearGaussianLocalSession} from '../gaussian-local-session.mjs';
 const $=id=>document.getElementById(id),status=$('status'),canvas=$('view'),file=$('photo'),opacity=$('opacity'),reset=$('reset'),flip=$('flip'),cancel=$('cancel'),quality=$('quality'),download=$('download'),metrics=$('metrics');
 const saveLocal=$('save-local'),reopenLocal=$('reopen-local'),clearLocal=$('clear-local'),session=$('session');
@@ -18,17 +19,18 @@ try{savedQuality=localStorage.getItem(storage);}catch{}
 quality.value=[params.get('quality'),savedQuality,'balanced'].find(v=>Object.hasOwn(settings,v));
 const embedded=params.get('embedded')==='1';
 if(embedded){$('viewer-header').hidden=true;document.body.classList.add('embedded');}
-$('limits').textContent='此设备入口上限：'+mb(limits.bytes)+' 文件、'+num(limits.points)+' 高斯。未验证资产来源、360° 或骨骼绑定。';
+$('limits').textContent='此设备入口上限：'+mb(limits.bytes)+' 文件、'+num(limits.points)+' 高斯。SPZ 压缩上限 '+mb((mobile?SPZ_LIMITS.mobile:SPZ_LIMITS.desktop).compressedBytes)+'。未验证资产来源、360° 或骨骼绑定。';
 let renderer,mesh,raf=0,revision=0,home,worker,abortRead,phase='idle',original,measurement,asset,resizeObserver,downloadURL,disposed=false,controls,spark;
 const intervals=[];
 let time=0,dockVisible=true,interactive=false;
 const canPaint=()=>!disposed&&!document.hidden&&dockVisible&&canvas.clientWidth>0&&canvas.clientHeight>0;
 function pausePaint(){if(raf)cancelAnimationFrame(raf);raf=0;time=0;}
+const describeFormat=a=>a.format==='spz'?'SPZ v'+a.version+' · 量化资产':a.gz?'无损 PLY.GZ':'PLY';
 function readStatus(){
  if(!asset){metrics.textContent='';return;}
  const sorted=intervals.slice().sort((a,b)=>a-b);
  const p95=sorted.length>=6?sorted[Math.ceil(sorted.length*.95)-1]:null;
- metrics.textContent=num(asset.count)+' 高斯 · 文件 '+mb(asset.sourceBytes)+(asset.gz?' / 解压 '+mb(asset.payloadBytes):'')+' · '+canvas.width+'×'+canvas.height+' 像素 · 解析及解码 '+Math.round(asset.readyMs)+' ms'+(asset.firstDisplayMs==null?'':' · 首次绘制 '+Math.round(asset.firstDisplayMs)+' ms')+(p95===null?'':' · 拖动期间帧间隔 P95 '+p95.toFixed(1)+' ms（浏览器帧间隔）');
+ metrics.textContent=num(asset.count)+' 高斯 · '+describeFormat(asset)+' · 文件 '+mb(asset.sourceBytes)+((asset.gz||asset.format==='spz')?' / 解压 '+mb(asset.payloadBytes):'')+' · '+canvas.width+'×'+canvas.height+' 像素 · 解析及解码 '+Math.round(asset.readyMs)+' ms'+(asset.firstDisplayMs==null?'':' · 首次绘制 '+Math.round(asset.firstDisplayMs)+' ms')+(p95===null?'':' · 拖动期间帧间隔 P95 '+p95.toFixed(1)+' ms（浏览器帧间隔）');
  canvas.dataset.quality=quality.value;canvas.dataset.p95Ms=p95?.toFixed(1)||'';
 }
 function wake(){if(canPaint()&&!raf)raf=requestAnimationFrame(paint);}
@@ -51,7 +53,7 @@ function paint(now){
    asset.firstDisplayMs=performance.now()-asset.started;
    canvas.dataset.displayedPoints=String(shown.count);canvas.dataset.firstDisplayMs=asset.firstDisplayMs.toFixed(1);
    readStatus();
-   note('已绘制本地 '+(asset.gz?'无损 PLY.GZ':'PLY')+'：'+num(shown.count)+' 个源高斯。'+(asset.metadata.length?'附加元数据保存在原文件。':''));
+   note('已绘制本地 '+describeFormat(asset)+'：'+num(shown.count)+' 个源高斯。'+(asset.metadata.length?'附加元数据保存在原文件。':''));
   }
   canvas.dataset.activeSplats=String(spark.activeSplats);
   canvas.dataset.frames=String(++measurement.frames);if(measurement.frames%8===1)readStatus();
@@ -112,7 +114,7 @@ function workerLoad(src,ticket){
  return new Promise((resolve,reject)=>{
   abortRead=reject;const owned=worker;owned.onmessage=({data})=>{
    if(ticket!==revision)return;
-   if(data.type==='progress'){note('本机解压并校验：已解压 '+mb(data.decoded));return;}
+   if(data.type==='progress'){note(data.format==='spz'?'正在校验 SPZ 版本、记录及压缩边界…':'本机解压并校验：已解压 '+mb(data.decoded));return;}
    stopWorker(false);if(data.type==='result')resolve(data);else reject(Error(data.message||'解析失败。'));
   };
   owned.onerror=()=>{if(ticket===revision){stopWorker(false);reject(Error('本机解析线程无法启动或终止。'));}};
@@ -132,11 +134,16 @@ async function openFile(src,{recovery=false,sourceAxis=axis.value,pose}={}){
   if(mesh&&stat.count+(asset?.count||0)>(mobile?850_000:2_000_000)){
    displaced={file:original,sourceAxis:axis.value,pose:poseSnapshot()};scene.remove(mesh);mesh.dispose();mesh=null;asset=null;original=null;home=null;delete canvas.dataset.points;delete canvas.dataset.payloadBytes;delete canvas.dataset.displayedPoints;delete canvas.dataset.firstDisplayMs;disableAsset(true);sourceLabel.textContent='正在替换查看的资产；原盘文件不受影响。';readStatus();wake();
   }
-  candidate=new SplatMesh({fileBytes:bytes,fileType:SplatFileType.PLY,lod:false,extSplats:true,raycastable:false,editable:false});
+  candidate=new SplatMesh({fileBytes:bytes,fileType:stat.format==='spz'?SplatFileType.SPZ:SplatFileType.PLY,lod:false,extSplats:true,raycastable:false,editable:false});
   await candidate.initialized;
   if(ticket!==revision||disposed)return;
   const actuallyDecoded=candidate.splats?.getNumSplats();
   if(actuallyDecoded!==stat.count)throw Error('文件声明与已解码高斯数不一致。');
+  if(stat.format==='spz'){
+   const b=candidate.getBoundingBox(true);
+   if(b.isEmpty()||![...b.min.toArray(),...b.max.toArray()].every(x=>Number.isFinite(x)&&Math.abs(x)<=1e5))throw Error('SPZ 解码边界超出查看器范围。');
+   stat.lo=b.min.toArray();stat.hi=b.max.toArray();
+  }
   if(mesh){scene.remove(mesh);mesh.dispose();}
   mesh=candidate;adopted=true;scene.add(mesh);mesh.opacity=+opacity.value;
   asset={...stat,started:start,readyMs:performance.now()-start};original=src;measurement={frames:0};
@@ -172,7 +179,7 @@ if(renderer){
   if(!original)return;
   if(downloadURL)URL.revokeObjectURL(downloadURL);
   const url=URL.createObjectURL(original);downloadURL=url;
-  const link=document.createElement('a');link.href=url;link.download=original.name||'original.ply';link.click();
+  const link=document.createElement('a');link.href=url;link.download=original.name||(asset?.format==='spz'?'original.spz':'original.ply');link.click();
   setTimeout(()=>{if(downloadURL===url){URL.revokeObjectURL(url);downloadURL=null;}},60_000);
  };
  let sessionBusy=false;

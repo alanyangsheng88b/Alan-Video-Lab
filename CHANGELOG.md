@@ -5,6 +5,7 @@
 - Added an opt-in same-origin native Gaussian asset dock to the existing Chinese six-studio workflow.
 - Validated local PLY and lossless PLY.GZ are opened by a bounded worker; the viewer distinguishes decoded splats from the first sorted draw, preserves all source bytes and saves only on explicit request.
 - Desktop policy permits up to two million Gaussian records within byte budgets; coarse/mobile mode has its own lower ceiling and rejects without silent decimation. The three initial profiles alter framebuffer resolution, not source Gaussian count.
+- Added bounded local legacy SPZ v2/v3 import, explicit quantized-source labeling, original compressed-byte export, and save/reopen checks. No SOG or newer SPZ format is enabled by default.
 - Added an experimental explicit mesh correspondence/covariance transport module with synthetic rig and framebuffer tests; not a real-person automatic binding claim.
 - Protected prior preview, branch and production defaults. No SHARP weights or results in deployable code.
 

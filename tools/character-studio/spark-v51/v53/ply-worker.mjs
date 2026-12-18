@@ -1,3 +1,4 @@
+import { SPZ_LIMITS, inspectGaussianSPZ } from './spz.mjs';
 import { EDIT_LIMITS, gaussianHeader, inspectGaussianPLY, rendererPLY } from './ply.mjs';
 async function readGzip(file,limits){
  if(typeof DecompressionStream!=='function')throw Error('此浏览器不支持本机 GZIP 解压，请打开未压缩 PLY。');
@@ -32,11 +33,18 @@ self.onmessage=async ({data:{file,mobile}})=>{
  try{
   const limits=mobile?EDIT_LIMITS.mobile:EDIT_LIMITS.desktop;
   if(!(file instanceof Blob)||file.size>limits.bytes)throw Error('文件超出设备字节数上限。');
+  if(typeof file.name==='string'&&/\.spz$/i.test(file.name)){
+   self.postMessage({type:'progress',format:'spz'});
+   const stat=await inspectGaussianSPZ(file,mobile?SPZ_LIMITS.mobile:SPZ_LIMITS.desktop);
+   const bytes=await file.arrayBuffer();
+   self.postMessage({type:'result',bytes,stat:{...stat,payloadBytes:stat.decodedBytes,metadata:[],gz:false}},[bytes]);
+   return;
+  }
   const prefix=new Uint8Array(await file.slice(0,16384).arrayBuffer());
   const gz=prefix[0]===0x1f&&prefix[1]===0x8b;
   if(!gz)gaussianHeader(prefix,file.size,limits);
   const buffer=gz?await readGzip(file,limits):await file.arrayBuffer();
   const stat=inspectGaussianPLY(buffer,limits),bytes=rendererPLY(buffer,stat);
-  self.postMessage({type:'result',bytes,stat:{...stat,sourceBytes:file.size,payloadBytes:buffer.byteLength,gz}},[bytes]);
+  self.postMessage({type:'result',bytes,stat:{...stat,sourceBytes:file.size,payloadBytes:buffer.byteLength,gz,format:gz?'ply.gz':'ply'}},[bytes]);
  }catch(error){self.postMessage({type:'error',message:error?.message||'校验失败。'});}
 };
