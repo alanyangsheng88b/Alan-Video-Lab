@@ -90,6 +90,13 @@ try{
  await writeFile(join(out,'fresh-synthetic-character.glb'),glb);
  const z=dl();await p.locator('#avatar-gaussian-export').click();const file=await z;const zip=await readFile(await file.path());assert.equal(zip.readUInt32LE(0),0x04034b50);
  await writeFile(join(out,'fresh-synthetic-hybrid.zip'),zip);
+ await p.reload();
+ await expect(p.locator('[data-unified="51"]')).toBeVisible();
+ await p.locator('[data-workflow-mode="pro"]').click();
+ await p.locator('#avatar-gaussian-import').setInputFiles({name:'reopen.zip',mimeType:'application/zip',buffer:zip});
+ await expect(p.locator('#image-avatar')).toHaveAttribute('data-avatar-ready','true',{timeout:120000});
+ await expect(p.locator('#avatar-gaussian-mode')).toBeEnabled();
+ await expect(p.locator('#avatar-source-origin')).toContainText('本机');
  const n=await c.newPage();await n.goto(origin+'/neural/');
  await expect(n.locator('#generate')).toBeDisabled(); await expect(n.locator('#worker-text')).not.toHaveText('正在检查生成服务',{timeout:20000});
  if(process.env.ALAN_V51_TEXTURE==='2048')assert.ok(g.textures>0,'2K lane exported no texture');
