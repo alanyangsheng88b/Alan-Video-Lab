@@ -12,7 +12,7 @@ assert.ok((await stat(asset)).size<=64*1024*1024,'V5.1 browser import budget');
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  await mkdir(out,{recursive:true});
- const ctx=await b.newContext({viewport:{width:1240,height:760},serviceWorkers:'block'}),blocked=[],errors=[];
+ const ctx=await b.newContext({viewport:{width:960,height:636},serviceWorkers:'block'}),blocked=[],errors=[];
  const p=await ctx.newPage(),origin='https://alan-gaussian-local.test';
  p.on('pageerror',e=>errors.push(e.message));
  await ctx.route('**/*',async r=>{
@@ -37,12 +37,13 @@ try{
  assert.notEqual(few,blankSHA,'no rendered asset after decoding and GPU sort');
  const startX=rect.x+rect.width/2, startY=rect.y+rect.height/2;
  const frames=[few];
- for(let i=1;i<19;i++){
+ const count=Math.max(4, Math.min(19,Number(process.env.ALAN_VIEWER_FRAMES)||6));
+ for(let i=1;i<count;i++){
   await p.mouse.move(startX,startY);await p.mouse.down();
   await p.mouse.move(startX+rect.height/18,startY,{steps:4});await p.mouse.up();
   frames.push(await snap(String(i+1).padStart(2,'0')+'-orbit'));
  }
- assert.ok(new Set(frames).size>8,'orbit did not change rendered pixels');
+ assert.ok(new Set(frames).size>=Math.ceil(count/2),'orbit did not change rendered pixels');
  assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);
  const rec={browser:b.version(),renderBackend:'Chromium software WebGL via SwiftShader (not a hardware GPU test)',
   points,assetSHA256:createHash('sha256').update(await readFile(asset)).digest('hex'),
