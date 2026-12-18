@@ -1,3 +1,4 @@
+import {installBuildVersionDialog} from './build-version-dialog.js';
 import {stagePerformance} from './performance-director.mjs';
 import {previewStamp,previewIsCurrent,previewTicket} from './preview-frame.mjs';
 import {PROJECT_SCHEMA,readProjectEnvelope,createProjectExport,matchMediaFile} from './project-document.mjs';
@@ -1406,28 +1407,11 @@ else if(packagedEditor.enabled){
 }
 else initialProjectReady=loadProject().then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message));
 
+const openBuildVersion=localRender?null:installBuildVersionDialog();
 if(!localRender){
  const badge=node('button','版本');badge.type='button';badge.id='buildVersion';badge.setAttribute('aria-haspopup','dialog');
  badge.setAttribute('aria-label','查看版本、提交与构建时间');
- const buildDialog=node('dialog');buildDialog.id='buildVersionDialog';buildDialog.setAttribute('aria-labelledby','buildVersionTitle');
- const title=node('h2','版本信息');title.id='buildVersionTitle';
- const info=node('p','正在读取构建信息');info.id='buildVersionInfo';info.setAttribute('role','status');
- const link=node('a','GitHub 源码');link.hidden=true;link.target='_blank';link.rel='noopener noreferrer';
- const done=node('button','关闭');done.onclick=()=>buildDialog.close();
- buildDialog.append(title,info,link,done);document.body.append(buildDialog);
- const readBuild=async()=>{
-  try{
-   const response=await fetch('/build-info.json',{mode:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});
-   if(!response.ok)throw Error('not available');
-   const stamp=await response.json();
-   if(stamp.name!=='alan-video-lab'||stamp.version!==studioVersion||!Number.isFinite(Date.parse(stamp.builtAt)))throw Error('wrong build');
-   const sha=/^[a-f0-9]{40}$/.test(stamp.commit??'')?stamp.commit:null;
-   info.textContent='版本 '+stamp.version+'\nGit commit '+(sha??'本机未标注')+'\n构建时间 '+new Date(stamp.builtAt).toLocaleString('zh-CN',{timeZoneName:'short'});
-   link.hidden=!sha;
-   if(sha)link.href='https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/'+sha;
-  }catch{info.textContent='版本 '+studioVersion+' · 当前构建未提供有效的提交或时间。';link.hidden=true}
- };
- badge.onclick=()=>{if(!buildDialog.open){buildDialog.showModal();readBuild()}};
+ badge.onclick=openBuildVersion;
  app.querySelector('.brand small').append(' ',badge);
  const main=document.querySelector('main'), right=document.querySelector('.assistant'), left=document.querySelector('.library');
  const nav=node('nav');nav.className='workspace-nav';main.before(nav);
@@ -1948,7 +1932,7 @@ if(!localRender&&workspaceRoute==='native'){
  installOneMobile({app});
  initialProjectReady.then(()=>{
   if(app.inert||app.dataset.sampleState==='failed')return;
-  alpha2Shell=installAlpha2Shell({app,ui:oneUI,initialHome:alpha2HomeEntry,getProject:()=>currentSummaryId,
+  alpha2Shell=installAlpha2Shell({app,ui:oneUI,openBuildVersion,initialHome:alpha2HomeEntry,getProject:()=>currentSummaryId,
    openProjectFile(){openAsNew=true;$('jsonFile').click()},
    example:packagedEditor.enabled,privateActor:packagedEditor.enabled,
    alpha3:alpha3?{

@@ -28,3 +28,26 @@ test('version panel reflects the deployed manifest and is not a handwritten labe
  if(stamp.commit)await expect(info).toContainText(stamp.commit);
  await expect(info).toContainText('构建时间');
 });
+
+test('home identifies the exact build and rejects an invalid manifest without a stale link', async ({page,request})=>{
+ const stamp=await (await request.get('/build-info.json')).json();
+ await page.goto('/?studio=home');
+ const button=page.locator('#alpha2HomeVersion');
+ await expect(button).toBeVisible();
+ await button.click();
+ const info=page.locator('#buildVersionInfo');
+ await expect(info).toContainText(stamp.version);
+ await expect(info).toContainText('构建时间');
+ const link=page.locator('#buildVersionDialog a');
+ if(stamp.commit){
+  await expect(info).toContainText(stamp.commit);
+  await expect(link).toHaveAttribute('href',new RegExp(stamp.commit+'$'));
+ }
+ await page.getByRole('button',{name:'关闭',exact:true}).click();
+ await expect(button).toBeFocused();
+ await page.route('**/build-info.json',route=>route.fulfill({json:{...stamp,builtAt:null}}));
+ await button.click();
+ await expect(info).toContainText('当前构建未提供有效的提交或时间');
+ await expect(link).toBeHidden();
+ expect(await link.getAttribute('href')).toBeNull();
+});

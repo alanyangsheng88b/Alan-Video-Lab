@@ -64,6 +64,10 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue,getSelecte
   root.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }));
  local.append(el('summary','用 Mac 本地 Qwen 配音'),localHelp,request);
+ const continuity=el('details',null,'vs-advanced');
+ continuity.append(el('summary','Mac 关机也能继续剪辑'),
+  el('p','可以用已确认的旁白，或选择手机、当前电脑上的录音。没有对应录音时，先保存工程和本句 Qwen 任务，等 Mac 开机再生成；不会自动换音色。','vs-meta'),
+  el('p','换设备时同时保留工程 JSON 和原始素材，在剪辑里用「重连工程素材」找回音频。工程 JSON 不包含录音。','vs-meta'));
 
  const settings=()=>({pace:+pace.field.value,pauseMs:+pause.field.value,pitchSemitones:+pitch.field.value,emphasisDb:rangeSelection?+emphasis.field.value:0,range:rangeSelection?.range});
  const settingsKey=()=>JSON.stringify(settings());
@@ -85,7 +89,7 @@ export function mountVoiceScript({root,controls,api,refresh,selectCue,getSelecte
  }),'ac-main');
  const ab=el('div',null,'vs-actions');ab.append(a,b);
  const inputActions=el('div',null,'vs-actions');inputActions.append(pick,use,rebuild);
- right.append(controlsHeading,sourceNote,inputActions,choice,pace.label,pause.label,gainLabel,tuning,ab,apply,local,motionContext,
+ right.append(controlsHeading,sourceNote,inputActions,choice,pace.label,pause.label,gainLabel,tuning,ab,apply,local,continuity,motionContext,
   el('small','请为当前文案选用对应录音。新音频驱动估算口型，不会自动改动作。','vs-meta'));
  root.append(panel);controls.append(right);
  let selection='',revision='',snapshot=null,candidate=null,inputAudio=null,rangeSelection=null,rangeIntent=null,destroyed=false,serial=0,preparing=false,audition=null,prepareAbort=null;

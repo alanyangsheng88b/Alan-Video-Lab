@@ -14,3 +14,16 @@ The Voice workspace SHALL keep audio audition separate from a single bounded edi
 #### Scenario: Timing does not fit
 - **WHEN** the candidate contains content beyond the available caption range
 - **THEN** the operation fails without clipping or mutating the source.
+
+### Requirement: Continue editing when a Mac is unavailable
+The editor SHALL keep user-supplied recordings and verified project media usable without a Mac, AI provider or cloud-voice request.
+#### Scenario: Recordings already exist
+- **WHEN** the Mac is unavailable and a user has a local recording
+- **THEN** the user can choose, audition, and apply that recording without switching voice providers
+- **AND** reopening the project on another device requires the original referenced media, not JSON alone.
+### Requirement: Give cached audition frames a timely paint opportunity
+The audition scheduler SHALL allow cached frames to present while GPU work is congested without lowering output quality or blocking user-driven seek, pause and orbit updates.
+#### Scenario: An overloaded preview has a newly composed motion thumbnail
+- **WHEN** cached pixels have been updated and the prior graphics batch was slow
+- **THEN** the scheduler can yield one turn to the browser before starting another graphics batch
+- **AND** a second consecutive yield or an interactive edit does not preempt useful graphics work.
