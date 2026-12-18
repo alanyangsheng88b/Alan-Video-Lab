@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="t"><title id="t">六工作室共用一份角色状态与镜头</title>
+<defs><style>text{font:19px sans-serif;fill:#dcebed}.title{font-weight:bold;font-size:24px}.tag{font-size:15px;fill:#a0eed7}.panel{fill:#192229;stroke:#33434d;stroke-width:1.5}</style></defs>
+<rect width="1200" height="720" fill="#10161c"/><text x="24" y="46" class="title">ALAN 角色工作室 · 动态高斯实验</text><text x="940" y="46" class="tag">合成样件 · CPU / 本机</text>
+<rect x="24" y="70" width="1152" height="54" rx="12" class="panel"/><text x="45" y="103">人物重建　　　高斯编辑　　　骨骼绑定　　　面部表演　　　服装编辑　　　数字演员</text>
+<rect x="24" y="141" width="200" height="425" rx="12" class="panel"/><rect x="236" y="141" width="690" height="425" rx="12" class="panel"/><rect x="938" y="141" width="238" height="425" rx="12" class="panel"/>
+<text x="44" y="180" class="tag">资产与来源</text><text x="44" y="220">合成样件</text><text x="44" y="258" class="tag">正面 / 侧面 / 背面</text><text x="257" y="180" class="tag">同一镜头、同一帧、同一灯光</text><text x="257" y="218">网格 ｜ 绑定高斯 ｜ 混合 ｜ 骨架</text><text x="452" y="390" class="title">共享角色视口</text><text x="956" y="180" class="tag">当前工作室面板</text><text x="956" y="221">说明与支持范围</text><text x="956" y="263">实效参数</text><text x="956" y="303">数据验证状态</text>
+<rect x="24" y="582" width="1152" height="80" rx="12" class="panel"/><text x="45" y="620">播放 / 暂停　　　　共享时间轴　　　　逐帧定位</text><path d="M300 642h825" stroke="#85e0ca" stroke-width="2"/><circle cx="610" cy="642" r="7" fill="#85e0ca"/>
+<text x="24" y="697" class="tag">手机竖屏：切换标签 → 视口 → 时间轴 → 资产和当前参数。合成来源永远可见。</text></svg>
