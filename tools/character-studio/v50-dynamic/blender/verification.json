@@ -1,0 +1,27 @@
+{
+  "method": "fresh Blender import from emitted GLB; evaluated world-space vertices",
+  "synthetic": true,
+  "frames_for_independent_change": [
+    1,
+    21,
+    41
+  ],
+  "channels": [
+    "rotation",
+    "scale",
+    "translation",
+    "weights"
+  ],
+  "joints": 2,
+  "shape_keys": [
+    "Smile"
+  ],
+  "metrics": {
+    "bone_only_arm_displacement_m": 0.5953303290376046,
+    "bone_only_face_displacement_m": 0.0,
+    "expression_face_displacement_m": 0.06113102227560643,
+    "expression_arm_displacement_m": 0.0
+  },
+  "blender": "4.3.2",
+  "bytes": 276192
+}
