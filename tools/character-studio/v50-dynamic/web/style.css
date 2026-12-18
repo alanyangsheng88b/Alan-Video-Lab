@@ -8,5 +8,6 @@ nav{display:flex;gap:6px;overflow:auto;padding:0 24px 14px}button{min-height:40p
  nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:8px;gap:4px}
  nav button{padding:4px;font-size:.84rem;min-width:0}
  .right{order:1;padding:10px}.timeline{order:2}.left{order:3}
+ .viewport{height:35vh}
  #fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}
 }
