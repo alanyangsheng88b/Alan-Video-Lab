@@ -28,7 +28,7 @@ function button(id,label,fn){
  return b;
 }
 
-export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getProject,openProjectFile,example,privateActor,alpha3}) {
+export function installAlpha2Shell({openBuildVersion,app,ui,initialHome,read,pause,persist,getProject,openProjectFile,example,privateActor,alpha3}) {
  const lookup=id=>document.getElementById(id);
  let home,visible=false,workspaces=null;
  const tabs=new Map(),name=document.createElement('strong');name.id='alpha2ProjectName';
@@ -101,6 +101,7 @@ export function installAlpha2Shell({app,ui,initialHome,read,pause,persist,getPro
   }catch(error){unshow();lookup('notice').textContent='工程未切换：'+error.message}
  }
  home=mountAlpha2Home({root:document.body,actions:{
+  version:openBuildVersion,
   create:()=>navigate(crypto.randomUUID().replaceAll('-',''),true),
   open:()=>{unshow();openProjectFile()},
   resume:(id)=>{const target=id??projects()[0]?.id??getProject();if(target!==getProject()){navigate(target);return}unshow()},

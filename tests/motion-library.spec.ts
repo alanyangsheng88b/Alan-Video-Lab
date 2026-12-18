@@ -68,10 +68,10 @@ function changed(a: number[], b: number[]) {
     if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 32) count++;
   return count;
 }
-async function animated(canvas: Locator) {
+async function animated(canvas: Locator, label = "motion canvas") {
   await expect(canvas).toHaveAttribute('data-rendered', 'true', {timeout: 45000});
   const baseline = await sample(canvas);
-  await expect.poll(async () => changed(baseline, await sample(canvas)), {timeout: 30000}).toBeGreaterThan(12);
+  await expect.poll(async () => changed(baseline, await sample(canvas)), {timeout: 30000, message: label + ': visible pose pixels must advance'}).toBeGreaterThan(12);
   return baseline;
 }
 
@@ -123,7 +123,7 @@ for (const touch of [false, true]) {
       // operating the transport so a click cannot race the initial authoring.
       await expect(control(page, 'play')).toHaveAttribute('aria-pressed', 'true', {timeout: 20000});
       const [waveFrame, pointFrame] = await Promise.all([
-        animated(wave.locator('canvas')), animated(point.locator('canvas')), animated(screen)
+        animated(wave.locator('canvas'), 'wave card'), animated(point.locator('canvas'), 'point card'), animated(screen, 'selected hero preview')
       ]);
       expect(changed(waveFrame, pointFrame)).toBeGreaterThan(40);
       expect(Number(await screen.getAttribute('data-bones'))).toBeGreaterThan(15);

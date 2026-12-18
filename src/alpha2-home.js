@@ -87,6 +87,11 @@ export function mountAlpha2Home({root=document.body,actions,getRecent=()=>[],can
  brand.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="#ff525a" d="M1 30 13 2h6l12 28h-7l-2.5-6H10.4L8 30zM12.5 18h7L16 9Z" fill-rule="evenodd"/></svg>';
  brand.append(node('strong',null,'Alan Video Lab V2.0'),node('span','subtitle','大A科普视频工作室'));
  top.append(brand,badges);
+ if(typeof actions.version==='function'){
+  const version=node('button','version','版本');version.id='alpha2HomeVersion';version.type='button';
+  version.setAttribute('aria-haspopup','dialog');version.setAttribute('aria-controls','buildVersionDialog');
+  version.setAttribute('aria-label','查看版本、提交与构建时间');version.onclick=actions.version;top.append(version);
+ }
  nav.setAttribute('aria-label','工作室导航');page.tabIndex=-1;page.setAttribute('role','main');
  notice.setAttribute('role','alert');scroll.append(notice,page);element.append(top,nav,scroll);
  root.append(element);
