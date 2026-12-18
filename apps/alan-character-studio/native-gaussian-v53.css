@@ -1,0 +1,33 @@
+#image-avatar .av-native-gaussian{
+ display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;
+ border:1px solid var(--line);border-radius:var(--studio-card-radius);overflow:hidden;
+ background:var(--surface);
+}
+#image-avatar .av-native-gaussian-bar{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 12px;
+ border-bottom:1px solid var(--line);background:var(--studio-top);height:auto;
+}
+#image-avatar .av-native-gaussian-bar a{
+ color:var(--active);text-underline-offset:3px;margin-inline-start:auto;
+ display:inline-flex;align-items:center;min-height:36px;font-size:13px;
+}
+#image-avatar .av-native-gaussian iframe{
+ display:block;border:0;width:100%;height:100%;min-height:0;background:var(--bg);
+}
+#image-avatar :is(#v53-gaussian-open,#v53-gaussian-reopen){color:var(--active);border-color:#527e75}
+@media (max-width:700px){
+ #image-avatar .av-native-gaussian-bar{gap:4px 8px;padding:5px 8px}
+ #image-avatar .av-native-gaussian-bar small{display:none}
+ #image-avatar .av-native-gaussian-bar button{min-height:42px;padding:4px 8px}
+}
+@media (max-height:480px) and (orientation:landscape),(max-width:960px) and (orientation:landscape){
+ #image-avatar[data-gaussian-dock=open] .av-main{grid-template-columns:54px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ #image-avatar[data-gaussian-dock=open] #v51-context{grid-column:2}
+ #image-avatar .av-native-gaussian{grid-column:2;grid-row:2}
+}
+/* Actor-only controls are preserved, but should not appear to control static 3DGS. */
+#image-avatar[data-gaussian-dock=open] :is(.av-modes,#avatar-drawer-toggle,#avatar-status){display:none}
+#image-avatar[data-gaussian-dock=open] .av-main{grid-template-rows:auto auto minmax(0,1fr)}
+@media (max-height:480px) and (orientation:landscape),(max-width:960px) and (orientation:landscape){
+ #image-avatar[data-gaussian-dock=open] .av-main{grid-template-rows:auto minmax(0,1fr)}
+}

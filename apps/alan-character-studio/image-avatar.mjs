@@ -17,6 +17,7 @@ import {refineIdentity} from './identity-refinement.mjs';
 import {currentSourceMatches,openSourceLane,snapshotSha256,exportInputTrace} from './avatar-provenance.mjs';
 import './image-avatar.css';
 import {mountUnifiedV51} from './unified-v51.mjs';
+import {mountNativeGaussianV53} from './native-gaussian-v53.mjs';
 
 const views={front:[0,0,1],quarter:[1,.07,1],side:[1,0,0],back:[0,0,-1]};
 const emotions={
@@ -340,7 +341,7 @@ export function startImageAvatar(){
   frame=requestAnimationFrame(draw);
   const dt=Math.min(.05,clock.getDelta());
   const animate=!!mixer&&!!$('action').value&&!clipPaused;
-  if(document.hidden)return;
+  if(document.hidden||root.dataset.gaussianDock==='open')return;
   controls.update();
   if(animate)mixer.update(dt);
   if(changed||animate){
@@ -926,8 +927,13 @@ export function startImageAvatar(){
   if(imageUrl)URL.revokeObjectURL(imageUrl);controls.dispose();ground.geometry.dispose();ground.material.dispose();env.dispose();renderer.dispose();
  },{once:true});
  describeRecommendation(true);ui();
- mountStudioWorkflow(root,{...playback,stayOnGenerate:import.meta.env.VITE_ALAN_UNIFIED_V51==='1'});
- if(import.meta.env.VITE_ALAN_UNIFIED_V51==='1')mountUnifiedV51(root);
+ const unified=import.meta.env.VITE_ALAN_UNIFIED_V51==='1';
+ const nativeGaussian=unified&&import.meta.env.VITE_ALAN_GAUSSIAN_V53==='1';
+ const workflow=mountStudioWorkflow(root,{...playback,stayOnGenerate:unified,staticGaussian:nativeGaussian});
+ if(unified){
+  mountUnifiedV51(root,{nativeGaussian});
+  if(nativeGaussian)mountNativeGaussianV53(root,workflow);
+ }
  const modeObserver=new MutationObserver(ui);modeObserver.observe(root,{attributes:true,attributeFilter:['data-mode']});
  addEventListener('pagehide',e=>{if(!e.persisted)modeObserver.disconnect()},{once:true});
 }

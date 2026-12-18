@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import {SparkRenderer,SplatMesh,SplatFileType} from '@sparkjsdev/spark';
+const canvas=document.querySelector('canvas');
+const gl=new THREE.WebGLRenderer({canvas,preserveDrawingBuffer:true,antialias:false});
+gl.setSize(640,420,false);gl.setClearColor(0x101619);
+const context=gl.getContext();
+const d=context.getExtension('WEBGL_debug_renderer_info');
+window.rendererInfo={gl:context.getParameter(context.VERSION),name:d&&context.getParameter(d.UNMASKED_RENDERER_WEBGL)};
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(49,640/420,.01,300);
+const spark=new SparkRenderer({renderer:gl,autoUpdate:false,sortRadial:false});
+scene.add(spark);
+let centre, extent;
+window.loadSOG=async ()=>{
+ const s=performance.now();
+ const response=await fetch('/asset.sog',{credentials:'same-origin'});
+ if(!response.ok)throw new Error('missing authorized asset');
+ const a=await response.arrayBuffer();
+ const mesh=new SplatMesh({fileBytes:a,fileType:SplatFileType.PCSOGSZIP,lod:false});
+ await mesh.initialized;mesh.rotation.x=Math.PI;scene.add(mesh);scene.updateMatrixWorld(true);
+ const bound=mesh.getBoundingBox(true).applyMatrix4(mesh.matrixWorld);centre=bound.getCenter(new THREE.Vector3());extent=bound.getSize(new THREE.Vector3());
+ return {points:mesh.numSplats,bytes:a.byteLength,decodeMs:performance.now()-s,center:centre.toArray(),extent:extent.toArray()};
+};
+window.poseSOG=async a=>{
+ const l=Math.max(extent.x,extent.y,extent.z)*.96;
+ cam.position.set(centre.x+l*Math.sin(a),centre.y+extent.y*.24,centre.z+l*Math.cos(a));cam.lookAt(centre);cam.updateMatrixWorld(true);
+ const started=performance.now();
+ await spark.update({scene,camera:cam});gl.render(scene,cam);context.finish();
+ return {ms:performance.now()-started,png:canvas.toDataURL('image/png').split(',')[1]};
+};
+gl.render(scene,cam);window.blank=canvas.toDataURL('image/png').split(',')[1];

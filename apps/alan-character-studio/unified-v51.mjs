@@ -9,13 +9,13 @@ const content={
  motion:['数字演员','选择动作，播放、暂停或拖动时间轴。在原生工作室使用视频捕捉与 AI 导演。'],
  export:['资产导出','将当前角色导出为 GLB，或保留本阶段实验性的网格绑定高斯。']
 };
-export function mountUnifiedV51(root){
+export function mountUnifiedV51(root,{nativeGaussian=false}={}){
  root.dataset.unified='51';
  const $=s=>root.querySelector(s);
  const nav=$('.av-flow'),top=$('.av-top'),brand=top.querySelector('strong'),link=$('.av-footer a'),head=$('.av-stage-header h2');
- document.title='Alan 3D V5.1 · 数字人工作室';
+ document.title='Alan 3D '+(nativeGaussian?'V5.3':'V5.1')+' · 数字人工作室';
  brand.querySelector('span').textContent='／ 数字人工作室';
- $('.av-badge').textContent='V5.1 · 本机快速模式';
+ $('.av-badge').textContent=nativeGaussian?'V5.3 · 本机工作室':'V5.1 · 本机快速模式';
  nav.setAttribute('aria-label','六大工作室与导出');
  const makeLink=(href,text,id)=>{
   const a=document.createElement('a');a.href=href;a.textContent=text;a.id=id;return a;
@@ -49,7 +49,7 @@ export function mountUnifiedV51(root){
   nav.querySelector('[data-workflow-step="model"]').lastElementChild.textContent='服装编辑';
   const last=head.lastChild;if(last?.nodeType===3)last.textContent=title+' · 三维预览';
   info.textContent='照片与分析均留在本机。生成的是可编辑网格，不是神经重建。';
-  note.textContent=copy;
+  note.textContent=nativeGaussian&&id==='material'?'在原生视口打开静态 3DGS。角色面板保留原有网格绑定高斯，两者互不替代。':copy;
  }
  const observer=new MutationObserver(refresh);observer.observe(root,{attributes:true,attributeFilter:['data-stage']});
  // A responsive legacy layout may rename the model tab; do not rebuild it.
