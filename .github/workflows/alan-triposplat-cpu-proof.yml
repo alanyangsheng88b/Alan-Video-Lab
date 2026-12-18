@@ -1,0 +1,76 @@
+name: Public standard Ubuntu CPU TripoSplat proof
+on:
+  push:
+    branches: [feature/alan-v5.3-single-image-cpu-proof]
+    paths: ['.github/workflows/alan-triposplat-cpu-proof.yml']
+permissions: {}
+concurrency:
+  group: alan-v53-single-image-cpu-proof
+  cancel-in-progress: false
+jobs:
+  direct-inference:
+    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/feature/alan-v5.3-single-image-cpu-proof' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      CUDA_VISIBLE_DEVICES: '-1'
+    steps:
+      - name: Create isolated CPU runtime
+        timeout-minutes: 6
+        run: |
+          set -eu
+          python3 -m venv "$RUNNER_TEMP/alan-tripo"
+          echo "$RUNNER_TEMP/alan-tripo/bin" >> "$GITHUB_PATH"
+          source "$RUNNER_TEMP/alan-tripo/bin/activate"
+          python -m pip --disable-pip-version-check --no-cache-dir install --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu' 'torchvision==0.25.0+cpu'
+          python -m pip --disable-pip-version-check --no-cache-dir install 'libreyolo[gen]==1.8.0' 'transformers==5.4.0' 'diffusers==0.38.0' 'accelerate==1.13.0'
+          python -m pip check
+      - name: Genuine public-image inference (4-step low-quality smoke, no asset retention)
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          export HF_HOME="$RUNNER_TEMP/alan-tripo-hf"
+          cd "$RUNNER_TEMP"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work" "$HF_HOME"' EXIT
+          cd "$work"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --max-time 60 -A 'Alan-Video-Lab-Single-Image-Research/5.3 (github.com/alanyangsheng88b/Alan-Video-Lab)' 'https://upload.wikimedia.org/wikipedia/commons/c/c3/ReidParham_bwPortrait.jpg' -o input.jpg
+          echo '512455c1d9f6264128fafb397399bbb9812e76a741bce6a20b6de6b00b4f61e2  input.jpg' | sha256sum --check
+          /usr/bin/time -f 'total_elapsed=%e s peak_RSS=%M KiB' timeout --signal=TERM --kill-after=10s 13m python -u - <<'PY'
+          import hashlib, json, time
+          import numpy as np
+          import torch
+          from libreyolo import LibreGen
+          assert torch.version.cuda is None
+          torch.set_num_threads(4)
+          print("Built with DINOv3, under the Meta DINOv3 License. VAST core MIT; FLUX.2 Klein VAE Apache-2.0.")
+          t0 = time.monotonic()
+          model = LibreGen('triposplat', device='cpu')
+          t1 = time.monotonic()
+          result = model('input.jpg', steps=4, gaussians=32768, seed=42053)
+          t2 = time.monotonic()
+          result.save('output.ply')
+          with open('output.ply', 'rb') as fh:
+              blob = fh.read(16 << 20)
+              if fh.read(1): raise ValueError('PLY exceeds smoke budget')
+          header, sep, body = blob.partition(b'end_header\n')
+          if not sep: raise ValueError('Invalid PLY header')
+          lines = header.decode('ascii').splitlines()
+          if lines[0] != 'ply' or lines[1] != 'format binary_little_endian 1.0': raise ValueError('Expected binary PLY')
+          elems = [line.split() for line in lines if line.startswith('element ')]
+          if len(elems)!=1 or len(elems[0])!=3 or elems[0][:2]!=['element','vertex']: raise ValueError('Unexpected PLY elements')
+          count = int(elems[0][2])
+          if not 0<count<=65536: raise ValueError('PLY count outside smoke cap')
+          props = [line.split() for line in lines if line.startswith('property ')]
+          if not all(len(p)==3 and p[1] in {'float','float32'} for p in props): raise ValueError('Unexpected PLY property encoding')
+          names = [p[2] for p in props]
+          needed = {'x','y','z','opacity','scale_0','scale_1','scale_2','rot_0','rot_1','rot_2','rot_3','f_dc_0','f_dc_1','f_dc_2'}
+          if not needed.issubset(names) or len(names) != len(set(names)) or len(body) != count*len(names)*4: raise ValueError('Invalid PLY layout')
+          values = np.frombuffer(body,dtype='<f4').reshape(count,len(names))
+          if not np.isfinite(values).all() or not np.all(np.ptp(values[:,[names.index(k) for k in ('x','y','z')]],axis=0)>0): raise ValueError('Invalid/degenerate PLY values')
+          print(json.dumps(dict(status='fresh_static_smoke_not_quality_acceptance', count=count, sha256=hashlib.sha256(blob).hexdigest(), bytes=len(blob), construction_seconds=round(t1-t0,3), inference_seconds=round(t2-t1,3), torch=torch.__version__, source_sha256='512455c1d9f6264128fafb397399bbb9812e76a741bce6a20b6de6b00b4f61e2')))
+          PY
