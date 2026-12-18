@@ -1,0 +1,47 @@
+name: Alan Character V5.3 native Gaussian
+on:
+  pull_request:
+    branches: ['feature/alan-v5.2-reconstruction-research']
+    paths:
+      - 'apps/alan-character-studio/**'
+      - 'tools/character-studio/**'
+      - '.github/workflows/alan-character-v53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/alan-v5.3-native-gaussian'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_ALAN_UNIFIED_V51: '1'
+      VITE_ALAN_GAUSSIAN_V53: '1'
+      ALAN_SOFTWARE_WEBGL: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix tools/character-studio/spark-v51 ci --no-audit --no-fund
+      - name: Parser, cancellation and binding math
+        run: |
+          node --test tools/character-studio/spark-v51/{ply.test.mjs,v53/ply.test.mjs,v53/spz.test.mjs} \
+            apps/alan-character-studio/gaussian-{appearance,binding,correspondence,correspondence-alan,package,renderer}.test.mjs
+      - name: Disabled-by-default same-origin worker
+        run: python3 -m unittest discover -s tools/character-studio -p test_gaussian_local_worker.py -v
+      - run: npm run character:build
+      - run: npx playwright install --with-deps chromium
+      - name: Actor studio and local asset round trip (software WebGL)
+        run: |
+          ALAN_V53_QA_PERSIST=1 ALAN_V53_QA_ORIENTATION=1 ALAN_V53_QA_OUTPUT=artifacts-v53/desk node apps/alan-character-studio/qa-native-gaussian-v53.mjs
+          node tools/character-studio/v53-native/qa-native.mjs
+          node tools/character-studio/v53-native/qa-spz-native.mjs
+          ALAN_V53_EVIDENCE=artifacts-v53/single-image-contract node tools/character-studio/v53-native/qa-single-gaussian.mjs --contract
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: v53-software-browser-evidence
+          path: artifacts-v53/
+          if-no-files-found: ignore

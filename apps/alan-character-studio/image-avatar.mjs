@@ -17,6 +17,7 @@ import {refineIdentity} from './identity-refinement.mjs';
 import {currentSourceMatches,openSourceLane,snapshotSha256,exportInputTrace} from './avatar-provenance.mjs';
 import './image-avatar.css';
 import {mountUnifiedV51} from './unified-v51.mjs';
+import {mountNativeGaussianV53} from './native-gaussian-v53.mjs';
 
 const views={front:[0,0,1],quarter:[1,.07,1],side:[1,0,0],back:[0,0,-1]};
 const emotions={
@@ -340,7 +341,7 @@ export function startImageAvatar(){
   frame=requestAnimationFrame(draw);
   const dt=Math.min(.05,clock.getDelta());
   const animate=!!mixer&&!!$('action').value&&!clipPaused;
-  if(document.hidden)return;
+  if(document.hidden||root.dataset.gaussianDock==='open')return;
   controls.update();
   if(animate)mixer.update(dt);
   if(changed||animate){
@@ -554,7 +555,8 @@ export function startImageAvatar(){
    list.append(dt,dd);
   }
   text($('analysis-caution'),d.input.provider==='g4'?'G4 对照是历史母版拟合，不是独立重建。':
-   '不确定时可手动指定。保持系统建议会用参数化候选补齐；不可见后背、缝线和图案不作还原承诺。');
+   nativeGaussian?'这些是由颜色和轮廓推测的服装预设，不是服装语义识别。请先确认上衣和下装；保留建议不会还原原图衣型、褶皱或配饰。':
+    '不确定时可手动指定。保持系统建议会用参数化候选补齐；不可见后背、缝线和图案不作还原承诺。');
   $('analysis-confirm').dataset.inputSha=d.hash;
  }
  function readConfirmed(){
@@ -667,7 +669,7 @@ export function startImageAvatar(){
     fitBefore=previous;tunedAnalysis=reportResult.analysis;fitChoice=analysisCache?.a;analysis=tunedAnalysis;
     const trace=modelTrace, madeFrom=committedInput;setAvatar(pending,true);pending=null;committedInput=madeFrom;modelTrace=trace;clipPaused=true;
     fitStills=[before,checkStill(shot)];applyFitStills();recordFitReport(report,'improved');
-    status('已保留更接近可见轮廓的候选。可继续试动作，或撤回这次调整。');
+    status(nativeGaussian?'已保留更接近正面轮廓的规则网格。衣型和材质并未因此得到还原。':'已保留更接近可见轮廓的候选。可继续试动作，或撤回这次调整。');
    }else{
     fitStills=[before,before];applyFitStills();recordFitReport(report,'unchanged');
     status('没有测得可靠改善，原角色不变。');
@@ -926,8 +928,13 @@ export function startImageAvatar(){
   if(imageUrl)URL.revokeObjectURL(imageUrl);controls.dispose();ground.geometry.dispose();ground.material.dispose();env.dispose();renderer.dispose();
  },{once:true});
  describeRecommendation(true);ui();
- mountStudioWorkflow(root,{...playback,stayOnGenerate:import.meta.env.VITE_ALAN_UNIFIED_V51==='1'});
- if(import.meta.env.VITE_ALAN_UNIFIED_V51==='1')mountUnifiedV51(root);
+ const unified=import.meta.env.VITE_ALAN_UNIFIED_V51==='1';
+ const nativeGaussian=unified&&import.meta.env.VITE_ALAN_GAUSSIAN_V53==='1';
+ const workflow=mountStudioWorkflow(root,{...playback,stayOnGenerate:unified,staticGaussian:nativeGaussian});
+ if(unified){
+  mountUnifiedV51(root,{nativeGaussian});
+  if(nativeGaussian)mountNativeGaussianV53(root,workflow);
+ }
  const modeObserver=new MutationObserver(ui);modeObserver.observe(root,{attributes:true,attributeFilter:['data-mode']});
  addEventListener('pagehide',e=>{if(!e.persisted)modeObserver.disconnect()},{once:true});
 }

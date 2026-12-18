@@ -357,7 +357,7 @@ export function mountStudioWorkflow(root,opts={}) {
    backPhoto.hidden=!useModel;
    backPhoto.disabled=root.dataset.studioBusy==='true';
   }
-  for(const [id,el] of buttonMap)el.disabled=!ready&&id!=='generate';
+  for(const [id,el] of buttonMap)el.disabled=!ready&&id!=='generate'&&!(opts.staticGaussian&&id==='material');
   rigStats.textContent=by('stats').textContent;
   if(!ready){
    sourcePreview.hidden=ref.hidden||useModel;

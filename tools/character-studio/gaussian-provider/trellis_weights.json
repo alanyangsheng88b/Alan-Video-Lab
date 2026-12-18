@@ -1,0 +1,59 @@
+{
+  "source_git": {
+    "repo": "https://github.com/amirhossein-razlighi/mlx_diffuser.git",
+    "revision": "a26b42aee4e31999dbb4429226b66d896d49e1d8"
+  },
+  "reviewed_weights_bytes": 3871108276,
+  "weights": [
+    {
+      "repo": "microsoft/TRELLIS-image-large",
+      "revision": "2476b8db9c8484a1bbd16772c24ff88890f2b19a",
+      "path": "ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+      "bytes": 1130770840,
+      "sha256": "96dc6bfd4136fd950af564dd16b4ae533c9ba6af8f26c670646b2a9f2789b1db",
+      "license": "MIT",
+      "config_semantic_sha256": "0dded353d312f6fbfdb93e6d7ef20b877b4951947330ec92f101a07f33a76e1c",
+      "config_path": "ckpts/ss_flow_img_dit_L_16l8_fp16.json"
+    },
+    {
+      "repo": "microsoft/TRELLIS-image-large",
+      "revision": "2476b8db9c8484a1bbd16772c24ff88890f2b19a",
+      "path": "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+      "bytes": 147591972,
+      "sha256": "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a",
+      "license": "MIT",
+      "config_semantic_sha256": "94d11460eb5701dee743f115e9907fe02364c2862a3da32403589222ce1c7c07",
+      "config_path": "ckpts/ss_dec_conv3d_16l8_fp16.json"
+    },
+    {
+      "repo": "microsoft/TRELLIS-image-large",
+      "revision": "2476b8db9c8484a1bbd16772c24ff88890f2b19a",
+      "path": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+      "bytes": 1203755136,
+      "sha256": "693fb2a58ad497bd222007301eeec49d14d60f8c12d2f2f00c221fa747b4c66c",
+      "license": "MIT",
+      "config_semantic_sha256": "118740befb1c4c40936d2ac4db1c49d9034806f5e81815d1210785ec641028f3",
+      "config_path": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.json"
+    },
+    {
+      "repo": "microsoft/TRELLIS-image-large",
+      "revision": "2476b8db9c8484a1bbd16772c24ff88890f2b19a",
+      "path": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.safetensors",
+      "bytes": 171450952,
+      "sha256": "38c84bcef5ce0af1f48b1b5558dabc7575a13346043c41a7e0610f1fa619a161",
+      "license": "MIT",
+      "config_semantic_sha256": "717a11b03d3fcf231233e6c03a0206de84734407909cd5f700df75ad35e4e202",
+      "config_path": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.json"
+    },
+    {
+      "repo": "facebook/dinov2-with-registers-large",
+      "revision": "cb41b681190bca8092f1c94c0d707e56fc022b89",
+      "path": "model.safetensors",
+      "bytes": 1217539376,
+      "sha256": "edccedab2c4e164e80833096de89a32a6e8d7365870499a066a61dbc8894b42b",
+      "license": "Apache-2.0",
+      "config_semantic_sha256": "78e55af56802ebfbc3b78847c7d5f203192b7be58faad5208874ddb243944829",
+      "config_path": "config.json"
+    }
+  ]
+}

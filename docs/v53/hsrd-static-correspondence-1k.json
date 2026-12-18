@@ -1,0 +1,155 @@
+{
+  "null_fit": {
+    "scope": "Same-sample spatial consistency and reference surface, not identity or animation.",
+    "mesh_archive_sha256": "52bb322f9a50577a13bdeb888e4bbf37295e92b4d03e510531d611911120645a",
+    "splat_sha256": "7b3c5275728a7970518e53f5c3dfda1f42d44f4f72fdf392442d544799f01174",
+    "mesh_points": 4995,
+    "mesh_triangles": 10002,
+    "assumed_input_z_up": true,
+    "declared_shift": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "splat_count": 21106,
+    "distance_splits": "Closest point on nearby original triangles, from seeded 24/tri universal sampling. Results are upper bounds on the nearest surface distance.",
+    "precision_unit": "as-published calibrated world units; not a metrology claim",
+    "upper_height_roi_min_z": 1.4665028809915195,
+    "splats_relative_to_mesh_xy_or_z_beyond_margin_3_percent_of_height": 739,
+    "reference_aabb": [
+      [
+        -0.2715290201940003,
+        -0.24368053323179686,
+        -0.0004662336776882325
+      ],
+      [
+        0.32480498953299763,
+        0.24792443492442684,
+        1.6857051624938149
+      ]
+    ],
+    "splats_aabb": [
+      [
+        -0.24691735208034515,
+        -0.2574893832206726,
+        0.25273048877716064
+      ],
+      [
+        0.26851537823677063,
+        0.2454192340373993,
+        1.846474528312683
+      ]
+    ],
+    "direct_all": {
+      "count": 21106,
+      "dist_units_percentile": {
+        "p10": 0.007170781442174262,
+        "p50": 0.04465561311596605,
+        "p75": 0.0818831716565473,
+        "p90": 0.11707076573004575,
+        "p95": 0.14073347015405696
+      },
+      "at_threshold": {
+        "0.003": 891,
+        "0.005": 1461,
+        "0.01": 2863,
+        "0.02": 5367,
+        "0.05": 11494
+      }
+    },
+    "direct_alpha_gt_0_2": {
+      "count": 7649,
+      "dist_units_percentile": {
+        "p10": 0.00709221235734072,
+        "p50": 0.04543505386620464,
+        "p75": 0.08423783158955639,
+        "p90": 0.12041314546726302,
+        "p95": 0.14713479399018456
+      },
+      "at_threshold": {
+        "0.003": 330,
+        "0.005": 532,
+        "0.01": 1054,
+        "0.02": 1944,
+        "0.05": 4091
+      }
+    },
+    "direct_upper_and_alpha_gt_0_2": {
+      "count": 1848,
+      "dist_units_percentile": {
+        "p10": 0.01594938012872024,
+        "p50": 0.08285981471442712,
+        "p75": 0.12815181705511594,
+        "p90": 0.16007745483053779,
+        "p95": 0.17513831968759033
+      },
+      "at_threshold": {
+        "0.003": 40,
+        "0.005": 55,
+        "0.01": 122,
+        "0.02": 225,
+        "0.05": 573
+      }
+    },
+    "wrong_z_rotation_90_deg": {
+      "count": 7649,
+      "dist_units_percentile": {
+        "p10": 0.008771725401783104,
+        "p50": 0.05246541717842258,
+        "p75": 0.08877246028086162,
+        "p90": 0.1263959602281748,
+        "p95": 0.1524468941423302
+      },
+      "at_threshold": {
+        "0.003": 263,
+        "0.005": 436,
+        "0.01": 861,
+        "0.02": 1633,
+        "0.05": 3691
+      }
+    },
+    "wrong_x_shift_0_15_unit": {
+      "count": 7649,
+      "dist_units_percentile": {
+        "p10": 0.015452459341448337,
+        "p50": 0.0955931826558481,
+        "p75": 0.14960624027697994,
+        "p90": 0.21680564063577207,
+        "p95": 0.2470108018641768
+      },
+      "at_threshold": {
+        "0.003": 162,
+        "0.005": 260,
+        "0.01": 502,
+        "0.02": 981,
+        "0.05": 2202
+      }
+    },
+    "research_anchor_candidates_upper_roi": 32,
+    "private_debug_subset_size": 31,
+    "exhaustive_reference_check": {
+      "deterministic_samples": 127,
+      "absolute_discrepancy_max": 0.0,
+      "cutoff_0_005_agreement_count": 127
+    }
+  },
+  "imposed_local_transform": {
+    "scope": "originally trained static Brush splats, spatially filtered against same-capture licensed mesh; numerical imposed rigid transform only.",
+    "candidateAnchorCount": 31,
+    "checkedCount": 31,
+    "rejectedSlenderOrFar": 0,
+    "maxPriorSurfaceDistance": 0.004769877316309303,
+    "imposedAngleDeg": 12,
+    "imposedTranslationUnits": [
+      0.021,
+      -0.013,
+      0.004
+    ],
+    "maxSplatDisplacementUnits": 0.04495087979412027,
+    "centerErrorMaxUnits": 9.032500014278179E-8,
+    "prePoseCenterErrorMaxUnits": 0,
+    "covarianceFactorAxisErrorMaxUnits": 3.3706845258122113E-7,
+    "verifiedTopologyChangeHidesAnchor": true,
+    "usesRadianceDegree": "DC only; full PLY SH coefficients not animated"
+  }
+}
