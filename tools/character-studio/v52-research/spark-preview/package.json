@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@sparkjsdev/spark": "^2.4.0",
+    "@sparticuz/chromium": "^131.0.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "three": "^0.186.0"
+  }
+}

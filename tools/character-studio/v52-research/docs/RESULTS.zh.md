@@ -24,4 +24,10 @@
 
 SHARP 正面保留了照片中的红色领口、头盔和银色宇航服的褶皱。改变虚拟相机到约 16° 后，头盔周边和手臂有边缘拉扯，画面边缘出现缺失，不能作为完整 360° 人物，也不能证明身份相似度在真实侧脸仍成立。该路线保留了输入背景和光照，不是干净的可编辑人像。
 
-用具备 g++、NumPy、Pillow 的环境运行离线视图：`python3 render_gaussian_cpu.py raw-opencv.ply camera-conversion.json frames/ --width 600 --frames 25`。脚本使用全粒子各向异性协方差投影和 SH0 色，供静态科研对照，不是新的默认渲染器；深度按近似相机选取，未标定。
+用具备 g++、NumPy、Pillow 的环境运行离线视图：`python3 render_gaussian_cpu.py raw-opencv.ply camera-conversion.json frames/ --target-depth 1.694421410560608 --width 600 --frames 25`。脚本使用全粒子各向异性协方差投影和 SH0 色，供静态科研对照，不是新的默认渲染器；深度按近似相机选取，未标定。
+
+## SHARP 浏览器科研视图
+
+额外使用独立 Spark 2.4.0／Three.js 浏览器科研视图，实测同一份 220,000 点有损副本确认可加载和旋转。SwiftShader 按需渲染输出 0°、8°、16°、−16° 四幅，截图哈希各不相同，零外发请求。该低粒子版仍出现明显颗粒与缺口，只供格式和加载验证，不应当作正式显示品质；全量离线视频与它分别保留。单图 SHARP 并未作为 V5.1 在线功能上线；V5.1 已验证的直接导入资产是 Mac Brush PLY。
+
+离线 CPU 渲染只接受原始 OpenCV PLY；不能用已轴变换的 Y-up 浏览 PLY。科研复现请按上游固定提交及权重、使用原始 NASA 照片本地生成，例如上游 `sharp predict -i portrait.jpg -o original/ --device cpu`，然后使用本报告所列的焦长/相机元数据。全量原始 PLY 留在独立实验环境，发行分支没有收入权重或素材。一般场景的相机距离必须按该场景指定，不能复用实验距离。

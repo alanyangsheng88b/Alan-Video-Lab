@@ -53,13 +53,22 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("ply",type=pathlib.Path);p.add_argument("metadata",type=pathlib.Path);p.add_argument("out",type=pathlib.Path)
     p.add_argument("--width",type=int,default=600);p.add_argument("--frames",type=int,default=25)
-    args=p.parse_args(); assert 128<=args.width<=1440 and 3<=args.frames<=90
+    p.add_argument("--target-depth",type=float,help="explicit positive approximate OpenCV target distance; default: targetDepth in the metadata")
+    args=p.parse_args()
+    if not 128<=args.width<=1440 or not 5<=args.frames<=90:p.error("width or frame count outside render budget")
     t0=time.monotonic()
     meta=json.loads(args.metadata.read_text()); mm=meta["nonCalibratedCameraMetadata"]
-    w0,h0=mm["sourceImagePixels"]; W=args.width; H=round(W*h0/w0)
-    K=np.asarray(mm["sourceIntrinsicApproximation"],np.float32)*np.array([[W/w0],[H/h0],[1]],np.float32)
+    w0,h0=mm["sourceImagePixels"]
+    if not all(isinstance(x,int) and 0<x<=20000 for x in (w0,h0)):p.error("invalid source image dimensions")
+    W=args.width; H=round(W*h0/w0)
+    if not 64<=H<=1920 or W*H>3_000_000:p.error("image aspect would exceed the render budget")
+    K=np.asarray(mm["sourceIntrinsicApproximation"],np.float32)
+    if K.shape!=(3,3) or not np.all(np.isfinite(K)) or min(K[0,0],K[1,1])<=0:p.error("invalid camera intrinsics")
+    K*=np.array([[W/w0],[H/h0],[1]],np.float32)
     f,g,cx,cy=K[0,0],K[1,1],K[0,2],K[1,2]
-    d=float(meta["targetDepth"])
+    d=args.target_depth if args.target_depth is not None else meta.get("targetDepth")
+    if not isinstance(d,(int,float)) or not np.isfinite(d) or not .05<d<=10000:
+        p.error("provide a positive --target-depth or an explicit targetDepth in the metadata (approximate, not calibrated)")
     x=parse(args.ply); cnt=len(x); x=x[np.all(np.isfinite(x),axis=1)]
     xyz=x[:,:3]; rgb=np.clip(.5+.28209479177387814*x[:,3:6],0,1)
     alpha=1/(1+np.exp(-np.clip(x[:,6],-20,20)))
