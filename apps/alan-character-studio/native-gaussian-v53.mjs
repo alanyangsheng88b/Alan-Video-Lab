@@ -1,4 +1,5 @@
 import './native-gaussian-v53.css';
+import {mountGaussianGenerationV53} from './gaussian-generation-v53.mjs';
 
 // The real renderer is the same first-party viewer as the standalone route.
 // Keep the loaded document on studio changes, including a locally selected file.
@@ -32,6 +33,7 @@ export function mountNativeGaussianV53(root,{step}={}){
   },location.origin);
  }
 
+ let currentTransfer=null;
  function show(){
   if(root.dataset.stage!=='material')step?.('material',true);
   if(root.dataset.stage!=='material')return;
@@ -47,6 +49,7 @@ export function mountNativeGaussianV53(root,{step}={}){
   root.dataset.gaussianDock='open';
   board.hidden=true;dock.hidden=false;updateAria(true);signalVisibility();
   title.focus({preventScroll:true});
+  return dock.querySelector('iframe');
  }
  function close(focus=false){
   if(dock.hidden)return;
@@ -63,6 +66,30 @@ export function mountNativeGaussianV53(root,{step}={}){
   }
  }
  input.querySelector('.av-drop').before(open);
+ mountGaussianGenerationV53(input,{openGenerated(file,{axis,signal}){
+  const frame=show();if(!frame||signal.aborted)return Promise.resolve(false);
+  currentTransfer?.finish(false);
+  return new Promise(resolve=>{
+   const id=crypto.randomUUID();let sent=false;
+   const onAbort=()=>finish(false);
+   const timer=setTimeout(()=>finish(false),75000);
+   const timeoutPoke=setInterval(poke,250);
+   function poke(){if(!sent)frame.contentWindow?.postMessage({type:'alan-gaussian-generation-ready-query-v1',id},location.origin);}
+   function finish(ok){
+    if(currentTransfer?.id!==id)return;
+    clearInterval(timeoutPoke);clearTimeout(timer);signal.removeEventListener('abort',onAbort);
+    if(!ok&&sent)frame.contentWindow?.postMessage({type:'alan-gaussian-generation-cancel-v1',id},location.origin);
+    removeEventListener('message',received);currentTransfer=null;resolve(ok);
+   }
+   function received(e){
+    if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.id!==id)return;
+    if(!sent&&e.data.type==='alan-gaussian-generation-ready-v1'){
+     sent=true;frame.contentWindow?.postMessage({type:'alan-gaussian-generation-load-v1',id,file,axis},location.origin);
+    }else if(sent&&e.data.type==='alan-gaussian-generation-rendered-v1'&&typeof e.data.ok==='boolean')finish(e.data.ok);
+   }
+   currentTransfer={id,finish};signal.addEventListener('abort',onAbort,{once:true});addEventListener('message',received);poke();
+  });
+ }});
  // Native import never requires first creating a rig. Once a role is loaded,
  // the existing mesh-bound controls remain available behind 返回角色面板.
  material.querySelector('h2').after(reopen);

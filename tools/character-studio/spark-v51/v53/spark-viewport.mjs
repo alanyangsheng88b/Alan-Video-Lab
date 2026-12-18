@@ -21,6 +21,7 @@ const embedded=params.get('embedded')==='1';
 if(embedded){$('viewer-header').hidden=true;document.body.classList.add('embedded');}
 $('limits').textContent='此设备入口上限：'+mb(limits.bytes)+' 文件、'+num(limits.points)+' 高斯。SPZ 压缩上限 '+mb((mobile?SPZ_LIMITS.mobile:SPZ_LIMITS.desktop).compressedBytes)+'。未验证资产来源、360° 或骨骼绑定。';
 let renderer,mesh,raf=0,revision=0,home,worker,abortRead,phase='idle',original,measurement,asset,resizeObserver,downloadURL,disposed=false,controls,spark;
+let providerTransfer=null;
 const intervals=[];
 let time=0,dockVisible=true,interactive=false;
 const canPaint=()=>!disposed&&!document.hidden&&dockVisible&&canvas.clientWidth>0&&canvas.clientHeight>0;
@@ -54,6 +55,7 @@ function paint(now){
    canvas.dataset.displayedPoints=String(shown.count);canvas.dataset.firstDisplayMs=asset.firstDisplayMs.toFixed(1);
    readStatus();
    note('已绘制本地 '+describeFormat(asset)+'：'+num(shown.count)+' 个源高斯。'+(asset.metadata.length?'附加元数据保存在原文件。':''));
+   if(providerTransfer?.file===original)finishProvider(true);
   }
   canvas.dataset.activeSplats=String(spark.activeSplats);
   canvas.dataset.frames=String(++measurement.frames);if(measurement.frames%8===1)readStatus();
@@ -71,7 +73,7 @@ function stopWorker(abort=true){worker?.terminate();worker=null;cancel.hidden=tr
 function disableAsset(disabled){for(const el of [opacity,reset,flip,download,saveLocal])el.disabled=disabled;}
 function dispose(){
  if(disposed)return;
- disposed=true;revision++;stopWorker();if(raf)cancelAnimationFrame(raf);raf=0;
+ disposed=true;revision++;finishProvider(false);stopWorker();if(raf)cancelAnimationFrame(raf);raf=0;
  resizeObserver?.disconnect();controls?.dispose();if(mesh){scene.remove(mesh);mesh.dispose();mesh=null;}
  spark?.dispose();renderer?.dispose();if(downloadURL)URL.revokeObjectURL(downloadURL);
 }
@@ -121,13 +123,19 @@ function workerLoad(src,ticket){
   owned.postMessage({file:src,mobile});
  });
 }
-async function openFile(src,{recovery=false,sourceAxis=axis.value,pose}={}){
+function finishProvider(ok){
+ if(!providerTransfer)return;
+ const {id,timer}=providerTransfer;providerTransfer=null;clearTimeout(timer);
+ window.parent.postMessage({type:'alan-gaussian-generation-rendered-v1',id,ok},location.origin);
+}
+async function openFile(src,{recovery=false,sourceAxis=axis.value,pose,providerId}={}){
  if(disposed||phase!=='idle')return;
  const ticket=++revision,start=performance.now();file.disabled=true;axis.disabled=true;phase='validation';let candidate,adopted=false,displaced;
  note('正在校验本地高斯文件…');
  try{
   const {bytes,stat}=await workerLoad(src,ticket);
   if(ticket!==revision)return;
+  if(providerId&&providerTransfer?.id!==providerId)throw Error('已取消生成结果的本地校验。');
   phase='decode';note('正在建立 WebGL 2 视图：'+num(stat.count)+' 个高斯…');
   // Keep bounded peak memory when replacing very large scenes; for ordinary
   // files, retain old view until the candidate decodes successfully.
@@ -137,6 +145,7 @@ async function openFile(src,{recovery=false,sourceAxis=axis.value,pose}={}){
   candidate=new SplatMesh({fileBytes:bytes,fileType:stat.format==='spz'?SplatFileType.SPZ:SplatFileType.PLY,lod:false,extSplats:true,raycastable:false,editable:false});
   await candidate.initialized;
   if(ticket!==revision||disposed)return;
+  if(providerId&&providerTransfer?.id!==providerId)throw Error('已取消生成结果的本地解码。');
   const actuallyDecoded=candidate.splats?.getNumSplats();
   if(actuallyDecoded!==stat.count)throw Error('文件声明与已解码高斯数不一致。');
   if(stat.format==='spz'){
@@ -210,9 +219,28 @@ if(renderer){
  saveLocal.onclick=()=>void manageSession('save');reopenLocal.onclick=()=>void manageSession('reopen');clearLocal.onclick=()=>void manageSession('clear');
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pausePaint();else wake();});
  if(embedded)window.addEventListener('message',e=>{
-  if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='alan-gaussian-visibility-v1'||typeof e.data.visible!=='boolean')return;
-  dockVisible=e.data.visible;
-  if(dockVisible){size();wake();}else{pausePaint();}
+  if(e.origin!==location.origin||e.source!==window.parent||!e.data||disposed)return;
+  const {type,id,visible}=e.data;
+  if(type==='alan-gaussian-visibility-v1'){
+   if(typeof visible!=='boolean')return;
+   dockVisible=visible;
+   if(dockVisible){size();wake();}else{pausePaint();}
+   return;
+  }
+  if(typeof id!=='string'||!/^[-a-f0-9]{36}$/.test(id))return;
+  if(type==='alan-gaussian-generation-ready-query-v1'){
+   if(phase==='idle'&&!providerTransfer)window.parent.postMessage({type:'alan-gaussian-generation-ready-v1',id},location.origin);
+   return;
+  }
+  if(type==='alan-gaussian-generation-cancel-v1'){if(providerTransfer?.id===id)finishProvider(false);return;}
+  if(type!=='alan-gaussian-generation-load-v1'||phase!=='idle'||providerTransfer)return;
+  const {file:incoming,axis:up}=e.data;
+  if(!(incoming instanceof File)||!/^(?:triposplat|trellis-v1)-[a-f0-9]{12}\.ply$/.test(incoming.name)||incoming.size>limits.bytes||!Object.hasOwn(axisAngles,up)){
+   window.parent.postMessage({type:'alan-gaussian-generation-rendered-v1',id,ok:false},location.origin);
+   return;
+  }
+  providerTransfer={id,file:incoming,timer:setTimeout(()=>finishProvider(false),69000)};
+  void openFile(incoming,{sourceAxis:up,providerId:id}).then(()=>{if(providerTransfer?.id===id&&original!==incoming)finishProvider(false);},()=>{if(providerTransfer?.id===id)finishProvider(false);});
  });
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispose();file.disabled=true;axis.disabled=true;disableAsset(true);note('WebGL 上下文已中断，请刷新后重新打开文件。');});
  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose();});

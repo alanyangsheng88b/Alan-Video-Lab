@@ -31,3 +31,13 @@
 @media (max-height:480px) and (orientation:landscape),(max-width:960px) and (orientation:landscape){
  #image-avatar[data-gaussian-dock=open] .av-main{grid-template-rows:auto minmax(0,1fr)}
 }
+
+.av-v53-generation{margin:1rem 0;padding:1rem;border:1px solid #415368;border-radius:12px;display:grid;gap:.55rem;background:#152031;color:#e9f0f9;text-align:left}
+.av-v53-generation h3,.av-v53-generation p{margin:0;line-height:1.55}
+.av-v53-generation h3{font-size:1.04rem}
+.av-v53-generation p,.av-v53-generation label{font-size:.87rem}
+.av-v53-generation-hint{color:#b9c9db}
+.av-v53-generation-controls{display:flex;flex-wrap:wrap;gap:.5rem}
+.av-v53-generation button{min-height:42px}
+.av-v53-generation button:disabled{opacity:.58;cursor:not-allowed}
+.av-v53-generation input{max-width:100%}

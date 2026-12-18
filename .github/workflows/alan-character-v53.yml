@@ -29,6 +29,8 @@ jobs:
         run: |
           node --test tools/character-studio/spark-v51/{ply.test.mjs,v53/ply.test.mjs,v53/spz.test.mjs} \
             apps/alan-character-studio/gaussian-{appearance,binding,correspondence,correspondence-alan,package,renderer}.test.mjs
+      - name: Disabled-by-default same-origin worker
+        run: python3 -m unittest discover -s tools/character-studio -p test_gaussian_local_worker.py -v
       - run: npm run character:build
       - run: npx playwright install --with-deps chromium
       - name: Actor studio and local asset round trip (software WebGL)
@@ -36,6 +38,7 @@ jobs:
           ALAN_V53_QA_PERSIST=1 ALAN_V53_QA_ORIENTATION=1 ALAN_V53_QA_OUTPUT=artifacts-v53/desk node apps/alan-character-studio/qa-native-gaussian-v53.mjs
           node tools/character-studio/v53-native/qa-native.mjs
           node tools/character-studio/v53-native/qa-spz-native.mjs
+          ALAN_V53_EVIDENCE=artifacts-v53/single-image-contract node tools/character-studio/v53-native/qa-single-gaussian.mjs --contract
       - uses: actions/upload-artifact@v7
         if: always()
         with:
