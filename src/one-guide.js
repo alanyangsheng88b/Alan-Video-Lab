@@ -54,6 +54,14 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   status.textContent=before===revision?'没有可以撤销的操作。':'已撤销上一次修改。';
  }));
  footer.append(tip,undo,back,forward);studio.append(bar,guideBody,footer);
+ const manual=button('guideManualScript','手写讲解文案',()=>{
+  // Find the native editor route without adding placeholder material on navigation.
+  if(production.pending())return visit(1);
+  visit(1);
+  by('guideNativeCaption')?.focus();
+ });
+ manual.hidden=true;
+ by('oneStartStatus').after(manual);
  document.body.append(studio);
  studio.oncancel=e=>{e.preventDefault();leave();closeDrawer()};
  studio.addEventListener('keydown',e=>{
@@ -63,7 +71,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
  const labels=['文案','分镜','画面','动效','声音','剪辑','导出'];
  const tasks=['写下科普主题','规划分镜','安排画面','加入动效与表演','匹配旁白和音乐','检查节奏与画面','预览与导出'];
  const instructions=[
-  '选择主题或输入关键词。先看分镜草稿，确认后才会写入工程。',
+  '本地分镜仅支持下列六类模板，不会联网生成任意题材。先预览草稿，确认后才会写入工程。',
   '每张卡是一段解说和对应画面。拖动换序，点选修改时长或台词。',
   '选中镜头，设置场景、人物或电子器件。',
   '选择动态文字、科学图解，或为 Alan 安排表情和动作。',
@@ -74,7 +82,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
  const tips=['有原工程？可在放置方式中选追加或替换。','每个镜头建议 4–8 秒，聚焦一个知识点。','点击下方镜头即可定位到同一时间轴。','先选择镜头，再打开表情或场景与动作。','改过文案后，记得同步更新配音。','在剪辑台修改后，可从首页继续。','导出只混入未静音的独立音轨。'];
  function leave(){
   if(!studio.open)return;
-  studio.close();form.hidden=true;slot.after(form);delete app.dataset.storyMode;
+  studio.close();manual.hidden=true;form.hidden=true;slot.after(form);delete app.dataset.storyMode;
   delete form.dataset.chapter;thumbGeneration++;thumbCache.clear();collapse();
  }
  const currentProject=new URLSearchParams(location.search).get('project');
@@ -87,6 +95,16 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   try{sessionStorage.setItem(slotKey+'.draft',JSON.stringify(draftFields.map(k=>by(k).value)))}catch{}
  }
  form.addEventListener('input',saveFields);
+ function restoreFields(){
+  try{
+   const values=JSON.parse(sessionStorage.getItem(slotKey+'.draft'));
+   if(Array.isArray(values)&&values.length===draftFields.length&&values.every(s=>typeof s==='string'&&s.length<=400)){
+    draftFields.forEach((k,i)=>{
+     const n=by(k);if(n.tagName!=='SELECT'||Array.from(n.options).some(o=>o.value===values[i]))n.value=values[i];
+    });
+   }
+  }catch{}
+ }
  function remember(snapshot){
   try{localStorage.setItem(slotKey,JSON.stringify([snapshot.script[0]?.id??null,index+1,activeId]))}catch{}
  }
@@ -107,14 +125,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
    if(by('oneCreationMode').value!=='manual'){
     by('oneCreationMode').value='manual';by('oneCreationMode').dispatchEvent(new Event('change'));
    }
-   try{
-    const values=JSON.parse(sessionStorage.getItem(slotKey+'.draft'));
-    if(Array.isArray(values)&&values.length===draftFields.length&&values.every(s=>typeof s==='string'&&s.length<=400)){
-     draftFields.forEach((k,i)=>{
-      const n=by(k);if(n.tagName!=='SELECT'||Array.from(n.options).some(o=>o.value===values[i]))n.value=values[i];
-     });
-    }
-   }catch{}
+   restoreFields();
   }
   app.dataset.storyMode='guided';
   guideBody.append(form);panel.hidden=false;toggle.setAttribute('aria-expanded','true');
@@ -127,6 +138,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
  },true);
  new MutationObserver(()=>{
   if(!studio.open)return;
+  manual.hidden=index!==0||!by('oneReview').hidden;
   if(!by('oneReview').hidden){
    by('oneReview').scrollIntoView({block:'nearest'});
    forward.textContent='查看待确认的草稿';
@@ -256,6 +268,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   if(studio.open&&i!==0&&production.pending()){
    status.textContent='先确认加入时间轴或放弃草稿，再继续。';by('oneReview').scrollIntoView({block:'nearest'});return;
   }
+  if(studio.open&&i===0&&index!==0&&!by('oneTopic').value&&by('oneCreationMode').value==='manual')restoreFields();
   index=i;status.textContent='';sync(true);
   if(studio.open){guideBody.scrollTop=0;buttons[i].focus({preventScroll:true})}
   else focusInDrawer(buttons[i],panel);
@@ -270,9 +283,9 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
  function add(id,label,action){
   const b=button(id,label,()=>invoke(action));actions.append(b);return b;
  }
- function native(id,label,close=true){
+ function native(id,label,close=true,outputId=null){
   const target=by(id);if(!target)return;
-  add(null,label,()=>{
+  add(outputId,label,()=>{
    if(target.disabled)throw Error('此操作暂不可用，请检查当前片段与播放状态。');
    openTool(()=>{if(close)closeDrawer();target.click()});
   });
@@ -323,6 +336,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   heading.textContent=current.id+' / 7 · '+current.title;
   detail.textContent=current.detail+'。'+stages[index][2];
   next.hidden=index===6;actions.replaceChildren();
+  manual.hidden=!studio.open||index!==0||Boolean(production.pending());
   if(studio.open){
    form.dataset.chapter=String(index+1);
    heading.textContent='第 '+(index+1)+' 步：'+tasks[index];
@@ -337,7 +351,7 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   switch(index){
    case 0: actions.append(button(null,production.pending()?'继续审阅':'填写分镜',()=>{collapse();resume()}));break;
    case 1:
-    if(!studio.open||!snapshot.script.length){inspector(snapshot.script,'编辑字幕');native('addSubtitle','新增字幕')}
+    if(!studio.open||!snapshot.script.length){inspector(snapshot.script,'编辑字幕');native('addSubtitle','新增字幕',true,'guideNativeCaption')}
     break;
    case 2: if(openDedicated)dedicated('scene','进入场景工作台');inspector(snapshot.scenes,'编辑场景');native('oneMaterials','素材库',false);native('scultaLaunch','科学 CAD');break;
    case 3:
