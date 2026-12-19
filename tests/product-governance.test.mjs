@@ -35,3 +35,21 @@ test('deleting or demoting a protected feature or gate fails',()=>{
  assert.ok(errors.includes('missing/demoted frozen feature CHAR-12'));
  assert.ok(errors.includes('missing frozen gate G-08'));
 });
+
+test('semantic scope cannot silently shrink while IDs stay intact',()=>{
+ const c=readContract();
+ c.matrix.requirements.find(x=>x.id==='REQ-11').description='只看名字';
+ const t=c.matrix.tests.find(x=>x.id==='AT-CHAR-12');
+ t.mode='audit'; t.cases.length=1;
+ c.registry.features.find(x=>x.id==='CHAR-12').currentStatus='experimental';
+ const {errors}=validate(c);
+ assert.ok(errors.some(x=>x.includes('requirements / REQ-11')));
+ assert.ok(errors.some(x=>x.includes('tests / AT-CHAR-12')));
+ assert.ok(errors.some(x=>x.includes('demoted frozen feature CHAR-12')));
+});
+test('history index cannot be truncated and release needs live verification',()=>{
+ const c=readContract();
+ c.historical.refs.pop();
+ assert.ok(validate(c).errors.some(x=>x.includes('historical reference index')));
+ assert.ok(validate(c,{release:true,sha:c.registry.baselineCommit}).errors.some(x=>x.includes('live GitHub confirmation')));
+});

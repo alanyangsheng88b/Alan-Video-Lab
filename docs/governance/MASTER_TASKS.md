@@ -58,6 +58,7 @@
 - [ ] `T04-VIS-02` · 未设计专台先补 SVG/HTML 再实现（VIS-02；验收 AT-VIS-02）
 
 ## 阶段 5
+- [ ] `T05-DEVICE-01` · 实体 Mac、Windows、iPhone（AT-DEVICE-01）
 - [ ] `T05-RENDER-01` · 四画幅、帧率、分辨率、浏览器 MP4 / WebM（RENDER-01；验收 AT-RENDER-01）
 - [ ] `T05-RENDER-02` · 网页无 AI、Mac Local、Dot Cloud 可选择；任务结果来源（RENDER-02；验收 AT-RENDER-02）
 - [ ] `T05-PROJ-01` · 首页 → 工程概览 → Studio；七步新手、回退和保存（PROJ-01；验收 AT-PROJ-01）

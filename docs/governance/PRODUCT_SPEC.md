@@ -24,3 +24,7 @@
 ## 变更控制
 
 当前起点为 PR #23 的确切 GitHub head。平行研究不等同发布线已实现。冻结成熟能力，按 [功能注册](FEATURE_REGISTRY.json) 管理回归；当前状态不冒充历史状态。需求编号和验收使用 [覆盖矩阵](ACCEPTANCE_MATRIX.json)。主剪辑台按 [视觉契约](UI_CONTRACT.md)，整体任务按 [MASTER_TASKS](MASTER_TASKS.md)。改变已批准设计、移除或降级成熟功能、正式发布须 Alan 同意。
+
+### 自动门禁与人工权限边界
+分支 CI 校验冻结条款正文、映射、测试条件、证据类型与历史台账结构；未授权的范围缩减失败。规则的扩展以同一 ID 保留已冻结过往并让独立审阅与 Alan 批准先有记录。本轮没有更新 GitHub rulesets、部署开关或生产权限；本门禁是独立候选发布前置检查，不意味着平台已禁止手工绕过。
+发布评审把测试记录附在候选提交之外，避免证据文件更新后改变被测 SHA。以只读 `scripts/read-governance-release.mjs` 核对当前 PR、确切 head 的 GitHub Actions 和 Alan 的显式 GitHub 审查；不读不到就当通过。证据逐 case 回读真实产物和独立审阅，私有产物不进公开 GitHub。脚本不发布、不合并。

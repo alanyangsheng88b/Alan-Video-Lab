@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -16,10 +17,27 @@ export function readContract(root=canonical) {
     if (!file(doc).trim()) throw Error('empty governing document: '+doc);
   }
   return {registry:json('FEATURE_REGISTRY'), matrix:json('ACCEPTANCE_MATRIX'),
-    lock:json('FROZEN_INDEX'), backlog:file(g+'MASTER_TASKS.md')};
+    lock:json('FROZEN_INDEX'), historical:json('HISTORICAL_AUDIT'), backlog:file(g+'MASTER_TASKS.md')};
 }
 
-export function validate({registry,matrix,lock,backlog}, {release=false,sha,priorLock}={}) {
+const stable = x => Array.isArray(x)?x.map(stable):x&&typeof x==='object'
+  ?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+const digest = x => createHash('sha256').update(JSON.stringify(stable(x))).digest('hex');
+
+export function freezeContract({registry,matrix}) {
+ return {
+   requirements:Object.fromEntries(matrix.requirements.map(x=>[x.id,digest(x)])),
+   protectedFeatures:Object.fromEntries(registry.features.filter(x=>x.frozen).map(x=>{
+     const {currentStatus,acceptanceEvidence,candidateObservation,...contract}=x;
+     return [x.id,digest(contract)];
+   })),
+   tests:Object.fromEntries(matrix.tests.map(({status,evidence,...x})=>[x.id,digest(x)])),
+   designs:Object.fromEntries(matrix.designs.map(x=>[x.id,digest(x)])),
+   releaseGates:Object.fromEntries(matrix.releaseGates.map(({status,evidence,...x})=>[x.id,digest(x)]))
+ };
+}
+
+export function validate({registry,matrix,lock,historical,backlog}, {release=false,sha,priorLock,githubVerdict}={}) {
   const errors=[];
   function fail(msg){errors.push(msg);}
   function index(rows,label) {
@@ -31,19 +49,27 @@ export function validate({registry,matrix,lock,backlog}, {release=false,sha,prio
     return map;
   }
   const f=index(registry.features,'features'), q=index(matrix.requirements,'requirements');
-  const t=index(matrix.tests,'tests'), g=index(matrix.releaseGates,'releaseGates');
+  const t=index(matrix.tests,'tests'), g=index(matrix.releaseGates,'releaseGates'), d=index(matrix.designs,'designs');
+  const currentSemantics=freezeContract({registry,matrix});
   const covered=new Set(), tests=new Set(), work=new Set();
+  if(!Array.isArray(historical?.refs)||historical.refs.length!==historical.counts?.branches||
+     historical.baseline?.sha!==registry.baselineCommit||
+     new Set(historical.refs.map(r=>r.ref)).size!==historical.refs.length||
+     historical.refs.some(r=>!fullSha(r.sha)))fail('historical reference index missing or inconsistent');
   if(!fullSha(registry.baselineCommit)||!fullSha(registry.baselineTree)) fail('missing exact initial baseline');
   for(const l of [lock,priorLock].filter(Boolean)){
     for(const id of l.requirementIds) if(!q.has(id)) fail('missing frozen requirement '+id);
-    for(const id of l.features) if(f.get(id)?.frozen!==true) fail('missing/demoted frozen feature '+id);
+    for(const id of l.features) if(f.get(id)?.frozen!==true||f.get(id)?.currentStatus==='experimental') fail('missing/demoted frozen feature '+id);
     for(const id of l.gates) if(!g.has(id)) fail('missing frozen gate '+id);
+    for(const [group,original] of Object.entries(l.semantics??{}))
+      for(const [id,hash] of Object.entries(original)) if(currentSemantics[group]?.[id]!==hash)
+        fail('protected specification changed without audited migration '+group+' / '+id);
   }
   for(const [id,r] of q){
     if(!r.description?.trim()||!r.mappings?.length) fail('requirement has no scope '+id);
     for(const m of r.mappings??[]){
       const item=f.get(m.feature);
-      if(!item||m.design!=='D-'+m.feature||item.restoreTask!==m.task||t.get(m.test)?.feature!==m.feature)
+      if(!item||m.design!=='D-'+m.feature||d.get(m.design)?.feature!==m.feature||item.restoreTask!==m.task||t.get(m.test)?.feature!==m.feature)
         fail('broken requirement mapping '+id+' / '+m.feature);
       if(!backlog.includes('`'+m.task+'`')) fail('task absent from backlog '+m.task);
       covered.add(m.feature);tests.add(m.test);work.add(m.task);
@@ -59,12 +85,16 @@ export function validate({registry,matrix,lock,backlog}, {release=false,sha,prio
       if(!r[k]?.trim()) fail('feature missing '+k+': '+id);
     if(!Array.isArray(r.acceptanceEvidence)) fail('invalid feature evidence field '+id);
   }
+  for(const [id,x] of d) if(!f.has(x.feature)||!x.documentAnchors?.length||(x.designState==='claude-reference'&&!x.regions?.length))
+    fail('design lacks a traceable contract '+id);
   const modes=new Set(['audit','real-browser','real-device','real-render']);
   for(const [id,r] of t){
-    if(!tests.has(id)||!r.procedure?.trim()||!modes.has(r.mode)) fail('unmapped or invalid test '+id);
+    if(!tests.has(id)||!r.procedure?.trim()||!modes.has(r.mode)||!r.cases?.length||new Set(r.cases.map(c=>c.id)).size!==r.cases.length) fail('unmapped or invalid test '+id);
     if(!['pending','blocked','failed','passed'].includes(r.status)) fail('invalid test status '+id);
     if(r.status==='passed'&&!evidence(r.evidence,undefined,r.mode)) fail('test passes without matching evidence '+id);
-    if(release&&f.get(r.feature)?.currentStatus!=='experimental'&&(r.status!=='passed'||!evidence(r.evidence,sha,r.mode)))
+    const coveredCases = new Set((r.evidence??[]).filter(e=>evidence([e],sha,r.mode)).flatMap(e=>e.caseIds??[]));
+    if(release&&(f.get(r.feature)?.frozen||f.get(r.feature)?.currentStatus!=='experimental')&&
+       (r.status!=='passed'||!r.cases?.every(c=>coveredCases.has(c.id))))
       fail('release not proven at exact commit: '+id);
   }
   const reasons={'G-01':'independent','G-02':'history','G-03':'real-browser','G-04':'visual','G-05':'required-ci','G-06':'independent','G-07':'real-render','G-08':'alan'};
@@ -74,6 +104,8 @@ export function validate({registry,matrix,lock,backlog}, {release=false,sha,prio
     if(release&&(r.status!=='passed'||!evidence(r.evidence,sha,reasons[id])))fail('release blocked: '+id+' '+r.name);
   }
   if(release&&!fullSha(sha))fail('release requires --sha FULL_HEAD_SHA');
+  if(release&&(!githubVerdict||githubVerdict.sha!==sha||githubVerdict.requiredChecks!==true||githubVerdict.alanReview!==true))
+    fail('release requires live GitHub confirmation for required checks and Alan review at exact head');
   return {errors,requirements:q.size,features:f.size,tests:t.size,gates:g.size};
 }
 

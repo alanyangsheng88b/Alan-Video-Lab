@@ -490,6 +490,12 @@
           "design": "D-GOV-03",
           "task": "T06-GOV-03",
           "test": "AT-GOV-03"
+        },
+        {
+          "feature": "DEVICE-01",
+          "design": "D-DEVICE-01",
+          "task": "T05-DEVICE-01",
+          "test": "AT-DEVICE-01"
         }
       ]
     },
@@ -579,7 +585,21 @@
       "procedure": "从 主剪辑台时间轴 / 工程菜单 完成「主剪辑台九行多轨、背景入口、整体两档密度」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-EDIT-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-EDIT-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-EDIT-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-EDIT-02",
@@ -587,7 +607,21 @@
       "procedure": "从 时间轴原生手柄 / 菜单 / 播放头 完成「片段拖动、裁剪、分割、删除、吸附、播放头和撤销」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-EDIT-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-EDIT-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-EDIT-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-EDIT-03",
@@ -595,7 +629,21 @@
       "procedure": "从 右键 / Shift+F10 / 片段更多 完成「右键区分片段、轨头和空白；手机片段更多」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-EDIT-03-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-EDIT-03-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-EDIT-03-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-EDIT-04",
@@ -603,7 +651,21 @@
       "procedure": "从 右侧批注、AI 检查器 / 原生审阅 完成「批注、审阅与 AI 提案」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-EDIT-04-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-EDIT-04-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-EDIT-04-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-01",
@@ -611,7 +673,21 @@
       "procedure": "从 顶部「Alan」 / 直接 `tool=character` 完成「主剪辑台一步放大到人物工作台并编辑选中第二位」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CHAR-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CHAR-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-02",
@@ -619,7 +695,21 @@
       "procedure": "从 人物工作台 / 经授权的私有资产加载与替换 完成「V11.3 低、中、高；表达、服装、骨骼、姿态、嘴型」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CHAR-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CHAR-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-03",
@@ -627,7 +717,21 @@
       "procedure": "从 人物工作台 → 导入人物；授权 GLB 工程 完成「独立人物模型导入与视频联动」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-03-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CHAR-03-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CHAR-03-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-SCRIPT-01",
@@ -635,7 +739,21 @@
       "procedure": "从 工作台目录 → 文案；当前句对应原生字幕 完成「文案、片尾本机分镜模板、逐句字幕」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-SCRIPT-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-SCRIPT-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-SCRIPT-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-SCRIPT-02",
@@ -643,7 +761,21 @@
       "procedure": "从 文案 → 字幕；动效 → 科学模板；预览 → 批注 完成「标题、公式和科学标注内容」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-SCRIPT-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-SCRIPT-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-SCRIPT-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-MOT-01",
@@ -651,7 +783,21 @@
       "procedure": "从 顶部动效 → 独立台；模板中心 完成「可编辑 MG、动态字体、UI Motion、科技 HUD 和关键帧」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-MOT-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-MOT-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-MOT-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-MOT-02",
@@ -659,7 +805,21 @@
       "procedure": "从 动效 / 模板中心 / 主时间轴 完成「旧历史动效 / 科学短片同工程落轨」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-MOT-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-MOT-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-MOT-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-SCENE-01",
@@ -667,7 +827,21 @@
       "procedure": "从 顶部场景 / 背景代理 → 场景 完成「背景图库及场景代理、布景与镜头」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-SCENE-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-SCENE-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-SCENE-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-SCENE-02",
@@ -675,7 +849,21 @@
       "procedure": "从 工作台目录 → 三维 / 场景；原生对象检查器 完成「灯光、环境、3D 对象、材质」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-SCENE-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-SCENE-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-SCENE-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CAD-01",
@@ -683,7 +871,21 @@
       "procedure": "从 顶部科学 / 完整电子台 → RC / 器件 完成「科学 CAD、电子器件、RC 电路参数和科学标注」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CAD-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CAD-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CAD-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CAD-02",
@@ -691,7 +893,21 @@
       "procedure": "从 科学 CAD / 原有导入控件 完成「STEP / GLB 以及口径与制造警示」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CAD-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CAD-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CAD-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-VOICE-01",
@@ -699,7 +915,21 @@
       "procedure": "从 文案「为本句配音」⇄ 人声 ⇄ 剪辑定位 完成「逐句录音/导入、真实 PCM 波形、A/B、应用、回到对应片段」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VOICE-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-VOICE-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-VOICE-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-VOICE-02",
@@ -707,7 +937,21 @@
       "procedure": "从 人声 → 当前候选调整／沿用原音 完成「语速、停顿、音高、音量；保留旧音的显式同意」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VOICE-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-VOICE-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-VOICE-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-VOICE-03",
@@ -715,15 +959,79 @@
       "procedure": "从 人声 → 本机任务/录音；人物 → 表演复核 完成「Alan 声音克隆、TTS、口型／身体／手势协同」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VOICE-03-C01",
+          "condition": "authorised-tts"
+        },
+        {
+          "id": "AT-VOICE-03-C02",
+          "condition": "human-audio"
+        },
+        {
+          "id": "AT-VOICE-03-C03",
+          "condition": "alignment-disclosure"
+        },
+        {
+          "id": "AT-VOICE-03-C04",
+          "condition": "lips"
+        },
+        {
+          "id": "AT-VOICE-03-C05",
+          "condition": "eyes-face"
+        },
+        {
+          "id": "AT-VOICE-03-C06",
+          "condition": "body-hands"
+        },
+        {
+          "id": "AT-VOICE-03-C07",
+          "condition": "real-output"
+        }
+      ]
     },
     {
       "id": "AT-RENDER-01",
       "feature": "RENDER-01",
       "procedure": "真实授权 Alan、声音、电子科学场景、动效、字幕与音乐的 30 秒横竖工程，验证 1080p30、900 帧、音轨与同步、逐层可见性、导出结果解码，保留技术无声样本为独立证据。",
-      "mode": "real-browser",
+      "mode": "real-render",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-RENDER-01-C01",
+          "condition": "authorised-alan"
+        },
+        {
+          "id": "AT-RENDER-01-C02",
+          "condition": "actual-alan-voice"
+        },
+        {
+          "id": "AT-RENDER-01-C03",
+          "condition": "cad-and-animation"
+        },
+        {
+          "id": "AT-RENDER-01-C04",
+          "condition": "captions-and-music"
+        },
+        {
+          "id": "AT-RENDER-01-C05",
+          "condition": "1080p30-landscape"
+        },
+        {
+          "id": "AT-RENDER-01-C06",
+          "condition": "1080p30-portrait"
+        },
+        {
+          "id": "AT-RENDER-01-C07",
+          "condition": "900-decoded-frames"
+        },
+        {
+          "id": "AT-RENDER-01-C08",
+          "condition": "audio-sync"
+        }
+      ]
     },
     {
       "id": "AT-RENDER-02",
@@ -731,7 +1039,21 @@
       "procedure": "从 任务中心、执行方式、准备提示 完成「网页无 AI、Mac Local、Dot Cloud 可选择；任务结果来源」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-RENDER-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-RENDER-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-RENDER-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-TPL-01",
@@ -739,7 +1061,21 @@
       "procedure": "从 目录 → 模板中心；当前工程加模板 完成「横竖科学模板与原生编辑样例」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-TPL-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-TPL-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-TPL-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-TPL-02",
@@ -747,7 +1083,21 @@
       "procedure": "从 演示 / 项目概览；收件人特有的私有样例入口 完成「30s 旧科学工程原生占位、授权样例」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-TPL-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-TPL-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-TPL-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-ASSET-01",
@@ -755,7 +1105,21 @@
       "procedure": "从 素材导入/原生列表；拖入或真命令添加 完成「本机图像、视频、音频的导入和真实预览」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-ASSET-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-ASSET-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-ASSET-02",
@@ -763,7 +1127,49 @@
       "procedure": "八类真实可编辑素材各有一个解码/渲染的缩略图；能定位、检索、应用／拖入、撤销；锁轨拒绝、离线与隐私模型正常降级。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-02-C01",
+          "condition": "media"
+        },
+        {
+          "id": "AT-ASSET-02-C02",
+          "condition": "scenes"
+        },
+        {
+          "id": "AT-ASSET-02-C03",
+          "condition": "people-motion"
+        },
+        {
+          "id": "AT-ASSET-02-C04",
+          "condition": "electronics"
+        },
+        {
+          "id": "AT-ASSET-02-C05",
+          "condition": "effects"
+        },
+        {
+          "id": "AT-ASSET-02-C06",
+          "condition": "text"
+        },
+        {
+          "id": "AT-ASSET-02-C07",
+          "condition": "music"
+        },
+        {
+          "id": "AT-ASSET-02-C08",
+          "condition": "templates"
+        },
+        {
+          "id": "AT-ASSET-02-C09",
+          "condition": "drag-undo"
+        },
+        {
+          "id": "AT-ASSET-02-C10",
+          "condition": "lock-and-disconnect"
+        }
+      ]
     },
     {
       "id": "AT-ASSET-03",
@@ -771,7 +1177,21 @@
       "procedure": "从 项目文件 → 重连工程素材 完成「保存 JSON 后按内容指纹重新链接素材」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-03-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-ASSET-03-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-ASSET-03-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-ACT-01",
@@ -779,7 +1199,21 @@
       "procedure": "从 Alan 旁边展开真实动作库 完成「动作卡真首帧、试听试看、应用角色和场景组合」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ACT-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-ACT-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-ACT-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-ACT-02",
@@ -787,7 +1221,21 @@
       "procedure": "从 人物工作台 / 动作库 / 四机位评审 完成「步态四机位、角色动作、迁移与服装」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ACT-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-ACT-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-ACT-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-ACT-03",
@@ -795,7 +1243,21 @@
       "procedure": "从 人声 → 参考视频；人物工作台 → 采集准备度 完成「上传参考视频、具体时间看片；捕捉准备度」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ACT-03-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-ACT-03-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-ACT-03-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-PROJ-01",
@@ -803,7 +1265,21 @@
       "procedure": "从 首页、工程概览、顶部新手引导 完成「首页 → 工程概览 → Studio；七步新手、回退和保存」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-PROJ-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-PROJ-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-PROJ-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-PROJ-02",
@@ -811,7 +1287,29 @@
       "procedure": "从 12 原生工作台目录、原生项目及精确偏好 完成「独立工作台共享同一工程，保存重开与历史」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-PROJ-02-C01",
+          "condition": "twelve-real-workspaces"
+        },
+        {
+          "id": "AT-PROJ-02-C02",
+          "condition": "no-duplicated-state"
+        },
+        {
+          "id": "AT-PROJ-02-C03",
+          "condition": "persistence"
+        },
+        {
+          "id": "AT-PROJ-02-C04",
+          "condition": "undo-redo"
+        },
+        {
+          "id": "AT-PROJ-02-C05",
+          "condition": "module-migration"
+        }
+      ]
     },
     {
       "id": "AT-PROJ-03",
@@ -819,7 +1317,21 @@
       "procedure": "从 首页与编辑器版本入口；工程规格和视图 完成「版本溯源、系统偏好和工程设置分开」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-PROJ-03-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-PROJ-03-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-PROJ-03-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-LAB-01",
@@ -827,7 +1339,21 @@
       "procedure": "从 原独立人物研究入口；如评审通过后才进实验开关 完成「真实高斯文件、本机研究台（非主线功能）」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-LAB-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-LAB-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-LAB-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-12",
@@ -835,7 +1361,37 @@
       "procedure": "在主剪辑→Alan→表情打开授权高档 GLB，在相同镜头光照，对 12 个历史 ID 逐一作原生鼠标预览、操作前后 3D 渲染 ROI 差异、仅目标人的应用、撤销、重做、保存并浏览器重开；逐一实际影响绑定；中性还原以回到基线证明。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-12-C01",
+          "condition": "original-asset"
+        },
+        {
+          "id": "AT-CHAR-12-C02",
+          "condition": "chromium-preview"
+        },
+        {
+          "id": "AT-CHAR-12-C03",
+          "condition": "webkit-preview"
+        },
+        {
+          "id": "AT-CHAR-12-C04",
+          "condition": "target-only-apply"
+        },
+        {
+          "id": "AT-CHAR-12-C05",
+          "condition": "undo-redo"
+        },
+        {
+          "id": "AT-CHAR-12-C06",
+          "condition": "reload-same-shape"
+        },
+        {
+          "id": "AT-CHAR-12-C07",
+          "condition": "twelve-unique-real-poses"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-65",
@@ -843,7 +1399,33 @@
       "procedure": "真实取各档原模型与安全身份元数据；去重计数 65 骨骼，检查 L/M/H 分别加载、绑定、动作、度量、授权；不得使用别的模型代替。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-65-C01",
+          "condition": "low-actual"
+        },
+        {
+          "id": "AT-CHAR-65-C02",
+          "condition": "medium-actual"
+        },
+        {
+          "id": "AT-CHAR-65-C03",
+          "condition": "high-actual"
+        },
+        {
+          "id": "AT-CHAR-65-C04",
+          "condition": "sixty-five-rig-each"
+        },
+        {
+          "id": "AT-CHAR-65-C05",
+          "condition": "fifty-two-actual-channels"
+        },
+        {
+          "id": "AT-CHAR-65-C06",
+          "condition": "unavailable-state"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-FALLBACK",
@@ -851,7 +1433,21 @@
       "procedure": "候选 loading、正常、清单缺失、无权、部分绑定各跑一次；仅展示真实功能并说原因，低档不可自动算 V11.3 合格。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-FALLBACK-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-CHAR-FALLBACK-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-CHAR-FALLBACK-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-CHAR-ACTION",
@@ -859,7 +1455,33 @@
       "procedure": "从 Alan→姿势／动作／服装 完成「姿势、动作、衣服、手势、真缩略图和实时预览」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CHAR-ACTION-C01",
+          "condition": "pose"
+        },
+        {
+          "id": "AT-CHAR-ACTION-C02",
+          "condition": "motion"
+        },
+        {
+          "id": "AT-CHAR-ACTION-C03",
+          "condition": "garments"
+        },
+        {
+          "id": "AT-CHAR-ACTION-C04",
+          "condition": "hands"
+        },
+        {
+          "id": "AT-CHAR-ACTION-C05",
+          "condition": "real-thumbnails"
+        },
+        {
+          "id": "AT-CHAR-ACTION-C06",
+          "condition": "live-preview"
+        }
+      ]
     },
     {
       "id": "AT-CAPTURE-13",
@@ -867,7 +1489,41 @@
       "procedure": "用授权 MP4/MOV/WebM 中已标注的姿势，实际经过捕捉、置信度、重定向、显式写入和撤销，复核原视频嘴型不覆盖新音；不是回放。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CAPTURE-13-C01",
+          "condition": "mp4"
+        },
+        {
+          "id": "AT-CAPTURE-13-C02",
+          "condition": "mov"
+        },
+        {
+          "id": "AT-CAPTURE-13-C03",
+          "condition": "webm"
+        },
+        {
+          "id": "AT-CAPTURE-13-C04",
+          "condition": "confidence"
+        },
+        {
+          "id": "AT-CAPTURE-13-C05",
+          "condition": "retarget"
+        },
+        {
+          "id": "AT-CAPTURE-13-C06",
+          "condition": "explicit-apply"
+        },
+        {
+          "id": "AT-CAPTURE-13-C07",
+          "condition": "undo"
+        },
+        {
+          "id": "AT-CAPTURE-13-C08",
+          "condition": "keep-new-voice-mouth"
+        }
+      ]
     },
     {
       "id": "AT-HELP-01",
@@ -875,7 +1531,21 @@
       "procedure": "从 首页→新手引导；工作台→帮助 完成「新手引导及从专业工作台回到教程」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-HELP-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-HELP-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-HELP-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-LEGACY-01",
@@ -883,7 +1553,29 @@
       "procedure": "从 历史工程→打开→原专业工作台 完成「历史工程、独立三维／音乐／导出以及真实剪辑入口」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-LEGACY-01-C01",
+          "condition": "old-json"
+        },
+        {
+          "id": "AT-LEGACY-01-C02",
+          "condition": "legacy-studio"
+        },
+        {
+          "id": "AT-LEGACY-01-C03",
+          "condition": "audio-and-three-tools"
+        },
+        {
+          "id": "AT-LEGACY-01-C04",
+          "condition": "save-reopen"
+        },
+        {
+          "id": "AT-LEGACY-01-C05",
+          "condition": "exact-undo-redo"
+        }
+      ]
     },
     {
       "id": "AT-GOV-01",
@@ -891,7 +1583,21 @@
       "procedure": "运行结构门禁、测试孤儿链接、删行、重复 ID、假通过与改写规格未评审均必须失败，并与独立审查逐项对表。",
       "mode": "audit",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-GOV-01-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-GOV-01-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-GOV-01-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-GOV-02",
@@ -899,7 +1605,21 @@
       "procedure": "从干净环境按 GitHub 精确基线及检查点恢复；同一 ID 保留未验收、依赖和证据，不重新造缩减清单。",
       "mode": "audit",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-GOV-02-C01",
+          "condition": "actual-entry"
+        },
+        {
+          "id": "AT-GOV-02-C02",
+          "condition": "actual-behavior"
+        },
+        {
+          "id": "AT-GOV-02-C03",
+          "condition": "observed-result"
+        }
+      ]
     },
     {
       "id": "AT-GOV-03",
@@ -907,7 +1627,25 @@
       "procedure": "在候选精确 SHA 获取全部必需 CI 与测试证据；真实混剪与设备；Alan 明确验收。任何条件未满足时命令非零退出。",
       "mode": "audit",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-GOV-03-C01",
+          "condition": "all-gates-pass"
+        },
+        {
+          "id": "AT-GOV-03-C02",
+          "condition": "exact-required-actions"
+        },
+        {
+          "id": "AT-GOV-03-C03",
+          "condition": "actual-release-review"
+        },
+        {
+          "id": "AT-GOV-03-C04",
+          "condition": "explicit-alan-approval"
+        }
+      ]
     },
     {
       "id": "AT-VIS-01",
@@ -915,15 +1653,163 @@
       "procedure": "基准、当前、修复三图同尺寸同工程；量测全部区域，独立签核，覆盖 1440×900、1366×768、手机横竖，模拟和设备分开。",
       "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VIS-01-C01",
+          "condition": "UI-ED-01"
+        },
+        {
+          "id": "AT-VIS-01-C02",
+          "condition": "UI-ED-02"
+        },
+        {
+          "id": "AT-VIS-01-C03",
+          "condition": "UI-ED-03"
+        },
+        {
+          "id": "AT-VIS-01-C04",
+          "condition": "UI-ED-04"
+        },
+        {
+          "id": "AT-VIS-01-C05",
+          "condition": "UI-ED-05"
+        },
+        {
+          "id": "AT-VIS-01-C06",
+          "condition": "UI-ED-06"
+        },
+        {
+          "id": "AT-VIS-01-C07",
+          "condition": "UI-ED-07"
+        },
+        {
+          "id": "AT-VIS-01-C08",
+          "condition": "UI-ED-08"
+        },
+        {
+          "id": "AT-VIS-01-C09",
+          "condition": "UI-ED-09"
+        },
+        {
+          "id": "AT-VIS-01-C10",
+          "condition": "UI-ED-10"
+        },
+        {
+          "id": "AT-VIS-01-C11",
+          "condition": "1440x900"
+        },
+        {
+          "id": "AT-VIS-01-C12",
+          "condition": "1366x768"
+        },
+        {
+          "id": "AT-VIS-01-C13",
+          "condition": "390x844"
+        },
+        {
+          "id": "AT-VIS-01-C14",
+          "condition": "844x390"
+        },
+        {
+          "id": "AT-VIS-01-C15",
+          "condition": "chromium"
+        },
+        {
+          "id": "AT-VIS-01-C16",
+          "condition": "webkit"
+        },
+        {
+          "id": "AT-VIS-01-C17",
+          "condition": "independent-review"
+        }
+      ]
     },
     {
       "id": "AT-VIS-02",
       "feature": "VIS-02",
       "procedure": "从 十二工作台 完成「未设计专台先补 SVG/HTML 再实现」；按原测试证据及当前条件对比真实运行、工程状态、撤销及可复现结果。",
-      "mode": "audit",
+      "mode": "real-browser",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VIS-02-C01",
+          "condition": "M01"
+        },
+        {
+          "id": "AT-VIS-02-C02",
+          "condition": "M02"
+        },
+        {
+          "id": "AT-VIS-02-C03",
+          "condition": "M03"
+        },
+        {
+          "id": "AT-VIS-02-C04",
+          "condition": "M04"
+        },
+        {
+          "id": "AT-VIS-02-C05",
+          "condition": "M05"
+        },
+        {
+          "id": "AT-VIS-02-C06",
+          "condition": "M06"
+        },
+        {
+          "id": "AT-VIS-02-C07",
+          "condition": "M07"
+        },
+        {
+          "id": "AT-VIS-02-C08",
+          "condition": "M08"
+        },
+        {
+          "id": "AT-VIS-02-C09",
+          "condition": "M09"
+        },
+        {
+          "id": "AT-VIS-02-C10",
+          "condition": "M10"
+        },
+        {
+          "id": "AT-VIS-02-C11",
+          "condition": "M11"
+        },
+        {
+          "id": "AT-VIS-02-C12",
+          "condition": "M12"
+        },
+        {
+          "id": "AT-VIS-02-C13",
+          "condition": "home"
+        },
+        {
+          "id": "AT-VIS-02-C14",
+          "condition": "project-overview"
+        },
+        {
+          "id": "AT-VIS-02-C15",
+          "condition": "global-areas"
+        },
+        {
+          "id": "AT-VIS-02-C16",
+          "condition": "svg"
+        },
+        {
+          "id": "AT-VIS-02-C17",
+          "condition": "interactive-html"
+        },
+        {
+          "id": "AT-VIS-02-C18",
+          "condition": "same-project-state"
+        },
+        {
+          "id": "AT-VIS-02-C19",
+          "condition": "independent-review"
+        }
+      ]
     },
     {
       "id": "AT-AUDIT-01",
@@ -931,7 +1817,63 @@
       "procedure": "列出所有 GitHub refs、PR 与引用来源，合并与并行分开；从历史和当前运行逐项比对，记录权限缺口与不可访问预览。",
       "mode": "audit",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-AUDIT-01-C01",
+          "condition": "all-remote-refs"
+        },
+        {
+          "id": "AT-AUDIT-01-C02",
+          "condition": "all-pr-and-commit-coverage"
+        },
+        {
+          "id": "AT-AUDIT-01-C03",
+          "condition": "historical-previews"
+        },
+        {
+          "id": "AT-AUDIT-01-C04",
+          "condition": "tests"
+        },
+        {
+          "id": "AT-AUDIT-01-C05",
+          "condition": "models-and-assets"
+        },
+        {
+          "id": "AT-AUDIT-01-C06",
+          "condition": "parallel-experiments"
+        },
+        {
+          "id": "AT-AUDIT-01-C07",
+          "condition": "independent-review"
+        }
+      ]
+    },
+    {
+      "id": "AT-DEVICE-01",
+      "feature": "DEVICE-01",
+      "mode": "real-device",
+      "procedure": "实体设备打开同一精确 SHA 的授权候选，查看 12 表情、操作时间轴、保存并重开；分别提供桌面、手机横/竖屏证据",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-DEVICE-01-C01",
+          "condition": "mac-safari"
+        },
+        {
+          "id": "AT-DEVICE-01-C02",
+          "condition": "windows-chromium"
+        },
+        {
+          "id": "AT-DEVICE-01-C03",
+          "condition": "iphone-portrait"
+        },
+        {
+          "id": "AT-DEVICE-01-C04",
+          "condition": "iphone-landscape"
+        }
+      ]
     }
   ],
   "releaseGates": [
@@ -963,7 +1905,13 @@
       "id": "G-05",
       "name": "当前精确提交的全部必需 CI 无隐藏失败",
       "status": "pending",
-      "evidence": []
+      "evidence": [],
+      "requiredCheckNames": [
+        "Product integrity contract / contract",
+        "Video Lab CI / verify",
+        "Video Lab CI / OpenSpec strict validation",
+        "Video Lab CI / Offline Mandarin science film"
+      ]
     },
     {
       "id": "G-06",
@@ -982,6 +1930,576 @@
       "name": "Alan 最终视觉验收",
       "status": "pending",
       "evidence": []
+    }
+  ],
+  "designs": [
+    {
+      "id": "D-EDIT-01",
+      "feature": "EDIT-01",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-05",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-EDIT-02",
+      "feature": "EDIT-02",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-05",
+        "UI-ED-06",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-EDIT-03",
+      "feature": "EDIT-03",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-06"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-EDIT-04",
+      "feature": "EDIT-04",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-04",
+        "UI-ED-06"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-01",
+      "feature": "CHAR-01",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-01",
+        "UI-ED-09"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-02",
+      "feature": "CHAR-02",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-03",
+      "feature": "CHAR-03",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-SCRIPT-01",
+      "feature": "SCRIPT-01",
+      "module": "M01",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-SCRIPT-02",
+      "feature": "SCRIPT-02",
+      "module": "M01",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-MOT-01",
+      "feature": "MOT-01",
+      "module": "M06",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-MOT-02",
+      "feature": "MOT-02",
+      "module": "M06",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-SCENE-01",
+      "feature": "SCENE-01",
+      "module": "M07",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-SCENE-02",
+      "feature": "SCENE-02",
+      "module": "M07",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CAD-01",
+      "feature": "CAD-01",
+      "module": "M08",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CAD-02",
+      "feature": "CAD-02",
+      "module": "M08",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-VOICE-01",
+      "feature": "VOICE-01",
+      "module": "M04",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-VOICE-02",
+      "feature": "VOICE-02",
+      "module": "M04",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-VOICE-03",
+      "feature": "VOICE-03",
+      "module": "M04",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-RENDER-01",
+      "feature": "RENDER-01",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-03",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-RENDER-02",
+      "feature": "RENDER-02",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-TPL-01",
+      "feature": "TPL-01",
+      "module": "M09",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-TPL-02",
+      "feature": "TPL-02",
+      "module": "M09",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ASSET-01",
+      "feature": "ASSET-01",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-02"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ASSET-02",
+      "feature": "ASSET-02",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-02"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ASSET-03",
+      "feature": "ASSET-03",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ACT-01",
+      "feature": "ACT-01",
+      "module": "M05",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ACT-02",
+      "feature": "ACT-02",
+      "module": "M05",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-ACT-03",
+      "feature": "ACT-03",
+      "module": "M05",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-PROJ-01",
+      "feature": "PROJ-01",
+      "module": "M12",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-PROJ-02",
+      "feature": "PROJ-02",
+      "module": "M12",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-01",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-PROJ-03",
+      "feature": "PROJ-03",
+      "module": "M12",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-07"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-LAB-01",
+      "feature": "LAB-01",
+      "module": "LAB",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "governance",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-12",
+      "feature": "CHAR-12",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-03",
+        "UI-ED-04"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-65",
+      "feature": "CHAR-65",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-03",
+        "UI-ED-04"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-FALLBACK",
+      "feature": "CHAR-FALLBACK",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CHAR-ACTION",
+      "feature": "CHAR-ACTION",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-CAPTURE-13",
+      "feature": "CAPTURE-13",
+      "module": "M05",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-HELP-01",
+      "feature": "HELP-01",
+      "module": "M11",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-LEGACY-01",
+      "feature": "LEGACY-01",
+      "module": "M12",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "contract-only-requires-specialist-design",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-GOV-01",
+      "feature": "GOV-01",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "governance",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-GOV-02",
+      "feature": "GOV-02",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "governance",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-GOV-03",
+      "feature": "GOV-03",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-07"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-VIS-01",
+      "feature": "VIS-01",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制",
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-01",
+        "UI-ED-02",
+        "UI-ED-03",
+        "UI-ED-04",
+        "UI-ED-05",
+        "UI-ED-06",
+        "UI-ED-07",
+        "UI-ED-08",
+        "UI-ED-09",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-VIS-02",
+      "feature": "VIS-02",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "governance",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-AUDIT-01",
+      "feature": "AUDIT-01",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#变更控制"
+      ],
+      "regions": [],
+      "designState": "governance",
+      "requiredProof": "不得用原稿、替代资产或内部状态取代真实操作与对应结果"
+    },
+    {
+      "id": "D-DEVICE-01",
+      "feature": "DEVICE-01",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-09"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "具名设备、OS、浏览器、版本、应用操作与屏幕录屏；不公开私人内容"
     }
   ]
 }

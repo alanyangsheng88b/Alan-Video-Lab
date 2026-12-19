@@ -712,6 +712,21 @@
       "frozen": false,
       "restoreTask": "T02-AUDIT-01",
       "acceptanceEvidence": []
+    },
+    {
+      "id": "DEVICE-01",
+      "name": "实体 Mac、Windows、iPhone 验收（非模拟）",
+      "module": "GOV",
+      "historySource": "用户第 9/10 节和已批准 UX 设备矩阵",
+      "historyImplementation": "阶段 5 新增独立证据门禁",
+      "currentStatus": "unverified",
+      "entry": "同一候选地址→主剪辑、人物、素材→打开旧工程，再重开",
+      "componentsInterfacesAssets": "真实操作、实机浏览器与设备测试记录",
+      "dependencies": "有授权的物理设备、可访问候选、有权使用的测试工程",
+      "testEvidenceHistory": "仅模拟不足，不以云浏览器模仿物理设备",
+      "frozen": false,
+      "restoreTask": "T05-DEVICE-01",
+      "acceptanceEvidence": []
     }
   ]
 }

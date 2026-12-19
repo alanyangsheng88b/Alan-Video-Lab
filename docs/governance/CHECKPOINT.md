@@ -1,6 +1,7 @@
 # CHECKPOINT · 从 GitHub 恢复
 
 - 保护基准：PR #23 head `b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b`，tree `93309085645b8c33a2bc7e9b4ac20c071305d7e8`。设计原稿 `a01a52859d53e11ee6aefdf2f6dd03627c9eda96`。
+- 不可变检查点 1：[冻结提交 66acb0f](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/66acb0fb81547d4adccc2dab0171e8aa0117d02d)，[草稿 PR #24](https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/24)。
 - 隔离分支：`feature/video-lab-spec-integrity`，本检查点的精确工作提交以 GitHub 分支 ref 与提交 URL 为准（不能把包含自身 SHA 的文件当作固定不可变对象）；新的证据写入被测提交 SHA。
 - 阶段：第一版控制文件冻结，覆盖/历史/视觉与真实人物发布门禁均未通过。不得宣布完成。
 - 已复现：与 #23 被部署树等同的归档，主剪辑→Alan→表情仅中性/微笑；请求的是公开预览 GLB，未搭载 owner 样例清单/三档私有文件；12 个源预设未删除。尚未证明所有合法高档绑定及保存运行。
