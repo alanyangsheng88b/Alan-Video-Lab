@@ -1,0 +1,97 @@
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+
+const canonical = fileURLToPath(new URL('..', import.meta.url));
+const validStatus = new Set(['normal','degraded','missing','hidden','broken','experimental','unverified']);
+const fullSha = s => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
+const githubEvidence = s => typeof s === 'string' && /^https:\/\/github\.com\/alanyangsheng88b\/Alan-Video-Lab\/(?:actions\/runs\/\d+(?:\/[^\s]*)?|pull\/\d+(?:#[^\s]+)?|commit\/[a-f0-9]{40})$/.test(s);
+
+export function readContract(root=canonical) {
+  const file = path => readFileSync(resolve(root,path),'utf8');
+  const g = 'docs/governance/';
+  const json = name => JSON.parse(file(g+name+'.json'));
+  for (const doc of ['AGENTS.md','docs/PROJECT_STATE.md',...['PRODUCT_SPEC','UI_CONTRACT','MASTER_TASKS','CHECKPOINT'].map(n=>g+n+'.md')]) {
+    if (!file(doc).trim()) throw Error('empty governing document: '+doc);
+  }
+  return {registry:json('FEATURE_REGISTRY'), matrix:json('ACCEPTANCE_MATRIX'),
+    lock:json('FROZEN_INDEX'), backlog:file(g+'MASTER_TASKS.md')};
+}
+
+export function validate({registry,matrix,lock,backlog}, {release=false,sha,priorLock}={}) {
+  const errors=[];
+  function fail(msg){errors.push(msg);}
+  function index(rows,label) {
+    const map=new Map();
+    for(const r of rows??[]) {
+      if(!r.id||map.has(r.id)) fail(label+': missing/duplicate ID '+r.id);
+      map.set(r.id,r);
+    }
+    return map;
+  }
+  const f=index(registry.features,'features'), q=index(matrix.requirements,'requirements');
+  const t=index(matrix.tests,'tests'), g=index(matrix.releaseGates,'releaseGates');
+  const covered=new Set(), tests=new Set(), work=new Set();
+  if(!fullSha(registry.baselineCommit)||!fullSha(registry.baselineTree)) fail('missing exact initial baseline');
+  for(const l of [lock,priorLock].filter(Boolean)){
+    for(const id of l.requirementIds) if(!q.has(id)) fail('missing frozen requirement '+id);
+    for(const id of l.features) if(f.get(id)?.frozen!==true) fail('missing/demoted frozen feature '+id);
+    for(const id of l.gates) if(!g.has(id)) fail('missing frozen gate '+id);
+  }
+  for(const [id,r] of q){
+    if(!r.description?.trim()||!r.mappings?.length) fail('requirement has no scope '+id);
+    for(const m of r.mappings??[]){
+      const item=f.get(m.feature);
+      if(!item||m.design!=='D-'+m.feature||item.restoreTask!==m.task||t.get(m.test)?.feature!==m.feature)
+        fail('broken requirement mapping '+id+' / '+m.feature);
+      if(!backlog.includes('`'+m.task+'`')) fail('task absent from backlog '+m.task);
+      covered.add(m.feature);tests.add(m.test);work.add(m.task);
+    }
+  }
+  function evidence(list,atSha,source) {
+    return Array.isArray(list)&&list.some(e=>fullSha(e.commit)&&(!atSha||e.commit===atSha)
+      &&githubEvidence(e.receipt)&&e.result==='pass'&&e.mode===source&&String(e.summary??'').trim().length>=12);
+  }
+  for (const [id,r] of f) {
+    if(!covered.has(id)||!work.has(r.restoreTask)||!validStatus.has(r.currentStatus)) fail('untracked or invalid feature '+id);
+    for(const k of ['name','module','historySource','historyImplementation','entry','componentsInterfacesAssets','dependencies','restoreTask','testEvidenceHistory'])
+      if(!r[k]?.trim()) fail('feature missing '+k+': '+id);
+    if(!Array.isArray(r.acceptanceEvidence)) fail('invalid feature evidence field '+id);
+  }
+  const modes=new Set(['audit','real-browser','real-device','real-render']);
+  for(const [id,r] of t){
+    if(!tests.has(id)||!r.procedure?.trim()||!modes.has(r.mode)) fail('unmapped or invalid test '+id);
+    if(!['pending','blocked','failed','passed'].includes(r.status)) fail('invalid test status '+id);
+    if(r.status==='passed'&&!evidence(r.evidence,undefined,r.mode)) fail('test passes without matching evidence '+id);
+    if(release&&f.get(r.feature)?.currentStatus!=='experimental'&&(r.status!=='passed'||!evidence(r.evidence,sha,r.mode)))
+      fail('release not proven at exact commit: '+id);
+  }
+  const reasons={'G-01':'independent','G-02':'history','G-03':'real-browser','G-04':'visual','G-05':'required-ci','G-06':'independent','G-07':'real-render','G-08':'alan'};
+  for(const [id,r] of g){
+    if(!reasons[id]||!r.name?.trim()||!['pending','blocked','failed','passed'].includes(r.status))fail('invalid release gate '+id);
+    if(r.status==='passed'&&!evidence(r.evidence,undefined,reasons[id]))fail('gate passes without appropriate evidence '+id);
+    if(release&&(r.status!=='passed'||!evidence(r.evidence,sha,reasons[id])))fail('release blocked: '+id+' '+r.name);
+  }
+  if(release&&!fullSha(sha))fail('release requires --sha FULL_HEAD_SHA');
+  return {errors,requirements:q.size,features:f.size,tests:t.size,gates:g.size};
+}
+
+if(pathToFileURL(process.argv[1]??'').href===import.meta.url){
+ const args=process.argv.slice(2);
+ const flag=k=>args.includes(k)?args[args.indexOf(k)+1]:undefined;
+ let priorLock;const base=flag('--base');
+ if(base){
+   if(!fullSha(base))throw Error('expected exact --base SHA');
+   const shown=spawnSync('git',['show',base+':docs/governance/FROZEN_INDEX.json'],{cwd:canonical,encoding:'utf8'});
+   if(shown.status===0) priorLock=JSON.parse(shown.stdout);
+   else {
+     const p=spawnSync('git',['rev-parse','--verify',base+'^{commit}'],{cwd:canonical,encoding:'utf8'});
+     if(p.status!==0)throw Error('cannot read exact base commit');
+   }
+ }
+ const result=validate(readContract(),{release:args.includes('--release'),sha:flag('--sha'),priorLock});
+ console.log(`${result.requirements} requirements / ${result.features} features / ${result.tests} tests / ${result.gates} release gates`);
+ if(result.errors.length){console.error(result.errors.join('\n'));process.exitCode=1;}
+ else console.log(args.includes('--release')?'Registered release evidence structurally valid; final external CI and owner approvals must be independently read back.':'Structure valid; release NOT implied.');
+}

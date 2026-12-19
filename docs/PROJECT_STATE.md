@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## V2 完整性治理（2026-12-19）
+
+独立分支 feature/video-lab-spec-integrity 基于 PR #23。先读 [CHECKPOINT](governance/CHECKPOINT.md)、[产品规格](governance/PRODUCT_SPEC.md)、[总任务](governance/MASTER_TASKS.md)。全部发布门禁关闭；私有高精度模型和 12 表情端到端尚未验收。
+
 ## Claude main workbench candidate (2026-12-19)
 
 Independent feature/video-lab-v2-claude-editor from the approved design handoff. [Scope, regression and release boundaries](qa/claude-main-editor.md). Existing main, prior PRs and live previews are preserved.

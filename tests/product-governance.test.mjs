@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readContract,validate} from '../scripts/verify-product-governance.mjs';
+
+test('initial contract is traceable but release stays blocked',()=>{
+ const c=readContract(), result=validate(c);
+ assert.deepEqual(result.errors,[]);
+ const release=validate(c,{release:true,sha:c.registry.baselineCommit});
+ assert.ok(release.errors.some(x=>x.startsWith('release blocked: G-08')));
+ assert.ok(release.errors.some(x=>x.includes('AT-CHAR-12')));
+});
+test('dropping a frozen requirement from current lock cannot bypass previous Git lock',()=>{
+ const c=readContract(), priorLock=structuredClone(c.lock);
+ c.matrix.requirements=c.matrix.requirements.filter(x=>x.id!=='REQ-11');
+ c.lock.requirementIds=c.lock.requirementIds.filter(x=>x!=='REQ-11');
+ assert.ok(validate(c,{priorLock}).errors.includes('missing frozen requirement REQ-11'));
+});
+test('duplicates, missing task and claimed passes with mock evidence fail',()=>{
+ const c=readContract();
+ c.registry.features.push(c.registry.features[0]);
+ c.backlog=c.backlog.replace('`T02-CHAR-12`','T02-CHAR-12');
+ const actor=c.matrix.tests.find(x=>x.id==='AT-CHAR-12');
+ actor.status='passed';
+ actor.evidence=[{result:'pass',mode:'mock',commit:c.registry.baselineCommit,receipt:'https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/23',summary:'これは監査の代わりにならない'}];
+ const {errors}=validate(c);
+ assert.ok(errors.some(x=>x.includes('duplicate ID')));
+ assert.ok(errors.some(x=>x.includes('task absent')));
+ assert.ok(errors.some(x=>x.includes('test passes without')));
+});
+test('deleting or demoting a protected feature or gate fails',()=>{
+ const c=readContract();
+ c.registry.features.find(x=>x.id==='CHAR-12').frozen=false;
+ c.matrix.releaseGates.pop();
+ const {errors}=validate(c);
+ assert.ok(errors.includes('missing/demoted frozen feature CHAR-12'));
+ assert.ok(errors.includes('missing frozen gate G-08'));
+});
