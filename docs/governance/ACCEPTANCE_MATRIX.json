@@ -1722,6 +1722,886 @@
         {
           "id": "AT-VIS-01-C17",
           "condition": "independent-review"
+        },
+        {
+          "id": "AT-VIS-01-C018",
+          "condition": "UI-ED-01 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C019",
+          "condition": "UI-ED-02 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C020",
+          "condition": "UI-ED-03 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C021",
+          "condition": "UI-ED-04 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C022",
+          "condition": "UI-ED-05 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C023",
+          "condition": "UI-ED-06 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C024",
+          "condition": "UI-ED-07 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C025",
+          "condition": "UI-ED-08 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C026",
+          "condition": "UI-ED-09 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C027",
+          "condition": "UI-ED-10 / 1440x900 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C028",
+          "condition": "UI-ED-01 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C029",
+          "condition": "UI-ED-02 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C030",
+          "condition": "UI-ED-03 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C031",
+          "condition": "UI-ED-04 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C032",
+          "condition": "UI-ED-05 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C033",
+          "condition": "UI-ED-06 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C034",
+          "condition": "UI-ED-07 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C035",
+          "condition": "UI-ED-08 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C036",
+          "condition": "UI-ED-09 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C037",
+          "condition": "UI-ED-10 / 1440x900 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C038",
+          "condition": "UI-ED-01 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C039",
+          "condition": "UI-ED-02 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C040",
+          "condition": "UI-ED-03 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C041",
+          "condition": "UI-ED-04 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C042",
+          "condition": "UI-ED-05 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C043",
+          "condition": "UI-ED-06 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C044",
+          "condition": "UI-ED-07 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C045",
+          "condition": "UI-ED-08 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C046",
+          "condition": "UI-ED-09 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C047",
+          "condition": "UI-ED-10 / 1366x768 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C048",
+          "condition": "UI-ED-01 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C049",
+          "condition": "UI-ED-02 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C050",
+          "condition": "UI-ED-03 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C051",
+          "condition": "UI-ED-04 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C052",
+          "condition": "UI-ED-05 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C053",
+          "condition": "UI-ED-06 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C054",
+          "condition": "UI-ED-07 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C055",
+          "condition": "UI-ED-08 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C056",
+          "condition": "UI-ED-09 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C057",
+          "condition": "UI-ED-10 / 1366x768 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C058",
+          "condition": "UI-ED-01 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C059",
+          "condition": "UI-ED-02 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C060",
+          "condition": "UI-ED-03 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C061",
+          "condition": "UI-ED-04 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C062",
+          "condition": "UI-ED-05 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C063",
+          "condition": "UI-ED-06 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C064",
+          "condition": "UI-ED-07 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C065",
+          "condition": "UI-ED-08 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C066",
+          "condition": "UI-ED-09 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C067",
+          "condition": "UI-ED-10 / 390x844 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C068",
+          "condition": "UI-ED-01 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C069",
+          "condition": "UI-ED-02 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C070",
+          "condition": "UI-ED-03 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C071",
+          "condition": "UI-ED-04 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C072",
+          "condition": "UI-ED-05 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C073",
+          "condition": "UI-ED-06 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C074",
+          "condition": "UI-ED-07 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C075",
+          "condition": "UI-ED-08 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C076",
+          "condition": "UI-ED-09 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C077",
+          "condition": "UI-ED-10 / 390x844 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C078",
+          "condition": "UI-ED-01 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C079",
+          "condition": "UI-ED-02 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C080",
+          "condition": "UI-ED-03 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C081",
+          "condition": "UI-ED-04 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C082",
+          "condition": "UI-ED-05 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C083",
+          "condition": "UI-ED-06 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C084",
+          "condition": "UI-ED-07 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C085",
+          "condition": "UI-ED-08 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C086",
+          "condition": "UI-ED-09 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C087",
+          "condition": "UI-ED-10 / 844x390 / chromium",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C088",
+          "condition": "UI-ED-01 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C089",
+          "condition": "UI-ED-02 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C090",
+          "condition": "UI-ED-03 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C091",
+          "condition": "UI-ED-04 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C092",
+          "condition": "UI-ED-05 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C093",
+          "condition": "UI-ED-06 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C094",
+          "condition": "UI-ED-07 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C095",
+          "condition": "UI-ED-08 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C096",
+          "condition": "UI-ED-09 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
+        },
+        {
+          "id": "AT-VIS-01-C097",
+          "condition": "UI-ED-10 / 844x390 / webkit",
+          "proofRoles": [
+            "claude-original",
+            "current-running",
+            "measured-difference",
+            "fixed-running",
+            "independent-review"
+          ]
         }
       ]
     },

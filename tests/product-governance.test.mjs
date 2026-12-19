@@ -53,3 +53,16 @@ test('history index cannot be truncated and release needs live verification',()=
  assert.ok(validate(c).errors.some(x=>x.includes('historical reference index')));
  assert.ok(validate(c,{release:true,sha:c.registry.baselineCommit}).errors.some(x=>x.includes('live GitHub confirmation')));
 });
+
+test('rewriting history counts or visual prose does not shrink approved scope',()=>{
+ const c=readContract();
+ c.historical.refs.length=1;
+ c.historical.counts.branches=1;
+ c.historical.pullRequests=[];
+ c.historical.approvedModules=[];
+ c.historical.historicalFeatures=[];
+ c.sourceDocs.UI_CONTRACT=c.sourceDocs.UI_CONTRACT.replace('688×387','400×200');
+ const {errors}=validate(c);
+ for(const group of ['sourceDocs','historyRefs','historyPRs','historyModules','historyFeatures'])
+   assert.ok(errors.some(e=>e.includes('changed without audited migration '+group)));
+});

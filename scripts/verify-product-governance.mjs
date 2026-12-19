@@ -17,6 +17,7 @@ export function readContract(root=canonical) {
     if (!file(doc).trim()) throw Error('empty governing document: '+doc);
   }
   return {registry:json('FEATURE_REGISTRY'), matrix:json('ACCEPTANCE_MATRIX'),
+    sourceDocs:Object.fromEntries(['PRODUCT_SPEC','UI_CONTRACT'].map(n=>[n,file(g+n+'.md')])),
     lock:json('FROZEN_INDEX'), historical:json('HISTORICAL_AUDIT'), backlog:file(g+'MASTER_TASKS.md')};
 }
 
@@ -24,8 +25,13 @@ const stable = x => Array.isArray(x)?x.map(stable):x&&typeof x==='object'
   ?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
 const digest = x => createHash('sha256').update(JSON.stringify(stable(x))).digest('hex');
 
-export function freezeContract({registry,matrix}) {
+export function freezeContract({registry,matrix,historical,sourceDocs}) {
  return {
+   sourceDocs:Object.fromEntries(Object.entries(sourceDocs??{}).map(([name,value])=>[name,digest(value)])),
+   historyRefs:Object.fromEntries((historical?.refs??[]).map(x=>[x.ref,digest([x.ref,x.sha])])),
+   historyPRs:Object.fromEntries((historical?.pullRequests??[]).map(x=>[x.pr,digest([x.pr,x.head])])),
+   historyModules:Object.fromEntries((historical?.approvedModules??[]).map(x=>[x.id,digest([x.id,x.name])])),
+   historyFeatures:Object.fromEntries((historical?.historicalFeatures??[]).map(x=>[x.id,digest([x.id,x.historicalSource])])),
    requirements:Object.fromEntries(matrix.requirements.map(x=>[x.id,digest(x)])),
    protectedFeatures:Object.fromEntries(registry.features.filter(x=>x.frozen).map(x=>{
      const {currentStatus,acceptanceEvidence,candidateObservation,...contract}=x;
@@ -37,7 +43,7 @@ export function freezeContract({registry,matrix}) {
  };
 }
 
-export function validate({registry,matrix,lock,historical,backlog}, {release=false,sha,priorLock,githubVerdict}={}) {
+export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {release=false,sha,priorLock,githubVerdict}={}) {
   const errors=[];
   function fail(msg){errors.push(msg);}
   function index(rows,label) {
@@ -50,7 +56,7 @@ export function validate({registry,matrix,lock,historical,backlog}, {release=fal
   }
   const f=index(registry.features,'features'), q=index(matrix.requirements,'requirements');
   const t=index(matrix.tests,'tests'), g=index(matrix.releaseGates,'releaseGates'), d=index(matrix.designs,'designs');
-  const currentSemantics=freezeContract({registry,matrix});
+  const currentSemantics=freezeContract({registry,matrix,historical,sourceDocs});
   const covered=new Set(), tests=new Set(), work=new Set();
   if(!Array.isArray(historical?.refs)||historical.refs.length!==historical.counts?.branches||
      historical.baseline?.sha!==registry.baselineCommit||
@@ -92,9 +98,18 @@ export function validate({registry,matrix,lock,historical,backlog}, {release=fal
     if(!tests.has(id)||!r.procedure?.trim()||!modes.has(r.mode)||!r.cases?.length||new Set(r.cases.map(c=>c.id)).size!==r.cases.length) fail('unmapped or invalid test '+id);
     if(!['pending','blocked','failed','passed'].includes(r.status)) fail('invalid test status '+id);
     if(r.status==='passed'&&!evidence(r.evidence,undefined,r.mode)) fail('test passes without matching evidence '+id);
-    const coveredCases = new Set((r.evidence??[]).filter(e=>evidence([e],sha,r.mode)).flatMap(e=>e.caseIds??[]));
+    const passingEvidence = (r.evidence??[]).filter(e=>evidence([e],sha,r.mode));
+    const caseProved = c=> {
+      const forCase=passingEvidence.filter(e=>e.caseIds?.includes(c.id));
+      if(!forCase.length)return false;
+      if(!c.proofRoles)return true;
+      const proofs=forCase.flatMap(e=>e.proofs??[]).filter(p=>p.caseId===c.id&&
+        githubEvidence(p.receipt)&&/^[a-f0-9]{64}$/.test(p.sha256??''));
+      return c.proofRoles.every(role=>proofs.some(p=>p.role===role))&&
+        new Set(proofs.filter(p=>c.proofRoles.includes(p.role)).map(p=>p.sha256)).size>=c.proofRoles.length;
+    };
     if(release&&(f.get(r.feature)?.frozen||f.get(r.feature)?.currentStatus!=='experimental')&&
-       (r.status!=='passed'||!r.cases?.every(c=>coveredCases.has(c.id))))
+       (r.status!=='passed'||!r.cases?.every(caseProved)))
       fail('release not proven at exact commit: '+id);
   }
   const reasons={'G-01':'independent','G-02':'history','G-03':'real-browser','G-04':'visual','G-05':'required-ci','G-06':'independent','G-07':'real-render','G-08':'alan'};
