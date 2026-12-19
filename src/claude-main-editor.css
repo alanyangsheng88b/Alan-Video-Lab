@@ -10,7 +10,8 @@
   --claude-size:var(--avl-font-size-sm);
   --claude-control:var(--avl-size-control-md);
   --claude-head:var(--avl-size-titlebar);
-  --claude-nav:36px;
+  --claude-nav-hit:40px;
+  --claude-nav:44px;
   --claude-top:calc(var(--claude-head) + var(--claude-nav));
   --claude-inspector:var(--avl-size-inspector);
   --claude-assets:var(--avl-size-library);
@@ -30,7 +31,7 @@ body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
 }
 #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=standard]{
   --claude-size:var(--avl-font-size-md);--claude-control:36px;
-  --claude-head:48px;--claude-nav:42px;--claude-lane-label:196px;
+  --claude-head:48px;--claude-nav:44px;--claude-lane-label:196px;
 }
 #app[data-claude-editor]:not([data-alpha3-workspace=editing]) :is(#claudeDensity,#claudeAspect){display:none}
 #app[data-claude-editor][data-alpha3-workspace=editing] :is(#clock,#cineScale,#cineScaleHeading){
@@ -89,7 +90,7 @@ body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
     padding-block:var(--avl-space-1);padding-inline:var(--avl-space-4);
  }
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail button{
-    min-height:var(--claude-control);font-size:var(--claude-size);padding:0 var(--avl-space-3);
+    min-height:var(--claude-nav-hit);min-width:var(--claude-nav-hit);font-size:var(--claude-size);padding:0 var(--avl-space-3);
  }
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail svg{width:var(--avl-size-icon);height:var(--avl-size-icon)}
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header > #alpha3Rail{
@@ -127,7 +128,8 @@ body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
  }
 }
 @media(min-width:1430px) and (min-height:700px){
- #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{--claude-top:var(--claude-head)}
+ /* Match the base scope so the override actually removes the docked navigation row from the budget. */
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]){--claude-top:var(--claude-head)}
 }
 @media(max-width:1024px),(max-height:500px){
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail{
@@ -206,5 +208,7 @@ body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editi
  }
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact] > .timeline:not(.timeline-full,.timeline-collapsed) > #lanes{
    margin:0;padding-block:0;
+   /* The flex timeline owns the space; the earlier editor calc also subtracts stage chrome. */
+   max-height:none;
  }
 }

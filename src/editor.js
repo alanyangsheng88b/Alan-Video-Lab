@@ -1,4 +1,5 @@
 import {appendAssetPreview,claudeEditorEnabled,installClaudeMainEditor} from './claude-main-editor.js';
+import {mountClaudeMediaLibrary} from './claude-media-library.js';
 import {TRACK_VIEW,installTimelineMenu} from './semantic-timeline.js';
 import {candidateTrackView,installCandidateTimeline} from './claude-timeline.js';
 import {installBuildVersionDialog} from './build-version-dialog.js';
@@ -318,9 +319,17 @@ async function insertNativeMotion(kind,orientation,overlay,at=time){
 }
 function addScene(scene,at=time,params={}){if(locked.has(params.track??1))return say('目标轨道已锁定');const c={id:id(),track:1,kind:'scene',name:names[scene],scene,start:Math.max(0,at),duration:10,offset:0,voltage:scene==='buck'?12:5,speed:1,opacity:1,resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0,...params};change(()=>{clips.push(c);selected=c.id})}
 function addAsset(key,at=time,track){const a=assetMap.get(key);if(!a)return;const k=a.kind;const target=k==='audio'?(track===6?6:5):0;if(locked.has(target))return say('目标轨道已锁定');const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration:k==='image'?5:(Number.isFinite(a.el.duration)?a.el.duration:5),offset:0,gain:1};change(()=>{clips.push(c);selected=c.id})}
+let claudeMediaLibrary=null;
 function renderLibrary(){const holder=$('templates');
  if(!localRender&&!$('motionShelf'))installNativeMotionShelf(holder,{insert:insertNativeMotion,notice:say});
-holder.replaceChildren();for(const [key,name] of Object.entries(names)){if(!name.toLowerCase().includes($('search').value.toLowerCase()))continue;const b=node('button',name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','scene:'+key);b.onclick=()=>addScene(key);holder.append(b)}const a=$('assets');a.replaceChildren();for(const [key,x] of assetMap){const b=node('button',x.file.name+'  ＋');if(alpha3&&claudeEditorEnabled()){b.dataset.claudeAsset=x.kind;x.refreshLibraryThumbnail=appendAssetPreview(b,x)}b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','asset:'+key);b.onclick=()=>addAsset(key);a.append(b)}}
+ holder.replaceChildren();for(const [key,name] of Object.entries(names)){if(!name.toLowerCase().includes($('search').value.toLowerCase()))continue;const b=node('button',name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','scene:'+key);b.onclick=()=>addScene(key);holder.append(b)}
+ const a=$('assets');
+ if(alpha3&&claudeEditorEnabled()){
+  claudeMediaLibrary??=mountClaudeMediaLibrary({host:a,upload:$('file'),preview:appendAssetPreview,insert:key=>addAsset(key)});
+  claudeMediaLibrary.sync(assetMap);return;
+ }
+ a.replaceChildren();for(const [key,x] of assetMap){const b=node('button',x.file.name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','asset:'+key);b.onclick=()=>addAsset(key);a.append(b)}
+}
 function nlaLayers(actors,t,strict){
  const sorted=[...actors].sort((a,b)=>(a.nla?.layer??0)-(b.nla?.layer??0)||(a.nla?.mode==='add'?1:0)-(b.nla?.mode==='add'?1:0)||a.start-b.start);
  return sorted.map((c,i)=>{const n=c.nla??{},elapsed=t-c.start,weight=weightAt(n,elapsed,c.duration,i===0);return {ir:!strict&&viewGesture?.clip===c&&viewGesture.draft?viewGesture.draft:c.ir,time:localTime(c,t),weight,mode:n.mode??'replace',mask:n.mask??'all',boneWeights:n.boneWeights}});

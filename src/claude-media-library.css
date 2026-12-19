@@ -1,0 +1,37 @@
+#claudeMediaControls{display:none}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ gap:var(--avl-space-2);color:var(--claude-secondary);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls [type=search]{
+ grid-column:1/-1;min-width:0;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls :is(input,select,button){
+ min-width:0;min-height:var(--avl-size-control-md);
+ border-radius:var(--avl-radius-sm);border-color:var(--claude-line);
+ background:var(--claude-raised);color:var(--claude-ink);font-size:var(--claude-size);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls :is(input,select,button):focus-visible{
+ outline:2px solid var(--avl-color-accent-ring);outline-offset:-2px;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaEmpty{
+ margin:0;grid-column:1/-1;line-height:1.45;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls > button:not([hidden]){
+ grid-column:1/-1;justify-self:start;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #assets > [data-claude-media-excluded]{display:none}
+#app[data-claude-editor][data-alpha3-workspace=editing] #assets .claude-media-name{
+ display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #assets .claude-media-kind{
+ display:block;margin-top:var(--avl-space-1);color:var(--claude-secondary);
+}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing] > #studioLibrary > #assets:not(:empty){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--avl-space-2);
+ }
+}
+@media(max-width:1024px),(max-height:500px){
+ #app[data-claude-editor][data-alpha3-workspace=editing] #claudeMediaControls :is(input,select,button){min-height:44px}
+}
