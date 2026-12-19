@@ -1,0 +1,133 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "$description": "Alan Video Lab V2 design tokens. Single source of truth. Run `node design/claude-v2/tools/build-tokens.mjs` to regenerate tokens.css; CSS variable name = --avl- + path joined by '-'. Sizes are px unless a unit is given.",
+  "color": {
+    "$type": "color",
+    "bg": {
+      "app":    {"$value": "#0A0E14", "$description": "Window background, gaps between panels"},
+      "panel":  {"$value": "#10151D", "$description": "Panels: library, inspector, timeline header column"},
+      "raised": {"$value": "#171E29", "$description": "Inputs, menus, popovers, cards inside panels"},
+      "inset":  {"$value": "#0C1118", "$description": "Timeline lanes, viewer surround"},
+      "hover":  {"$value": "#1C2532", "$description": "Hover fill on rows and ghost buttons"},
+      "active": {"$value": "#232F40", "$description": "Pressed / selected row fill"}
+    },
+    "border": {
+      "subtle":  {"$value": "#1A222E", "$description": "Panel separators, lane dividers"},
+      "default": {"$value": "#263142", "$description": "Inputs, menus"},
+      "strong":  {"$value": "#3A4A61", "$description": "Hovered inputs, splitter hover"}
+    },
+    "text": {
+      "primary":   {"$value": "#E4E9F1"},
+      "secondary": {"$value": "#9BA7B9"},
+      "tertiary":  {"$value": "#76839A", "$description": "Units, ruler labels, placeholder. Minimum 4.5:1 on bg.panel"},
+      "disabled":  {"$value": "#4A5568"},
+      "on-accent": {"$value": "#FFFFFF"}
+    },
+    "accent": {
+      "default": {"$value": "#4F8EF7", "$description": "The only interactive accent: primary button, focus, selection, active tab"},
+      "hover":   {"$value": "#6FA4FF"},
+      "muted":   {"$value": "rgba(79,142,247,0.16)", "$description": "Selected tab / toggle-on background"},
+      "ring":    {"$value": "rgba(111,164,255,0.55)", "$description": "Focus ring"}
+    },
+    "status": {
+      "danger":  {"$value": "#F0616D"},
+      "warning": {"$value": "#E2B34B"},
+      "success": {"$value": "#3FC98A"}
+    },
+    "track": {
+      "$description": "One hue per semantic timeline category (data-timeline-group). Clip fill = hue at clip.fill-alpha over bg.inset; spine and label tint = full hue.",
+      "captions":    {"$value": "#E2C14B"},
+      "text-motion": {"$value": "#A68BFA"},
+      "alan":        {"$value": "#F28C4A"},
+      "picture":     {"$value": "#5B9BFF"},
+      "background":  {"$value": "#6F7F99"},
+      "voice":       {"$value": "#45C98A"},
+      "music":       {"$value": "#35BFD0"}
+    },
+    "playhead": {"$value": "#F4F7FB", "$description": "Neutral so it never reads as a track colour"},
+    "scrim":    {"$value": "rgba(4,7,11,0.6)"}
+  },
+  "clip": {
+    "fill-alpha":          {"$value": 0.22, "$type": "number"},
+    "fill-alpha-selected": {"$value": 0.38, "$type": "number"},
+    "locked-alpha":        {"$value": 0.5,  "$type": "number"},
+    "spine":               {"$value": "2px", "$type": "dimension", "$description": "Left colour bar on every clip"},
+    "handle":              {"$value": "6px", "$type": "dimension", "$description": "Trim handle hit width at each end"}
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "ui":   {"$value": "\"Inter\", \"SF Pro Text\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"},
+      "mono": {"$value": "\"JetBrains Mono\", \"SF Mono\", ui-monospace, Menlo, Consolas, monospace", "$description": "Timecode and numeric fields only"}
+    },
+    "size": {
+      "$type": "dimension",
+      "2xs": {"$value": "10px", "$description": "Ruler labels, clip badges"},
+      "xs":  {"$value": "11px", "$description": "Field labels, clip names, status bar"},
+      "sm":  {"$value": "12px", "$description": "Default UI text: buttons, menus, tabs, track names"},
+      "md":  {"$value": "13px", "$description": "Panel titles, inputs with long text"},
+      "lg":  {"$value": "15px", "$description": "Project name, dialog titles"},
+      "xl":  {"$value": "18px", "$description": "Page titles outside the editor"}
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular":  {"$value": 400},
+      "medium":   {"$value": 500},
+      "semibold": {"$value": 600}
+    },
+    "leading": {
+      "$type": "number",
+      "tight":  {"$value": 1.2},
+      "normal": {"$value": 1.45}
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "$description": "4px base with two half steps for dense controls",
+    "0": {"$value": "0px"}, "1": {"$value": "2px"}, "2": {"$value": "4px"}, "3": {"$value": "6px"},
+    "4": {"$value": "8px"}, "5": {"$value": "12px"}, "6": {"$value": "16px"}, "7": {"$value": "24px"}, "8": {"$value": "32px"}
+  },
+  "radius": {
+    "$type": "dimension",
+    "xs":   {"$value": "2px", "$description": "Clips, ruler chips"},
+    "sm":   {"$value": "4px", "$description": "Buttons, inputs, menu items"},
+    "md":   {"$value": "6px", "$description": "Menus, popovers, thumbnails"},
+    "lg":   {"$value": "8px", "$description": "Dialogs only"},
+    "pill": {"$value": "999px"}
+  },
+  "size": {
+    "$type": "dimension",
+    "titlebar":         {"$value": "40px"},
+    "statusbar":        {"$value": "24px"},
+    "rail":             {"$value": "44px",  "$description": "Left icon rail"},
+    "library":          {"$value": "256px", "$description": "Library panel next to the rail"},
+    "inspector":        {"$value": "300px"},
+    "viewer-header":    {"$value": "32px"},
+    "transport":        {"$value": "40px"},
+    "timeline":         {"$value": "348px", "$description": "Default timeline height at 900px viewport: toolbar + ruler + 9 lanes. User-resizable 180px..60vh"},
+    "timeline-toolbar": {"$value": "36px"},
+    "ruler":            {"$value": "24px"},
+    "track-header":     {"$value": "176px"},
+    "lane-lg":          {"$value": "36px", "$description": "Alan, 3D, footage, voice, music"},
+    "lane-sm":          {"$value": "28px", "$description": "Captions, annotation, text/motion"},
+    "lane-bg":          {"$value": "24px", "$description": "Background proxy lane"},
+    "control-sm":       {"$value": "24px", "$description": "Icon buttons, track toggles"},
+    "control-md":       {"$value": "28px", "$description": "Buttons, inputs, tabs"},
+    "icon":             {"$value": "16px"},
+    "menu-min":         {"$value": "232px"}
+  },
+  "shadow": {
+    "$type": "shadow",
+    "popover": {"$value": "0 12px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03)"},
+    "clip-selected": {"$value": "0 0 0 1.5px #F4F7FB"}
+  },
+  "motion": {
+    "fast":     {"$value": "90ms",  "$type": "duration", "$description": "Hover, press"},
+    "base":     {"$value": "140ms", "$type": "duration", "$description": "Menu, popover, tab indicator"},
+    "easing":   {"$value": "cubic-bezier(0.2,0,0,1)", "$type": "cubicBezier"}
+  },
+  "z": {
+    "$type": "number",
+    "playhead": {"$value": 20}, "sticky": {"$value": 30}, "menu": {"$value": 2500}, "toast": {"$value": 2600}
+  }
+}

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1270" width="1720" height="1270" font-family="Inter,-apple-system,PingFang SC,Noto Sans SC,Microsoft YaHei,sans-serif" font-size="12">
+<title>Alan Video Lab V2 主剪辑工作台布局规划 (1440×900)</title>
+<rect width="1720" height="1270" fill="#070A0F"/>
+<text x="40" y="38" fill="#E4E9F1" font-size="18" font-weight="600">主剪辑工作台布局规划</text>
+<text x="40" y="58" fill="#9BA7B9">基准视口 1440×900，所有尺寸对应 design-tokens.json 的 size.*，单位 px</text>
+<g transform="translate(40,80)">
+<rect width="1440" height="900" fill="#0A0E14" stroke="#3A4A61"/>
+<rect x="0" y="0" width="1440" height="40" fill="#10151D" stroke="#263142"/>
+<rect x="8" y="6" width="150" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="83.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">品牌 / 返回首页</text>
+<rect x="166" y="6" width="250" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="291.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">工程名 · 保存状态</text>
+<rect x="520" y="6" width="400" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="720.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">工作台切换（剪辑 人物 动效 场景 人声 更多）</text>
+<rect x="1080" y="6" width="70" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="1115.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">撤销 重做</text>
+<rect x="1158" y="6" width="150" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="1233.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">画幅 帧率 分辨率</text>
+<rect x="1316" y="6" width="116" height="28" rx="4" fill="#171E29" stroke="#263142"/><text x="1374.0" y="24" fill="#9BA7B9" text-anchor="middle" font-size="11">AI 助手 | 导出</text>
+<rect x="0" y="40" width="44" height="488" fill="#10151D" stroke="#263142"/>
+<text transform="translate(26,284) rotate(-90)" fill="#9BA7B9" text-anchor="middle" font-size="11">图标栏：素材 场景 人物 器件 动效 文字 音乐 模板</text>
+<rect x="44" y="40" width="256" height="488" fill="#10151D" stroke="#263142"/>
+<text x="172.0" y="281.0" fill="#E4E9F1" text-anchor="middle" font-weight="600">素材库面板</text>
+<text x="172.0" y="298.0" fill="#9BA7B9" text-anchor="middle" font-size="11">搜索 + 分类筛选 + 缩略图网格，拖入时间轴</text>
+<rect x="300" y="40" width="840" height="32" fill="#10151D" stroke="#263142"/>
+<text x="720" y="60" fill="#9BA7B9" text-anchor="middle" font-size="11">预览头：当前分镜名 · 缩放 · 安全框 · 批注 · 画质</text>
+<rect x="300" y="72" width="840" height="416" fill="#0C1118" stroke="#263142"/>
+<rect x="367" y="85" width="706" height="390" rx="2" fill="#141B26" stroke="#3A4A61"/><text x="720" y="276" fill="#E4E9F1" text-anchor="middle" font-weight="600">预览画面（16:9 自适应，最大化占用）</text><text x="720" y="294" fill="#9BA7B9" text-anchor="middle" font-size="11">画面外不放任何常驻说明文字</text>
+<rect x="300" y="488" width="840" height="40" fill="#10151D" stroke="#263142"/>
+<text x="720" y="512" fill="#9BA7B9" text-anchor="middle" font-size="11">走带：时间码 | 上一段 播放 下一段 | 循环 · 音量 · 全屏</text>
+<rect x="1140" y="40" width="300" height="488" fill="#10151D" stroke="#263142"/>
+<text x="1290.0" y="281.0" fill="#E4E9F1" text-anchor="middle" font-weight="600">检查器</text>
+<text x="1290.0" y="298.0" fill="#9BA7B9" text-anchor="middle" font-size="11">页签：片段 / 场景对象 / 批注 / AI</text>
+<rect x="0" y="528" width="1440" height="36" fill="#10151D" stroke="#263142"/>
+<text x="16" y="550" fill="#9BA7B9" font-size="11">时间轴工具：选择 分割 复制 删除 | 字幕 标注</text><text x="1424" y="550" fill="#9BA7B9" font-size="11" text-anchor="end">吸附 · 缩放滑杆 · 全片 · 轨道高度</text>
+<rect x="0" y="526" width="1440" height="4" fill="#4F8EF7" opacity=".7"/>
+<rect x="0" y="564" width="176" height="24" fill="#10151D" stroke="#263142"/>
+<rect x="176" y="564" width="1264" height="24" fill="#0C1118" stroke="#263142"/>
+<text x="808" y="580" fill="#76839A" text-anchor="middle" font-size="11">标尺（点击或拖动定位播放头）</text>
+<rect x="0" y="588" width="176" height="28" fill="#10151D" stroke="#1A222E"/><rect x="0" y="588" width="3" height="28" fill="#E2C14B"/>
+<text x="14" y="606.0" fill="#E4E9F1" font-size="11">字幕</text><text x="168" y="606.0" fill="#76839A" font-size="10" text-anchor="end">track 4</text>
+<rect x="176" y="588" width="1264" height="28" fill="#0C1118" stroke="#1A222E"/>
+<rect x="195" y="591" width="167" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="195" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="379" y="591" width="274" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="379" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="707" y="591" width="212" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="707" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="942" y="591" width="113" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="942" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="1067" y="591" width="95" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="1067" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="1217" y="591" width="219" height="22" rx="2" fill="#E2C14B" fill-opacity=".22"/><rect x="1217" y="591" width="2" height="22" fill="#E2C14B"/>
+<rect x="0" y="616" width="176" height="28" fill="#10151D" stroke="#1A222E"/><rect x="0" y="616" width="3" height="28" fill="#A68BFA"/>
+<text x="14" y="634.0" fill="#E4E9F1" font-size="11">科普标注</text><text x="168" y="634.0" fill="#76839A" font-size="10" text-anchor="end">track 3</text>
+<rect x="176" y="616" width="1264" height="28" fill="#0C1118" stroke="#1A222E"/>
+<rect x="231" y="619" width="285" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="231" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="527" y="619" width="146" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="527" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="743" y="619" width="227" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="743" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="1020" y="619" width="160" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="1020" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="1206" y="619" width="117" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="1206" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="1360" y="619" width="76" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="1360" y="619" width="2" height="22" fill="#A68BFA"/>
+<rect x="0" y="644" width="176" height="28" fill="#10151D" stroke="#1A222E"/><rect x="0" y="644" width="3" height="28" fill="#A68BFA"/>
+<text x="14" y="662.0" fill="#E4E9F1" font-size="11">文字 / 动效</text><text x="168" y="662.0" fill="#76839A" font-size="10" text-anchor="end">track 2</text>
+<rect x="176" y="644" width="1264" height="28" fill="#0C1118" stroke="#1A222E"/>
+<rect x="233" y="647" width="254" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="233" y="647" width="2" height="22" fill="#A68BFA"/>
+<rect x="524" y="647" width="294" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="524" y="647" width="2" height="22" fill="#A68BFA"/>
+<rect x="856" y="647" width="139" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="856" y="647" width="2" height="22" fill="#A68BFA"/>
+<rect x="1020" y="647" width="169" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="1020" y="647" width="2" height="22" fill="#A68BFA"/>
+<rect x="1230" y="647" width="206" height="22" rx="2" fill="#A68BFA" fill-opacity=".22"/><rect x="1230" y="647" width="2" height="22" fill="#A68BFA"/>
+<rect x="0" y="672" width="176" height="36" fill="#10151D" stroke="#1A222E"/><rect x="0" y="672" width="3" height="36" fill="#F28C4A"/>
+<text x="14" y="694.0" fill="#E4E9F1" font-size="11">Alan</text><text x="168" y="694.0" fill="#76839A" font-size="10" text-anchor="end">track 7</text>
+<rect x="176" y="672" width="1264" height="36" fill="#0C1118" stroke="#1A222E"/>
+<rect x="185" y="675" width="245" height="30" rx="2" fill="#F28C4A" fill-opacity=".22"/><rect x="185" y="675" width="2" height="30" fill="#F28C4A"/>
+<rect x="477" y="675" width="261" height="30" rx="2" fill="#F28C4A" fill-opacity=".22"/><rect x="477" y="675" width="2" height="30" fill="#F28C4A"/>
+<rect x="791" y="675" width="219" height="30" rx="2" fill="#F28C4A" fill-opacity=".22"/><rect x="791" y="675" width="2" height="30" fill="#F28C4A"/>
+<rect x="1045" y="675" width="135" height="30" rx="2" fill="#F28C4A" fill-opacity=".22"/><rect x="1045" y="675" width="2" height="30" fill="#F28C4A"/>
+<rect x="1215" y="675" width="211" height="30" rx="2" fill="#F28C4A" fill-opacity=".22"/><rect x="1215" y="675" width="2" height="30" fill="#F28C4A"/>
+<rect x="0" y="708" width="176" height="36" fill="#10151D" stroke="#1A222E"/><rect x="0" y="708" width="3" height="36" fill="#5B9BFF"/>
+<text x="14" y="730.0" fill="#E4E9F1" font-size="11">3D 画面</text><text x="168" y="730.0" fill="#76839A" font-size="10" text-anchor="end">track 1</text>
+<rect x="176" y="708" width="1264" height="36" fill="#0C1118" stroke="#1A222E"/>
+<rect x="185" y="711" width="299" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="185" y="711" width="2" height="30" fill="#5B9BFF"/>
+<rect x="526" y="711" width="91" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="526" y="711" width="2" height="30" fill="#5B9BFF"/>
+<rect x="658" y="711" width="236" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="658" y="711" width="2" height="30" fill="#5B9BFF"/>
+<rect x="937" y="711" width="285" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="937" y="711" width="2" height="30" fill="#5B9BFF"/>
+<rect x="1291" y="711" width="139" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="1291" y="711" width="2" height="30" fill="#5B9BFF"/>
+<rect x="0" y="744" width="176" height="36" fill="#10151D" stroke="#1A222E"/><rect x="0" y="744" width="3" height="36" fill="#5B9BFF"/>
+<text x="14" y="766.0" fill="#E4E9F1" font-size="11">实拍 / 视频素材</text><text x="168" y="766.0" fill="#76839A" font-size="10" text-anchor="end">track 0</text>
+<rect x="176" y="744" width="1264" height="36" fill="#0C1118" stroke="#1A222E"/>
+<rect x="207" y="747" width="243" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="207" y="747" width="2" height="30" fill="#5B9BFF"/>
+<rect x="490" y="747" width="200" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="490" y="747" width="2" height="30" fill="#5B9BFF"/>
+<rect x="751" y="747" width="131" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="751" y="747" width="2" height="30" fill="#5B9BFF"/>
+<rect x="915" y="747" width="168" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="915" y="747" width="2" height="30" fill="#5B9BFF"/>
+<rect x="1120" y="747" width="298" height="30" rx="2" fill="#5B9BFF" fill-opacity=".22"/><rect x="1120" y="747" width="2" height="30" fill="#5B9BFF"/>
+<rect x="0" y="780" width="176" height="24" fill="#10151D" stroke="#1A222E"/><rect x="0" y="780" width="3" height="24" fill="#6F7F99"/>
+<text x="14" y="796.0" fill="#E4E9F1" font-size="11">背景（跟随场景）</text><text x="168" y="796.0" fill="#76839A" font-size="10" text-anchor="end">track –</text>
+<rect x="176" y="780" width="1264" height="24" fill="#0C1118" stroke="#1A222E"/>
+<rect x="185" y="783" width="101" height="18" rx="2" fill="#6F7F99" fill-opacity=".22"/><rect x="185" y="783" width="2" height="18" fill="#6F7F99"/>
+<rect x="349" y="783" width="250" height="18" rx="2" fill="#6F7F99" fill-opacity=".22"/><rect x="349" y="783" width="2" height="18" fill="#6F7F99"/>
+<rect x="638" y="783" width="222" height="18" rx="2" fill="#6F7F99" fill-opacity=".22"/><rect x="638" y="783" width="2" height="18" fill="#6F7F99"/>
+<rect x="924" y="783" width="269" height="18" rx="2" fill="#6F7F99" fill-opacity=".22"/><rect x="924" y="783" width="2" height="18" fill="#6F7F99"/>
+<rect x="1240" y="783" width="127" height="18" rx="2" fill="#6F7F99" fill-opacity=".22"/><rect x="1240" y="783" width="2" height="18" fill="#6F7F99"/>
+<rect x="0" y="804" width="176" height="36" fill="#10151D" stroke="#1A222E"/><rect x="0" y="804" width="3" height="36" fill="#45C98A"/>
+<text x="14" y="826.0" fill="#E4E9F1" font-size="11">人声</text><text x="168" y="826.0" fill="#76839A" font-size="10" text-anchor="end">track 5</text>
+<rect x="176" y="804" width="1264" height="36" fill="#0C1118" stroke="#1A222E"/>
+<rect x="184" y="807" width="195" height="30" rx="2" fill="#45C98A" fill-opacity=".22"/><rect x="184" y="807" width="2" height="30" fill="#45C98A"/>
+<rect x="408" y="807" width="252" height="30" rx="2" fill="#45C98A" fill-opacity=".22"/><rect x="408" y="807" width="2" height="30" fill="#45C98A"/>
+<rect x="720" y="807" width="160" height="30" rx="2" fill="#45C98A" fill-opacity=".22"/><rect x="720" y="807" width="2" height="30" fill="#45C98A"/>
+<rect x="907" y="807" width="181" height="30" rx="2" fill="#45C98A" fill-opacity=".22"/><rect x="907" y="807" width="2" height="30" fill="#45C98A"/>
+<rect x="1147" y="807" width="281" height="30" rx="2" fill="#45C98A" fill-opacity=".22"/><rect x="1147" y="807" width="2" height="30" fill="#45C98A"/>
+<rect x="0" y="840" width="176" height="36" fill="#10151D" stroke="#1A222E"/><rect x="0" y="840" width="3" height="36" fill="#35BFD0"/>
+<text x="14" y="862.0" fill="#E4E9F1" font-size="11">音乐</text><text x="168" y="862.0" fill="#76839A" font-size="10" text-anchor="end">track 6</text>
+<rect x="176" y="840" width="1264" height="36" fill="#0C1118" stroke="#1A222E"/>
+<rect x="220" y="843" width="232" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="220" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="481" y="843" width="172" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="481" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="669" y="843" width="105" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="669" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="807" y="843" width="161" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="807" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="1002" y="843" width="121" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="1002" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="1169" y="843" width="135" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="1169" y="843" width="2" height="30" fill="#35BFD0"/>
+<rect x="1345" y="843" width="91" height="30" rx="2" fill="#35BFD0" fill-opacity=".22"/><rect x="1345" y="843" width="2" height="30" fill="#35BFD0"/>
+<line x1="610" y1="564" x2="610" y2="876" stroke="#F4F7FB" stroke-width="1.5"/><path d="M604 564h12v7l-6 6-6-6z" fill="#F4F7FB"/>
+<rect x="0" y="876" width="1440" height="24" fill="#10151D" stroke="#263142"/>
+<text x="12" y="892" fill="#76839A" font-size="11">状态栏：操作反馈 · 渲染/任务进度 · 构建版本</text>
+</g>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 80v40M1488 80h8M1488 120h8"/></g><text x="1500" y="104.0" fill="#6FA4FF" font-size="11">40 size.titlebar</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 120v32M1488 120h8M1488 152h8"/></g><text x="1500" y="140.0" fill="#6FA4FF" font-size="11">32 size.viewer-header</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 152v416M1488 152h8M1488 568h8"/></g><text x="1500" y="364.0" fill="#6FA4FF" font-size="11">416 预览画面（弹性）</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 568v40M1488 568h8M1488 608h8"/></g><text x="1500" y="592.0" fill="#6FA4FF" font-size="11">40 size.transport</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 608v36M1488 608h8M1488 644h8"/></g><text x="1500" y="630.0" fill="#6FA4FF" font-size="11">36 size.timeline-toolbar</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 644v24M1488 644h8M1488 668h8"/></g><text x="1500" y="660.0" fill="#6FA4FF" font-size="11">24 size.ruler</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 668v288M1488 668h8M1488 956h8"/></g><text x="1500" y="816.0" fill="#6FA4FF" font-size="11">288 轨道区：3×28 + 5×36 + 24</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1492 956v24M1488 956h8M1488 980h8"/></g><text x="1500" y="972.0" fill="#6FA4FF" font-size="11">24 size.statusbar</text>
+<g stroke="#4F8EF7" fill="none"><path d="M40 990h44M40 986v8M84 986v8"/></g><text x="62.0" y="1006" fill="#6FA4FF" font-size="11" text-anchor="middle">44</text>
+<g stroke="#4F8EF7" fill="none"><path d="M84 990h256M84 986v8M340 986v8"/></g><text x="212.0" y="1006" fill="#6FA4FF" font-size="11" text-anchor="middle">256 size.library</text>
+<g stroke="#4F8EF7" fill="none"><path d="M340 990h840M340 986v8M1180 986v8"/></g><text x="760.0" y="1006" fill="#6FA4FF" font-size="11" text-anchor="middle">840 预览（弹性）</text>
+<g stroke="#4F8EF7" fill="none"><path d="M1180 990h300M1180 986v8M1480 986v8"/></g><text x="1330.0" y="1006" fill="#6FA4FF" font-size="11" text-anchor="middle">300 size.inspector</text>
+<g transform="translate(40,1050)" fill="#9BA7B9" font-size="11"><text y="0" fill="#E4E9F1" font-weight="600" font-size="12">七类语义分组（自上而下）</text>
+<rect x="0" y="14" width="10" height="10" rx="2" fill="#E2C14B"/><text x="18" y="23">字幕</text>
+<rect x="0" y="34" width="10" height="10" rx="2" fill="#A68BFA"/><text x="18" y="43">文字 / 动效（含科普标注）</text>
+<rect x="0" y="54" width="10" height="10" rx="2" fill="#F28C4A"/><text x="18" y="63">Alan</text>
+<rect x="0" y="74" width="10" height="10" rx="2" fill="#5B9BFF"/><text x="18" y="83">画面（3D + 实拍）</text>
+<rect x="0" y="94" width="10" height="10" rx="2" fill="#6F7F99"/><text x="18" y="103">背景</text>
+<rect x="0" y="114" width="10" height="10" rx="2" fill="#45C98A"/><text x="18" y="123">人声</text>
+<rect x="0" y="134" width="10" height="10" rx="2" fill="#35BFD0"/><text x="18" y="143">音乐</text>
+<text y="176">叠加层在上，声音在下；</text><text y="192">仅改变显示顺序，</text><text y="208">不改 track ID 与渲染栈。</text></g>
+</svg>
