@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · Guided science authoring
+
+- State the six local storyboard template families explicitly. Continue an unsupported or original topic through manual narration, preserving the entered topic and saving a real subtitle without requiring an AI service.
+
 ## Claude main workbench candidate
 
 - Add scoped design tokens and native responsive controls, compact/standard density, real local media previews and semantic timeline resizing without changing project or render identities.

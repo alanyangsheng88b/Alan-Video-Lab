@@ -63,6 +63,7 @@
 #guideStudio :is(#oneGuideDetail,#oneGuideStatus,#oneStartStatus){font-size:14px;line-height:1.6;color:var(--guide-soft)}
 #guideStudio #oneGuideStatus,#guideStudio #oneStartStatus{color:#ffdb9b}
 #guideStudio #oneStartStatus:empty{display:none}
+#guideStudio #oneStartForm[data-chapter="1"]>#guideManualScript{width:auto;justify-self:center;color:#b8d8ff}
 #guideStudio #oneGuideActions{gap:10px;align-items:center;margin-top:8px}
 #guideStudio #oneGuideActions :is(select,label){flex-basis:auto}
 #guideStudio #oneGuideActions button{flex-grow:0}

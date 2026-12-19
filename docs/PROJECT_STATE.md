@@ -144,3 +144,7 @@ See [three-case TLS CPU results](neural-v42/README.md). A permanent authorized i
 - 原版中档本机身份全证实；低/特写/历史 Blender 须继续私有查找与实测。R2 账户权限尚不可读，不因阶段性登记而视作云端完成。
 - 后续本轮已从原私有云独立回读四份原件并证实同端点匿名 401，未新增付费存储。正式存储迁移及独立美术审批继续保留。
 - 本轮工程：GaN 独占运行器，真正 30 秒 900 帧技术片已解码；1672px 真动作暂停定位修复通过浏览器专项；1366 剪辑画布尺寸改善、时间轴九行。待最新远程完整构建与史料实际交叉功能验收。
+
+## 自主迭代 03：原创科普题材的手写入口
+
+在 PR #27 的精确 head `5846233a1f8d54c1ea20789b6df583400ebcb493` 上复现：本地六类模板拒绝新题材，但只给出模板清单；经过独立步骤可以添加、编辑、保存真实字幕。候选改进仅连接现有工作流，保留分镜确认、素材、人物与导出机制。查看 [本轮 OpenSpec](../openspec/changes/provide-manual-science-guide-recovery/proposal.md) 和 `tests/one-ux-refine.spec.ts`。完整产品发布门禁和 Alan 验收仍开放。非任意题材 AI、音轨或自动场景生成。

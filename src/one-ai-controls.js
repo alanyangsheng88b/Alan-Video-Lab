@@ -8,7 +8,7 @@ export function installCreationModes({form,topic,settings,plan,review,notice,pro
  const by=id=>document.getElementById(id);
  const mode=document.createElement('select');
  mode.id='oneCreationMode';mode.setAttribute('aria-label','创作方式');
- for(const [value,name] of [['manual','独立创作 · 本地分镜'],['rules','独立创作 · 本地指令'],
+ for(const [value,name] of [['manual','独立创作 · 本地分镜模板'],['rules','独立创作 · 本地指令'],
   ['handoff','AI 协作 · 复制交接'],['gateway','AI 协作 · 授权服务']])mode.append(new Option(name,value));
  const label=topic.closest('label');
  const hint=document.createElement('small');hint.id='oneAIHint';
@@ -20,7 +20,7 @@ export function installCreationModes({form,topic,settings,plan,review,notice,pro
   '<button id="oneAICheck" type="button">预览这条修改</button>';
  review.before(box);
  const brief=box.querySelector('#oneAIBrief'),reply=box.querySelector('#oneAIReply');
- const suggestion=mode=>({manual:'预览分镜草稿',rules:'预览本地指令',handoff:'生成交接单',gateway:'仅发送指令并预览'})[mode];
+ const suggestion=mode=>({manual:'预览本地模板分镜草稿',rules:'预览本地指令',handoff:'生成交接单',gateway:'仅发送指令并预览'})[mode];
  const placeholder=topic.placeholder;
  let current=null,network=null;
  function invalidate(){
