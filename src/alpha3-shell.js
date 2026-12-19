@@ -2,7 +2,7 @@ import {alpha3Href,alpha3View,alpha3Routes} from './alpha3-route.mjs';
 import './alpha3-shell.css';
 // Home is a navigation destination, not a thirteenth editor.
 const all=new Set([...alpha3Routes,'home']);
-const tabs=[['editing','剪辑','M4 7h16v13H4zM4 7l15-4M7 11h10'],['character','人物','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 21v-3a7 7 0 0 1 14 0v3z'],['motion','动效','M2 13h4l3-7 4 12 3-7h6'],['directory','全部工作台','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],['templates','模板','M4 4h16v16H4zM4 9h16M10 9v11'],['tasks','任务中心','M5 4h14v16H5zM8 8h8M8 12h8M8 16h5']];
+const tabs=[['editing','剪辑','M4 7h16v13H4zM4 7l15-4M7 11h10'],['character','人物','M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 21v-3a7 7 0 0 1 14 0v3z'],['motion','动效','M2 13h4l3-7 4 12 3-7h6'],['scene','场景','M3 4h18v16H3zM3 17l5-5 3 3 4-5 6 7M8 7h.01'],['voice','人声','M9 7a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 12a7 7 0 0 0 14 0m-7 7v3'], ['directory','全部工作台','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],['templates','模板','M4 4h16v16H4zM4 9h16M10 9v11'],['tasks','任务中心','M5 4h14v16H5zM8 8h8M8 12h8M8 16h5']];
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function tabIcon(d){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
@@ -16,7 +16,7 @@ export function installAlpha3Navigation({app,home,pause,isBusy,mountMotion,openC
  const buttons=new Map();
  const status=el('span');status.id='a3-status';status.setAttribute('role','status');
  for(const [id,label,d] of tabs){
-  const b=el('button');b.type='button';b.dataset.a3Route=id;b.append(tabIcon(d),el('span',label));
+  const b=el('button');b.type='button';b.dataset.a3Route=id;if(['scene','voice'].includes(id))b.classList.add('claude-nav-extra');b.append(tabIcon(d),el('span',label));
   b.onclick=()=>open(id);rail.append(b);buttons.set(id,b);
  }
  const header=app.querySelector('header');header.after(rail);

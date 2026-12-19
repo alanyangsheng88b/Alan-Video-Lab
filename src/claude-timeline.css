@@ -1,0 +1,134 @@
+@import '../design/claude-v2/04-design-system/tokens.css';
+
+#claudeTimelineResize{display:none}
+#app[data-claude-editor][data-alpha3-workspace=editing]{
+ --claude-timeline-height:var(--avl-size-timeline);
+ --claude-lane-sm:var(--avl-size-lane-sm);
+ --claude-lane-lg:var(--avl-size-lane-lg);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=standard]{
+ --claude-lane-sm:calc(var(--avl-size-lane-sm) + var(--avl-space-2));
+ --claude-lane-lg:calc(var(--avl-size-lane-lg) + var(--avl-space-2));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline{
+ position:relative;
+ color:var(--claude-ink,var(--avl-color-text-primary));
+ background:var(--claude-panel,var(--avl-color-bg-panel));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline:not(.timeline-full){
+ border-radius:0;border-color:var(--claude-line,var(--avl-color-border-default));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline :is(.bar,#ruler){
+ border-color:var(--claude-line,var(--avl-color-border-default));
+ background:var(--claude-panel,var(--avl-color-bg-panel));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline #ruler{
+ font-family:var(--avl-font-family-mono);font-variant-numeric:tabular-nums;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline #lanes{
+ background:var(--claude-inset,var(--avl-color-bg-inset));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline #lanes :is(.lane,.background-proxy){
+ order:0;border-top-color:var(--claude-line,var(--avl-color-border-subtle));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=captions]{--claude-track:var(--avl-color-track-captions)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=text-motion]{--claude-track:var(--avl-color-track-text-motion)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=alan]{--claude-track:var(--avl-color-track-alan)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=picture]{--claude-track:var(--avl-color-track-picture)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=background]{--claude-track:var(--avl-color-track-background)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=voice]{--claude-track:var(--avl-color-track-voice)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-timeline-group=music]{--claude-track:var(--avl-color-track-music)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .tracklabel{
+ background:var(--claude-panel,var(--avl-color-bg-panel));border-right-color:var(--claude-line,var(--avl-color-border-default));
+ border-inline-start:var(--avl-space-1) solid var(--claude-track);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .track-name{
+ color:var(--claude-ink,var(--avl-color-text-primary));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .trackbody{
+ background-color:var(--claude-inset,var(--avl-color-bg-inset));
+ background-image:linear-gradient(to right,var(--claude-line,var(--avl-color-border-subtle)) 1px,transparent 1px);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes [data-track-locked] .tracklabel{
+ border-inline-start-color:var(--avl-color-status-warning);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes :is(.clip,[data-background-clip]){
+ border-radius:var(--avl-radius-xs);border-color:var(--avl-color-border-strong);border-inline-start-color:var(--claude-track);
+ background:var(--claude-raised,var(--avl-color-bg-raised));
+ background:color-mix(in srgb,var(--claude-track) 27%,var(--claude-inset,var(--avl-color-bg-inset)));
+ color:var(--claude-ink,var(--avl-color-text-primary));
+ padding-inline:var(--avl-space-3);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .clip.selected{
+ outline:2px solid var(--claude-track);outline-offset:-1px;z-index:4;box-shadow:none;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .clip .trim-handle{
+ color:var(--claude-ink,var(--avl-color-text-primary));
+ background:var(--claude-panel,var(--avl-color-bg-panel));
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .clip[data-voice-stale=true]{
+ border-color:var(--avl-color-status-warning);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline :is(.cursor,.background-proxy-playhead),
+#app[data-claude-editor][data-alpha3-workspace=editing] .timeline #cineScale::after{
+ background:var(--avl-color-playhead);box-shadow:none;
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] #lanes .cursor::before{content:none}
+#app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu{
+ color:var(--avl-color-text-primary);background:var(--avl-color-bg-raised);
+ border-color:var(--avl-color-border-strong);border-radius:var(--avl-radius-md);box-shadow:var(--avl-shadow-popover);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu :is(.timeline-menu-title,small){
+ color:var(--avl-color-text-secondary);
+}
+#app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu button:is(:hover,:focus-visible){
+ background:var(--avl-color-bg-active);outline-color:var(--avl-color-accent-ring);
+}
+@media(min-width:1025px) and (min-height:501px){
+ #app[data-claude-editor][data-alpha3-workspace=editing]{--label:var(--avl-size-track-header)}
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline:not(.timeline-full,.timeline-collapsed){
+  display:flex;flex-direction:column;min-height:0;height:min(var(--claude-timeline-height),max(180px,60dvh));
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline:not(.timeline-full,.timeline-collapsed) #lanes{
+  flex:1;max-height:none;min-height:0;
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline .bar{
+  flex:none;min-height:var(--avl-size-timeline-toolbar);padding-block:0;
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline .bar button{
+  min-height:var(--avl-size-control-md);padding-block:var(--avl-space-1);
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline #ruler{
+  flex:none;min-height:var(--avl-size-ruler);
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline #cineScale{min-height:var(--avl-size-ruler)}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .lane{height:var(--claude-lane-lg)}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .lane[data-track="7"]{height:auto}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .lane:is([data-track="2"],[data-track="3"],[data-track="4"]){height:var(--claude-lane-sm)}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .background-proxy{height:var(--avl-size-lane-bg)}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .tracklabel{padding-block:0}
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .tracklabel button{
+  min-height:var(--avl-size-control-sm);padding-block:0;
+ }
+ #app[data-claude-editor][data-alpha3-workspace=editing] #lanes .clip:not([data-nla-row]){
+  inset-block:var(--avl-space-1);height:auto;
+ }
+}
+@media(min-width:1025px) and (min-height:501px) and (pointer:fine){
+ #app[data-claude-editor][data-alpha3-workspace=editing] .timeline:not(.timeline-collapsed,.timeline-full) #claudeTimelineResize{
+  display:block;position:absolute;inset:0 0 auto;height:var(--avl-space-4);
+  z-index:5;cursor:ns-resize;touch-action:none;
+ }
+ #claudeTimelineResize::after{
+  content:'';position:absolute;inset:0 47% auto;height:var(--avl-space-1);background:var(--avl-color-border-strong);
+ }
+ #claudeTimelineResize:is(:hover,:focus-visible)::after{background:var(--avl-color-accent-hover)}
+ #claudeTimelineResize:focus-visible{outline:2px solid var(--avl-color-accent-ring);outline-offset:-2px}
+}
+
+/* The context popover sits beside, not inside, the app root. */
+body.light #app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu{
+ background:var(--panel);color:var(--fg);border-color:var(--line);
+}
+body.light #app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu :is(.timeline-menu-title,small,button[aria-disabled=true]){color:var(--muted)}
+body.light #app[data-claude-editor][data-alpha3-workspace=editing] ~ #timelineContextMenu button:is(:hover,:focus-visible){background:var(--input)}
