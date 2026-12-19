@@ -80,3 +80,11 @@ test('expand append-only cases against a prior verified freeze without permittin
  c.lock.semantics=freezeContract(c);
  assert.ok(validate(c,prior).errors.some(e=>e.includes('tests / AT-VIS-01')));
 });
+
+
+test('atomic product clause must share its approved parent requirement links',()=>{
+ const c=readContract();
+ c.matrix.requirements.find(x=>x.id==='REQ-11B').parent='REQ-22';
+ c.lock.semantics=freezeContract(c);
+ assert.ok(validate(c).errors.some(e=>e.includes('not a traceable part of parent REQ-11B')));
+});

@@ -84,6 +84,11 @@ export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {
   }
   for(const [id,r] of q){
     if(!r.description?.trim()||!r.mappings?.length) fail('requirement has no scope '+id);
+    if(r.parent) {
+      const parent=q.get(r.parent);
+      if(!parent||parent.parent||!r.mappings.every(m=>parent.mappings.some(orig=>digest(orig)===digest(m))))
+        fail('atomic requirement is not a traceable part of parent '+id);
+    }
     for(const m of r.mappings??[]){
       const item=f.get(m.feature);
       if(!item||m.design!=='D-'+m.feature||d.get(m.design)?.feature!==m.feature||item.restoreTask!==m.task||t.get(m.test)?.feature!==m.feature)

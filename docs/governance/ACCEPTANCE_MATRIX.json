@@ -576,6 +576,1074 @@
           "test": "AT-CHAR-03"
         }
       ]
+    },
+    {
+      "id": "REQ-01A",
+      "parent": "REQ-01",
+      "description": "确切复核 PR #23 当前候选的代码与部署。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-01B",
+      "parent": "REQ-01",
+      "description": "不以零散局部 UI 补丁或专项绿章代替全产品完成。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        },
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-02A",
+      "parent": "REQ-02",
+      "description": "复现真实入口只出现 2 种表情，核对 12 种源预设是否存在。",
+      "mappings": [
+        {
+          "feature": "CHAR-12",
+          "design": "D-CHAR-12",
+          "task": "T02-CHAR-12",
+          "test": "AT-CHAR-12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-02B",
+      "parent": "REQ-02",
+      "description": "把模型选择与降级原因和绑定能力区别记录。",
+      "mappings": [
+        {
+          "feature": "CHAR-FALLBACK",
+          "design": "D-CHAR-FALLBACK",
+          "task": "T02-CHAR-FALLBACK",
+          "test": "AT-CHAR-FALLBACK"
+        }
+      ]
+    },
+    {
+      "id": "REQ-02C",
+      "parent": "REQ-02",
+      "description": "真实高质量原模型不得被替代、降低精度或填无效表情。",
+      "mappings": [
+        {
+          "feature": "CHAR-12",
+          "design": "D-CHAR-12",
+          "task": "T02-CHAR-12",
+          "test": "AT-CHAR-12"
+        },
+        {
+          "feature": "CHAR-65",
+          "design": "D-CHAR-65",
+          "task": "T02-CHAR-65",
+          "test": "AT-CHAR-65"
+        }
+      ]
+    },
+    {
+      "id": "REQ-03A",
+      "parent": "REQ-03",
+      "description": "复用现有 AGENTS、OpenSpec、Superpowers 与已有项目状态，避免另建重复体系。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-03B",
+      "parent": "REQ-03",
+      "description": "GitHub 持久保存产品规格、完整功能表、视觉契约、验收矩阵、总任务、项目状态、检查点。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        },
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-04A",
+      "parent": "REQ-04",
+      "description": "开工、上下文恢复、代理交接和提交前读取正式规格。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-04B",
+      "parent": "REQ-04",
+      "description": "每个可验收任务持续记录实际状态、证据和下一项。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-05A",
+      "parent": "REQ-05",
+      "description": "查询全部历史分支、PR、提交及合并关系，包含并行研究。",
+      "mappings": [
+        {
+          "feature": "AUDIT-01",
+          "design": "D-AUDIT-01",
+          "task": "T02-AUDIT-01",
+          "test": "AT-AUDIT-01"
+        },
+        {
+          "feature": "LAB-01",
+          "design": "D-LAB-01",
+          "task": "T04-LAB-01",
+          "test": "AT-LAB-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-05B",
+      "parent": "REQ-05",
+      "description": "核验旧预览、模型资产、测试和设计/开发文档，不把祖先关系当成功能回归。",
+      "mappings": [
+        {
+          "feature": "AUDIT-01",
+          "design": "D-AUDIT-01",
+          "task": "T02-AUDIT-01",
+          "test": "AT-AUDIT-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-06A",
+      "parent": "REQ-06",
+      "description": "唯一 Feature ID 覆盖来源版本/提交、历史实现、入口、组件/接口/资产、当前状态、依赖、回归、恢复及证据。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        },
+        {
+          "feature": "AUDIT-01",
+          "design": "D-AUDIT-01",
+          "task": "T02-AUDIT-01",
+          "test": "AT-AUDIT-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-06B",
+      "parent": "REQ-06",
+      "description": "真实区分正常、退化、缺失、隐藏、失效、实验及未验证。",
+      "mappings": [
+        {
+          "feature": "AUDIT-01",
+          "design": "D-AUDIT-01",
+          "task": "T02-AUDIT-01",
+          "test": "AT-AUDIT-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-06C",
+      "parent": "REQ-06",
+      "description": "未经 Alan 明确批准不删除、降级、替换或减少成熟历史功能。",
+      "mappings": [
+        {
+          "feature": "LEGACY-01",
+          "design": "D-LEGACY-01",
+          "task": "T05-LEGACY-01",
+          "test": "AT-LEGACY-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-07A",
+      "parent": "REQ-07",
+      "description": "每条原始需求能查到功能、设计、任务、测试和证据。",
+      "mappings": [
+        {
+          "feature": "GOV-01",
+          "design": "D-GOV-01",
+          "task": "T01-GOV-01",
+          "test": "AT-GOV-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-07B",
+      "parent": "REQ-07",
+      "description": "总任务清单通过独立审计；阶段拆分可行但不缩减范围。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-07C",
+      "parent": "REQ-07",
+      "description": "未验收项保留原 ID；不因一个批次完成就宣告项目完成。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-08A",
+      "parent": "REQ-08",
+      "description": "阅读并实际运行 Claude 原始 HTML 原型，核对 SVG。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-08B",
+      "parent": "REQ-08",
+      "description": "复核审计报告、Design System、Tokens、前后对照；以原稿冻结方向。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-09A",
+      "parent": "REQ-09",
+      "description": "对照页面布局比例、空间利用、视觉重心。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-09B",
+      "parent": "REQ-09",
+      "description": "对照字体、图标、留白、间距、对齐与面板层级、密度。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-09C",
+      "parent": "REQ-09",
+      "description": "真实素材与人物缩略图，不以示意素材占位达到视觉验收。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        },
+        {
+          "feature": "ASSET-02",
+          "design": "D-ASSET-02",
+          "task": "T03-ASSET-02",
+          "test": "AT-ASSET-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-09D",
+      "parent": "REQ-09",
+      "description": "时间轴、检查器、工作台导航、菜单、弹窗和工具栏逐区逐状态检查。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        },
+        {
+          "feature": "EDIT-01",
+          "design": "D-EDIT-01",
+          "task": "T03-EDIT-01",
+          "test": "AT-EDIT-01"
+        },
+        {
+          "feature": "EDIT-03",
+          "design": "D-EDIT-03",
+          "task": "T03-EDIT-03",
+          "test": "AT-EDIT-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-10A",
+      "parent": "REQ-10",
+      "description": "逐关键页提交 Claude 原稿、真实当前截图、差异、修复真实截图、独立验收结果五类证据。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-10B",
+      "parent": "REQ-10",
+      "description": "改颜色或 CSS token 不能单独算视觉完成。",
+      "mappings": [
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-10C",
+      "parent": "REQ-10",
+      "description": "Claude 未设计的独立工作台先有对应 SVG/HTML 原型再实现。",
+      "mappings": [
+        {
+          "feature": "VIS-02",
+          "design": "D-VIS-02",
+          "task": "T04-VIS-02",
+          "test": "AT-VIS-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-11A",
+      "parent": "REQ-11",
+      "description": "高质量原版 12 种表情都需真实预览和有效绑定。",
+      "mappings": [
+        {
+          "feature": "CHAR-12",
+          "design": "D-CHAR-12",
+          "task": "T02-CHAR-12",
+          "test": "AT-CHAR-12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-11B",
+      "parent": "REQ-11",
+      "description": "高质量原版 12 种表情分别应用、撤销、重做、保存和重开。",
+      "mappings": [
+        {
+          "feature": "CHAR-12",
+          "design": "D-CHAR-12",
+          "task": "T02-CHAR-12",
+          "test": "AT-CHAR-12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-11C",
+      "parent": "REQ-11",
+      "description": "按真实能力区分低、中、特写档；不足时明说原因、提供合法替代路径。",
+      "mappings": [
+        {
+          "feature": "CHAR-65",
+          "design": "D-CHAR-65",
+          "task": "T02-CHAR-65",
+          "test": "AT-CHAR-65"
+        },
+        {
+          "feature": "CHAR-FALLBACK",
+          "design": "D-CHAR-FALLBACK",
+          "task": "T02-CHAR-FALLBACK",
+          "test": "AT-CHAR-FALLBACK"
+        }
+      ]
+    },
+    {
+      "id": "REQ-12A",
+      "parent": "REQ-12",
+      "description": "三档分别核验原资产、65 骨骼和实际形变。",
+      "mappings": [
+        {
+          "feature": "CHAR-02",
+          "design": "D-CHAR-02",
+          "task": "T02-CHAR-02",
+          "test": "AT-CHAR-02"
+        },
+        {
+          "feature": "CHAR-65",
+          "design": "D-CHAR-65",
+          "task": "T02-CHAR-65",
+          "test": "AT-CHAR-65"
+        }
+      ]
+    },
+    {
+      "id": "REQ-12B",
+      "parent": "REQ-12",
+      "description": "姿势、动作、服装、手势保留并核验可编辑。",
+      "mappings": [
+        {
+          "feature": "CHAR-ACTION",
+          "design": "D-CHAR-ACTION",
+          "task": "T02-CHAR-ACTION",
+          "test": "AT-CHAR-ACTION"
+        },
+        {
+          "feature": "ACT-02",
+          "design": "D-ACT-02",
+          "task": "T02-ACT-02",
+          "test": "AT-ACT-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-12C",
+      "parent": "REQ-12",
+      "description": "动作缩略图为真实渲染，表情和动作可实时预览；原有一步入口保留。",
+      "mappings": [
+        {
+          "feature": "CHAR-01",
+          "design": "D-CHAR-01",
+          "task": "T02-CHAR-01",
+          "test": "AT-CHAR-01"
+        },
+        {
+          "feature": "ACT-01",
+          "design": "D-ACT-01",
+          "task": "T02-ACT-01",
+          "test": "AT-ACT-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-13A",
+      "parent": "REQ-13",
+      "description": "人声逐句配音与剪辑定位往返，保留原音和后处理语义。",
+      "mappings": [
+        {
+          "feature": "VOICE-01",
+          "design": "D-VOICE-01",
+          "task": "T04-VOICE-01",
+          "test": "AT-VOICE-01"
+        },
+        {
+          "feature": "VOICE-02",
+          "design": "D-VOICE-02",
+          "task": "T04-VOICE-02",
+          "test": "AT-VOICE-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-13B",
+      "parent": "REQ-13",
+      "description": "真人声、口型、面部、身体和手势协同真实验收。",
+      "mappings": [
+        {
+          "feature": "VOICE-03",
+          "design": "D-VOICE-03",
+          "task": "T04-VOICE-03",
+          "test": "AT-VOICE-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-13C",
+      "parent": "REQ-13",
+      "description": "上传视频后不仅可回放，还要复刻姿势、应用和撤销。",
+      "mappings": [
+        {
+          "feature": "ACT-03",
+          "design": "D-ACT-03",
+          "task": "T02-ACT-03",
+          "test": "AT-ACT-03"
+        },
+        {
+          "feature": "CAPTURE-13",
+          "design": "D-CAPTURE-13",
+          "task": "T02-CAPTURE-13",
+          "test": "AT-CAPTURE-13"
+        }
+      ]
+    },
+    {
+      "id": "REQ-14A",
+      "parent": "REQ-14",
+      "description": "原生可编辑动效、动态文字、重要历史模板保留。",
+      "mappings": [
+        {
+          "feature": "MOT-01",
+          "design": "D-MOT-01",
+          "task": "T04-MOT-01",
+          "test": "AT-MOT-01"
+        },
+        {
+          "feature": "MOT-02",
+          "design": "D-MOT-02",
+          "task": "T04-MOT-02",
+          "test": "AT-MOT-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-14B",
+      "parent": "REQ-14",
+      "description": "保留科学 CAD、电子器件、仿真、文件和原尺寸能力。",
+      "mappings": [
+        {
+          "feature": "CAD-01",
+          "design": "D-CAD-01",
+          "task": "T04-CAD-01",
+          "test": "AT-CAD-01"
+        },
+        {
+          "feature": "CAD-02",
+          "design": "D-CAD-02",
+          "task": "T04-CAD-02",
+          "test": "AT-CAD-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-14C",
+      "parent": "REQ-14",
+      "description": "场景与灯光、原生背景和 3D 层保存一致。",
+      "mappings": [
+        {
+          "feature": "SCENE-01",
+          "design": "D-SCENE-01",
+          "task": "T04-SCENE-01",
+          "test": "AT-SCENE-01"
+        },
+        {
+          "feature": "SCENE-02",
+          "design": "D-SCENE-02",
+          "task": "T04-SCENE-02",
+          "test": "AT-SCENE-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-15A",
+      "parent": "REQ-15",
+      "description": "八类素材按真实来源搜索、预览、应用、拖入，锁轨与撤销正确。",
+      "mappings": [
+        {
+          "feature": "ASSET-01",
+          "design": "D-ASSET-01",
+          "task": "T04-ASSET-01",
+          "test": "AT-ASSET-01"
+        },
+        {
+          "feature": "ASSET-02",
+          "design": "D-ASSET-02",
+          "task": "T03-ASSET-02",
+          "test": "AT-ASSET-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-15B",
+      "parent": "REQ-15",
+      "description": "十二完整专业台而非下拉/占位，入口和真实状态共享。",
+      "mappings": [
+        {
+          "feature": "PROJ-02",
+          "design": "D-PROJ-02",
+          "task": "T05-PROJ-02",
+          "test": "AT-PROJ-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-15C",
+      "parent": "REQ-15",
+      "description": "全局模板/素材与新手帮助继续可达；素材按指纹重连。",
+      "mappings": [
+        {
+          "feature": "ASSET-03",
+          "design": "D-ASSET-03",
+          "task": "T04-ASSET-03",
+          "test": "AT-ASSET-03"
+        },
+        {
+          "feature": "TPL-01",
+          "design": "D-TPL-01",
+          "task": "T04-TPL-01",
+          "test": "AT-TPL-01"
+        },
+        {
+          "feature": "PROJ-01",
+          "design": "D-PROJ-01",
+          "task": "T05-PROJ-01",
+          "test": "AT-PROJ-01"
+        },
+        {
+          "feature": "HELP-01",
+          "design": "D-HELP-01",
+          "task": "T04-HELP-01",
+          "test": "AT-HELP-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-15D",
+      "parent": "REQ-15",
+      "description": "旧工具如独立三维、音乐及导出不因主框架变化遗失。",
+      "mappings": [
+        {
+          "feature": "LEGACY-01",
+          "design": "D-LEGACY-01",
+          "task": "T05-LEGACY-01",
+          "test": "AT-LEGACY-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-16A",
+      "parent": "REQ-16",
+      "description": "原时间轴背景、3D、Alan、人声、音乐、文字/动效、字幕的编辑与真实合成顺序分别核对。",
+      "mappings": [
+        {
+          "feature": "EDIT-01",
+          "design": "D-EDIT-01",
+          "task": "T03-EDIT-01",
+          "test": "AT-EDIT-01"
+        },
+        {
+          "feature": "EDIT-02",
+          "design": "D-EDIT-02",
+          "task": "T03-EDIT-02",
+          "test": "AT-EDIT-02"
+        },
+        {
+          "feature": "EDIT-03",
+          "design": "D-EDIT-03",
+          "task": "T03-EDIT-03",
+          "test": "AT-EDIT-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-16B",
+      "parent": "REQ-16",
+      "description": "支持旧工程保存重开、真实编辑历史、四画幅。",
+      "mappings": [
+        {
+          "feature": "RENDER-01",
+          "design": "D-RENDER-01",
+          "task": "T05-RENDER-01",
+          "test": "AT-RENDER-01"
+        },
+        {
+          "feature": "TPL-02",
+          "design": "D-TPL-02",
+          "task": "T04-TPL-02",
+          "test": "AT-TPL-02"
+        },
+        {
+          "feature": "LEGACY-01",
+          "design": "D-LEGACY-01",
+          "task": "T05-LEGACY-01",
+          "test": "AT-LEGACY-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-16C",
+      "parent": "REQ-16",
+      "description": "证明真实渲染与导出，不以无声音或替代角色技术片过门禁。",
+      "mappings": [
+        {
+          "feature": "RENDER-01",
+          "design": "D-RENDER-01",
+          "task": "T05-RENDER-01",
+          "test": "AT-RENDER-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-17A",
+      "parent": "REQ-17",
+      "description": "按读取上下文、需求 ID、复现、测试、实现、真实运行、独立验收、提交、检查点循环。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-17B",
+      "parent": "REQ-17",
+      "description": "压缩、限制、模型切换或中断后保存精确 SHA、阻塞、已/未完及下一具体操作。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-17C",
+      "parent": "REQ-17",
+      "description": "恢复从 GitHub 同一清单继续；不用缩减的新计划覆盖原任务。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18A",
+      "parent": "REQ-18",
+      "description": "全部确认需求都映射、有证据，全部成熟功能完成审计。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        },
+        {
+          "feature": "AUDIT-01",
+          "design": "D-AUDIT-01",
+          "task": "T02-AUDIT-01",
+          "test": "AT-AUDIT-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18B",
+      "parent": "REQ-18",
+      "description": "本轮明确恢复能力通过真实操作。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        },
+        {
+          "feature": "CHAR-12",
+          "design": "D-CHAR-12",
+          "task": "T02-CHAR-12",
+          "test": "AT-CHAR-12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18C",
+      "parent": "REQ-18",
+      "description": "Claude 视觉逐项完成对照和独立审核。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        },
+        {
+          "feature": "VIS-01",
+          "design": "D-VIS-01",
+          "task": "T03-VIS-01",
+          "test": "AT-VIS-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18D",
+      "parent": "REQ-18",
+      "description": "同一精确提交的全部必需 CI 均真实完成通过。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18E",
+      "parent": "REQ-18",
+      "description": "没有未授权降级或测试包装。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18F",
+      "parent": "REQ-18",
+      "description": "真实人物和混合素材工程可完整渲染导出。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        },
+        {
+          "feature": "RENDER-01",
+          "design": "D-RENDER-01",
+          "task": "T05-RENDER-01",
+          "test": "AT-RENDER-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-18G",
+      "parent": "REQ-18",
+      "description": "请求最终发布前取得 Alan 明确视觉验收。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-19A",
+      "parent": "REQ-19",
+      "description": "不删断言、不跳失败、不修改基线假装成功。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-19B",
+      "parent": "REQ-19",
+      "description": "坚持浏览器模拟与真机证据分离。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        },
+        {
+          "feature": "DEVICE-01",
+          "design": "D-DEVICE-01",
+          "task": "T05-DEVICE-01",
+          "test": "AT-DEVICE-01"
+        }
+      ]
+    },
+    {
+      "id": "REQ-20A",
+      "parent": "REQ-20",
+      "description": "按六阶段依次推进而非每次等待重复确认。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-20B",
+      "parent": "REQ-20",
+      "description": "局部候选交付明确边界和剩余任务，不替代整体完成。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        },
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-20C",
+      "parent": "REQ-20",
+      "description": "新分支和草稿 PR；保留 main、生产站与既有预览。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-20D",
+      "parent": "REQ-20",
+      "description": "重大产品方向、删除功能及正式发布须 Alan 明确授权。",
+      "mappings": [
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-21A",
+      "parent": "REQ-21",
+      "description": "按权限调用可用模型与子代理，并如实记录拒绝或回退。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-21B",
+      "parent": "REQ-21",
+      "description": "独立审计与开发工作隔离，保留持久上下文。",
+      "mappings": [
+        {
+          "feature": "GOV-02",
+          "design": "D-GOV-02",
+          "task": "T01-GOV-02",
+          "test": "AT-GOV-02"
+        },
+        {
+          "feature": "GOV-03",
+          "design": "D-GOV-03",
+          "task": "T06-GOV-03",
+          "test": "AT-GOV-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-22A",
+      "parent": "REQ-22",
+      "description": "保留文案、文字公式和源资产可编辑。",
+      "mappings": [
+        {
+          "feature": "SCRIPT-01",
+          "design": "D-SCRIPT-01",
+          "task": "T04-SCRIPT-01",
+          "test": "AT-SCRIPT-01"
+        },
+        {
+          "feature": "SCRIPT-02",
+          "design": "D-SCRIPT-02",
+          "task": "T04-SCRIPT-02",
+          "test": "AT-SCRIPT-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-22B",
+      "parent": "REQ-22",
+      "description": "保留受审协作及透明可溯源状态，区分执行环境、模型和结果。",
+      "mappings": [
+        {
+          "feature": "EDIT-04",
+          "design": "D-EDIT-04",
+          "task": "T03-EDIT-04",
+          "test": "AT-EDIT-04"
+        },
+        {
+          "feature": "RENDER-02",
+          "design": "D-RENDER-02",
+          "task": "T05-RENDER-02",
+          "test": "AT-RENDER-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-22C",
+      "parent": "REQ-22",
+      "description": "发布构建信息可对精确提交，并保留人物真实模型导入。",
+      "mappings": [
+        {
+          "feature": "PROJ-03",
+          "design": "D-PROJ-03",
+          "task": "T05-PROJ-03",
+          "test": "AT-PROJ-03"
+        },
+        {
+          "feature": "CHAR-03",
+          "design": "D-CHAR-03",
+          "task": "T02-CHAR-03",
+          "test": "AT-CHAR-03"
+        }
+      ]
     }
   ],
   "tests": [

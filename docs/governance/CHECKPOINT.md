@@ -9,4 +9,9 @@
 - 恢复顺序：校对远端 base/head → AGENTS.md → 本目录 PRODUCT_SPEC、FEATURE_REGISTRY、UI_CONTRACT、ACCEPTANCE_MATRIX、MASTER_TASKS → PROJECT_STATE → OpenSpec proposal/design/tasks → 最近真实证据。按任务 ID 声明工作边界，分离代理工作树，保存复现/测试/差异/剩余风险。杜绝发布旧站或 main。
 
 ## 阶段二检查点
-不可变前序门禁提交 [5d3f653](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/5d3f6537faf57fc17dc8e114d205a789f45b72f7)。现行候选的 PR #24 head 为恢复锚点；[人物专项证据与复验](CHARACTER_EVIDENCE.md)。中档原件本机导入已证实；T02-CHAR-12、T02-CHAR-65 尚不能关闭，先补齐各档、12 项逐一应用并回读、WebKit 与独立审核。再继续完整功能核查，然后按 10 区视觉契约修订主剪辑台。父版本、正式站无变更。
+不可变前序门禁提交 [5d3f653](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/5d3f6537faf57fc17dc8e114d205a789f45b72f7)。现行候选的 PR #24 head 为恢复锚点；[人物专项证据与复验](CHARACTER_EVIDENCE.md)。中档原件本机导入与 12 项逐一应用、撤销重做、存档重开已经由实体 Mac Chrome 验证。T02-CHAR-12、T02-CHAR-65 尚不能关闭，先补齐各档、WebKit 与独立艺术审核。再继续完整功能核查，然后按 10 区视觉契约修订主剪辑台。父版本、正式站无变更。
+
+- 候选应用代码与预览基线 [18960f7](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/18960f7b0513c2b9960f72852188ac9d3573c40c)，后续验收和规格提交若不改应用，仍须分别标明实际被测版本。
+- 22 组规格拆成 66 条独立检查条款；子条款沿用原组功能及设计、任务、验收映射，不折叠历史总清单。
+
+- 93 条历史 ref 都已确定相对 PR #23 的祖先/同一/分叉关系：[补充远端比较](HISTORY_REMOTE_COMPARE.json)。11 个分叉仍需逐能力审计；不是功能全量验收。

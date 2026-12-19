@@ -1,0 +1,132 @@
+{
+  "baseline": "b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b",
+  "scope": "GitHub exact compare supplemental to original 93-ref audit: 80 initial ancestry + 1 additional ancestor + 1 identical + 11 divergent. Comparisons establish history, not feature implementation or production; paths may cap at 300.",
+  "comparisons": [
+    {
+      "ref": "refs/heads/feature/alan-v5-dynamic-gaussian-human",
+      "sha": "e077f57daab3cd47aa9052b1a1b429d0f1a75355",
+      "relation": "diverged",
+      "ahead": 30,
+      "behind": 4,
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.1-unified-human",
+      "sha": "b2cbc965109ac4e48c0293225ec89a1b95494a0c",
+      "relation": "diverged",
+      "ahead": 30,
+      "behind": 7,
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.2-reconstruction-research",
+      "sha": "cbdddd9081329629f91c7c3e12abb9816f8dc329",
+      "relation": "diverged",
+      "ahead": 30,
+      "behind": 11,
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.3-native-gaussian",
+      "sha": "1faa7b3bf3458cf30ba65f16c206ecc6363ef10c",
+      "relation": "diverged",
+      "ahead": 30,
+      "behind": 18,
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.3-single-image-cpu-proof",
+      "sha": "09219dd7efa0e0482c37879cc9acbf49de18d0e0",
+      "relation": "diverged",
+      "ahead": 137,
+      "behind": 1,
+      "mergeBase": "c88ca5f694834c4fbacbd00b68a3d5e9e130ea37",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-film-render",
+      "sha": "a26b852b8d2d2684309297343e9c45ce861fca83",
+      "relation": "diverged",
+      "ahead": 112,
+      "behind": 1,
+      "mergeBase": "c425567af70c079e19b9dd35fc2e1f16e05bd2a5",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-collaboration-ui",
+      "sha": "e5e3d2c4bcdf085a8cdbb384812f33e54dc7c0ee",
+      "relation": "diverged",
+      "ahead": 101,
+      "behind": 1,
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-edit-commands",
+      "sha": "f18af4c317aad094ab0feafa38666b87a1b8d686",
+      "relation": "diverged",
+      "ahead": 101,
+      "behind": 3,
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-private-sample",
+      "sha": "27b101501a58c33e0ae2b63ca02648dbdae64331",
+      "relation": "diverged",
+      "ahead": 101,
+      "behind": 2,
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-review-acceptance",
+      "sha": "09c29fa4b717d81ce1be9140c878fd18f48609d0",
+      "relation": "diverged",
+      "ahead": 101,
+      "behind": 1,
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "returnedFiles": 300,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-claude-refinement-v2",
+      "sha": "b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b",
+      "relation": "identical"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-alpha4-v113-geometry-lab",
+      "sha": "7ab97a37861affc1644dd7206c79b1d0603f3e98",
+      "relation": "diverged",
+      "ahead": 15,
+      "behind": 1,
+      "mergeBase": "d2307fc5f6a3bc09a5f88b30404616a099579d38",
+      "returnedFiles": 203,
+      "tooLarge": false
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-claude-editor",
+      "sha": "93d2f35669c73f04dc6ef5c17ca54fa33e0a1fa7",
+      "relation": "ahead",
+      "ahead": 1,
+      "behind": 0,
+      "mergeBase": "93d2f35669c73f04dc6ef5c17ca54fa33e0a1fa7",
+      "returnedFiles": 12,
+      "tooLarge": false
+    }
+  ]
+}
+
