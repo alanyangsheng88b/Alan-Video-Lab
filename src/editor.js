@@ -100,8 +100,30 @@ const entryQuery=new URLSearchParams(location.search);
 const alpha3=alpha3Entry(location.search);
 let documentId=projectId(entryQuery);
 let slotKey=documentId?'alan-v2-project:'+documentId:undefined;
-const packagedEditor=sampleWorkspace({read:key=>readStore(!key||key==='current'?slotKey:key),write:(p,key)=>writeStore(p,key??slotKey),loadActor:usePresenterAsset,homeWhenUnspecified:true});
+// Revisions are local-store metadata, independent of portable JSON.
+const knownLocalRevisions=new Map(),observedLocalReads=new WeakMap();
+async function readEditorStore(key){
+ const scope=!key||key==='current'?slotKey??'current':key;
+ const state=await readStore(scope);
+ if(scope==='current'||scope.startsWith('alan-v2-project:')){
+  if(state&&typeof state==='object')observedLocalReads.set(state,{scope,revision:state.__alanLocalSaveRevision});
+  else if(state==null&&!knownLocalRevisions.has(scope))knownLocalRevisions.set(scope,null);
+ }
+ return state;
+}
+function rememberHydratedRevision(raw){
+ const scope=localSaveScope(),observed=observedLocalReads.get(raw);
+ if(observed?.scope===scope)knownLocalRevisions.set(scope,observed.revision);
+ else knownLocalRevisions.delete(scope);
+}
+const packagedEditor=sampleWorkspace({read:readEditorStore,write:(p,key,guard)=>writeStore(p,key??slotKey,guard),loadActor:usePresenterAsset,homeWhenUnspecified:true});
 const {saveProject,loadProject}=packagedEditor;
+const localSaveScope=()=>slotKey??'current';
+// The private example and its owner-only default workspace retain their
+// earlier separate persistence rules. Native local current and named slots
+// use the same small revision guard.
+const eligibleLocalScope=scope=>!packagedEditor.example&&
+ (scope==='current'?!packagedEditor.enabled:scope.startsWith('alan-v2-project:'));
 let initialProjectReady=Promise.resolve(),alpha2Shell=null,openAsNew=false;
 const $=id=>document.getElementById(id);
 const app=$('app');
@@ -133,15 +155,50 @@ const reviewData=()=>annotations.length?{annotations}:{};
 // Selection and playhead are memory-only history, never project file fields.
 const snap=()=>JSON.stringify({clips,ratio,fps:frameRate,...reviewData(),selected,time,objectId,locks:[...locked],mutes:[...muted]});
 function change(fn){if(exporting)return;history.push(snap());if(history.length>50)history.shift();future=[];fn();refresh();scheduleSave()}
-function restore(s){const p=JSON.parse(s);annotations=validateMarks(p.annotations);clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;
+function restore(s,save=true){const p=JSON.parse(s);annotations=validateMarks(p.annotations);clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;
  playing=false;time=p.time;selected=p.selected;objectId=p.objectId;
  if(p.locks)locked=new Set(p.locks);if(p.mutes)muted=new Set(p.mutes);
- dimensions(screen);refresh();scheduleSave()
+ dimensions(screen);refresh();
+ if(save)scheduleSave();else{editEpoch++;clearTimeout(saveTimer);saveTimer=null}
 }
 let editEpoch=0,projectSequence=0,projectMediaRefs=[];
-function scheduleSave(){editEpoch++;if(app.dataset.a3Special==='motion')queueMicrotask(()=>alpha2Shell?.refresh());clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(e=>say('自动保存失败：'+e.message)),600)}
-let saveQueue=Promise.resolve();
-function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({projectSchema:PROJECT_SCHEMA,mediaRefs:projectMediaRefs,clips,ratio,fps:frameRate,...reviewData(),assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});let photo;
+function scheduleSave(){
+ editEpoch++;if(app.dataset.a3Special==='motion')queueMicrotask(()=>alpha2Shell?.refresh());
+ clearTimeout(saveTimer);saveTimer=null;
+ if(pendingFinalDelete?.scope===localSaveScope()&&!pendingFinalDelete.failed){
+  // A quick Undo/Redo (or another edit) supersedes the pending receipt.
+  // Queue its ordered snapshot now, not after the ordinary debounce.
+  protectFinalDelete(pendingFinalDelete.clip,clips.length>0);
+ }else saveTimer=setTimeout(()=>persist().catch(e=>say('自动保存失败：'+e.message)),600);
+}
+let saveQueue=Promise.resolve(),pendingFinalDelete=null;
+function warnPendingFinalDelete(e){e.preventDefault();e.returnValue=''}
+function clearFinalDeleteProtection(receipt){
+ if(pendingFinalDelete!==receipt)return;
+ pendingFinalDelete=null;window.removeEventListener('beforeunload',warnPendingFinalDelete);
+}
+function protectFinalDelete(clip,restoring=false){
+ const receipt={scope:localSaveScope(),clip,clipId:clip.id,epoch:editEpoch,generation:projectSequence};
+ pendingFinalDelete=receipt;
+ window.addEventListener('beforeunload',warnPendingFinalDelete);
+ say(restoring?'正在保存最新工程状态…':'已删除选中片段 · 正在保存到本机…');
+ persist().then(()=>{
+  if(localSaveScope()===receipt.scope&&editEpoch===receipt.epoch&&!pendingFinalDelete)
+   say(restoring?'最新工程状态已保存到本机':'已删除并保存到本机 · 可撤销');
+ },e=>{
+  receipt.failed=true;
+  if(pendingFinalDelete===receipt&&localSaveScope()===receipt.scope&&editEpoch===receipt.epoch)
+   say('删除尚未保存：'+e.message);
+ });
+}
+function persist(){clearTimeout(saveTimer);saveTimer=null;
+ const scope=localSaveScope(),summaryId=currentSummaryId;
+ const protectedDelete=pendingFinalDelete?.scope===scope?pendingFinalDelete:null;
+ const validLocal=eligibleLocalScope(scope);
+ const revision=validLocal?crypto.randomUUID():null;
+ const snapshot=structuredClone({projectSchema:PROJECT_SCHEMA,mediaRefs:projectMediaRefs,clips,ratio,fps:frameRate,...reviewData(),assets:[...assetMap].map(([key,a])=>({key,file:a.file})),muted:[...muted],locked:[...locked]});
+ if(validLocal)snapshot.__alanLocalSaveRevision=revision;
+ let photo;
  if(alpha2Shell&&snapshot.clips.length&&Number(screen.dataset.paintedTime)===time&&!drawBusy&&screen.width){
   try{const out=document.createElement('canvas');out.width=176;out.height=99;
    const g=out.getContext('2d');g.fillStyle='#0a172a';g.fillRect(0,0,176,99);
@@ -151,8 +208,17 @@ function persist(){clearTimeout(saveTimer);const snapshot=structuredClone({proje
    if(data.length<32000)photo=data;
   }catch{} }
  const job=saveQueue.catch(()=>{}).then(async()=>{
-  await saveProject(snapshot);
-  if(alpha2Shell)try{recordProject(localStorage,{id:currentSummaryId,title:projectTitle(snapshot.clips),duration:endTime(snapshot.clips),
+  const expected=knownLocalRevisions.get(scope);
+  if(protectedDelete&&protectedDelete.generation!==projectSequence)
+   throw Error('工程已切换，未保存本次删除');
+  if(protectedDelete&&!knownLocalRevisions.has(scope))
+   throw Error('当前存档尚未核验，请重新打开工程');
+  if(protectedDelete&&expected===undefined)
+   throw Error('旧版存档没有可核验版本，请重新打开并先保存一次');
+  await saveProject(snapshot,scope,protectedDelete?{revision:expected,clipId:protectedDelete.clipId}:undefined);
+  if(validLocal)knownLocalRevisions.set(scope,revision);
+  if(protectedDelete)clearFinalDeleteProtection(protectedDelete);
+  if(alpha2Shell)try{recordProject(localStorage,{id:summaryId,title:projectTitle(snapshot.clips),duration:endTime(snapshot.clips),
     clips:snapshot.clips.length,savedAt:Date.now(),thumbnail:photo})}catch{}
  });saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
@@ -897,7 +963,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  }syncNativeAudio();timelineFrame.request(dirty&&!playing&&!exporting&&!monitorCovered&&!drawBusy&&now>=previewRetryAt)}
 
 function download(blob,name){const u=URL.createObjectURL(blob),a=node('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function load(raw){const p=readProjectEnvelope(raw);if((p.motionProjectVersion!==undefined&&p.motionProjectVersion!==1)||!Array.isArray(p.clips)||!['16:9','4:3','9:16','1:1'].includes(p.ratio)||(p.fps!==undefined&&![30,60].includes(p.fps)))throw Error('工程格式无效');p.clips=p.clips.map(c=>c&&typeof c==='object'?{...c}:{});for(const c of p.clips){if(!c.id||!Number.isFinite(c.start)||!Number.isFinite(c.duration)||c.duration<=0||!Number.isFinite(c.offset)||!Number.isInteger(c.track)||c.track<0||c.track>7||(c.track===7&&(c.scene!=='generated'||!c.ir?.presenter))||!['scene','video','image','audio','text'].includes(c.kind)||(c.kind==='scene'&&c.scene!=='generated'&&!Object.hasOwn(names,c.scene)))throw Error('片段格式无效');if(c.kind==='scene'&&c.scene==='generated')c.ir=validateScene(c.ir);if(c.nla!==undefined){const n=c.nla;if(c.track!==7||!n||typeof n!=='object'||Object.keys(n).some(k=>!['mode','mask','weight','blendIn','blendOut','layer','boneWeights','weightKeys','transition','disabled'].includes(k))||(n.mode!==undefined&&!['replace','add'].includes(n.mode))||(n.mask!==undefined&&!['all','upper','lower','hands'].includes(n.mask))||['weight','blendIn','blendOut'].some(k=>n[k]!==undefined&&(!Number.isFinite(n[k])||n[k]<0||n[k]>(k==='weight'?1:5))))throw Error('NLA 参数无效');if(n.layer!==undefined&&(!Number.isInteger(n.layer)||n.layer<0||n.layer>7))throw Error('动作层级无效');if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error('动作启用状态无效');if(n.transition!==undefined)validateBezier(n.transition);if(n.boneWeights!==undefined&&(!n.boneWeights||typeof n.boneWeights!=='object'||Array.isArray(n.boneWeights)||Object.keys(n.boneWeights).length>100||Object.entries(n.boneWeights).some(([k,v])=>!(/^[A-Za-z0-9_:.-]+$/).test(k)||!Number.isFinite(v)||v<0||v>1)))throw Error('骨骼权重无效');if(n.weightKeys!==undefined&&(!Array.isArray(n.weightKeys)||n.weightKeys.length>50||n.weightKeys.some((k,i,a)=>!k||!Number.isFinite(k.time)||k.time<0||k.time>3600||i&&k.time<=a[i-1].time||!Number.isFinite(k.value)||k.value<0||k.value>1)))throw Error('混合权重关键帧无效')}}annotations=validateMarks(p.annotations);projectMediaRefs=p.mediaRefs;playing=false;releaseAssets();for(const a of p.assets??[])if(a.file instanceof Blob)assetMap.set(a.key,makeAsset(a.key,a.file));clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;muted=new Set(p.muted??[]);locked=new Set(p.locked??[]);history=[];future=[];selected=null;time=0;dimensions(screen);refresh()}
+function load(raw){const p=readProjectEnvelope(raw);if((p.motionProjectVersion!==undefined&&p.motionProjectVersion!==1)||!Array.isArray(p.clips)||!['16:9','4:3','9:16','1:1'].includes(p.ratio)||(p.fps!==undefined&&![30,60].includes(p.fps)))throw Error('工程格式无效');p.clips=p.clips.map(c=>c&&typeof c==='object'?{...c}:{});for(const c of p.clips){if(!c.id||!Number.isFinite(c.start)||!Number.isFinite(c.duration)||c.duration<=0||!Number.isFinite(c.offset)||!Number.isInteger(c.track)||c.track<0||c.track>7||(c.track===7&&(c.scene!=='generated'||!c.ir?.presenter))||!['scene','video','image','audio','text'].includes(c.kind)||(c.kind==='scene'&&c.scene!=='generated'&&!Object.hasOwn(names,c.scene)))throw Error('片段格式无效');if(c.kind==='scene'&&c.scene==='generated')c.ir=validateScene(c.ir);if(c.nla!==undefined){const n=c.nla;if(c.track!==7||!n||typeof n!=='object'||Object.keys(n).some(k=>!['mode','mask','weight','blendIn','blendOut','layer','boneWeights','weightKeys','transition','disabled'].includes(k))||(n.mode!==undefined&&!['replace','add'].includes(n.mode))||(n.mask!==undefined&&!['all','upper','lower','hands'].includes(n.mask))||['weight','blendIn','blendOut'].some(k=>n[k]!==undefined&&(!Number.isFinite(n[k])||n[k]<0||n[k]>(k==='weight'?1:5))))throw Error('NLA 参数无效');if(n.layer!==undefined&&(!Number.isInteger(n.layer)||n.layer<0||n.layer>7))throw Error('动作层级无效');if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error('动作启用状态无效');if(n.transition!==undefined)validateBezier(n.transition);if(n.boneWeights!==undefined&&(!n.boneWeights||typeof n.boneWeights!=='object'||Array.isArray(n.boneWeights)||Object.keys(n.boneWeights).length>100||Object.entries(n.boneWeights).some(([k,v])=>!(/^[A-Za-z0-9_:.-]+$/).test(k)||!Number.isFinite(v)||v<0||v>1)))throw Error('骨骼权重无效');if(n.weightKeys!==undefined&&(!Array.isArray(n.weightKeys)||n.weightKeys.length>50||n.weightKeys.some((k,i,a)=>!k||!Number.isFinite(k.time)||k.time<0||k.time>3600||i&&k.time<=a[i-1].time||!Number.isFinite(k.value)||k.value<0||k.value>1)))throw Error('混合权重关键帧无效')}}annotations=validateMarks(p.annotations);projectMediaRefs=p.mediaRefs;playing=false;releaseAssets();for(const a of p.assets??[])if(a.file instanceof Blob)assetMap.set(a.key,makeAsset(a.key,a.file));clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;muted=new Set(p.muted??[]);locked=new Set(p.locked??[]);history=[];future=[];selected=null;time=0;dimensions(screen);refresh();rememberHydratedRevision(raw)}
 $('search').oninput=renderLibrary;$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{for(const f of e.target.files){if(!/^(video|audio|image)\//.test(f.type))continue;const k=id();assetMap.set(k,makeAsset(k,f))}refresh();scheduleSave();e.target.value=''};
 $('sarDemo').onclick=()=>{try{if(exporting||locked.has(1))throw Error('Three.js 轨道不可修改');const ir=validateScene(sarDemo);addScene('generated',time,{name:ir.title,ir,duration:ir.duration});$('mode').textContent='内置原创 SAR 示例 · 非实时 AI';say('示例已插入，支持编辑与导出')}catch(e){say(e.message)}};
 const aiOrigin='http://localhost:8787';
@@ -1241,7 +1307,7 @@ $('motionStop').onclick=stopTake;
 document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro,#faceProStudio,#productionStudio,#characterStudio,#claudeTimelineResize'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
 document.addEventListener('keyup',e=>{if((takeSession||rehearsal)&&e.code in keyDir){e.preventDefault();e.stopImmediatePropagation();held.delete(e.code)}},true);
 window.addEventListener('blur',clearMotion);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;clearMotion();if(takeSession)stopTake();if(clips.length||assetMap.size)persist().catch(()=>{})}else{last=performance.now();dirty=true;previewRetryAt=0;previewFailures=0}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;clearMotion();if(takeSession)stopTake();if(!pendingFinalDelete&&(clips.length||assetMap.size)&&(!eligibleLocalScope(localSaveScope())||saveTimer!==null&&saveTimer!==undefined))persist().catch(()=>{})}else{last=performance.now();dirty=true;previewRetryAt=0;previewFailures=0}});
 for(const btn of document.querySelectorAll('#motionStudio [data-motion]')){
  btn.addEventListener('pointerdown',e=>{if(!motionInput())return;e.preventDefault();btn.setPointerCapture?.(e.pointerId);touchHeld.set(e.pointerId,btn.dataset.motion)});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(event,e=>touchHeld.delete(e.pointerId));
@@ -1338,11 +1404,25 @@ $('delete').onclick=()=>{
  const c=selectedClip();
  if(!c||exporting||takeSession||locked.has(c.track))return;
  playing=false;
+ const finalLocal=clips.length===1&&eligibleLocalScope(localSaveScope());
  change(()=>{clips=clips.filter(x=>x!==c);selected=null});
- say('已删除选中片段，后续片段位置不变 · 可撤销');
+ if(finalLocal)protectFinalDelete(c);
+ else say('已删除选中片段，后续片段位置不变 · 可撤销');
 };
-$('undo').onclick=()=>{if(history.length&&!exporting&&!takeSession){future.push(snap());restore(history.pop());say('已撤销 · 可重做')}};
-$('redo').onclick=()=>{if(future.length&&!exporting&&!takeSession){history.push(snap());restore(future.pop());say('已重做 · 可撤销')}};
+$('undo').onclick=()=>{
+ if(!history.length||exporting||takeSession)return;
+ const receipt=pendingFinalDelete;
+ const undoFailed=receipt?.failed&&receipt.scope===localSaveScope()&&receipt.epoch===editEpoch;
+ future.push(snap());restore(history.pop(),!undoFailed);
+ if(undoFailed){
+  // Undo deliberately cancels the failed deletion. Keep the stale revision
+  // guard until Open loads the actual stored version, but do not replay the
+  // restored in-memory view onto a newer record or keep warning for deletion.
+  window.removeEventListener('beforeunload',warnPendingFinalDelete);
+  say('已撤销本次删除 · 请重新打开以同步本机存档');
+ }else if(!pendingFinalDelete||pendingFinalDelete.failed)say('已撤销 · 可重做');
+};
+$('redo').onclick=()=>{if(future.length&&!exporting&&!takeSession){history.push(snap());restore(future.pop());if(!pendingFinalDelete||pendingFinalDelete.failed)say('已重做 · 可撤销')}};
 function stepHead(frames){
  if(exporting||takeSession)return;
  playing=false;seek(stepTime(time,frames,frameRate,duration()));
@@ -1395,7 +1475,19 @@ $('save').onclick=async()=>{
  catch(e){say('工程保存失败：'+(e?.message||'无法写入本机存储'))}
  finally{btn.disabled=false;btn.textContent='保存'}
 };
-$('open').onclick=()=>loadProject().then(p=>p?(load(p),say('已打开工程')):say('无保存工程')).catch(e=>say(e.message));
+$('open').onclick=async()=>{
+ try{
+  const receipt=pendingFinalDelete?.scope===localSaveScope()?pendingFinalDelete:null;
+  const generation=projectSequence,epoch=editEpoch;
+  if(receipt)await saveQueue.catch(()=>{});
+  const p=await loadProject();
+  if(receipt&&(epoch!==editEpoch||generation!==projectSequence))throw Error('工程已有变化，请重新选择打开');
+  if(!p){say('无保存工程');return}
+  load(p);
+  if(receipt){clearTimeout(saveTimer);saveTimer=null;clearFinalDeleteProtection(receipt)}
+  say('已打开工程');
+ }catch(e){say(e.message)}
+};
 const reconnectMedia=node('input');reconnectMedia.id='projectMediaFiles';reconnectMedia.type='file';
 reconnectMedia.accept='video/*,audio/*,image/*';reconnectMedia.multiple=true;reconnectMedia.hidden=true;
 const relinkProject=node('button','重连工程素材');relinkProject.id='relinkProjectMedia';relinkProject.type='button';
@@ -1434,7 +1526,9 @@ $('jsonFile').onchange=async e=>{
  try{
   if(file.size>64*1024*1024)throw Error('工程 JSON 超过 64 MiB');
   const stamp=projectSequence+':'+editEpoch,data=JSON.parse(await file.text());
-  if(fresh){if(clips.length)await persist();
+  if(fresh){
+   if(pendingFinalDelete?.scope===localSaveScope())await saveQueue;
+   else if(clips.length)await persist();
    if(productionBlocked()||stamp!==projectSequence+':'+editEpoch)throw Error('工程已经变化，请重新选择文件。');
   }
   load(data);
