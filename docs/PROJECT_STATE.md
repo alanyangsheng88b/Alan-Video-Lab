@@ -148,3 +148,7 @@ See [three-case TLS CPU results](neural-v42/README.md). A permanent authorized i
 ## 自主迭代 03：原创科普题材的手写入口
 
 在 PR #27 的精确 head `5846233a1f8d54c1ea20789b6df583400ebcb493` 上复现：本地六类模板拒绝新题材，但只给出模板清单；经过独立步骤可以添加、编辑、保存真实字幕。候选改进仅连接现有工作流，保留分镜确认、素材、人物与导出机制。查看 [本轮 OpenSpec](../openspec/changes/provide-manual-science-guide-recovery/proposal.md) 和 `tests/one-ux-refine.spec.ts`。完整产品发布门禁和 Alan 验收仍开放。非任意题材 AI、音轨或自动场景生成。
+
+## 自主迭代：分镜旋转后时间轴可达
+
+以 Draft #30 `c1abde59b2721207ac060f3f7c42c290419588d3` 与 [失败的完整 CI](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/50523116202/job/155892665544) 为基准。两个引擎在真实分镜→横屏→剪辑→撤销后，轨道视口约 80.2% 可见。修复只在折叠的短横屏中限制左右面板高度，不改工程、工具栏、轨序、渲染或安全区。保留 `tests/alpha2-flow.spec.ts` 既有 95% 和命中测试，叠加九轨顺序、本地滚动与最后一轨验证。专项是 UI-ED-09 / AT-VIS-01-C09 的子证据；公开环境无实体 iPhone 结论。

@@ -30,3 +30,8 @@
 - 基线是 PR #27 的 `5846233a1f8d54c1ea20789b6df583400ebcb493`，单独联动分支 `candidate/video-lab-manual-first-line`。不覆盖旧 PR、main 和正式站。
 - 范围为 `PROJ-01 / T05-PROJ-01 / AT-PROJ-01-GUIDE-MANUAL`，不是完整 `AT-PROJ-01` 的通过声明。真实验收查看候选 PR 的精确 SHA、浏览器结果与 [OpenSpec 任务](../../openspec/changes/provide-manual-science-guide-recovery/tasks.md)。
 - 后续优先建立原创文案与真实场景／导出之间的缺失环节；此轮只验证本地字幕工作流，不把没有测过的配音、场景生成、跨设备恢复或成片导出作为完成项。
+
+## 手机旋转回归检查点
+
+- 从 [Draft #30](https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/30) `c1abde59b2721207ac060f3f7c42c290419588d3` 新建 `candidate/video-lab-rotate-timeline`。不要修改历史 PR 或发布站。
+- `T03-VIS-01 / AT-VIS-01-C09 / UI-ED-09` 的 [本轮 OpenSpec](../../openspec/changes/keep-rotated-timeline-in-viewport/proposal.md)：两引擎原完整 CI 相同 80.2% 裁切；变更仅供折叠横屏的本地轨道滚动。继续核对候选精确 SHA 的完整 CI 和实机浏览器，保持整个 UI 契约未关闭。

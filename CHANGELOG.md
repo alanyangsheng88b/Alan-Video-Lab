@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · Short landscape editing
+
+- Keep the folded timeline inside the same safe viewport as the preview after rotating from the storyboard, including when clip tools wrap. Scroll the native track list to reach Music without moving the page.
+
 ## Unreleased · Guided science authoring
 
 - State the six local storyboard template families explicitly. Continue an unsupported or original topic through manual narration, preserving the entered topic and saving a real subtitle without requiring an AI service.
