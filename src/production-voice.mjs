@@ -1,8 +1,9 @@
 import {encodeVoice,canonicalVoice,VOICE_RATE} from './production-pcm.mjs';
+import {ORIGINAL_PRODUCTION_BANK_SHA256,approvedVoiceRelease} from './production-voice-banks.mjs';
 
 // Only this locally built bank is trusted for native timing. No voice cloning,
 // remote inference, arbitrary asset URLs, text uploads or provider credentials.
-export const PRODUCTION_BANK_SHA256='6ac69a821a9208fe64548ffde335a5c46e3747edfd1d1f6a375f37761e1f9252';
+export const PRODUCTION_BANK_SHA256=ORIGINAL_PRODUCTION_BANK_SHA256;
 const nativeFiles=new WeakMap();
 const hashPattern=/^[0-9a-f]{64}$/;
 const fail=()=>{throw Error('标准配音资源不完整，请重新打开预览或导入自己的录音。')};
@@ -39,7 +40,9 @@ export function verifyVoiceBank(bank){
 
 async function loadVerified(name,limit,sha,signal){
  const res=await fetch('/production-voice/'+name,{signal,credentials:'same-origin',redirect:'error'});
- if(!res.ok||!res.body||Number(res.headers.get('content-length'))>limit)fail();
+ const mime=res.headers.get('content-type')?.split(';',1)[0].trim().toLowerCase();
+ const allowed=name==='manifest.json'?mime==='application/json':['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'].includes(mime);
+ if(!res.ok||!res.body||!allowed||Number(res.headers.get('content-length'))>limit)fail();
  const reader=res.body.getReader(),data=new Uint8Array(limit);
  let size=0;
  try{
@@ -51,7 +54,8 @@ async function loadVerified(name,limit,sha,signal){
  }finally{await reader.cancel().catch(()=>{})}
  const bytes=data.buffer.slice(0,size);
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
- if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==sha)fail();
+ const observed=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+ if(sha===null?!approvedVoiceRelease(observed):observed!==sha)fail();
  return bytes;
 }
 
@@ -87,7 +91,7 @@ export async function renderProductionVoice({script,duration,onProgress=()=>{},s
   onProgress('核对模板台词…');
   let bank;
   try{
-   const bytes=await loadVerified('manifest.json',1024*1024,PRODUCTION_BANK_SHA256,controller.signal);
+   const bytes=await loadVerified('manifest.json',1024*1024,null,controller.signal);
    bank=verifyVoiceBank(JSON.parse(new TextDecoder().decode(bytes)));
   }catch{fail()}
   const lines=selectVoiceLines(bank,script,duration);

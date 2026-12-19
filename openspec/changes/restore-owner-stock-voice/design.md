@@ -1,0 +1,2 @@
+## Design
+Keep the existing URLs and schema. The staging tool verifies exact build-info bytes, chooses only a source-pinned manifest, validates the closed set of content-addressed files as canonical bounded WAVs, and produces a separately archivable sidecar. Runtime verifies HTTP media type and the exact manifest and clip bytes, fails closed, and never fetches models. Both source pins remain replayable. Rights/provenance and build identity are recorded without secrets or local paths. The old full private-sample staging process retains its API.
