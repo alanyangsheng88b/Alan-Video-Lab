@@ -118,8 +118,16 @@ export function installClaudeMainEditor({app,readZoom,setZoom}){
    else if(!inline&&item.parentElement===menu)place.after(item);
   }
   if(!inline)projectOptions.open=false;
-  if(inline&&rail.parentElement!==header)header.insertBefore(rail,projectOptions);
-  else if(!inline&&rail.parentElement===header)slot.after(rail);
+  const wasInline=rail.parentElement===header;
+  if(inline!==wasInline){
+   // Reparenting the rail through DOM insertion clears focus in Chromium/WebKit.
+   // A workspace return has already focused the active route before this observer runs.
+   const focused=document.activeElement;
+   if(inline)header.insertBefore(rail,projectOptions);
+   else slot.after(rail);
+   if(focused instanceof HTMLElement&&rail.contains(focused)&&document.activeElement===document.body)
+    focused.focus({preventScroll:true});
+  }
  };
  dock.addEventListener('change',sync);
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-alpha3-workspace']});

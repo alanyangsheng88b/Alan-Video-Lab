@@ -58,6 +58,25 @@ async function character(p: Page, touch = false) {
 
 test.describe('Alpha 3 shared workspace transactions', () => {
   test.use({viewport: {width: 1366, height: 768}});
+  test('keyboard focus survives responsive docking and undocking of the Claude workspace rail', async ({page}) => {
+    await editor(page);
+    const editing = route(page, 'editing');
+    const docked = page.locator('#app > header > #alpha3Rail');
+    const undocked = page.locator('#app > #alpha3Rail');
+    await expect(docked).toBeVisible();
+    await editing.focus();
+    await expect(editing).toBeFocused();
+
+    await page.setViewportSize({width: 1280, height: 768});
+    await expect(undocked).toBeVisible();
+    await expect(editing).toBeFocused();
+
+    await page.setViewportSize({width: 1366, height: 768});
+    await expect(docked).toBeVisible();
+    await expect(editing).toBeFocused();
+    await frameFits(page);
+  });
+
   test('one-click character edits only the selected second actor at 12:03; one undo, redo and reopen', async ({page}) => {
     test.setTimeout(240000);
     const {timeline, unexpected} = driver(page);
