@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## Claude main workbench candidate (2026-12-19)
+
+Independent feature/video-lab-v2-claude-editor from the approved design handoff. [Scope, regression and release boundaries](qa/claude-main-editor.md). Existing main, prior PRs and live previews are preserved.
+
 ## Voice Director V6 follow-up (2026-12-17)
 
 The [Mac-off production guide](alan-video-mac-unavailable.md) distinguishes editing, authorized assets, Linux rendering and Mac-only Alan synthesis. The follow-up branch preserves the V6 preview and tests offline recording/relink and overloaded motion thumbnail painting without relaxing the original browser pixel assertion. Promotion requires exact-head CI; no hosted private actor or cloud Alan voice is enabled.

@@ -163,7 +163,8 @@ test.describe('Alpha 3 shared workspace transactions', () => {
     await page.locator('#a3-draft-confirm [value=discard]').click();
     await bodyIs(page,'editing');
     expect(await project(page)).toEqual(saved);
-    // A lock must block writes, without consuming a history entry.
+    // An attempted locked write must not consume a history entry. Lock
+    // changes themselves are independent, reversible timeline operations.
     const track = page.locator('#lanes .lane[data-track="2"]');
     await track.getByRole('button',{name:'锁定',exact:true}).click();
     const locked = await project(page);
@@ -178,8 +179,19 @@ test.describe('Alpha 3 shared workspace transactions', () => {
     expect(await project(page)).toEqual(locked);
     await track.getByRole('button',{name:'✓锁定',exact:true}).click();
     expect(await project(page)).toEqual(saved);
-    await page.locator('#undo').click();
-    expect((await timeline()).clips).toHaveLength(0);
+    const undo = page.locator('#undo'), redo = page.locator('#redo');
+    await undo.click();
+    expect(await project(page)).toEqual(locked); // Undo the explicit unlock.
+    await undo.click();
+    expect(await project(page)).toEqual(saved); // Undo the initial lock; no draft write exists.
+    await undo.click();
+    expect((await timeline()).clips).toHaveLength(0); // Remove the one committed motion.
+    await redo.click();
+    expect(await project(page)).toEqual(saved);
+    await redo.click();
+    expect(await project(page)).toEqual(locked);
+    await redo.click();
+    expect(await project(page)).toEqual(saved);
     expect(unexpected).toEqual([]);
   });
 });

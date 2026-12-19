@@ -1,5 +1,9 @@
 # Changelog
 
+## Claude main workbench candidate
+
+- Add scoped design tokens and native responsive controls, compact/standard density, real local media previews and semantic timeline resizing without changing project or render identities.
+
 ## 2.0.0-alpha.3 (development)
 
 - Route directly into dedicated editing, character, motion and specialist workspaces on one native project. Preserve explicit legacy routes and the original history.

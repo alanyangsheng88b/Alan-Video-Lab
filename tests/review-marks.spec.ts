@@ -6,7 +6,12 @@ const project={ratio:'16:9',fps:60,clips:[clip]};
 async function load(page:Page,data:unknown){
  await page.locator('#jsonFile').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
 }
-const read=(page:Page)=>page.evaluate(()=>(window as any).alanReviewMarks.list());
+async function read(page:Page){
+ // Wait for the actual editor bridge on a cold load or reload; never treat a
+ // missing bridge as an empty annotation list.
+ await page.waitForFunction(()=>typeof (window as any).alanReviewMarks?.list==='function');
+ return page.evaluate(()=>(window as any).alanReviewMarks.list());
+}
 const ready=(page:Page)=>expect(page.locator('#reviewSurface')).toHaveAttribute('data-ready','true',{timeout:15000});
 async function draw(page:Page,tool:string,x1=.32,y1=.30,x2=.68,y2=.70){
  await page.locator('[data-mark-tool="'+tool+'"]').click();

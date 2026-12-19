@@ -1,0 +1,210 @@
+/* Approved Claude workbench layer. The old editor remains the owner of every
+   command, project aspect, media resource, canvas and focus/drawer handler. */
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]) {
+  --claude-panel:var(--avl-color-bg-panel);
+  --claude-inset:var(--avl-color-bg-inset);
+  --claude-raised:var(--avl-color-bg-raised);
+  --claude-line:var(--avl-color-border-subtle);
+  --claude-ink:var(--avl-color-text-primary);
+  --claude-secondary:var(--avl-color-text-secondary);
+  --claude-size:var(--avl-font-size-sm);
+  --claude-control:var(--avl-size-control-md);
+  --claude-head:var(--avl-size-titlebar);
+  --claude-nav:36px;
+  --claude-top:calc(var(--claude-head) + var(--claude-nav));
+  --claude-inspector:var(--avl-size-inspector);
+  --claude-assets:var(--avl-size-library);
+  --claude-lane-label:var(--avl-size-track-header);
+  --claude-stage-height:max(300px,calc(100dvh - var(--claude-top) - var(--claude-timeline-height,var(--avl-size-timeline)) - var(--avl-size-statusbar) - 8px));
+}
+body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]){
+  --panel:var(--claude-panel);--chrome:var(--claude-panel);--input:var(--claude-raised);
+  --muted:var(--claude-secondary);--ink:var(--claude-ink);--fg:var(--claude-ink);
+  --line:var(--claude-line);--edge:var(--avl-color-border-default);--accent:var(--avl-color-accent-hover);
+  --surface:var(--claude-raised);--glow:none;
+  background:var(--avl-color-bg-app);font-family:var(--avl-font-family-ui);
+}
+body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
+  --claude-panel:var(--panel);--claude-inset:var(--chrome);--claude-raised:var(--input);
+  --claude-line:var(--edge);--claude-ink:var(--fg);--claude-secondary:var(--muted);
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=standard]{
+  --claude-size:var(--avl-font-size-md);--claude-control:36px;
+  --claude-head:48px;--claude-nav:42px;--claude-lane-label:196px;
+}
+#app[data-claude-editor]:not([data-alpha3-workspace=editing]) :is(#claudeDensity,#claudeAspect){display:none}
+#app[data-claude-editor][data-alpha3-workspace=editing] :is(#clock,#cineScale,#cineScaleHeading){
+  font-family:var(--avl-font-family-mono);font-variant-numeric:tabular-nums;
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(#oneExport,#export).primary,
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header :is(#oneExport,#export) {
+  background:var(--avl-color-accent-default);color:var(--avl-color-bg-app);
+  border-color:var(--avl-color-accent-default);box-shadow:none;font-weight:600;
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(#oneExport,#export) .studio-icon {color:currentColor}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(button,[role=menuitem],[role=slider]):focus-visible{
+ outline:2px solid var(--avl-color-accent-ring);outline-offset:-2px;
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail {
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  background:var(--claude-panel);border-color:var(--claude-line);
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail button{
+  flex:0 0 auto;color:var(--claude-ink);background:transparent;
+  border:1px solid transparent;border-radius:var(--avl-radius-sm);
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail button[aria-current=page]{
+  color:var(--claude-ink);background:var(--claude-raised);border-color:var(--claude-line);
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .center > .stage{
+  background:var(--claude-inset);border-radius:0;
+}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .stage #screen{
+  object-fit:contain;aspect-ratio:var(--claude-canvas-ratio,auto);
+}
+#claudeAspect{flex:none;display:inline-flex;align-items:center;padding-inline:var(--avl-space-4);height:24px;color:var(--claude-secondary);font:var(--avl-font-size-xs) var(--avl-font-family-mono);border:1px solid var(--claude-line);border-radius:var(--avl-radius-sm)}
+#app[data-claude-editor][data-alpha3-workspace=editing] #claudeDensity[aria-pressed=true]{background:var(--avl-color-accent-muted);color:var(--claude-ink)}
+#app[data-claude-editor] [data-claude-asset]{padding:var(--avl-space-2);white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#app[data-claude-editor] .claude-asset-preview{
+  display:grid;place-items:center;aspect-ratio:2;overflow:hidden;margin-bottom:var(--avl-space-2);
+  border-radius:var(--avl-radius-sm);color:var(--claude-secondary);font-size:var(--avl-font-size-xs);
+  background:var(--claude-inset);
+}
+#app[data-claude-editor] .claude-asset-preview img{display:block;width:100%;height:100%;object-fit:cover}
+#app[data-claude-editor] [data-claude-asset=audio] img{object-fit:contain}
+#app[data-claude-editor] :is(#assets,#templates):empty{display:none}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not(.simple-workspace,.cine-focus,.immersive-preview) {
+    --stage-h:var(--claude-stage-height);--a2-inspector:var(--claude-inspector);
+    --a2-assets:var(--claude-assets);--label:var(--claude-lane-label);
+    --gutter:0px;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header{
+    padding:0 var(--avl-space-3);min-height:var(--claude-head);gap:var(--avl-space-2);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header :is(button,select){
+    min-height:var(--claude-control);font-size:var(--claude-size);border-radius:var(--avl-radius-sm);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > #alpha3Rail{
+    padding-block:var(--avl-space-1);padding-inline:var(--avl-space-4);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail button{
+    min-height:var(--claude-control);font-size:var(--claude-size);padding:0 var(--avl-space-3);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail svg{width:var(--avl-size-icon);height:var(--avl-size-icon)}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header > #alpha3Rail{
+    flex:0 1 auto;min-width:0;padding:0;border:0;margin-inline-start:auto;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not(.simple-workspace,.cine-focus,.immersive-preview) > :is(main,#studioLibrary){
+    margin:0;gap:1px;border-radius:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > #studioLibrary{
+    border:0;border-right:1px solid var(--claude-line);border-radius:0;padding:var(--avl-space-4);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #studioAssistant{
+    border:0;border-left:1px solid var(--claude-line);border-radius:0;background:var(--claude-panel);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .center > #oneQuick{
+    min-height:32px;border-bottom:1px solid var(--claude-line);padding:var(--avl-space-1) var(--avl-space-3);gap:var(--avl-space-1);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .center > #oneQuick button{
+    min-height:var(--claude-control);font-size:var(--claude-size);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .center > .transport{
+    min-height:40px;border-radius:0;margin:0;padding:0 var(--avl-space-3);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] .center > .transport button{
+    min-height:var(--claude-control);font-size:var(--claude-size);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #studioAssistant .studio-inspector-nav button{
+    min-height:var(--claude-control);font-size:var(--claude-size);padding-inline:var(--avl-space-2);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > .timeline:not(.timeline-full){
+    border-radius:0;margin:0;border-inline:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > footer{
+    min-height:var(--avl-size-statusbar);font-size:var(--avl-font-size-xs);padding:var(--avl-space-1) var(--avl-space-4);
+ }
+}
+@media(min-width:1430px) and (min-height:700px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{--claude-top:var(--claude-head)}
+}
+@media(max-width:1024px),(max-height:500px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail{
+    flex-wrap:nowrap;scroll-snap-type:x proximity;max-width:100%;padding:var(--avl-space-1);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #alpha3Rail button,
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #claudeDensity{min-height:44px;min-width:44px;scroll-snap-align:start}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(#studioAssistant,#studioLibrary).drawer-open{
+    background:var(--claude-panel);color:var(--claude-ink);
+ }
+}
+#app:not([data-claude-editor]) #alpha3Rail .claude-nav-extra {display:none}
+#claudeProjectOptions{display:none}
+#app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-claude-actions=open]) > .studio-action-strip{display:none}
+#app[data-claude-editor] #claudeGuide{white-space:nowrap}
+body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(#play,#import){
+ background:var(--claude-raised);color:var(--claude-ink);border-color:var(--claude-line);box-shadow:none;
+}
+@media(min-width:1430px) and (min-height:700px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #claudeProjectOptions{
+   display:block;position:relative;flex:none;
+ }
+ #claudeProjectOptions summary{
+   min-height:var(--claude-control);display:flex;align-items:center;justify-content:center;
+   padding-inline:var(--avl-space-3);color:var(--claude-ink);
+   font-size:var(--claude-size);border:1px solid var(--claude-line);border-radius:var(--avl-radius-sm);
+   cursor:pointer;white-space:nowrap;
+ }
+ #claudeProjectOptions[open] summary{background:var(--claude-raised)}
+ #claudeProjectOptions > .claude-project-popover{
+   display:grid;grid-template-columns:repeat(2,minmax(104px,1fr));gap:var(--avl-space-2);
+   position:absolute;right:0;top:calc(100% + 4px);z-index:140;
+   padding:var(--avl-space-4);background:var(--claude-panel);color:var(--claude-ink);
+   border:1px solid var(--claude-line);border-radius:var(--avl-radius-md);box-shadow:var(--avl-shadow-popover);
+ }
+ #claudeProjectOptions:not([open]) > .claude-project-popover{display:none}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header > #alpha3Rail{
+   flex:1 1 auto;min-width:140px;max-width:max-content;margin-inline:auto;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > header > #alpha2ProjectName{min-width:80px}
+}
+@media(max-width:1024px),(max-height:500px){
+ #app[data-claude-editor] #oneQuick :is(#claudeGuide,#claudeQuickActions){
+   min-height:44px;flex:none;
+ }
+}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not(.simple-workspace,.cine-focus,.immersive-preview):not([data-a3-special]) {
+   grid-template-rows:repeat(10,auto);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > .studio-action-strip{grid-row:3}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > footer{grid-row:6}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > .studio-quick{grid-row:7}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > .workspace-tools{grid-row:8}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] > .studio-editing{grid-row:9}
+}
+#claudeZoom{display:none}
+@media(min-width:1280px) and (min-height:600px){
+ #app[data-claude-editor][data-alpha3-workspace=editing] #claudeZoom{
+   display:inline-block;width:72px;min-width:52px;flex:none;align-self:center;
+   padding:0;accent-color:var(--avl-color-accent-default);
+ }
+}
+@media(min-width:1025px) and (min-height:501px){
+ /* 348px = 36 tools + 24 ruler + 288 rows. Avoid inherited offsets that
+    clipped the bottom of the music lane at the reference viewport. */
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact] > .timeline:not(.timeline-full,.timeline-collapsed){
+   border-block-width:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact] > .timeline:not(.timeline-full,.timeline-collapsed) > .bar{
+   height:var(--avl-size-timeline-toolbar);min-height:var(--avl-size-timeline-toolbar);
+   padding-block:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact] > .timeline:not(.timeline-full,.timeline-collapsed) > #ruler{
+   height:var(--avl-size-ruler);min-height:var(--avl-size-ruler);padding-block:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact] > .timeline:not(.timeline-full,.timeline-collapsed) > #lanes{
+   margin:0;padding-block:0;
+ }
+}

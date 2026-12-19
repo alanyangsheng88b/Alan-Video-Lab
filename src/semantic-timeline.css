@@ -11,3 +11,9 @@
 #lanes .background-proxy button[data-background-clip]{background:#244560;border:1px solid #6389ac;position:absolute;top:3px;bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lanes .trackbody:focus-visible{outline:2px solid #6bd1f4;outline-offset:-2px}
 @media(max-width:680px){#timelineContextMenu{left:8px!important;right:8px;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom))}#timelineContextMenu button{min-height:44px}}
+/* A backdrop is an editor affordance, not a track or a serialized media clip. */
+#lanes > .background-proxy{display:flex;flex:none;order:6;height:40px;width:max-content;min-width:100%;border-top:1px solid #527ea3}
+.background-proxy-playhead{position:absolute;top:0;bottom:0;left:0;width:2px;pointer-events:none;z-index:2;background:#fbbf24;transform:translateX(var(--timeline-head-x,0px))}
+#app.cine-shell .background-proxy-playhead{background:#ffcc36;box-shadow:0 0 6px #ffc43c4d}
+/* Keep the existing six-cell toolbar when no clip has contextual commands. */
+@media(max-width:1024px),(max-height:500px){#app .timeline .bar #timelineContextMore:disabled{display:none}}

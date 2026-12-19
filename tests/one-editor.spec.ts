@@ -5,7 +5,11 @@ import {driver, tone} from './production-driver';
 
 type Clip = {id: string; track: number; start: number; duration: number; hasPresenter: boolean; objects: {id: string}[]};
 type Story = {selected: string|null; clips: Clip[]; frame: number; fps: number; duration: number; time: number};
-const story = (page: Page): Promise<Story> => page.evaluate(() => (window as any).alanEditor.describe());
+async function story(page: Page): Promise<Story> {
+  // A lazy editor route can resolve navigation before registering its bridge.
+  await page.waitForFunction(() => typeof (window as any).alanEditor?.describe === 'function');
+  return page.evaluate(() => (window as any).alanEditor.describe());
+}
 const clip = (page: Page, id: string) => page.locator('#lanes .clip[data-clip-id="' + id + '"]');
 const path = (page: Page) => page.locator('#contextPath');
 const subtitle = (page: Page) => page.locator('#properties [data-param=text]');
