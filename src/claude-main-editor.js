@@ -30,15 +30,36 @@ export function installClaudeMainEditor({app,readZoom,setZoom}){
   const compact=app.dataset.editorDensity!=='compact';paintDensity(compact);
   try{localStorage.setItem(viewKey,app.dataset.editorDensity)}catch{}
  };
- const inspector=app.querySelector('#studioAssistant .studio-inspector-nav');
- if(inspector&&by('cineAnnotation')){
+ const side=by('studioAssistant'),inspector=side?.querySelector('.studio-inspector-nav');
+ const annotation=by('cineAnnotation');
+ if(inspector&&annotation){
   const marks=document.createElement('button');
   marks.type='button';marks.id='claudeMarkTab';marks.textContent='批注';
   marks.setAttribute('aria-controls','cineAnnotation');
-  marks.onclick=()=>{
-   const target=by('cineAnnotation');
-   target.tabIndex=-1;target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true});
+  const embedded=()=>annotation.parentElement===side;
+  const openState=open=>{
+   side.dataset.claudeAnnotation=open?'open':'closed';
+   if(embedded())marks.setAttribute('aria-expanded',String(open));
+   else marks.removeAttribute('aria-expanded');
   };
+  openState(false);
+  // The mobile annotation card still lives in its original position below
+  // the picture. Only the desktop inspector-owned card is a disclosure.
+  const desktop=matchMedia('(min-width:1025px) and (min-height:501px)');
+  desktop.addEventListener('change',()=>queueMicrotask(()=>openState(false)));
+  marks.onclick=()=>{
+   if(embedded()&&side.dataset.claudeAnnotation==='open'){openState(false);return;}
+   openState(true);annotation.tabIndex=-1;
+   annotation.scrollIntoView({block:'nearest'});annotation.focus({preventScroll:true});
+  };
+  inspector.addEventListener('click',event=>{
+   const control=event.target.closest('button[aria-controls]');
+   if(control&&control!==marks)openState(false);
+  },true);
+  annotation.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||!embedded()||side.dataset.claudeAnnotation!=='open')return;
+   event.preventDefault();openState(false);marks.focus({preventScroll:true});
+  });
   inspector.querySelector('[aria-controls=prompt]')?.before(marks);
  }
  const zoomControl=document.createElement('input');
