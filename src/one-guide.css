@@ -87,6 +87,13 @@
 #guideBoardHead strong{font-size:18px}
 #guideBoardHead small{font-size:14px;color:#9eb8d6}
 #guideStudio #guideAddShot{margin-left:auto;background:#13305b;border-color:#285498;color:#9ccbff}
+#guideShotNavigation{display:flex;align-items:center;gap:4px;margin-inline-start:auto}
+#guideStudio #guideShotNavigation button{min-inline-size:44px;min-block-size:44px;padding:0;font-size:24px;line-height:1}
+#guideStudio #guideShotNavigation button[aria-disabled=true]{opacity:.46;cursor:default}
+#guideShotPosition{min-inline-size:48px;text-align:center;color:#b9cce2;font-size:13px;font-variant-numeric:tabular-nums}
+#guideBoardHead:has(#guideShotNavigation) #guideAddShot{margin-inline-start:0}
+@media(max-width:600px){#guideBoardHead:has(#guideShotNavigation) small{order:3;flex-basis:100%}}
+
 #guideCards{display:grid;grid-auto-flow:column;grid-auto-columns:max(177px, calc((100% - 56px)/5));gap:14px;padding:5px 2px 10px;margin:12px 0 4px;overflow:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
 #guideStudio #guideCards button{scroll-snap-align:start;display:grid;grid-template-rows:auto auto auto 1fr;align-items:start;gap:8px;min-width:0;padding:10px;text-align:left;background:#122038;border-color:#273c59;border-radius:10px;white-space:normal}
 #guideStudio #guideCards button[draggable=true]{cursor:grab}
@@ -168,4 +175,17 @@
  #guideStudio #oneGuidePanel:not([hidden]){gap:5px}
  #guideStoryboard{padding:12px}
  #guideCards{margin-top:6px}
+}
+
+/* For short, wide screens, show the preview beside its line instead of
+   stacking four rows and pushing the lower third behind the footer. */
+@media(max-height:500px) and (orientation:landscape){
+ #guideStoryboard:has(#guideShotNavigation) #guideCards{grid-auto-columns:224px}
+ #guideStudio #guideStoryboard:has(#guideShotNavigation) #guideCards button{
+  grid-template: auto auto 1fr / 78px minmax(0,1fr); gap:4px 8px; padding:8px
+ }
+ #guideStoryboard:has(#guideShotNavigation) #guideCards button > :first-child{grid-column:1/-1}
+ #guideStoryboard:has(#guideShotNavigation) #guideCards .guide-frame{grid-column:1;grid-row:2/4}
+ #guideStoryboard:has(#guideShotNavigation) #guideCards button > strong{grid-column:2;overflow:hidden;min-width:0}
+ #guideStoryboard:has(#guideShotNavigation) #guideCards button > :last-child{grid-column:2}
 }
