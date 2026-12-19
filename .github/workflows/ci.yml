@@ -23,10 +23,24 @@ jobs:
         run: |
           node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const b=JSON.parse(fs.readFileSync('dist/build-info.json')); const p=JSON.parse(fs.readFileSync('package.json')); assert.equal(b.name,p.name); assert.equal(b.version,p.version); assert.equal(b.commit,process.env.GITHUB_SHA);"
       - run: npx playwright install --with-deps chromium webkit
-      - name: Playwright browser tests with individual evidence
+      # The full 900-frame export shares SwiftShader with other browser
+      # workers if run in the parallel batch. Keep the render, timeout,
+      # assertions and failure traces intact, but give it the runner alone.
+      - name: Real 30-second GaN browser export (exclusive software renderer)
+        id: exclusive_render
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-exclusive-render/browser-report.json
+        run: >-
+          npm run e2e -- --project=chromium --workers=1
+          --grep '30 second GaN real H264 export and decoded playback'
+          --output test-results-exclusive-render --reporter=list,json
+      - name: Remaining Playwright browser tests with individual evidence
+        if: ${{ !cancelled() && (steps.exclusive_render.outcome == 'success' || steps.exclusive_render.outcome == 'failure') }}
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
-        run: npm run e2e -- --reporter=list,json
+        run: >-
+          npm run e2e -- --reporter=list,json
+          --grep-invert '30 second GaN real H264 export and decoded playback'
       - name: Replay scoped ChatGPT edits through the real browser review
         run: node tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay
       - name: Upload browser screenshots and failure traces
@@ -34,7 +48,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-browser-evidence
-          path: test-results
+          path: |
+            test-results
+            test-results-exclusive-render
           if-no-files-found: ignore
       - name: Install FFmpeg for renderer
         run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y ffmpeg

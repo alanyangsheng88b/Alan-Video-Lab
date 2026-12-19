@@ -1,0 +1,1336 @@
+{
+  "schema": 1,
+  "baseline": {
+    "pr": 23,
+    "sha": "b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b",
+    "tree": "93309085645b8c33a2bc7e9b4ac20c071305d7e8"
+  },
+  "scope": "Branch-ref inventory, PR releases/parallel lines/12 approved modules, prior feature-level evidence plus narrow #23 overlay. Audit not comprehensive on original releases, authorized private assets or devices.",
+  "counts": {
+    "branches": 93,
+    "priorRows": 32,
+    "approvedModules": 12
+  },
+  "refs": [
+    {
+      "ref": "refs/heads/design/claude-v2-ui-refinement",
+      "sha": "a01a52859d53e11ee6aefdf2f6dd03627c9eda96",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/ai-video-production-studio-pro",
+      "sha": "efcbe9b5db2ba38457b3dc69f23187b5cb96864f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-character-studio",
+      "sha": "13658f24ba860d62f752fa9ad455affd4dff0e61",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-character-studio-blender-hybrid",
+      "sha": "c8ef8937f3a40fb5088686500199d121690e15e6",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-character-studio-v1.1",
+      "sha": "739f2335f91314954e92b2a0f9ddbf79481c638e",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-character-studio-v1.2-ai-collaboration",
+      "sha": "c754ebcdb76c997783d3021c48f38a89346d4af4",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-character-studio-v1.3-motion-capture",
+      "sha": "130e90c9b76c324d1d24cd8d04686cd6b691f324",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-face-compatibility",
+      "sha": "001879e42b8dac104d648367dca35de6bcf4eff9",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-image-to-3d-character-pro",
+      "sha": "59ba2dfbcf7009b6195452db1a99745ac7d3bdb3",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-motion-continuity",
+      "sha": "4c98fdb7fd03b2442109413158a3761a13091fbf",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-studio-responsive",
+      "sha": "1541b9bc1122f09e404cd455367432106763b42a",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v10-natural-expression",
+      "sha": "8b69e28b5855edf133ccb1d60c47d7db8f3f9914",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v11-character-studio",
+      "sha": "535d8ceb3a75718804ed7188b52fd8910f8d4dee",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v2.1-identity-reconstruction",
+      "sha": "ea5903182ede597be101ef9c09731804a35d45f5",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v2.2-gaussian-avatar",
+      "sha": "43ce7316cbc7ec03e27fbdcdcf1f305285cb06aa",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v2.3-unified-studio",
+      "sha": "3a9c5832d7ca3e1fcc3dbd6f087e992add8e2482",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v2.4-identity-fidelity",
+      "sha": "8367263ccc25073f48de9868201aa2c69af2c19d",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v2.5-logic-fidelity-repair",
+      "sha": "5262e05a37696dd8e9e4233f5370d200f4d44c40",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v3.0-neural-gaussian-avatar",
+      "sha": "ba65f8cc51d928bb67fb2bee07208da3df790f5b",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v3.1-neural-fidelity",
+      "sha": "c5a4ceef94090a2e38a5296f32255f7f6e1d00fc",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v3.2-human-aware-avatar",
+      "sha": "e20df24869ffe96bac36d7628b55ee6491de46a4",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v4-gpu-hybrid-avatar",
+      "sha": "3da4c7bdb1a514f59f6776643eafe3d32ff81692",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v4.1-durable-results",
+      "sha": "8165eb9b5742c2efab1685ccb23e588d6aa14ec8",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v4.2-private-worker",
+      "sha": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5-dynamic-gaussian-human",
+      "sha": "e077f57daab3cd47aa9052b1a1b429d0f1a75355",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.1-unified-human",
+      "sha": "b2cbc965109ac4e48c0293225ec89a1b95494a0c",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.2-reconstruction-research",
+      "sha": "cbdddd9081329629f91c7c3e12abb9816f8dc329",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.3-native-gaussian",
+      "sha": "1faa7b3bf3458cf30ba65f16c206ecc6363ef10c",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v5.3-single-image-cpu-proof",
+      "sha": "09219dd7efa0e0482c37879cc9acbf49de18d0e0",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v6-offline-continuity",
+      "sha": "4485e4463a1d09cdcf05702cce671785c23d8640",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-v9-facial-reconstruction",
+      "sha": "f254726a59664278124ef5a9c3e0b3725d461ad1",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-voice-engine-pro",
+      "sha": "721aa06ec980a78aac0129bba3e9aeb1c078131a",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-voice-performance-director-v3",
+      "sha": "194800a89f18d32ee432ea9764478b4351730a4f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-voice-performance-director-v4",
+      "sha": "813907c951d63c1c339002fc4854b5b2e7695ee5",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-voice-performance-director-v5",
+      "sha": "bbc613cc500c7ac660f9d14276dcac5dda0f93da",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alan-voice-performance-director-v6",
+      "sha": "73b631e54b7d0c117c5f050f0137c4668700c899",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha13-camera-ci",
+      "sha": "b973bc9068913dd99f3bb54ff11b3302c4a71546",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha13-guided-science",
+      "sha": "cb331de3fcae7aaeb41edc76574905206a3fcd66",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha13-narration-render",
+      "sha": "afca538c3ec2f8a33c68d4b7666ee680e96d2b2a",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha13-studio-polish",
+      "sha": "54a506e8b4d370161946c46b7cbb6fac191e5fcc",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-browser-audio",
+      "sha": "3a007c6edbc7bd512c4a0d6500fba34fc15dff77",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-face-engine",
+      "sha": "aee22cfdb2b9e8f9571637eddfb743eef0774893",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-studio-ui",
+      "sha": "dbecf754661f2a872d3c3f54d42d16ea5c47aa74",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-voice-pipeline",
+      "sha": "2e771d6931c319d44ebbfd6074ab908e3a58b9ec",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-waveform-perf",
+      "sha": "2752cab15eacd29c26155bf432b743146f0ab754",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha14-webkit-media-save",
+      "sha": "a923481038a91c4f957be5ae766c2d542c93fc43",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-face-ui",
+      "sha": "30d2cf9f26af8bd10f40fd31fb37fbeaf572fbe2",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-film-render",
+      "sha": "a26b852b8d2d2684309297343e9c45ce861fca83",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-natural-voice",
+      "sha": "b4c2fc80139838311fd27a4bf145ff47db1273d3",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-performance",
+      "sha": "fabb95ffc4f847638a11e08e1cb6e4ee066ba84f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha15-speech-alignment",
+      "sha": "993d3ac833bee4f4ea404e697ee0348b3a28e070",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha16-expression-engine",
+      "sha": "d33abf3f2353b57bb14952a93db5559a4123fd1f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha16-expression-ui",
+      "sha": "fb8cde03c76a4756abe8827ab78d83f6eccac112",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha16-face-audit",
+      "sha": "72c831f85fa958318d51e91fa66f649958a01bd6",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha16-natural-cues",
+      "sha": "f432c92517c560b69c3b68aa17a1040a610cbe7b",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-collaboration-ui",
+      "sha": "e5e3d2c4bcdf085a8cdbb384812f33e54dc7c0ee",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-edit-commands",
+      "sha": "f18af4c317aad094ab0feafa38666b87a1b8d686",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-private-sample",
+      "sha": "27b101501a58c33e0ae2b63ca02648dbdae64331",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/alpha17-review-acceptance",
+      "sha": "09c29fa4b717d81ce1be9140c878fd18f48609d0",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/cad-studio-pro",
+      "sha": "582fe179cac48151e4e0134ec9f27913ce979835",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/cinematic-rendering-ui-pro",
+      "sha": "f4b062604df6879440979bcb1733da9a1808df6e",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/editor-flow-polish",
+      "sha": "a19ac1f087b9511ae9eb1cc6708c76a0d78e88d0",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/facial-expression-studio-pro",
+      "sha": "fd22fb746d83e9ab2f4a73d617edbadc1546a328",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/hybrid-cad-cinematic-pro",
+      "sha": "5f9a0e86e31353a3751cbeae6196276d6f89953e",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/native-motion-graphics",
+      "sha": "af5a5f2633ab265a598df95238cb2794feb43168",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/native-motion-unified-ai",
+      "sha": "70799570504280cdb815ff54b8f2e6e62506133c",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/scene-motion-library-pro",
+      "sha": "c27418c723810a55fb2b9888b1d010ae967eaa5f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/science-film-continuity",
+      "sha": "6b4a137cee6b438d68a6df0430a7b4f1f267a400",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/sculta-cad-workspace",
+      "sha": "6de73d154cc401122d475274221ec78b542e5d3f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/sculta-scientific-cad",
+      "sha": "fd02fdea4e9cfc1ee7401eb26af0af66e509fe7f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/timeline-interaction",
+      "sha": "b712b04256b8ad0a3d7d469e3b78fbb47a4d7596",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/unified-professional-editor",
+      "sha": "e23b35f4c15df92445123f25d70324922bcf4023",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/unified-studio-regression",
+      "sha": "a55538d6852cf28bf828bfe557b4766d8bc8918a",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-alpha13",
+      "sha": "34ef30087bb37d1cc2ad9e3a2878bbdfba07d0ee",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-alpha14",
+      "sha": "c425567af70c079e19b9dd35fc2e1f16e05bd2a5",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-alpha15",
+      "sha": "927b3aec8bf890a6443b8dee49d790d72bbdf26b",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-alpha16",
+      "sha": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-alpha17",
+      "sha": "6de73d154cc401122d475274221ec78b542e5d3f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-claude-refinement-v2",
+      "sha": "b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-experience-phase1",
+      "sha": "161efd0876c9e4a55a35e55f1ae9787a5784e011",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v1.0",
+      "sha": "2bb95c6d06ddbc16ccb1184230caea79eab3b75d",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v1.1-ai-scientific-animation",
+      "sha": "8959dadf918bbaeb3f801d433dce2ed7fef5bed0",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v1.2-procedural-animation",
+      "sha": "1d17b3c4e4345045e1fde3953e071593909da284",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v1.3-physics-cinema",
+      "sha": "2aac281b249bf433d27eec37ecfd9375711f0f8d",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-alpha2-human-centered",
+      "sha": "8e837dcbe4fefeb41e32d44918971dbe24f86771",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-alpha3-dedicated-workspaces",
+      "sha": "d43bb2e16db5ebce884ac6ee9762317fe60fe8a7",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-alpha4-mac-collaboration",
+      "sha": "2bd837fc987afd9992badb6909c84272e81ee78f",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-alpha4-v113-geometry-lab",
+      "sha": "7ab97a37861affc1644dd7206c79b1d0603f3e98",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-claude-editor",
+      "sha": "93d2f35669c73f04dc6ef5c17ca54fa33e0a1fa7",
+      "candidateRelation": "object-not-locally-available",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-modular-production",
+      "sha": "9d0f2a160543bbe81af7871e6ab6040dacb3e922",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2-ux-workbench",
+      "sha": "2ab6c0574c899cf57f00a4a4021036e37c45dc8e",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/feature/video-lab-v2.0-rebuild",
+      "sha": "5bf86405c518e7c36d28618de262852c45a0839c",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "c88ca5f694834c4fbacbd00b68a3d5e9e130ea37",
+      "candidateRelation": "ancestor",
+      "review": "ref-inventoried; per-feature coverage not implied"
+    }
+  ],
+  "pullRequests": [
+    {
+      "pr": 1,
+      "head": "2bb95c6d06ddbc16ccb1184230caea79eab3b75d",
+      "state": "merged",
+      "topic": "V1.0 Alpha scientific video studio"
+    },
+    {
+      "pr": 2,
+      "head": "5bf86405c518e7c36d28618de262852c45a0839c",
+      "state": "open-unmerged",
+      "topic": "GitHub-native AI workflow; not proof of mature product capability"
+    },
+    {
+      "pr": 3,
+      "state": "not-obtained",
+      "topic": "Do not extrapolate missing details"
+    },
+    {
+      "pr": 4,
+      "head": "70799570504280cdb815ff54b8f2e6e62506133c",
+      "baseShort": "af5a5f26",
+      "relation": "主候选祖先",
+      "topic": "原生动效＋CAD＋受审 AI 同工程"
+    },
+    {
+      "pr": 5,
+      "head": "a55538d6852cf28bf828bfe557b4766d8bc8918a",
+      "baseShort": "70799570",
+      "relation": "主候选祖先",
+      "topic": "恢复合一发布；私有 V11.3 三档与 30 秒示例"
+    },
+    {
+      "pr": 6,
+      "head": "9d0f2a160543bbe81af7871e6ab6040dacb3e922",
+      "baseShort": "a55538d6",
+      "relation": "主候选祖先",
+      "topic": "十二入口、SceneIR/可移植工程、Local CLI"
+    },
+    {
+      "pr": 7,
+      "head": "8e837dcbe4fefeb41e32d44918971dbe24f86771",
+      "baseShort": "9d0f2a16",
+      "relation": "主候选祖先",
+      "topic": "首页、七步、移动端、兼容人物剪辑"
+    },
+    {
+      "pr": 8,
+      "head": "d43bb2e16db5ebce884ac6ee9762317fe60fe8a7",
+      "baseShort": "8e837dcb",
+      "relation": "主候选祖先",
+      "topic": "人物和动效独立工作台；同一历史"
+    },
+    {
+      "pr": 9,
+      "head": "2bd837fc987afd9992badb6909c84272e81ee78f",
+      "baseShort": "d43bb2e1",
+      "relation": "主候选祖先",
+      "topic": "首帧调度、讲解片标题、退出防护、Mac 真机渲染历史"
+    },
+    {
+      "pr": 10,
+      "head": "721aa06ec980a78aac0129bba3e9aeb1c078131a",
+      "baseShort": "2bd837fc",
+      "relation": "主候选祖先",
+      "topic": "本机 Qwen、WAV 候选与浏览器写回"
+    },
+    {
+      "pr": 11,
+      "head": "194800a89f18d32ee432ea9764478b4351730a4f",
+      "baseShort": "721aa06e",
+      "relation": "主候选祖先",
+      "topic": "最终音频绑定、字词强制对齐＋本机 MLX"
+    },
+    {
+      "pr": 12,
+      "head": "813907c951d63c1c339002fc4854b5b2e7695ee5",
+      "baseShort": "194800a8",
+      "relation": "主候选祖先",
+      "topic": "本机上传视频复查、捕捉准备度"
+    },
+    {
+      "pr": 13,
+      "head": "bbc613cc500c7ac660f9d14276dcac5dda0f93da",
+      "baseShort": "813907c9",
+      "relation": "主候选祖先",
+      "topic": "逐句文案→配音→片段定位"
+    },
+    {
+      "pr": 14,
+      "head": "73b631e54b7d0c117c5f050f0137c4668700c899",
+      "baseShort": "bbc613cc",
+      "relation": "主候选祖先",
+      "topic": "DSP 后处理、待更新和主动保留"
+    },
+    {
+      "pr": 15,
+      "head": "4485e4463a1d09cdcf05702cce671785c23d8640",
+      "baseShort": "73b631e5",
+      "relation": "主候选祖先",
+      "topic": "Mac 离线连续工作、预览首帧"
+    },
+    {
+      "pr": 16,
+      "head": "e077f57daab3cd47aa9052b1a1b429d0f1a75355",
+      "baseShort": "ca5d16ae",
+      "relation": "并行实验线",
+      "topic": "合成动态高斯绑定验证台"
+    },
+    {
+      "pr": 17,
+      "head": "b2cbc965109ac4e48c0293225ec89a1b95494a0c",
+      "baseShort": "e077f57d",
+      "relation": "并行实验线",
+      "topic": "人物生产六工作流、GLB 互操作、受控 TripoSR"
+    },
+    {
+      "pr": 18,
+      "head": "1faa7b3bf3458cf30ba65f16c206ecc6363ef10c",
+      "baseShort": "cbdddd90",
+      "relation": "并行实验线",
+      "topic": "高斯工作台、PLY/SPZ、受控 Worker 拟接"
+    },
+    {
+      "pr": 19,
+      "head": "4485e4463a1d09cdcf05702cce671785c23d8640",
+      "baseShort": "c88ca5f6",
+      "relation": "主候选祖先",
+      "topic": "V6 综合、构建来源；和 #15 同 head"
+    },
+    {
+      "pr": 20,
+      "head": "2ab6c0574c899cf57f00a4a4021036e37c45dc8e",
+      "baseShort": "4485e446",
+      "relation": "主候选祖先",
+      "topic": "工程概览、语义轨、模板、任务"
+    },
+    {
+      "pr": 21,
+      "head": "a01a52859d53e11ee6aefdf2f6dd03627c9eda96",
+      "baseShort": "2ab6c057",
+      "relation": "仅设计",
+      "topic": "原始设计 19 个文件，未实现产品"
+    },
+    {
+      "pr": 22,
+      "head": "93d2f35669c73f04dc6ef5c17ca54fa33e0a1fa7",
+      "baseShort": "a01a5285",
+      "relation": "当前候选",
+      "topic": "主剪辑台布局、真实素材缩略图、时间轴"
+    },
+    {
+      "pr": 23,
+      "head": "b3e008d9ca65d5a4a51dc87cd14e02c0dad9f90b",
+      "state": "draft",
+      "topic": "Native media shelf, timeline area, character entry; no claim full parity"
+    }
+  ],
+  "approvedModules": [
+    {
+      "id": "M01",
+      "name": "文案与分镜",
+      "featureIDs": [
+        "SCRIPT-01",
+        "SCRIPT-02",
+        "VOICE-01"
+      ],
+      "gap": "Validate script changes invalidate only applicable narration; inherited logs not a retest."
+    },
+    {
+      "id": "M02",
+      "name": "视频剪辑与渲染",
+      "featureIDs": [
+        "EDIT-01",
+        "EDIT-02",
+        "EDIT-03",
+        "EDIT-04",
+        "RENDER-01",
+        "RENDER-02"
+      ],
+      "gap": "30s public GaN silent is not private Alan mix or native-device acceptance."
+    },
+    {
+      "id": "M03",
+      "name": "3D 人物",
+      "featureIDs": [
+        "CHAR-01",
+        "CHAR-02",
+        "CHAR-03",
+        "ACT-02"
+      ],
+      "gap": "Owner-only V11.3 3 LODs, 65-bone evidence, each real expression and exact undo/reopen."
+    },
+    {
+      "id": "M04",
+      "name": "人声与表演",
+      "featureIDs": [
+        "VOICE-01",
+        "VOICE-02",
+        "VOICE-03",
+        "ACT-03"
+      ],
+      "gap": "Local narration vs proprietary voice vs automatic posture writeback must be separate tests."
+    },
+    {
+      "id": "M05",
+      "name": "人物与动作库",
+      "featureIDs": [
+        "ACT-01",
+        "ACT-02",
+        "ACT-03",
+        "CHAR-03"
+      ],
+      "gap": "Real first frame and different poses/gaits; expose supported actions but no mock thumbnails."
+    },
+    {
+      "id": "M06",
+      "name": "MG 动效",
+      "featureIDs": [
+        "MOT-01",
+        "MOT-02"
+      ],
+      "gap": "Reapply 10 separately editable demos and verify undo from current preview."
+    },
+    {
+      "id": "M07",
+      "name": "场景与灯光",
+      "featureIDs": [
+        "SCENE-01",
+        "SCENE-02"
+      ],
+      "gap": "Real light/material/camera and project output; do not move background into a new physical track."
+    },
+    {
+      "id": "M08",
+      "name": "科学 CAD 与仿真",
+      "featureIDs": [
+        "CAD-01",
+        "CAD-02"
+      ],
+      "gap": "Fixture and native preview tolerance; do not generalize workflow to arbitrary imports."
+    },
+    {
+      "id": "M09",
+      "name": "模板中心",
+      "featureIDs": [
+        "TPL-01",
+        "TPL-02"
+      ],
+      "gap": "Confirm both global and project routes and independent creation vs current-project insertion."
+    },
+    {
+      "id": "M10",
+      "name": "素材资产",
+      "featureIDs": [
+        "ASSET-01",
+        "ASSET-02",
+        "ASSET-03"
+      ],
+      "gap": "#23 only image/video/audio shelf; force one real, selectable, applicable item per each of eight design categories."
+    },
+    {
+      "id": "M11",
+      "name": "教程与帮助",
+      "featureIDs": [
+        "PROJ-01"
+      ],
+      "gap": "Real seven-step guide and help entry; browser simulation not touch hardware acceptance."
+    },
+    {
+      "id": "M12",
+      "name": "工程设置",
+      "featureIDs": [
+        "PROJ-01",
+        "PROJ-02",
+        "PROJ-03"
+      ],
+      "gap": "Separate project/global settings; no migration or version-history claim inferred from UI."
+    }
+  ],
+  "historicalFeatures": [
+    {
+      "id": "EDIT-01",
+      "name": "主剪辑台九行多轨、背景入口、整体两档密度",
+      "historicalSource": "#6、#20、#22",
+      "historicalStatus": "原生编辑与布局候选",
+      "statusAtPr22": "正常：八条物理轨＋一背景代理；默认紧凑",
+      "route": "主剪辑台时间轴 / 工程菜单",
+      "components": "`src/semantic-timeline.js`, `src/claude-timeline.js`, `src/editor.js`",
+      "restore": "原 ID 展示顺序 4、3、2、7、1、0、背景、5、6；排序只影响视图，Alan 与 3D 深度共用",
+      "evidenceAtPr22": "C `tests/v2-timeline-context.spec.ts:55,86`；`tests/claude-main-editor.spec.ts:9`；中小屏可达不等于全九行可同时见",
+      "pr23Assessment": {
+        "status": "verified-scope",
+        "observation": "Nine compact rows visible, eight persisted tracks; normal mode viewport still scrolls."
+      }
+    },
+    {
+      "id": "EDIT-02",
+      "name": "片段拖动、裁剪、分割、删除、吸附、播放头和撤销",
+      "historicalSource": "#6、#8、#20、#22",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常：相关场景实测；不是重写引擎",
+      "route": "时间轴原生手柄 / 菜单 / 播放头",
+      "components": "`src/editor.js`, `src/timeline-interaction.mjs`",
+      "restore": "保留帧量化、选中对象、轨锁与历史；禁止样式直接改工程状态",
+      "evidenceAtPr22": "C `tests/timeline.spec.ts:27,38,56,83,103`，`tests/timeline-native.spec.ts:5,35,52`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "EDIT-03",
+      "name": "右键区分片段、轨头和空白；手机片段更多",
+      "historicalSource": "#20、#22",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常（模拟）；Mac / Windows 实体快捷键未核验",
+      "route": "右键 / Shift+F10 / 片段更多",
+      "components": "`src/semantic-timeline.js`, `src/editor.js`",
+      "restore": "保留关闭、焦点回归及禁用原因；轻量化不能删实际操作",
+      "evidenceAtPr22": "C `tests/v2-timeline-context.spec.ts:3,36` 双浏览器",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "EDIT-04",
+      "name": "批注、审阅与 AI 提案",
+      "historicalSource": "#4、#6、#22",
+      "historicalStatus": "手动审阅成熟；真实 AI 托管未接",
+      "statusAtPr22": "正常：精确目标批注与原生撤销；AI 仅手动/模拟证据",
+      "route": "右侧批注、AI 检查器 / 原生审阅",
+      "components": "`src/review-marks.js`, `src/edit-review-ui.js`, `src/one-ai-controls.js`",
+      "restore": "保留原生受审提案；不能把静态预览视为已接生成者",
+      "evidenceAtPr22": "C `tests/review-marks.spec.ts:26,81,120,149,169`，`tests/one-ai-studio.spec.ts:9,43,60`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "CHAR-01",
+      "name": "主剪辑台一步放大到人物工作台并编辑选中第二位",
+      "historicalSource": "#7、#8、#22",
+      "historicalStatus": "已实现和历史通过",
+      "statusAtPr22": "**退化**：1366×768 默认紧凑人物入口不满足原 40px 可点击契约；不是人物数据坏",
+      "route": "顶部「Alan」 / 直接 `tool=character`",
+      "components": "`src/claude-main-editor.css`, `src/alpha3-shell.js`, `src/alpha3-character.js`",
+      "restore": "P0 修真实点击区，不降 40px 或跳过。原角色选择、仅改单人、撤销/重做和重开断言原样保留",
+      "evidenceAtPr22": "C `tests/alpha3-workspaces.spec.ts:61` 两引擎失败；独立本地两引擎复现",
+      "pr23Assessment": {
+        "status": "verified-scope",
+        "observation": "Original second actor flow exact artifact Chromium/WebKit passes unchanged; distinct from full high-quality model."
+      }
+    },
+    {
+      "id": "CHAR-02",
+      "name": "V11.3 低、中、高；表达、服装、骨骼、姿态、嘴型",
+      "historicalSource": "#5 `a55538d`、#8 `d43bb2e`、#9 `2bd837f`",
+      "historicalStatus": "历史授权真实资产验证；历史全身穿模仍有边界",
+      "statusAtPr22": "部分：加载链在，#22 私有候选不带私有模型。能看到示例人像不是 V11.3 已验收",
+      "route": "人物工作台 / 经授权的私有资产加载与替换",
+      "components": "`src/character-tiers.mjs`, `src/face-pro-workspace.js`, `src/alan-wardrobe.mjs`, `src/editor.js`",
+      "restore": "独立受限数据分发，校验三档来源、52 通道、服装和姿态；禁将母版写入 Git 或普通构建",
+      "evidenceAtPr22": "H #5 私有素材验证 65 joints / 52 fields；H #8 三档与服装表达；C 公共替代素材 `face-pro.spec.ts:213,327`，不作为私有证明",
+      "pr23Assessment": {
+        "status": "private-unverified",
+        "observation": "Source chain remains; owner report 2/12 requires exact-asset runtime reproduction. Verify model manifest tier, chosen loader, source URI receipt and finite/nonzero bindings separately."
+      }
+    },
+    {
+      "id": "CHAR-03",
+      "name": "独立人物模型导入与视频联动",
+      "historicalSource": "#5、#17、#19",
+      "historicalStatus": "原生 GLB 已实现；#17 新生产分支人工互通",
+      "statusAtPr22": "部分：候选已有 GLB 本地导入；V5.1 一键/高斯不在主线",
+      "route": "人物工作台 → 导入人物；授权 GLB 工程",
+      "components": "`src/character-studio.js`, `src/editor.js`, `tools/character-studio/join-build.mjs`",
+      "restore": "保留成熟 GLB / 角色轨；高斯和一键跨工作台功能独立契约评审",
+      "evidenceAtPr22": "C `tests/one-joined-studios.spec.ts:3` 三独立应用可访问；H #17 真 GLB 2s 出片，无音",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "SCRIPT-01",
+      "name": "文案、片尾本机分镜模板、逐句字幕",
+      "historicalSource": "#6、#8、#13、#14",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常；台词更改具旁白待更新状态",
+      "route": "工作台目录 → 文案；当前句对应原生字幕",
+      "components": "`src/alpha3-catalog.js`, `src/voice-sentence-context.mjs`, `src/one-guide.js`",
+      "restore": "文本、人工编排和旁白共用 project time；保持选择未提交提示",
+      "evidenceAtPr22": "C `tests/alpha3-catalog.spec.ts:19`；`tests/voice-script-studio.spec.ts:5,36,54`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "SCRIPT-02",
+      "name": "标题、公式和科学标注内容",
+      "historicalSource": "#4、#5、#9",
+      "historicalStatus": "原生模板和注释已实现；不是任意数学求解器",
+      "statusAtPr22": "正常，入口分散于文案、动效和批注",
+      "route": "文案 → 字幕；动效 → 科学模板；预览 → 批注",
+      "components": "`src/native-motion-ui.js`, `src/motion-studio-project.mjs`, `src/review-marks.js`",
+      "restore": "素材「文字」分类聚合真正模板和原生生成命令，不复制文本模型",
+      "evidenceAtPr22": "C `tests/unified-motion-library.spec.ts:3`、`tests/review-marks.spec.ts:26`；H #9 Mac 标题画面",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "MOT-01",
+      "name": "可编辑 MG、动态字体、UI Motion、科技 HUD 和关键帧",
+      "historicalSource": "#4 `7079957`、#8、#9",
+      "historicalStatus": "成熟的 10 个内置示例、图层和本机预览",
+      "statusAtPr22": "正常：专业工作台保留；主素材库未把所有类型汇总",
+      "route": "顶部动效 → 独立台；模板中心",
+      "components": "`src/alpha3-motion.js`, `src/native-motion-ui.js`, `src/motion-studio-project.mjs`",
+      "restore": "保留 RC 图层顶层状态、草案撤回、单次应用；素材卡预览用真实布置",
+      "evidenceAtPr22": "C `tests/native-motion.spec.ts:4`, `tests/unified-motion-library.spec.ts:3`, `tests/alpha3-workspaces.spec.ts:119`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "MOT-02",
+      "name": "旧历史动效 / 科学短片同工程落轨",
+      "historicalSource": "#4、#5、#8",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常：10 批示例可编辑，混合生产原生；不代表所有外部主题导入",
+      "route": "动效 / 模板中心 / 主时间轴",
+      "components": "`src/native-motion-ui.js`, `src/scene-ir.mjs`",
+      "restore": "旧格式作回归样本，不把预渲染画面当可编辑模板",
+      "evidenceAtPr22": "C `tests/unified-motion-library.spec.ts:3` 两引擎",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "SCENE-01",
+      "name": "背景图库及场景代理、布景与镜头",
+      "historicalSource": "#5、#8、#20",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常，可由时间轴背景进入原生场景库",
+      "route": "顶部场景 / 背景代理 → 场景",
+      "components": "`src/alpha3-catalog.js`, `src/scenes.js`, `src/camera-director-ui.js`",
+      "restore": "场景背景不新增媒体轨；相机应用走原生历史",
+      "evidenceAtPr22": "C `tests/ux-scene-gallery.spec.ts:3` 双浏览器，`tests/alpha3-catalog.spec.ts:19`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "SCENE-02",
+      "name": "灯光、环境、3D 对象、材质",
+      "historicalSource": "#4–#8、#19",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常：保留成熟面板；部分入口通过完整目录",
+      "route": "工作台目录 → 三维 / 场景；原生对象检查器",
+      "components": "`src/studio-lighting.js`, `src/material-studio-ui.js`, `src/cinematic-sets.mjs`, `src/alpha3-catalog.js`",
+      "restore": "保留真实画面检查和素材属性；新皮肤不替换三维合成",
+      "evidenceAtPr22": "C `tests/alpha3-catalog.spec.ts:19`，`tests/cinematic-shell.spec.ts`；画质须独审",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "CAD-01",
+      "name": "科学 CAD、电子器件、RC 电路参数和科学标注",
+      "historicalSource": "#4、#5、#19",
+      "historicalStatus": "入门与高级路径已实现",
+      "statusAtPr22": "正常；外部自定义 Sculta 服务不属于静态候选",
+      "route": "顶部科学 / 完整电子台 → RC / 器件",
+      "components": "`src/sculta-pro.js`, `src/sculta-electronics.mjs`, `src/sculta-catalog-ui.js`",
+      "restore": "复用器件库，不以通用图标替代实际视模；重网格后保相机、人物、批注、时间、透明度",
+      "evidenceAtPr22": "C `tests/alpha3-catalog.spec.ts:19`、`tests/sculta-pro-scene.spec.ts:18,117,169` 两引擎",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "CAD-02",
+      "name": "STEP / GLB 以及口径与制造警示",
+      "historicalSource": "#4、#5、#19",
+      "historicalStatus": "本机受测导入已实现，托管限范围",
+      "statusAtPr22": "正常（固定样件）；任意外部模型未保证",
+      "route": "科学 CAD / 原有导入控件",
+      "components": "`src/cad-import.js`, `src/step-import.mjs`, `src/sculta-recipe.mjs`",
+      "restore": "保留固定单位、显示模型来源；不对示意模型给制造认证",
+      "evidenceAtPr22": "S 对应源文件与 `tests/sculta-step.integration.mjs`；C 已测 CAD Pro fixture，不外推所有 STEP",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "VOICE-01",
+      "name": "逐句录音/导入、真实 PCM 波形、A/B、应用、回到对应片段",
+      "historicalSource": "#10、#13、#14、#15",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常：浏览器本机路径，无需 Mac 常开",
+      "route": "文案「为本句配音」⇄ 人声 ⇄ 剪辑定位",
+      "components": "`src/voice-script-studio.js`, `src/voice-engine-handoff.js`, `src/production-pcm.mjs`",
+      "restore": "保留仅修改一句、真实撤销、原音、范本；勿把录音夹具作为私有音色",
+      "evidenceAtPr22": "C `tests/voice-script-studio.spec.ts:5,36,86`、`tests/voice-engine-handoff.spec.ts:5`；仅 Chromium 在本次 CI 覆盖",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "VOICE-02",
+      "name": "语速、停顿、音高、音量；保留旧音的显式同意",
+      "historicalSource": "#14、#15",
+      "historicalStatus": "真实 DSP，词范围可验证",
+      "statusAtPr22": "正常：本地后处理；声线或模型情绪「按引擎」不声称已接",
+      "route": "人声 → 当前候选调整／沿用原音",
+      "components": "`src/voice-sentence-audio.mjs`, `src/voice-sentence-boundary.mjs`, `src/voice-script-studio.js`",
+      "restore": "保留候选与原音、过期机制和导出许可；无无声自动替换",
+      "evidenceAtPr22": "C `tests/voice-script-studio.spec.ts:54`；S `tests/voice-script-studio-range.spec.ts`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "VOICE-03",
+      "name": "Alan 声音克隆、TTS、口型／身体／手势协同",
+      "historicalSource": "#10–#15",
+      "historicalStatus": "历史 Mac MLX/Qwen 有真实私有样本；同步主要字词与估算音素",
+      "statusAtPr22": "部分：候选可导出任务 JSON、接收合法 WAV 和审阅表演；无实时私有音色、无公开托管、无已证实的精准音素/自动全身演出",
+      "route": "人声 → 本机任务/录音；人物 → 表演复核",
+      "components": "`tools/voice-engine/`, `src/performance-director.mjs`, `src/production-performance.mjs`",
+      "restore": "先使用不改变字幕时轴的手动确认；文件、任务状态和引擎检测分开。真实 Alan WAV 与 V11.3 单独授权验收",
+      "evidenceAtPr22": "H #10/Mac 0.6B；#11 1.7B MLX 字词；#14 DSP。C 合成录音和审批语言不是克隆音质",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "RENDER-01",
+      "name": "四画幅、帧率、分辨率、浏览器 MP4 / WebM",
+      "historicalSource": "#5、#6、#9、#19、#22",
+      "historicalStatus": "浏览器与本机渲染路径均存在，历史各有实测",
+      "statusAtPr22": "正常：候选测试 30s GaN MP4、6s 有音 WebM；私有混剪/跨环境尚未验证",
+      "route": "顶栏导出 / 全尺寸渲染台",
+      "components": "`src/export.js`, `src/export-controls.js`, `src/browser-export-plan.mjs`, `server/render.mjs`",
+      "restore": "不互换浏览器、FFmpeg、Metal 等证据；30s 混剪逐轨测 900 帧、波形和关键画面",
+      "evidenceAtPr22": "C `tests/editor.spec.ts:48`, `tests/production-export.spec.ts:8`, `tests/claude-main-editor.spec.ts:9`；H #9 真实 Mac 900 帧带 AAC",
+      "pr23Assessment": {
+        "status": "verified-scope",
+        "observation": "Actual 30s GaN browser MP4 H.264 1280x720, 900 frames, no audio, decode passed; not 1080p mixed or hardware renderer."
+      }
+    },
+    {
+      "id": "RENDER-02",
+      "name": "网页无 AI、Mac Local、Dot Cloud 可选择；任务结果来源",
+      "historicalSource": "#6、#15、#19、#20",
+      "historicalStatus": "浏览器、本机 CLI 有历史验证；完整在线调度无",
+      "statusAtPr22": "部分：浏览器就绪；Mac/Dot 未连接显示真实状态；任务中心为会话回执",
+      "route": "任务中心、执行方式、准备提示",
+      "components": "`src/compute-routing.mjs`, `src/one-runtime-panel.js`, `src/ux-native-tasks.mjs`",
+      "restore": "分开提案临时数据、任务发起、实际执行者与产物；Mac 掉线不静默迁移",
+      "evidenceAtPr22": "C `tests/ux-global-catalog.spec.ts:21`；H #15 Linux 6s 与 Mac 离线浏览器路径",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "TPL-01",
+      "name": "横竖科学模板与原生编辑样例",
+      "historicalSource": "#4、#5、#20",
+      "historicalStatus": "10 个动效示例＋科学样例 / 静态目录",
+      "statusAtPr22": "正常：应用可撤销；「模板中心」当前向**当前**工程追加，不冒充创建新工程",
+      "route": "目录 → 模板中心；当前工程加模板",
+      "components": "`src/alpha3-catalog.js`, `src/native-motion-ui.js`",
+      "restore": "保留原工程时间轴与插入语义；全局和工程内路由保持清楚",
+      "evidenceAtPr22": "C `tests/ux-global-catalog.spec.ts:3`、`tests/unified-motion-library.spec.ts:3`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "TPL-02",
+      "name": "30s 旧科学工程原生占位、授权样例",
+      "historicalSource": "#5 `a55538d`、#9 `2bd837f`",
+      "historicalStatus": "22 片段样例与实际历史私有输出",
+      "statusAtPr22": "部分：框架与私有加载守卫在，#22 没有发布原授权样例",
+      "route": "演示 / 项目概览；收件人特有的私有样例入口",
+      "components": "`src/private-sample.mjs`, `src/editor.js`",
+      "restore": "只用批准的素材，公开演示单列；样例工程隔离不能替换当前用户工程",
+      "evidenceAtPr22": "H #5 的 22 片段 + #9 Mac 900 帧；S `tests/private-sample.test.mjs`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "ASSET-01",
+      "name": "本机图像、视频、音频的导入和真实预览",
+      "historicalSource": "#6、#15、#20、#22",
+      "historicalStatus": "成熟文件导入；新皮肤增加解码缩略图",
+      "statusAtPr22": "正常（图像/波形直接覆盖；视频原生首帧是代码路径，逐格式待回归）",
+      "route": "素材导入/原生列表；拖入或真命令添加",
+      "components": "`src/editor.js`, `src/claude-main-editor.js`, `src/storage.js`",
+      "restore": "按实际文件内容预览，不交换同名文件；解码失败显示失败原因",
+      "evidenceAtPr22": "C `tests/claude-main-editor.spec.ts:30` 双引擎，`tests/waveform.spec.ts`；S VIDEO 逐格式",
+      "pr23Assessment": {
+        "status": "verified-scope",
+        "observation": "Decoded image and audio previews; native image insert/mobile reachability, WAV drag at 2.0s, undo; video-format decoding deferred."
+      }
+    },
+    {
+      "id": "ASSET-02",
+      "name": "左侧八类分类、双列、搜索过滤与真实卡片拖入",
+      "historicalSource": "#21 原始稿；#22 局部",
+      "historicalStatus": "设计目标；组件职能散落原界面",
+      "statusAtPr22": "**缺失（聚合 UI）**。不等于八类底层素材都不存在",
+      "route": "素材 / 场景 / 人物与动作 / 电子器件 / 动效 / 文字 / 音乐 / 模板",
+      "components": "`design/claude-v2/`, `src/alpha3-catalog.js`, `src/editor.js`, `src/motion-library-card.js`",
+      "restore": "P1 只开一个真实素材索引，按分类能力映射原生新增命令；不可用、未解码、授权缺失各有清楚状态",
+      "evidenceAtPr22": "S 原稿、代码对照；P1 要求 8 类至少各 1 张真素材、查找/试听/添加/锁轨与撤销",
+      "pr23Assessment": {
+        "status": "incomplete",
+        "observation": "Two columns, search, filtering available for local media. Remaining unified categories and true interaction evidence open."
+      }
+    },
+    {
+      "id": "ASSET-03",
+      "name": "保存 JSON 后按内容指纹重新链接素材",
+      "historicalSource": "#6、#15、#19",
+      "historicalStatus": "已实现、独立回归验证",
+      "statusAtPr22": "正常：项目 JSON 不含媒体原字节",
+      "route": "项目文件 → 重连工程素材",
+      "components": "`src/project-document.mjs`, `src/storage.js`, `src/editor.js`",
+      "restore": "保留源指纹校验、同名错误拒绝、不上传原音/3D；跨设备操作须持有媒体",
+      "evidenceAtPr22": "H #15 Chromium 断网重连；C `tests/v2-portable-project.spec.ts`；S `tests/one-project-document.test.mjs`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "ACT-01",
+      "name": "动作卡真首帧、试听试看、应用角色和场景组合",
+      "historicalSource": "#5、#9、#15、#19",
+      "historicalStatus": "已实现；宽屏首帧曾间歇失败",
+      "statusAtPr22": "正常于本次 CI 运行，非长期无抖动保证",
+      "route": "Alan 旁边展开真实动作库",
+      "components": "`src/motion-library-card.js`, `src/motion-library-preview.js`, `src/motion-library-workspace.js`",
+      "restore": "保留公平首帧与 GPU 限流；素材小卡共享预览预算，不重复启动渲染器",
+      "evidenceAtPr22": "C `tests/motion-library.spec.ts:93,216` 双浏览器宽屏及触屏用例绿，H #15 间歇问题仍须压力回测",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "ACT-02",
+      "name": "步态四机位、角色动作、迁移与服装",
+      "historicalSource": "#5、#8、#9",
+      "historicalStatus": "私有原件与动作工具历史可用；候选服装深度碰撞未完全解决",
+      "statusAtPr22": "部分：代码及独立台入口在，授权真实素材需重验",
+      "route": "人物工作台 / 动作库 / 四机位评审",
+      "components": "`src/v11-gait.mjs`, `src/v11-performance.mjs`, `src/alan-wardrobe.mjs`",
+      "restore": "保留既有 V11.3 Viewer/原版；膝部和全身碰撞需独立发布条件",
+      "evidenceAtPr22": "H #5 膝腔已知；S `tests/face-pro-v113-gait.test.mjs`；C 公共人物动作不等于完整高质量验证",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "ACT-03",
+      "name": "上传参考视频、具体时间看片；捕捉准备度",
+      "historicalSource": "#12 `813907c`、#13、#19",
+      "historicalStatus": "本机上传与回读已实现；自动迁移未证实",
+      "statusAtPr22": "部分：原生本地参考及观察在；无端到端「复刻姿势」自动写回验收",
+      "route": "人声 → 参考视频；人物工作台 → 采集准备度",
+      "components": "`src/performance-video-ui.js`, `src/performance-video-analysis.mjs`, `apps/alan-character-studio/capture-readiness.mjs`",
+      "restore": "保持本机取样、授权 / 明示套用、旧嘴型不能覆盖新音；不虚标实时人体/手势捕捉",
+      "evidenceAtPr22": "H #12 MP4/MOV/WebM、本机 PTS 和移除后 URL 回收；S `tests/production-performance-capture-readiness.test.mjs`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "PROJ-01",
+      "name": "首页 → 工程概览 → Studio；七步新手、回退和保存",
+      "historicalSource": "#6、#7、#9、#20、#22",
+      "historicalStatus": "已实现",
+      "statusAtPr22": "正常；新手引导是真路由，非菜单代替",
+      "route": "首页、工程概览、顶部新手引导",
+      "components": "`src/alpha2-home.js`, `src/ux-project-overview.js`, `src/one-guide.js`, `src/alpha3-route.mjs`",
+      "restore": "保留无效 ID 的非写入状态、未提交退出防护、前进后退",
+      "evidenceAtPr22": "C `tests/ux-project-overview.spec.ts:3,29` 双引擎、`tests/alpha4-home-navigation.spec.ts`、`tests/claude-main-editor.spec.ts:64`",
+      "pr23Assessment": {
+        "status": "historical-evidence-only",
+        "observation": "Inherited #22/source/history; not a #23 independent real-operation retest."
+      }
+    },
+    {
+      "id": "PROJ-02",
+      "name": "独立工作台共享同一工程，保存重开与历史",
+      "historicalSource": "#6–#9、#20、#22",
+      "historicalStatus": "九目录台和人物、动效、剪辑共享既有引擎",
+      "statusAtPr22": "局部退化：九目录台通过，独立人物一步入口失败；版本历史是本机，非协同云历史",
+      "route": "12 原生工作台目录、原生项目及精确偏好",
+      "components": "`src/alpha3-shell.js`, `src/alpha3-catalog.js`, `src/project-document.mjs`",
+      "restore": "目标 12 模块与现有三维、音乐、导出、工程入口需显式映射，不用目标编号删除旧功能",
+      "evidenceAtPr22": "C `tests/alpha3-catalog.spec.ts:19`, `tests/project-save.spec.ts:3,20`；C `tests/alpha3-workspaces.spec.ts:61` 红",
+      "pr23Assessment": {
+        "status": "verified-scope",
+        "observation": "Scoped direct Alan route fixed; twelve actual workspaces not independently replayed at #23."
+      }
+    },
+    {
+      "id": "PROJ-03",
+      "name": "版本溯源、系统偏好和工程设置分开",
+      "historicalSource": "#19、#20、#22",
+      "historicalStatus": "已实现构建身份弹窗、画幅和密度",
+      "statusAtPr22": "部分：工程设置与本机偏好能力存在；全局系统历史/备份不是新产品实现",
+      "route": "首页与编辑器版本入口；工程规格和视图",
+      "components": "`src/build-version-dialog.js`, `src/claude-main-editor.js`, `src/ux-project-entry.mjs`",
+      "restore": "真实构建 commit、无效 metadata 拒绝；独立设置页不等于重写持久化",
+      "evidenceAtPr22": "C `tests/unified-studio-regression.spec.ts:18,32`, `tests/claude-main-editor.spec.ts:9`",
+      "pr23Assessment": {
+        "status": "known-risk",
+        "observation": "Empty project aspect may revert on WebKit instant refresh before debounce; observed on old #22 too; do not waive existing assertions."
+      }
+    },
+    {
+      "id": "LAB-01",
+      "name": "真实高斯文件、本机研究台（非主线功能）",
+      "historicalSource": "#16、#17、#18",
+      "historicalStatus": "查看、压缩、回读有实测；动态与重建受限",
+      "statusAtPr22": "缺失于 #22；**留在独立线，不是退化**",
+      "route": "原独立人物研究入口；如评审通过后才进实验开关",
+      "components": "#18 `apps/alan-character-studio/native-gaussian-v53.mjs`, `docs/v53/`",
+      "restore": "逐个可回退兼容切片；保留 GLB、主线独立工作台、授权素材管控，禁止整支合并",
+      "evidenceAtPr22": "R #18 原始浏览器／Mac 证据，参上表；无 #22 QA / 生产型承诺",
+      "pr23Assessment": {
+        "status": "experimental-isolated",
+        "observation": "Parallel research stays isolated. Never class as a lost mature mainline feature or merge blindly."
+      }
+    }
+  ]
+}

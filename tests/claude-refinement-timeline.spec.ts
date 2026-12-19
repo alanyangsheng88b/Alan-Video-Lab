@@ -16,3 +16,46 @@ test('at the reference desktop size all nine compact timeline rows are fully vis
   expect((await geometry()).span).toBeGreaterThanOrEqual(280);
   await expect(lanes.locator('.lane[data-track="6"] .track-name')).toBeInViewport({ratio:.95});
 });
+
+test('1366×768 compact fits the Claude preview, nine tracks and functional preview controls', async ({page},info)=>{
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto('/?studio=editor&layout=alpha3');
+  await expect(page.locator('#claudeDensity')).toBeVisible();
+  const screen=page.locator('#screen');
+  await expect(screen).toHaveAttribute('data-painted-time',/^[\d.]+$/);
+  const preview=await screen.evaluate((e:HTMLCanvasElement)=>{
+    const r=e.getBoundingClientRect();
+    const scale=Math.min(r.width/e.width,r.height/e.height);
+    return {width:e.width*scale,height:e.height*scale};
+  });
+  const lanes=page.locator('#lanes');
+  const allRows=await lanes.evaluate(e=>[...e.querySelectorAll(':scope > .lane,:scope > .background-proxy')].map(x=>{
+    const r=x.getBoundingClientRect(),l=e.getBoundingClientRect();
+    return r.top>=l.top-1&&r.bottom<=l.bottom+1&&r.bottom<=innerHeight;
+  }));
+  await page.screenshot({path:info.outputPath('claude-1366x768.png')});
+  await info.attach('compact effective preview',{body:JSON.stringify({preview,allRows}),contentType:'application/json'});
+  expect(allRows).toEqual(Array(9).fill(true));
+  // The frozen original yields 453×255 CSS px here. The runtime keeps extra
+  // functional chrome; limit remaining height variance to four CSS pixels.
+  expect(preview.height).toBeGreaterThanOrEqual(251);
+  const quality=page.locator('#cinematicQuality');
+  for(const id of ['reviewOpen','scultaLaunch','cinematicQuality','cineAuto','alpha3Character','play','seek']){
+    const control=id==='alpha3Character'?page.locator('#alpha3Rail [data-a3-route=character]'):page.locator('#'+id);
+    await expect(control).toBeInViewport({ratio:.95});
+    const r=(await control.boundingBox())!;
+    const hit=await control.evaluate((e,b)=>{
+      const top=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+      return top===e||(top!==null&&e.contains(top));
+    },r);
+    expect(hit,id).toBe(true);
+  }
+  const before = await page.evaluate(()=>(window as any).alanEditor.revision());
+  await quality.selectOption('hd');
+  expect(await page.evaluate(()=>(window as any).alanCinematic.quality())).toBe('hd');
+  expect(await page.evaluate(()=>(window as any).alanEditor.revision())).toBe(before);
+  await page.locator('#reviewOpen').click();
+  await expect(page.locator('#reviewMarks')).toBeVisible();
+  await page.locator('#markClose').click();
+  await expect(page.locator('#reviewMarks')).toBeHidden();
+});

@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## V2 完整性治理（2026-12-19）
+
+独立分支 feature/video-lab-spec-integrity 基于 PR #23。先读 [CHECKPOINT](governance/CHECKPOINT.md)、[产品规格](governance/PRODUCT_SPEC.md)、[总任务](governance/MASTER_TASKS.md)。全部发布门禁关闭；私有高精度模型和 12 表情端到端尚未验收。
+
 ## Claude main workbench candidate (2026-12-19)
 
 Independent feature/video-lab-v2-claude-editor from the approved design handoff. [Scope, regression and release boundaries](qa/claude-main-editor.md). Existing main, prior PRs and live previews are preserved.
@@ -132,3 +136,11 @@ Opt-in recovery of completed private results is separate from ephemeral input pr
 ## Character Studio V4.2
 
 See [three-case TLS CPU results](neural-v42/README.md). A permanent authorized inference endpoint and high-fidelity rig validation remain open.
+
+### 2026-12-19 · 契约扩展、资产身份与 CI 回归（PR #24）
+- 新授权基线：`316a2bc7ed1f77e1b0159ee110de1da19eb6051f`，PR #23/base、main、正式站与旧预览不动。
+- REQ-23 所有子项已纳入同一主管验收矩阵。发布门禁仍闭合。新增 ASSET_MANAGEMENT、ALAN_ASSET_REGISTRY 与精确 11 历史分叉证据。
+- CI #50442820168：导出 98% 时仍在编码；宽屏失败时滑块已跳转但画面未重绘；问题与真实修复分开记录。
+- 原版中档本机身份全证实；低/特写/历史 Blender 须继续私有查找与实测。R2 账户权限尚不可读，不因阶段性登记而视作云端完成。
+- 后续本轮已从原私有云独立回读四份原件并证实同端点匿名 401，未新增付费存储。正式存储迁移及独立美术审批继续保留。
+- 本轮工程：GaN 独占运行器，真正 30 秒 900 帧技术片已解码；1672px 真动作暂停定位修复通过浏览器专项；1366 剪辑画布尺寸改善、时间轴九行。待最新远程完整构建与史料实际交叉功能验收。

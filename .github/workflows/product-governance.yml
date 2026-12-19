@@ -1,0 +1,30 @@
+name: Product integrity contract
+on:
+  pull_request:
+  push:
+    branches: ['feature/video-lab-spec-integrity']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Verify feature and request coverage without claiming release acceptance
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PREVIOUS_PUSH: ${{ github.event.before }}
+        run: |
+          for base in "$PR_BASE" "$PREVIOUS_PUSH"; do
+            if [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" != "0000000000000000000000000000000000000000" ]]; then
+              node scripts/verify-product-governance.mjs --base "$base"
+            fi
+          done
+          node scripts/verify-product-governance.mjs
+          node scripts/verify-alan-asset-registry.mjs
+          node --test tests/product-governance.test.mjs tests/alan-asset-registry.test.mjs tests/stage-alan-assets.test.mjs

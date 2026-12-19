@@ -23,6 +23,8 @@ import {naturalMotion,speakerBeat,fingerCurl,customFingerCurl,sphereCorrection,c
 const V=a=>new T.Vector3(...a), world=o=>o.getWorldPosition(new T.Vector3());
 let assetPromise,assetRevision=0;const defaultAssets=new Map();
 export const presenterAssetRevision=()=>assetRevision;
+export function clearPresenterAsset(){if(assetPromise){assetPromise=null;assetRevision++}}
+
 export async function usePresenterAsset(file,{qualify}={}){if(!(file instanceof Blob)||file.size>20*1024*1024)throw Error('GLB 文件过大');const data=await file.arrayBuffer(),header=new DataView(data);if(data.byteLength<20||header.getUint32(0,true)!==0x46546c67)throw Error('必须是 GLB 模型');const gltf=preparePresenterSurface(await new GLTFLoader().parseAsync(data,''));const probe=createPresenter(gltf);const capabilities=probe.faceCapabilities;probe.dispose();if(qualify&&!qualify(capabilities))throw Error('角色表情或骨骼不符合此精度档');assetPromise=Promise.resolve(gltf);assetRevision++;return capabilities}
 export function loadAlan(quality='2048'){if(assetPromise)return assetPromise;const name=quality==='original'?'Alan_textured.glb':quality==='1024'?'Alan_preview_1024.glb':'Alan_preview_2048.glb';if(!defaultAssets.has(name))defaultAssets.set(name,new GLTFLoader().loadAsync(import.meta.env.BASE_URL+'models/'+name).catch(e=>{defaultAssets.delete(name);throw Error('大A模型加载失败：'+e.message)}));return defaultAssets.get(name)}
 export function createPresenter(gltf){

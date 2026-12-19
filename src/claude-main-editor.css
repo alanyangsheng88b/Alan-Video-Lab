@@ -127,7 +127,7 @@ body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
     min-height:var(--avl-size-statusbar);font-size:var(--avl-font-size-xs);padding:var(--avl-space-1) var(--avl-space-4);
  }
 }
-@media(min-width:1430px) and (min-height:700px){
+@media(min-width:1360px) and (min-height:700px){
  /* Match the base scope so the override actually removes the docked navigation row from the budget. */
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]){--claude-top:var(--claude-head)}
 }
@@ -148,7 +148,7 @@ body.light #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]{
 body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] :is(#play,#import){
  background:var(--claude-raised);color:var(--claude-ink);border-color:var(--claude-line);box-shadow:none;
 }
-@media(min-width:1430px) and (min-height:700px){
+@media(min-width:1360px) and (min-height:700px){
  #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #claudeProjectOptions{
    display:block;position:relative;flex:none;
  }
@@ -210,5 +210,37 @@ body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editi
    margin:0;padding-block:0;
    /* The flex timeline owns the space; the earlier editor calc also subtracts stage chrome. */
    max-height:none;
+ }
+}
+
+@media(min-width:1360px) and (min-height:700px){
+ /* The reference dedicates one toolbar above the picture and one playback
+    row below it. Put the existing preview tools in the right-hand side of
+    the playback row; do not consume a third row or detach their handlers.
+    Advanced/focus/immersive layouts retain their existing arrangement. */
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact][data-one-desktop-tools=closed]:not([data-a3-special],.simple-workspace,.cine-focus,.immersive-preview) > main > .center{
+   grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+   grid-template-rows:auto minmax(0,1fr) var(--avl-size-transport,40px);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact][data-one-desktop-tools=closed]:not([data-a3-special],.simple-workspace,.cine-focus,.immersive-preview) > main > .center > .stage{
+   grid-area:2/1/3/-1;
+   margin-block:calc(var(--avl-space-5) - var(--avl-space-1));
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact][data-one-desktop-tools=closed]:not([data-a3-special],.simple-workspace,.cine-focus,.immersive-preview) > main > .center > .transport{
+   grid-area:3/1/4/2;
+   min-width:0;
+   min-height:var(--avl-size-transport,40px);
+   margin:0;
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact][data-one-desktop-tools=closed]:not([data-a3-special],.simple-workspace,.cine-focus,.immersive-preview) > main > .center > .studio-preview-info{
+   grid-area:3/2/4/3;
+   min-width:0;
+   margin:0;
+   border-radius:0;
+   border-block-start:1px solid var(--claude-line);
+   background:var(--claude-panel);
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-editor-density=compact][data-one-desktop-tools=closed]:not([data-a3-special],.simple-workspace,.cine-focus,.immersive-preview) .studio-preview-info > :is(button,.cine-quality){
+   flex:none;
  }
 }

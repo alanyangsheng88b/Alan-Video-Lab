@@ -6,6 +6,7 @@ import {facePresets} from './face-expressions.mjs';
 import {capabilitiesForFace} from './face-pro-commands.mjs';
 import {loadVerifiedDesignReference,loadVerifiedPortraitReference} from './face-pro-review.js';
 import {loadPortraitReference} from './face-pro-reference.js';
+import {cloudTierLabels} from './cloud-reviewed-actor.mjs';
 
 const areas=[
  ['model','模型','M4 21v-1a8 6 0 0 1 16 0v1M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z'],
@@ -320,6 +321,78 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    b.dataset.csTab=id;b.prepend(icon(path));b.disabled=true;
    b.setAttribute('aria-controls',panel.id);tabs.append(b);
   }
+  const cloud=models?.cloudReview;
+  const cloudState={available:null,checking:false,error:'',loading:null};
+  function drawCloud(){
+   const box=picker.querySelector('#characterCloudAssets');
+   if(!box)return;
+   const busy=cloudState.loading!==null;
+   const state=el('p','cs-tip',cloudState.error||(cloudState.checking?'正在检查可用的原版模型…':
+    cloudState.available?.length?'请选择已开放的 V11.3 档位。未开放的档位不会降级替代。':'暂时没有可加载的私有云端模型。'));
+   state.setAttribute('role','status');
+   box.replaceChildren(el('h3','','私有云端 Alan V11.3'),state);
+   const rescan=button(cloudState.error?'重试检查':'刷新可用档位',checkCloud);
+   rescan.disabled=cloudState.checking||busy;
+   box.append(rescan);
+   if(cloudState.available){
+    const activeTier=cloud.current(),options=el('div','cs-options');
+    for(const [id,label] of Object.entries(cloudTierLabels)){
+     const b=button(activeTier===id?label+'档 · 当前':'加载'+label+'档',()=>switchCloud(id));
+     b.disabled=busy||cloudState.checking||activeTier===id||!cloudState.available.includes(id);
+     b.title=cloudState.available.includes(id)?'':'此档位未开放或没有原件';
+     options.append(b);
+    }
+    box.append(options);
+   }
+   if(cloud.blocked())box.append(el('p','cs-tip',cloud.blocked()));
+   if(cloud.current()||cloud.blocked()){
+    const restore=button('改用公开基础模型',()=>switchCloud(null));
+    restore.disabled=busy;box.append(restore);
+   }
+   if(busy&&cloudState.loading){
+    const progress=el('progress');progress.id='characterCloudAssetProgress';progress.max=1;progress.value=0;
+    progress.setAttribute('aria-label','原版人物模型下载进度');
+    box.append(progress);
+   }
+   box.append(el('p','cs-tip','本浏览器仅为当前工程记住档位和版本。刷新会重新验证原版，不保存私有云端模型文件，也不上传本机文件。'));
+  }
+  async function checkCloud(){
+   if(!dialog.open||lifecycle.signal.aborted||cloudState.checking||cloudState.loading!==null)return;
+   cloudState.checking=true;cloudState.error='';drawCloud();
+   try{cloudState.available=await cloud.availability({signal:lifecycle.signal})}
+   catch(e){cloudState.available=null;cloudState.error=e?.message||'无法查询私有模型'}
+   finally{cloudState.checking=false;if(dialog.open)drawCloud()}
+  }
+  async function switchCloud(tier){
+   if(pending||!guard()||cloudState.loading!==null)return;
+   cloudState.loading=tier??'';cloudState.error='';
+   pending=true;view.pause();apply.disabled=true;destination.disabled=true;
+   for(const b of tabs.children)b.disabled=true;
+   const local=picker.querySelector('#characterLocalReviewedActor');
+   const localControls=[...(local?.closest('.cs-local-model')?.querySelectorAll('button,input')??[])];
+   for(const b of localControls)b.disabled=true;
+   drawCloud();info(tier?'正在下载原版模型…':'正在切换基础模型…');
+   try{
+    if(tier)await cloud.load(tier,{signal:lifecycle.signal,isOpen:()=>dialog.open&&guard(),onProgress(done,total){
+     const progress=picker.querySelector('#characterCloudAssetProgress');
+     if(progress){progress.max=total;progress.value=done}
+     info(done===total?'正在验证原版模型…':'正在下载原版模型 · '+Math.floor(done/total*100)+'%');
+    }});else await cloud.clear();
+    if(!dialog.open)return;
+    await leasePreview?.(lifecycle.signal);await view.load(audition);
+   }catch(e){
+    if(!dialog.open)return;
+    pending=false;apply.disabled=!view.ready||!hasChange();destination.disabled=false;
+    for(const b of tabs.children)b.disabled=false;
+    cloudState.error=e?.message||'模型加载失败';fail(e);
+   }finally{
+    cloudState.loading=null;
+    if(dialog.open){
+     for(const b of localControls)b.disabled=false;
+     drawCloud();
+    }
+   }
+  }
   function show(){
    const queue=[];
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.csTab===tab));
@@ -361,6 +434,33 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
        fail(e);
       }
      }));
+    }
+    if(cloud){
+     const box=el('section');box.id='characterCloudAssets';picker.append(box);drawCloud();
+     if(cloudState.available===null&&!cloudState.error&&!cloudState.checking)queueMicrotask(checkCloud);
+    }
+    if(models?.localReview){
+     const local=models.localReview,pick=el('input');
+     pick.id='characterLocalReviewedActor';pick.type='file';pick.accept='.glb';pick.hidden=true;
+     const choose=button('使用本机 Alan V11.3',()=>pick.click());
+     const controls=[choose];
+     async function switchLocal(action){
+      pending=true;view.pause();apply.disabled=true;destination.disabled=true;
+      for(const b of [...tabs.children,...controls])b.disabled=true;
+      info('正在核验与切换模型…');
+      try{await action();if(dialog.open){await leasePreview?.(lifecycle.signal);await view.load(audition)}}
+      catch(error){
+       if(!dialog.open)return;
+       pending=false;apply.disabled=!view.ready||!hasChange();destination.disabled=false;
+       for(const b of [...tabs.children,...controls])b.disabled=false;
+       fail(error);
+      }
+     }
+     pick.onchange=()=>{const file=pick.files?.[0];if(file)switchLocal(()=>local.load(file,()=>dialog.open&&!lifecycle.signal.aborted));pick.value=''};
+     if(local.selected()||local.warning())controls.push(button('清除本机角色偏好',()=>switchLocal(()=>local.clear())));
+     const localBox=el('div','cs-local-model');localBox.append(...controls,pick);picker.append(localBox);
+     hint('明确选择后，已核验模型会仅在当前浏览器保存，并用于此网站的各项目。模型不上传，也不随工程同步。');
+     if(local.warning())hint(local.warning());
     }
     section('观察部位');
     const row=el('div','cs-options');
@@ -455,6 +555,12 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     }));
     const list=facePresets.filter(item=>supported[item.id]?.enabled);
     if(list.length<facePresets.length)hint('当前模型支持 '+list.length+' 种表情。未绑定的预设不会展示。');
+    if(list.length<facePresets.length&&models?.localReview){
+     hint('当前不是受控的完整 Alan V11.3。可通过「模型」选取原始 GLB，以使用真正绑定的预设。');
+     picker.append(button('前往模型并选择本机 Alan V11.3',()=>tabs.querySelector('[data-cs-tab=model]')?.click()));
+    }
+    if(list.length<facePresets.length&&cloud)
+     picker.append(button('前往模型查看私有云端 Alan V11.3',()=>tabs.querySelector('[data-cs-tab=model]')?.click()));
     const g=grid();
     for(const {id,label} of list){
      const peak=id==='wink'?.36:.88;
@@ -537,7 +643,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    session.dirty=()=>dialog.dataset.dirty==='true';
   }
   dialog.showModal();
-  Promise.resolve(leasePreview?.(lifecycle.signal)).then(()=>{
+  Promise.resolve(ready).then(()=>{if(dialog.open&&!lifecycle.signal.aborted)return leasePreview?.(lifecycle.signal)}).then(()=>{
    if(dialog.open&&!lifecycle.signal.aborted)return view.load(audition);
   }).catch(fail);
  }

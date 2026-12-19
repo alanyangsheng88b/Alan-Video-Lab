@@ -130,10 +130,23 @@ for (const touch of [false, true]) {
       await setPlaying(page, false, touch);
       await setPlaying(page, true, touch);
       await setPlaying(page, false, touch);
+      // A paused scrubbing request must publish the requested refined still
+      // directly, not enqueue an edit pass and then a second full render.
+      await screen.evaluate(el => {
+        const canvas = el as HTMLCanvasElement;
+        document.querySelector('[data-ml="seek"]')!.addEventListener('input', () => {
+          const observer = new MutationObserver(() => {
+            if (Math.abs(Number(canvas.dataset.time) - 1.2) >= .05) return;
+            observer.disconnect();
+            canvas.dataset.testFirstSeekQuality = canvas.dataset.quality;
+          });
+          observer.observe(canvas, {attributes: true, attributeFilter: ['data-frame']});
+        }, {capture: true, once: true});
+      });
       await control(page, 'seek').fill('1.2');
       await expect.poll(async () => Number(await screen.getAttribute('data-time')), {timeout: 15000}).toBeCloseTo(1.2, 1);
-      // Pausing deliberately switches from the realtime budget to the refined
-      // still frame. Compare like-for-like, after that redraw, not the fast pass.
+      await expect(screen).toHaveAttribute('data-test-first-seek-quality', 'preview');
+      // Compare the settled refined still, not the realtime playback budget.
       await expect(screen).toHaveAttribute('data-quality', 'preview', {timeout: 30000});
       const still = await sample(screen);
       // Card motion is independent of the paused hero. A card update is a

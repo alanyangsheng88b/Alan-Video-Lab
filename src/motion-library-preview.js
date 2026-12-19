@@ -36,7 +36,8 @@ export function nextCardPose(card,now,n){
 // Give each visible action its first frame before warming second frames.
 // Bound a batch to two draws; during initial warm-up a repeating hero yields
 // at most every other batch, never on user input or on the final still.
-export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true,yieldAfterCard=false}){
+export function planAudition(cards,{count,heroDue,shared,dirty=false,preferred=null,cardDue=true,yieldAfterCard=false,pausedSeek=false}){
+ if(pausedSeek)return {hero:heroDue,tiles:[],paintCards:false,still:true};
  if(yieldAfterCard&&!dirty)return {hero:false,tiles:[]};
  const warming=cards.some(c=>c.cache.length<2);
  const hero=heroDue&&(dirty||!warming||!shared);
@@ -65,7 +66,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  const context=canvas.getContext('2d',{alpha:false});
  let runtime,clip,cards=[],parked=[],revision=-1,token=0,ready=false,disposed=false;
  let orbit=initialOrbit(),wake=0,lastHero=0,clock=null,time=0,playing=false;
- let repeat=true,dirty=false,refine=false,waiting=false,latestCard=0,gpuBatchMs=0,yielded=false;
+ let repeat=true,dirty=false,refine=false,pausedSeek=false,waiting=false,latestCard=0,gpuBatchMs=0,yielded=false;
  const report=()=>onFrame({time,duration:clip?.duration??0,playing});
  const ticket=previewTicket(tick);
  function schedule(urgent=false){
@@ -119,7 +120,22 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  function tick(now){
   if(disposed||!ready||document.hidden)return;
   try{
-   const showHero=visible(canvas),list=cards.filter(c=>visible(c.view));
+   const showHero=visible(canvas);
+   if(showHero&&pausedSeek&&!playing){
+    // An exact seek is foreground work. Do not fan out card composites
+    // before polling the shared GPU fence, or render an edit-quality frame
+    // followed by a second expensive copy of the same stationary pose.
+    const plan=planAudition([],{pausedSeek:true,heroDue:runtime.previewFence.ready()});
+    if(plan.hero){
+     const started=performance.now();
+     drawHero(plan.still);lastHero=now;dirty=false;refine=false;pausedSeek=false;
+     runtime.previewFence.submit();gpuBatchMs=performance.now()-started;yielded=false;
+    }
+    // Give the browser a presentation turn before resuming card work.
+    schedule(pausedSeek);
+    return;
+   }
+   const list=cards.filter(c=>visible(c.view));
    const waitingCards=list.some(c=>!c.cache.length);
    if(playing&&showHero&&clock!==null){
     time+=Math.max(0,now-clock)/1000;
@@ -169,7 +185,7 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
  async function setClip(ir,{autoplay=true,loop=true}={}){
   if(disposed)return;
   const epoch=++token;
-  ready=false;stop();clip=ir;playing=!!autoplay;repeat=!!loop;
+  ready=false;stop();clip=ir;playing=!!autoplay;repeat=!!loop;pausedSeek=false;
   time=playing?0:Math.min(.8,clip.duration*.5);
   canvas.dataset.rendered='false';report();
   try{
@@ -216,9 +232,9 @@ export function createMotionPreview({canvas,mobile=false,onFrame=()=>{},onError=
   refresh();
  }
  return {setClip,setCards,
-  play(){if(!clip||disposed)return;if(time>=clip.duration)time=0;clock=null;playing=true;refresh();report()},
+  play(){if(!clip||disposed)return;if(time>=clip.duration)time=0;clock=null;playing=true;pausedSeek=false;refresh();report()},
   pause(){playing=false;clock=null;refresh();report()},
-  seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,0,clip.duration);clock=null;refresh();report()},
+  seek(t){if(!clip||!Number.isFinite(t))return;time=clamp(t,0,clip.duration);clock=null;pausedSeek=!playing;refresh();report()},
   setLoop(value){repeat=!!value},setOrbit,resetView(){setOrbit(initialOrbit())},
   orbitBy({dx=0,dy=0}){setOrbit({yaw:orbit.yaw-dx*.009,pitch:orbit.pitch-dy*.007})},
   zoomBy(factor){setOrbit({zoom:orbit.zoom*factor})},
