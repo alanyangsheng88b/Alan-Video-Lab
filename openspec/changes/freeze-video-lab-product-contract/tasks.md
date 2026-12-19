@@ -6,3 +6,5 @@
 - [ ] Stage 5: exact CI, real project and device matrix.
 - [ ] Stage 6: independent and Alan visual acceptance.
 The authoritative backlog is docs/governance/MASTER_TASKS.md.
+
+Phase 2 scoped candidate: T02-CHAR-FALLBACK and T02-CHAR-12 introduce a verified on-device V11.3 choice in the existing character workspace, never attach private bytes to project export or publish them. The genuine medium run is partial, not closure of T02-CHAR-12/65; see docs/governance/CHARACTER_EVIDENCE.md.

@@ -7,3 +7,6 @@
 - 已复现：与 #23 被部署树等同的归档，主剪辑→Alan→表情仅中性/微笑；请求的是公开预览 GLB，未搭载 owner 样例清单/三档私有文件；12 个源预设未删除。尚未证明所有合法高档绑定及保存运行。
 - 下一项：T02-CHAR-FALLBACK / T02-CHAR-12 / T02-CHAR-65。追溯授权资产并分别核验每档；若无可用 V11.3，仅修正错误提示/可解释性，仍保持未完成。不得把其他旧模型/合成夹具作为验收。
 - 恢复顺序：校对远端 base/head → AGENTS.md → 本目录 PRODUCT_SPEC、FEATURE_REGISTRY、UI_CONTRACT、ACCEPTANCE_MATRIX、MASTER_TASKS → PROJECT_STATE → OpenSpec proposal/design/tasks → 最近真实证据。按任务 ID 声明工作边界，分离代理工作树，保存复现/测试/差异/剩余风险。杜绝发布旧站或 main。
+
+## 阶段二检查点
+不可变前序门禁提交 [5d3f653](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/5d3f6537faf57fc17dc8e114d205a789f45b72f7)。现行候选的 PR #24 head 为恢复锚点；[人物专项证据与复验](CHARACTER_EVIDENCE.md)。中档原件本机导入已证实；T02-CHAR-12、T02-CHAR-65 尚不能关闭，先补齐各档、12 项逐一应用并回读、WebKit 与独立审核。再继续完整功能核查，然后按 10 区视觉契约修订主剪辑台。父版本、正式站无变更。

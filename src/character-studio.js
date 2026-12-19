@@ -362,6 +362,29 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
       }
      }));
     }
+    if(models?.localReview){
+     const local=models.localReview,pick=el('input');
+     pick.id='characterLocalReviewedActor';pick.type='file';pick.accept='.glb';pick.hidden=true;
+     const choose=button('使用本机 Alan V11.3',()=>pick.click());
+     const controls=[choose];
+     async function switchLocal(action){
+      pending=true;view.pause();apply.disabled=true;destination.disabled=true;
+      for(const b of [...tabs.children,...controls])b.disabled=true;
+      info('正在核验与切换模型…');
+      try{await action();if(dialog.open){await leasePreview?.(lifecycle.signal);await view.load(audition)}}
+      catch(error){
+       if(!dialog.open)return;
+       pending=false;apply.disabled=!view.ready||!hasChange();destination.disabled=false;
+       for(const b of [...tabs.children,...controls])b.disabled=false;
+       fail(error);
+      }
+     }
+     pick.onchange=()=>{const file=pick.files?.[0];if(file)switchLocal(()=>local.load(file,()=>dialog.open&&!lifecycle.signal.aborted));pick.value=''};
+     if(local.selected()||local.warning())controls.push(button('清除本机角色偏好',()=>switchLocal(()=>local.clear())));
+     picker.append(...controls,pick);
+     hint('明确选择后，已核验模型会仅在当前浏览器保存，并用于此网站的各项目。模型不上传，也不随工程同步。');
+     if(local.warning())hint(local.warning());
+    }
     section('观察部位');
     const row=el('div','cs-options');
     for(const [name,label] of Object.entries(optics)){
@@ -455,6 +478,10 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     }));
     const list=facePresets.filter(item=>supported[item.id]?.enabled);
     if(list.length<facePresets.length)hint('当前模型支持 '+list.length+' 种表情。未绑定的预设不会展示。');
+    if(list.length<facePresets.length&&models?.localReview){
+     hint('当前不是受控的完整 Alan V11.3。可通过「模型」选取原始 GLB，以使用真正绑定的预设。');
+     picker.append(button('前往模型并选择本机 Alan V11.3',()=>tabs.querySelector('[data-cs-tab=model]')?.click()));
+    }
     const g=grid();
     for(const {id,label} of list){
      const peak=id==='wink'?.36:.88;
@@ -537,7 +564,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    session.dirty=()=>dialog.dataset.dirty==='true';
   }
   dialog.showModal();
-  Promise.resolve(leasePreview?.(lifecycle.signal)).then(()=>{
+  Promise.resolve(ready).then(()=>{if(dialog.open&&!lifecycle.signal.aborted)return leasePreview?.(lifecycle.signal)}).then(()=>{
    if(dialog.open&&!lifecycle.signal.aborted)return view.load(audition);
   }).catch(fail);
  }

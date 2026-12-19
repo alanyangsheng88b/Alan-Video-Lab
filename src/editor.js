@@ -74,7 +74,8 @@ import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.
 import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
 import {installExportControls} from './export-controls.js';
-import {usePresenterAsset,presenterAssetRevision} from './presenter.js';
+import {usePresenterAsset,presenterAssetRevision,clearPresenterAsset} from './presenter.js';
+import {REVIEWED_ACTOR_KEY,verifyReviewedActor,reviewActorSize,isReviewedActorCapable} from './local-reviewed-actor.mjs';
 import {createEditCommands} from './edit-commands.mjs';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
@@ -1494,7 +1495,48 @@ else if(packagedEditor.enabled){
   if(document.hidden){playing=false;for(const {el} of assetMap.values())el.pause?.()}
  });
 }
-else initialProjectReady=loadProject().then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message));
+else initialProjectReady=restoreReviewedActor().then(loadProject).then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message));
+
+async function loadReviewedActor(bytes,stillCurrent){
+ const entry=await verifyReviewedActor(bytes);
+ if(!stillCurrent())throw Error('人物工作台已关闭或正在导出；未切换模型');
+ const caps=await usePresenterAsset(new File([bytes],'Alan V11.3.glb',{type:'model/gltf-binary'}),{
+  qualify:c=>stillCurrent()&&isReviewedActorCapable(c)
+ });
+ app.dataset.actorSource='local-reviewed';app.dataset.motionDisplayModel=entry.label;
+ if($('faceCapabilities'))$('faceCapabilities').textContent=describeFace(caps);
+ dirty=true;timelineFrame.request();
+}
+async function restoreReviewedActor(){
+ try{
+  const saved=await readStore(REVIEWED_ACTOR_KEY);
+  if(saved==null)return;
+  await loadReviewedActor(saved,()=>!exporting&&!takeSession&&app.dataset.actorSource!=='imported');
+ }catch(e){
+  app.dataset.reviewedActorWarning='未能恢复本机 Alan V11.3，当前使用基础模型。请重新选择已核验模型。';
+  say(app.dataset.reviewedActorWarning);
+ }
+}
+const localReview=packagedEditor.enabled||localRender?null:{
+ warning:()=>app.dataset.reviewedActorWarning,
+ selected:()=>app.dataset.actorSource==='local-reviewed',
+ async load(file,stillOpen){
+  if(!reviewActorSize(file?.size))throw Error('请选择已核验的 Alan V11.3 原始 GLB 文件');
+  const bytes=await file.arrayBuffer(),stillCurrent=()=>stillOpen()&&!exporting&&!takeSession&&!viewGesture;
+  await loadReviewedActor(bytes,stillCurrent);
+  delete app.dataset.reviewedActorWarning;
+  try{await writeStore(bytes,REVIEWED_ACTOR_KEY)}
+  catch(e){app.dataset.reviewedActorWarning='模型已用于当前会话，但浏览器未能保存。刷新后请重新选择。'}
+ },
+ async clear(){
+  await writeStore(null,REVIEWED_ACTOR_KEY);
+  if(app.dataset.actorSource==='local-reviewed'){
+   clearPresenterAsset();delete app.dataset.motionDisplayModel;
+   app.dataset.actorSource='public';dirty=true;timelineFrame.request();
+  }
+  delete app.dataset.reviewedActorWarning;
+ }
+};
 
 const openBuildVersion=localRender?null:installBuildVersionDialog();
 if(!localRender){
@@ -1728,7 +1770,7 @@ if(!localRender){
   return approvedTiers;
  }
  installCharacterStudio({app,nav,ready:initialProjectReady,sample:packagedEditor.enabled,notice:say,reviewAssets:()=>app.dataset.motionDisplayModel?null:packagedEditor.reviewAssets?.(),
-  models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:(id,session)=>characterTierModel().select(id,session)},
+  models:{get choices(){return characterTierModel()?.choices??[]},current:()=>characterTierModel()?.current(),select:(id,session)=>characterTierModel().select(id,session),localReview},
   guard:()=>!app.inert&&!exporting&&!generationBusy&&!takeSession&&!viewGesture,
   currentTake({preserveFrame=false}={}){
    const actor=activeFaceActor();
@@ -1753,7 +1795,7 @@ if(!localRender){
    }};
   },
   async leasePreview(signal){
-   if(app.dataset.sampleModel!=='V11.3')return;
+   if(app.dataset.sampleModel!=='V11.3'&&app.dataset.actorSource!=='local-reviewed')return;
    characterRendererLease=true;
    signal.addEventListener('abort',()=>{characterRendererLease=false;dirty=true},{once:true});
    // Leave the last 2D monitor pixels in place. Wait for a pending draw,
