@@ -82,3 +82,35 @@ test('the condensed desktop menu and guide route to existing controls',async({pa
  await expect(zoom).toHaveValue(String(previous+1));
  await expect(page.locator('#ruler')).toHaveAttribute('data-summary',new RegExp((previous+1)+' px/s'));
 });
+
+test.describe('compact landscape timeline first-screen touch',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:844,height:390}});
+ test('UI-ED-09 adds a native subtitle without scrolling and can undo',async({page})=>{
+  const app=await open(page);
+  await expect(app).toHaveAttribute('data-claude-editor','true');
+  const button=page.locator('.timeline > .bar #addSubtitle');
+  const clips=page.locator('#lanes .lane[data-track="4"] .clip');
+  await expect(button).toBeEnabled();
+  const baseline=await clips.count();
+  const point=await button.evaluate(el=>{
+   const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   return {x,y,w:r.width,h:r.height,top:r.top,bottom:r.bottom,
+    viewport:innerHeight,offset:scrollY,hit:el.contains(document.elementFromPoint(x,y))};
+  });
+  expect(point.offset).toBe(0);
+  expect(point.w).toBeGreaterThanOrEqual(44);
+  expect(point.h).toBeGreaterThanOrEqual(44);
+  expect(point.top).toBeGreaterThanOrEqual(0);
+  expect(point.bottom,'entire native subtitle touch target must be in the initial viewport').toBeLessThanOrEqual(point.viewport);
+  expect(point.hit,'element at the real tap coordinate must be the original control').toBe(true);
+  // A locator click/tap could auto-scroll and hide the very issue under test.
+  await page.touchscreen.tap(point.x,point.y);
+  await expect(clips).toHaveCount(baseline+1);
+  expect(await page.evaluate(()=>scrollY)).toBe(0);
+  const rows=await page.locator('#lanes > :is(.lane,.background-proxy)').evaluateAll(elements=>
+    elements.map(e=>({id:(e as HTMLElement).dataset.track??'background',y:e.getBoundingClientRect().top})).sort((a,b)=>a.y-b.y).map(e=>e.id));
+  expect(rows).toEqual(['4','3','2','7','1','0','background','5','6']);
+  await page.locator('#undo').tap();
+  await expect(clips).toHaveCount(baseline);
+ });
+});

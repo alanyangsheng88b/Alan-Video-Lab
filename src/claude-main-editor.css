@@ -244,3 +244,12 @@ body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editi
    flex:none;
  }
 }
+
+@media(max-height:500px) and (orientation:landscape){
+ /* Native toolbar first, as in the approved timeline. The shared mobile
+    bottom order puts the actions under the viewport in the side-by-side layout. */
+ #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special],.studio-advanced,.immersive-preview,.cine-focus) > .timeline:not(.timeline-full,.timeline-collapsed) > .bar{
+    order:-1;
+    flex:none;
+ }
+}
