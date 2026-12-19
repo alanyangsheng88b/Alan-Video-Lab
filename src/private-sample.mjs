@@ -85,9 +85,9 @@ export function sampleWorkspace({read,write,loadActor,homeWhenUnspecified=false}
   if(saved==null&&priorSlot)saved=await read(priorSlot);
   return example?sampleDocument(doc,tracks,saved):saved;
  };
- async function saveProject(project){
+ async function saveProject(project,key,guard){
   if(!ready||readOnly)throw Error('未能读取本机存档，已暂停写入以保护原工程');
-  if(!example)return write(project);
+  if(!example)return write(project,key,guard);
   // Keep unmodified packaged WAVs out of each IndexedDB transaction.
   const bundledKeys=[],assets=[];
   for(const row of project.assets){

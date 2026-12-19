@@ -1,5 +1,5 @@
 function db(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab',1);q.onupgradeneeded=()=>q.result.createObjectStore('projects');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
-function writeProject(d,value,key){
+function writeProject(d,value,key,guard){
  return new Promise((resolve,reject)=>{
   const t=d.transaction('projects','readwrite');
   // A successful put can still be rolled back. Wait for the transaction.
@@ -7,8 +7,21 @@ function writeProject(d,value,key){
   t.oncomplete=()=>resolve();
   t.onerror=e=>{failure=e.target.error??t.error};
   t.onabort=()=>reject(failure??t.error??Error('本机存储写入已中止'));
-  try{t.objectStore('projects').put(value,key)}
-  catch(error){failure=error;t.abort()}
+  const store=t.objectStore('projects');
+  const put=()=>{try{store.put(value,key)}catch(error){failure=error;t.abort()}};
+  if(!guard){put();return}
+  // Compare and write inside the same transaction. No separate read/write
+  // window in which a save from another page could be overwritten.
+  const q=store.get(key);
+  q.onsuccess=()=>{
+   const prior=q.result, revision=prior==null?null:prior.__alanLocalSaveRevision;
+   const matching=Array.isArray(prior?.clips)?prior.clips.find(c=>c.id===guard.clipId):null;
+   const incompatible=prior!=null&&!Array.isArray(prior.clips);
+   if(incompatible||revision!==guard.revision||(prior?.clips.length&&!matching)){
+    failure=Error('另一个页面已保存更新，请重新打开工程');t.abort();return;
+   }
+   put();
+  };
  });
 }
 
@@ -29,15 +42,15 @@ async function binaryAssets(assets){
   return await Promise.race([Promise.all(files),timeout]);
  }finally{clearTimeout(timer)}
 }
-export async function saveProject(value,key='current'){
+export async function saveProject(value,key='current',guard){
  const d=await db();
  try{
-  try{await writeProject(d,value,key)}
+  try{await writeProject(d,value,key,guard)}
   catch(error){
    const assets=value?.assets;
    if(!/preparing Blob\/File data to be stored in object store/i.test(error?.message)||
       !Array.isArray(assets)||!assets.length||!assets.every(a=>a.file instanceof File))throw error;
-   await writeProject(d,{...value,assets:await binaryAssets(assets)},key);
+   await writeProject(d,{...value,assets:await binaryAssets(assets)},key,guard);
   }
  }finally{d.close()}
 }
