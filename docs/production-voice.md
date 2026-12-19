@@ -15,14 +15,26 @@
 # 仅在明确设置本地模型路径时运行；输出使用全新工程外目录
 ALAN_KOKORO_MODEL_DIR=/path/to/kokoro-multi-lang-v1_1 \
   node server/build-production-voice.mjs /private/new/production-voice
-# 模型输出存在随机性。审核新包后显式更新 src/production-voice.mjs 中的
-# PRODUCTION_BANK_SHA256 并提交；不得从网页参数、同目录文件或网络自动信任新摘要。
+# 模型输出存在随机性。独立审核新包后，显式在 src/production-voice-banks.mjs 新增版本和准确清单 SHA-256。
+# 不替换原包摘要，也不得从网页参数、同目录声明或网络自动信任新摘要。
 node server/check-production-voice.mjs /private/new/production-voice
 node --test tests/production-voice.test.mjs
 CHROMIUM_PATH=/path/to/chromium node server/probe-production-voice.mjs /private/new/production-voice
 ```
 
-私有构建阶段将已校验的目录原样复制到私有站根目录的 `production-voice/`。浏览器对完整清单及每个请求的 WAV 验 SHA-256；脚本或音频拒绝后不进入编辑器。源代码包不带私有素材时，仍可本地导入授权录音。
+私有构建阶段将已校验的目录原样复制到私有站根目录的 `production-voice/`。浏览器对完整清单及每个请求的 WAV 验 SHA-256；脚本或音频拒绝后不进入编辑器。普通构建不会自动打包音库；也可本地导入授权录音。
+
+### 单独封装到本人私有预览
+
+无需人物 GLB 或示例项目。使用 Git 提交身份已写入、且经核验的构建：
+
+```sh
+node server/stage-stock-voice.mjs --owner-only DIST NEW_OUTPUT BANK_DIR TRUSTED_BUILD_INFO_SHA256
+```
+
+只将 `NEW_OUTPUT/overlay` 的 `production-voice/` 和 `licenses/` 发布到确认仅本人可访问的对应 **同一构建**。普通构建、公开站和源代码仓库不打包这些 WAV。版权说明含 Apache-2.0 文本和 Hexgrad / sherpa-onnx 来源，不包含权重、用户录音或私人样例。脚本拒绝未固定清单、额外文件和不合规 WAV；浏览器仅接受同源 JSON 与 WAV MIME，随后逐字节核验。权限验证仍须在部署端执行，`--owner-only` 不会设置访问权限。
+
+固定的新回读资产：`kokoro-zh-zm082-recovery-01`，清单 SHA-256 `cc11016c518a5338200e8a5d28062d84c37b6938023ea005f926f46fe3fb7dc4`。这是对同一公开预设与模板的重新合成，不是原始音频逐字节恢复，也不是 Alan 本人音色。旧版本摘要仍受支持。
 
 ## 该版验收记录
 

@@ -22,7 +22,7 @@ try{
  const page=await browser.newPage({serviceWorkers:'block'});
  const host='https://production.local';
  const unexpected=[],requested=[];
- let tamper=false;
+ let tamper=false,wrongMime=false;
  await page.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
   const path=url.pathname;
@@ -32,7 +32,7 @@ try{
     requested.push(path);
     const body=await readFile(join(dir,path.split('/').at(-1)));
     if(tamper&&path.endsWith('.wav'))body[body.length-1]^=1;
-    return route.fulfill({contentType:path.endsWith('.wav')?'audio/wav':'application/json',body});
+    return route.fulfill({contentType:wrongMime?'text/html':path.endsWith('.wav')?'audio/wav':'application/json',body});
    }
   }
   unexpected.push(request.url());await route.abort();
@@ -80,7 +80,13 @@ try{
   try{await window.voice.renderProductionVoice({script,duration:6})}catch(e){return e.message}
  });
  assert.match(rejected,/不完整/);
+ tamper=false;wrongMime=true;
+ const refusedType=await page.evaluate(async()=>{
+  const script=window.voice.planGuidedFilm('MOSFET',6).narration;
+  try{await window.voice.renderProductionVoice({script,duration:6})}catch(e){return e.message}
+ });
+ assert.match(refusedType,/不完整/);
  assert.deepEqual(unexpected,[]);
- console.log(JSON.stringify({engine:browser.version(),bank:verified.sha256,...result,blockedTampering:true,
+ console.log(JSON.stringify({engine:browser.version(),bank:verified.sha256,...result,blockedTampering:true,blockedWrongMime:true,
   thirdPartyRequests:unexpected.length,verifiedFetches:requestCount}));
 }finally{await browser.close()}
