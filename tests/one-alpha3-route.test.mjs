@@ -21,3 +21,11 @@ test('workbench path accepts only named IDs and leaves project options untouched
  assert.equal(alpha3Href(next.href,'editing').searchParams.has('tool'),false);
  assert.throws(()=>alpha3Href(current,'/outside'),/工作台/);
 });
+test('new catalog keys retain the same project',()=>{
+ const from='https://lab.test/?studio=editor&layout=alpha3&project='+'a'.repeat(32);
+ for(const key of ['motion-library','templates','tasks']){
+  const next=alpha3Href(from,key);
+  assert.equal(alpha3View(next.search),key);
+  assert.equal(next.searchParams.get('project'),'a'.repeat(32));
+ }
+});

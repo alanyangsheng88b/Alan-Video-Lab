@@ -114,3 +114,16 @@
  #app.cine-shell #alpha3Catalog .transport #seek{order:5;flex:1 1 100%;width:100%;height:26px;min-height:26px}
  #app.cine-shell #alpha3Catalog .transport button{min-width:43px}
 }
+
+/* The old scene renders are thumbnails only. The shared stage paints the
+   same native SceneIR after this operation, including on narrow screens. */
+#alpha3Catalog .ac-scene-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:8px}
+#alpha3Catalog button.ac-scene-card{display:grid;gap:6px;padding:5px 5px 8px;text-align:left}
+#alpha3Catalog button.ac-scene-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1627;border-radius:5px}
+#alpha3Catalog button.ac-scene-card span{padding-inline:4px}
+#alpha3Catalog .ac-template-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}
+#alpha3Catalog .ac-resource-panel{min-width:0;display:grid;gap:12px;align-content:start;padding:14px;border:1px solid var(--ac-line);border-radius:12px;background:var(--ac-panel)}
+#alpha3Catalog .ac-task-panel{max-width:850px;margin:12px 0}
+#alpha3Catalog .ac-task-row{padding:12px;border:1px solid var(--ac-line);border-radius:8px;background:var(--ac-bg)}
+#alpha3Catalog .ac-resource-panel #motionShelf{min-width:0;overflow-wrap:anywhere}
+@media(max-width:750px){#alpha3Catalog .ac-template-grid{grid-template-columns:minmax(0,1fr)}}

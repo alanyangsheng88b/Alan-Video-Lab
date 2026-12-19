@@ -171,6 +171,8 @@ test.describe('Alpha 2: phone touch, not physical-device certification',()=>{
   await onTop(start);
   await screenshot('home-portrait');
   await start.tap();
+  await expect(page.getByRole('heading',{name:'未命名工程'})).toBeVisible();
+  await page.locator('#uxEnterStudio').tap();
   await expect(guide).toBeVisible({timeout:15000});
   const id=new URL(page.url()).searchParams.get('project');
   expect(id).toMatch(/^[a-f0-9]{32}$/);
@@ -189,7 +191,7 @@ test.describe('Alpha 2: phone touch, not physical-device certification',()=>{
   await expect(shots).toHaveCount(original.script.length);
   await expect(shots.first().locator('canvas')).toBeVisible({timeout:25000});
   await screenshot('story-portrait');
-  for(const [step,element] of [[3,'#oneGuideInspect'],[4,'#oneGuideMotion'],[5,'#oneGuideVoice'],[6,'#guideWatch'],[7,'#oneGuideExport']] as const){
+  for(const [step,element] of [[3,'#oneGuideInspect'],[4,'role=button[name="进入动效工作台"]'],[5,'#oneGuideVoice'],[6,'#guideWatch'],[7,'#oneGuideExport']] as const){
    await onTop(go);
    await go.tap();
    await expect(guide.locator('[data-guide-step="'+step+'"]')).toHaveAttribute('aria-current','step');
@@ -217,15 +219,12 @@ test.describe('Alpha 2: phone touch, not physical-device certification',()=>{
   await onTop(page.locator('.stage'));
   await onTop(page.locator('#lanes'));
   await screenshot('editor-landscape');
-  if(await rail(page,'project').isVisible())await rail(page,'project').tap();
-  else{
-   await page.locator('#oneModules').tap();
-   await page.locator('[data-studio-module=project]').tap();
-  }
-  await page.locator('[data-studio-action=project-save]').tap();
+  await page.locator('#alpha3Rail [data-a3-route=directory]').tap();
+  await page.locator('[data-a3-workspace=project]').tap();
+  await page.locator('#alpha3Catalog').getByRole('button',{name:'保存工程',exact:true}).tap();
   await expect(page.locator('#notice')).toContainText('已保存');
   await page.setViewportSize(portrait);
-  await rail(page,'editing').tap();
+  await page.locator('#alpha3Rail [data-a3-route=editing]').tap();
   await onTop(page.locator('.stage'));
   await onTop(page.locator('#lanes'));
   await screenshot('editor-portrait');
@@ -235,6 +234,8 @@ test.describe('Alpha 2: phone touch, not physical-device certification',()=>{
   await expect(resume).toBeEnabled();
   await resume.tap();
   await expect(page).toHaveURL(new RegExp('[?&]project='+id));
+  await expect(page.getByText('工程概览',{exact:true}).last()).toBeVisible();
+  await page.locator('#uxEnterStudio').tap();
   await expect(page.locator('#lanes .clip')).toHaveCount(prior.clips.length,{timeout:30000});
   await expect.poll(async()=>(await state()).script).toEqual(original.script);
   expect((await timeline()).clips).toEqual(prior.clips);

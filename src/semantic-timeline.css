@@ -1,0 +1,13 @@
+#timelineContextMenu{position:fixed;z-index:2500;min-width:220px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:5px;border:1px solid #597398;border-radius:9px;background:#142238;color:#eef5ff;box-shadow:0 12px 30px #0009}
+#timelineContextMenu[hidden]{display:none}
+#timelineContextMenu .timeline-menu-title{padding:8px 9px;color:#abd3f3;max-width:26ch;overflow-wrap:anywhere}
+#timelineContextMenu button{display:block;width:100%;padding:8px 10px;text-align:left;border:0;background:transparent;color:inherit}
+#timelineContextMenu button:focus-visible,#timelineContextMenu button:hover{background:#243e60;outline:1px solid #80bfea}
+#timelineContextMenu button[aria-disabled=true]{color:#b3c1cf;cursor:not-allowed}
+#timelineContextMenu small{display:block;color:#bac7d6}
+[data-menu-target=true]{outline:2px solid #9ddefa;outline-offset:-2px}
+#lanes .background-proxy{background:#172e45;border-color:#527ea3}
+#lanes .background-proxy .track-name{color:#a6d9ff}
+#lanes .background-proxy button[data-background-clip]{background:#244560;border:1px solid #6389ac;position:absolute;top:3px;bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lanes .trackbody:focus-visible{outline:2px solid #6bd1f4;outline-offset:-2px}
+@media(max-width:680px){#timelineContextMenu{left:8px!important;right:8px;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom))}#timelineContextMenu button{min-height:44px}}

@@ -1,4 +1,5 @@
 import {mountAlpha2Home} from './alpha2-home.js';
+import {projectEntry} from './ux-project-entry.mjs';
 import {records} from './alpha2-project-index.mjs';
 import {installAlpha3Navigation} from './alpha3-shell.js';
 const icons={
@@ -96,17 +97,24 @@ export function installAlpha2Shell({openBuildVersion,app,ui,initialHome,read,pau
  }
  async function navigate(id,guide){
   try{
+   // Opening the overview is not a mutation, and must not discard an editor save.
    if(read().count)await persist();
-   location.assign(route(id,guide).href);
-  }catch(error){unshow();lookup('notice').textContent='工程未切换：'+error.message}
+   location.assign(projectEntry(location.href,{id,privateActor,guide}).href);
+  }catch(error){throw Error('工程未切换：'+error.message)}
+ }
+ function openGlobal(tool){
+  if(workspaces)return workspaces.open(tool);
+  const id=getProject(),href=projectEntry(location.href,{id,view:'editor',privateActor});
+  href.searchParams.set('tool',tool);
+  return location.assign(href.href);
  }
  home=mountAlpha2Home({root:document.body,actions:{
   version:openBuildVersion,
   create:()=>navigate(crypto.randomUUID().replaceAll('-',''),true),
   open:()=>{unshow();openProjectFile()},
-  resume:(id)=>{const target=id??projects()[0]?.id??getProject();if(target!==getProject()){navigate(target);return}unshow()},
+  resume:(id)=>navigate(id??projects()[0]?.id??getProject()),
   example:example?()=>navigate('example'):undefined,
-  module:openModule,settings:()=>ui.openRuntime()
+  module:openModule,templates:()=>openGlobal('templates'),tasks:()=>openGlobal('tasks'),globalAssets:()=>openGlobal('assets'),settings:()=>ui.openRuntime()
  },getRecent:projects,canResume:()=>projects().length>0,
  getStatus:()=>({local:'未连接',cloud:'未连接'}),
  example:example?{title:'功率管拆解与工作原理',duration:30,clips:22}:null});

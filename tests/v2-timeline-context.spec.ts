@@ -1,0 +1,53 @@
+import {expect,test} from '@playwright/test';
+
+test('七类轨道保留编号；右键针对片段、轨头和空白，锁定不可绕过',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/?studio=editor');
+ const lanes=page.locator('#lanes');
+ const category=(key:string)=>lanes.locator('[data-timeline-group="'+key+'"]');
+ await expect(category('background')).toBeAttached({timeout:6000});
+ for(const name of ['background','picture','alan','music','voice','text-motion','captions']) await expect(category(name).first()).toBeAttached();
+ expect(await lanes.locator('.lane[data-track]').evaluateAll(rows=>rows.map(x=>Number((x as HTMLElement).dataset.track)).sort())).toEqual([0,1,2,3,4,5,6,7]);
+ await page.locator('#addSubtitle').evaluate(el=>(el as HTMLButtonElement).click());
+ const subtitle=lanes.locator('[data-track="4"] .clip');
+ await expect(subtitle).toHaveCount(1);
+ await page.locator('#seek').evaluate(el=>{(el as HTMLInputElement).value='2';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ const during=()=>page.locator('#seek').inputValue();
+ const menu=page.getByRole('menu',{name:'时间轴操作'});
+ await subtitle.click({button:'right'});
+ await expect(menu).toBeVisible();expect(await during()).toBe('2');
+ await menu.getByRole('menuitem',{name:'在播放头处分割'}).click();
+ await expect(subtitle).toHaveCount(2);
+ await page.locator('#undo').evaluate(el=>(el as HTMLButtonElement).click());
+ await expect(subtitle).toHaveCount(1);
+ const track=lanes.locator('[data-track="4"] .track-name');
+ await track.click({button:'right'});
+ await menu.getByRole('menuitem',{name:'锁定轨道'}).click();
+ await subtitle.press('Shift+F10');
+ await expect(menu.getByRole('menuitem',{name:'删除片段（保留空位）'})).toHaveAttribute('aria-disabled','true');
+ await page.keyboard.press('Escape');
+ await expect(subtitle).toBeFocused();
+ await lanes.locator('[data-track="4"] .trackbody').press('Shift+F10');
+ await expect(menu.getByRole('menuitem',{name:'将播放头移到这里'})).toBeVisible();
+ expect(errors).toEqual([]);
+ await expect(lanes.locator('.lane[data-track="1"] .track-name')).toHaveText('3D 画面');
+});
+
+test('手机选中字幕后可直接打开片段菜单并撤销轨道锁',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/?studio=editor');
+ await page.locator('#addSubtitle').evaluate(el=>(el as HTMLButtonElement).click());
+ const more=page.getByRole('button',{name:'片段更多',exact:true});
+ await expect(more).toBeVisible();await more.click();
+ const menu=page.getByRole('menu',{name:'时间轴操作'});
+ await expect(menu.getByRole('menuitem',{name:/删除片段/})).toBeVisible();
+ const box=await menu.boundingBox();
+ expect(box&&box.x>=0&&box.y>=0&&box.x+box.width<=390.5&&box.y+box.height<=844.5).toBeTruthy();
+ await page.keyboard.press('Escape');
+ const label=page.locator('[data-track="4"] .track-name');
+ await label.press('Shift+F10');
+ await menu.getByRole('menuitem',{name:'锁定轨道'}).click();
+ await expect(label.locator('..').getByRole('button',{name:'✓锁定'})).toBeVisible();
+ await page.locator('#undo').evaluate(el=>(el as HTMLButtonElement).click());
+ await expect(label.locator('..').getByRole('button',{name:'锁定',exact:true})).toBeVisible();
+});

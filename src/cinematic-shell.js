@@ -83,12 +83,12 @@ function installScale(icon){
   scale.title='点按或拖动定位 · ← → 逐帧 · Shift 加方向键跳 1 秒';
   scale.setAttribute('aria-valuemax',String(last()));
   if(!ruler.contains(scale))ruler.replaceChildren(heading,scale);updateFrame();schedule();
-  for(const lane of lanes.querySelectorAll('.lane')){
+  for(const lane of lanes.querySelectorAll('.lane[data-track]')){
    const i=Number(lane.dataset.track);
    const [name,mute,lock]=lane.querySelectorAll('.tracklabel button');
-   if(!name||name.querySelector('svg'))continue;
+   if(!name||!mute||!lock||name.querySelector('svg'))continue;
    name.title=name.textContent;
-   const title=element('span','',native?trackNames[i]:name.textContent);
+   const title=element('span','',native&&!lane.dataset.timelineGroup?trackNames[i]:name.textContent);
    name.replaceChildren(icon(['film','cube','timeline','note','text','mic','music','person'][i]??'film'),title);
    for(const [button,pair] of [[mute,['sound','quiet']],[lock,['unlock','lock']]]){
     const pressed=button.textContent.startsWith('✓');

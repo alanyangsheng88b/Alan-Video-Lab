@@ -214,12 +214,13 @@
  #alpha2Home .ah-card>.ah-words{padding:.42em .5em}
 }
 @media(prefers-reduced-motion:reduce){#alpha2Home button{transition:none}}
+#alpha2Home .ah-head .ah-header-tools{display:flex;gap:6px;align-items:center}
 #alpha2Home .ah-head .ah-version{min-height:44px;min-width:44px;border:1px solid #36516b;border-radius:8px;background:#172b40;color:#eaf4ff;flex:none;padding:0 .6rem}
 #alpha2Home .ah-head .ah-version:focus-visible{outline:2px solid #7fc8ff;outline-offset:2px}
 @media(max-width:700px) and (orientation:portrait),(max-width:519px){
  #alpha2Home .ah-head:has(.ah-version){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;gap:0 8px}
  #alpha2Home .ah-head:has(.ah-version) .ah-brand{grid-column:1;grid-row:1;min-width:0}
  #alpha2Home .ah-head:has(.ah-version) .ah-subtitle{display:none}
- #alpha2Home .ah-head:has(.ah-version) .ah-status{grid-column:1;grid-row:2;gap:.45em}
- #alpha2Home .ah-head .ah-version{grid-column:2;grid-row:1/-1}
+ #alpha2Home .ah-head:has(.ah-version) .ah-status{grid-column:1;grid-row:2;gap:.45em;min-width:0;flex-wrap:wrap}
+ #alpha2Home .ah-head .ah-header-tools{grid-column:2;grid-row:1/-1}
 }

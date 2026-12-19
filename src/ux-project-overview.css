@@ -1,0 +1,15 @@
+.ux-overview{position:fixed;inset:0;z-index:30;overflow:auto;box-sizing:border-box;background:#0a1422;color:#eff5fc;padding:clamp(1rem,4vw,3.5rem);font:400 1rem/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+.ux-overview__bar,.ux-overview__panel{max-width:58rem;margin-inline:auto}
+.ux-overview__bar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;margin-bottom:clamp(1.25rem,5vh,4rem);color:#a9bcd1}
+.ux-overview__bar>a{display:inline-flex;align-items:center;min-height:44px;color:#b9d9ff;text-underline-offset:.2em}
+.ux-overview__panel{box-sizing:border-box;padding:clamp(1.25rem,5vw,3.5rem);border:1px solid #32445b;border-radius:1.1rem;background:#121f2f}
+.ux-overview h1{color:#eff5fc;font-size:clamp(1.8rem,5vw,3.3rem);line-height:1.24;margin:.4rem 0 .8rem;overflow-wrap:anywhere}
+.ux-overview__label,.ux-overview__hint{color:#b6cada;margin:0;line-height:1.6}
+.ux-overview__stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.6rem;margin:1.4rem 0 1rem}
+.ux-overview__stats>div{min-width:0;background:#0b1726;border-radius:.65rem;padding:.7rem .85rem}
+.ux-overview__stats dt{color:#aabfd4;font-size:.82rem}
+.ux-overview__stats dd{margin:.35rem 0 0;overflow-wrap:anywhere}
+.ux-overview__enter{display:inline-flex;box-sizing:border-box;min-height:44px;align-items:center;padding:.5rem 1rem;border-radius:.65rem;color:#0a1422;background:#a8d3ff;font-weight:700;text-decoration:none;text-align:center}
+.ux-overview a:focus-visible{outline:3px solid #ffd663;outline-offset:4px}
+.ux-overview__shortcuts{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-top:.85rem}
+.ux-overview__shortcuts a{display:inline-flex;align-items:center;min-height:44px;color:#b9d9ff;text-underline-offset:.2em}

@@ -1,4 +1,4 @@
-export const alpha3Routes=Object.freeze(['editing','character','motion','directory','writing','scene','electronics','three','voice','music','assets','render','project']);
+export const alpha3Routes=Object.freeze(['editing','character','motion','directory','writing','scene','electronics','three','voice','music','assets','render','project','motion-library','templates','tasks']);
 const known=new Set(alpha3Routes);
 export function alpha3Entry(search){
  const q=new URLSearchParams(search),studio=q.get('studio'),layout=q.get('layout');

@@ -1,0 +1,38 @@
+import {test,expect} from '@playwright/test';
+
+test('M07 scene cards keep the original native background chooser and use current project history',async({page})=>{
+ const app='/?studio=editor&layout=alpha3';
+ await page.goto(app+'&tool=scene');
+ const scene=page.locator('#alpha3Catalog[data-view=scene]');
+ await expect(scene).toBeVisible();
+ const lab=scene.locator('[data-a3-set=lab]');
+ await expect(scene.locator('.ac-scene-gallery img')).toHaveCount(4);
+ await expect(lab).toBeDisabled();
+ await scene.getByRole('button',{name:'＋ 加入 GaN 场景'}).click();
+ await expect(lab).toBeEnabled();
+ await expect(lab.locator('img')).toHaveJSProperty('complete',true);
+ await expect.poll(()=>lab.locator('img').evaluate((node:HTMLImageElement)=>node.naturalWidth)).toBeGreaterThan(0);
+ await lab.click();
+ await expect(lab).toHaveAttribute('aria-pressed','true');
+ await expect(scene.locator('#a3-catalog-status')).toContainText('可撤销');
+ await scene.getByRole('button',{name:'打开完整背景与动作库'}).click();
+ const gallery=page.locator('#motionLibraryPro');
+ await expect(gallery).toBeVisible();
+ await gallery.locator('[data-ml-scene=custom]').click();
+ await expect(gallery.getByRole('button',{name:'选择本地背景图片'})).toBeVisible();
+ await expect(gallery.locator('canvas').first()).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(gallery).toBeHidden();
+ await scene.getByRole('button',{name:'返回剪辑'}).click();
+ await expect(page.locator('#lanes .clip')).not.toHaveCount(0);
+ await page.locator('#undo').click();
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=scene]').click();
+ await expect(lab).toHaveAttribute('aria-pressed','false');
+ await scene.getByRole('button',{name:'返回剪辑'}).click();
+ await page.locator('.lane[data-track="1"] .tracklabel').getByRole('button',{name:'锁定'}).click();
+ await page.locator('[data-a3-route=directory]').click();
+ await page.locator('[data-a3-workspace=scene]').click();
+ await expect(lab).toBeDisabled();
+ await expect(scene.locator('.ac-center')).toContainText('当前镜头已锁定');
+});

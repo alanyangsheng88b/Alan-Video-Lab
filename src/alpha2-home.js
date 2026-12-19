@@ -86,12 +86,17 @@ export function mountAlpha2Home({root=document.body,actions,getRecent=()=>[],can
  const nav=node('nav','nav'),scroll=node('div','scroll'),page=node('div','page'),notice=node('div','notice');
  brand.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="#ff525a" d="M1 30 13 2h6l12 28h-7l-2.5-6H10.4L8 30zM12.5 18h7L16 9Z" fill-rule="evenodd"/></svg>';
  brand.append(node('strong',null,'Alan Video Lab V2.0'),node('span','subtitle','大A科普视频工作室'));
+ const headTools=node('div','header-tools');
  top.append(brand,badges);
  if(typeof actions.version==='function'){
   const version=node('button','version','版本');version.id='alpha2HomeVersion';version.type='button';
   version.setAttribute('aria-haspopup','dialog');version.setAttribute('aria-controls','buildVersionDialog');
-  version.setAttribute('aria-label','查看版本、提交与构建时间');version.onclick=actions.version;top.append(version);
+  version.setAttribute('aria-label','查看版本、提交与构建时间');version.onclick=actions.version;headTools.append(version);
  }
+ if(typeof actions.tasks==='function'){
+  const tasks=command('version',null,'任务中心',()=>run('tasks'));tasks.id='uxHomeTasks';headTools.append(tasks);
+ }
+ if(headTools.childElementCount)top.append(headTools);
  nav.setAttribute('aria-label','工作室导航');page.tabIndex=-1;page.setAttribute('role','main');
  notice.setAttribute('role','alert');scroll.append(notice,page);element.append(top,nav,scroll);
  root.append(element);
@@ -108,7 +113,8 @@ export function mountAlpha2Home({root=document.body,actions,getRecent=()=>[],can
   finally{busy=false}
  }
  function go(id){
-  if(id==='assets')return run('module','assets');
+  if(id==='assets')return typeof actions.globalAssets==='function'?run('globalAssets'):run('module','assets');
+  if(id==='templates'&&typeof actions.templates==='function')return run('templates');
   if(id==='settings')return run('settings');
   section=id;refresh();scroll.scrollTop=0;page.focus({preventScroll:true});
  }
