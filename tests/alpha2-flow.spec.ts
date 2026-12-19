@@ -219,6 +219,20 @@ test.describe('Alpha 2: phone touch, not physical-device certification',()=>{
   await onTop(page.locator('.stage'));
   await onTop(page.locator('#lanes'));
   await screenshot('editor-landscape');
+  const landscapeLanes=page.locator('#lanes');
+  const trackRows=landscapeLanes.locator('.lane[data-track],.background-proxy');
+  const trackOrder=await trackRows.evaluateAll(rows=>rows.slice().sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(row=>row.getAttribute('data-track')??'background'));
+  expect(trackOrder).toEqual(['4','3','2','7','1','0','background','5','6']);
+  const music=landscapeLanes.locator('.lane[data-track="6"]');
+  // The browser must scroll the native lane area, not move the entire page.
+  const beforeWindow=await page.evaluate(()=>scrollY);
+  const beforeLanes=await landscapeLanes.evaluate(el=>el.scrollTop);
+  await music.scrollIntoViewIfNeeded();
+  await onTop(music.getByRole('button',{name:'音乐',exact:true}));
+  expect(await page.evaluate(()=>scrollY)).toBe(beforeWindow);
+  expect(await landscapeLanes.evaluate(el=>el.scrollTop)).toBeGreaterThan(beforeLanes);
+  await screenshot('editor-landscape-music');
+  await landscapeLanes.evaluate((el,top)=>{el.scrollTop=top;},beforeLanes);
   await page.locator('#alpha3Rail [data-a3-route=directory]').tap();
   await page.locator('[data-a3-workspace=project]').tap();
   await page.locator('#alpha3Catalog').getByRole('button',{name:'保存工程',exact:true}).tap();

@@ -252,12 +252,16 @@ body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editi
     order:-1;
     flex:none;
  }
- /* The folded preview starts below both mobile bars, unlike the legacy
-    single-header split budget. Keep its real transport below the picture
-    and inside safe-area bounds; leave the parallel timeline alone. */
- #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special],[data-claude-actions=open],.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))) > main > .center{
+ /* Both folded columns start below the same header and module rail. Cap
+    their panels, not the inner track rows: the lane area remains scrollable
+    when contextual controls wrap to a second line. */
+ #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special],[data-claude-actions=open],.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))){
     /* Header 44 + 3×2; module rail 44 + spacing×2 + divider; split gap 5. */
     --claude-folded-mobile-chrome:calc(44px + 6px + 44px + 2 * var(--avl-space-1) + 1px + 5px);
-    max-height:calc(100dvh - var(--claude-folded-mobile-chrome) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --claude-folded-mobile-height:calc(100dvh - var(--claude-folded-mobile-chrome) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ }
+ #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special],[data-claude-actions=open],.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))) > main > .center,
+ #app.cine-shell[data-one-workspace=true][data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special],[data-claude-actions=open],.studio-advanced,.immersive-preview,.cine-focus):not(:has(>.timeline:is(.timeline-full,.timeline-collapsed))) > .timeline{
+    max-height:var(--claude-folded-mobile-height);
  }
 }
