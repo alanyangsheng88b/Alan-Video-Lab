@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "runtimeAvailability": "由私有同源授权读取提供；本文件仅为发布登记，不是在线可用列表",
+  "assets": [
+    {
+      "assetId": "ALAN-V113-LOW",
+      "name": "Alan V11.3 原版低档",
+      "type": "model/gltf-binary",
+      "tier": "low",
+      "version": "11.3.0-g4",
+      "path": "/private/alan-assets/v11.3/low.glb",
+      "sha256": "b5cb3daeeb4d3ab3865f7613098db85ec018d656d419270ccbd6b33cdfb3c22a",
+      "byteLength": 8181992,
+      "provenance": {
+        "method": "V11.3 G4 原始发布固定值；模型并非替代生成",
+        "sourceCommit": "535d8ceb3a75718804ed7188b52fd8910f8d4dee",
+        "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
+      },
+      "storage": {
+        "state": "unlocated",
+        "cloudIndex": null,
+        "receipt": null
+      },
+      "access": "owner-only",
+      "redistribution": false,
+      "measurement": null,
+      "capabilities": {
+        "expressions": "当前未校验档位",
+        "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
+      },
+      "dependencies": [
+        "alan-character-assets/1",
+        "Alan V11.3 人物工作台",
+        "版本化动作/表情 SceneIR"
+      ],
+      "status": "historical-pin-only",
+      "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
+    },
+    {
+      "assetId": "ALAN-V113-MEDIUM",
+      "name": "Alan V11.3 原版中档",
+      "type": "model/gltf-binary",
+      "tier": "medium",
+      "version": "11.3.0-g4",
+      "path": "/private/alan-assets/v11.3/medium.glb",
+      "sha256": "4bab20e48b3ada5bd1a62d452ec69cc5df8089ffe67fbd0d00122ec08a9d556f",
+      "byteLength": 12003932,
+      "provenance": {
+        "method": "V11.3 G4 原始发布固定值；模型并非替代生成",
+        "sourceCommit": "535d8ceb3a75718804ed7188b52fd8910f8d4dee",
+        "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
+      },
+      "storage": {
+        "state": "original-local-verified",
+        "cloudIndex": null,
+        "receipt": null
+      },
+      "access": "owner-only",
+      "redistribution": false,
+      "measurement": {
+        "bones": 65,
+        "arkitMorphs": 52,
+        "validNamedTargets": 62,
+        "triangles": 158320,
+        "materials": 17,
+        "embeddedTextures": 2,
+        "embeddedAnimations": 0
+      },
+      "capabilities": {
+        "expressions": "12 项已在原件 Mac Chrome 校验；非独立云端验收",
+        "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
+      },
+      "dependencies": [
+        "alan-character-assets/1",
+        "Alan V11.3 人物工作台",
+        "版本化动作/表情 SceneIR"
+      ],
+      "status": "original-inspected-local-and-12-presets-chrome",
+      "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
+    },
+    {
+      "assetId": "ALAN-V113-CLOSEUP",
+      "name": "Alan V11.3 特写候选（非 Ultra）",
+      "type": "model/gltf-binary",
+      "tier": "closeup",
+      "version": "11.3.0-g4",
+      "path": "/private/alan-assets/v11.3/closeup.glb",
+      "sha256": "ae10846319fb76a83cffcc6194b2c414b6b192a3237bec26a54bbf5be37d3d27",
+      "byteLength": 16524084,
+      "provenance": {
+        "method": "V11.3 G4 原始发布固定值；模型并非替代生成",
+        "sourceCommit": "535d8ceb3a75718804ed7188b52fd8910f8d4dee",
+        "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
+      },
+      "storage": {
+        "state": "unlocated",
+        "cloudIndex": null,
+        "receipt": null
+      },
+      "access": "owner-only",
+      "redistribution": false,
+      "measurement": null,
+      "capabilities": {
+        "expressions": "当前未校验档位",
+        "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
+      },
+      "dependencies": [
+        "alan-character-assets/1",
+        "Alan V11.3 人物工作台",
+        "版本化动作/表情 SceneIR"
+      ],
+      "status": "historical-pin-only",
+      "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
+    },
+    {
+      "assetId": "ALAN-V112-V112",
+      "name": "Alan V11.2 历史中档对照",
+      "type": "model/gltf-binary",
+      "tier": "v112",
+      "version": "11.2",
+      "path": "/private/alan-assets/v11.2/v112.glb",
+      "sha256": "3be522cb34f3fe41c02fe3e983f115b591560fc80bedc525d9337139d63ddd17",
+      "byteLength": null,
+      "provenance": {
+        "method": "原始对照资产的历史发布固定值",
+        "sourceCommit": "f35c2fbdec59e297f1554ad2a8165938d726ceb8",
+        "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
+      },
+      "storage": {
+        "state": "unlocated",
+        "cloudIndex": null,
+        "receipt": null
+      },
+      "access": "owner-only",
+      "redistribution": false,
+      "measurement": null,
+      "capabilities": {
+        "expressions": "当前未校验档位",
+        "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
+      },
+      "dependencies": [
+        "alan-character-assets/1",
+        "Alan V11.3 人物工作台",
+        "版本化动作/表情 SceneIR"
+      ],
+      "status": "historical-pin-only",
+      "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
+    }
+  ]
+}

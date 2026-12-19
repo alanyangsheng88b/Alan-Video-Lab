@@ -58,6 +58,8 @@ try{
  };
  const baseline=await saved();
  assert.equal(baseline.mediaRefs.find(r=>r.key===baseline.clips.find(c=>c.track===5).asset).sha256,sha);
+ // The sentence-first voice workspace keeps reference preview under its native disclosure.
+ await voice.locator('summary').filter({hasText:'参考视频与高级表演'}).click();
  const pane=voice.locator('[data-performance-video]');
  await expect(pane).toBeVisible();
  const pick=pane.getByLabel('选择本地参考视频'), video=pane.locator('video'), status=pane.locator('[role=status]');

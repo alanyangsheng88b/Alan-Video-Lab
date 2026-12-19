@@ -70,3 +70,16 @@
 - [ ] `T06-GOV-03` · 不可替代的发布门禁与 Alan 最终验收（GOV-03；验收 AT-GOV-03）
 
 先修 T02-CHAR-12 / CHAR-FALLBACK；T03/T04 先设计审计，阶段 5 需要获准真实模型与声音。
+
+## PR #24 后续：契约与资产完整性
+
+- [ ] `T07-CI-GAN`（`REQ-23-01` → `CI-GAN` → `D-CI-GAN` → `AT-CI-GAN`）：30 秒真实 GaN H.264 导出。
+- [ ] `T07-CI-WIDE`（`REQ-23-02` → `CI-WIDE` → `D-CI-WIDE` → `AT-CI-WIDE`）：1672px 宽屏动作库渲染进度。
+- [ ] `T07-ASSET-11`（`REQ-23-03` → `ASSET-11` → `D-ASSET-11` → `AT-ASSET-11`）：资产身份与授权登记。
+- [ ] `T07-ASSET-12`（`REQ-23-04` → `ASSET-12` → `D-ASSET-12` → `AT-ASSET-12`）：获授权云归档与回读。
+- [ ] `T07-ASSET-13`（`REQ-23-05` → `ASSET-13` → `D-ASSET-13` → `AT-ASSET-13`）：生成成果持久化流程。
+- [ ] `T07-ASSET-14`（`REQ-23-06` → `ASSET-14` → `D-ASSET-14` → `AT-ASSET-14`）：人物工作台私有资产入口。
+- [ ] `T07-ASSET-15`（`REQ-23-07` → `ASSET-15` → `D-ASSET-15` → `AT-ASSET-15`）：完全不依赖 Mac 的原版交付。
+- [ ] `T07-AUDIT-02`（`REQ-23-08` → `AUDIT-02` → `D-AUDIT-02` → `AT-AUDIT-02`）：11 个历史并行分支逐能力核验。
+- [ ] `T07-VIS-03`（`REQ-23-09` → `VIS-03` → `D-VIS-03` → `AT-VIS-03`）：Claude 剪辑工作台视觉交付。
+- [ ] `T07-GOV-11`（`REQ-23-10` → `GOV-11` → `D-GOV-11` → `AT-GOV-11`）：契约持续执行与不可缩减恢复。

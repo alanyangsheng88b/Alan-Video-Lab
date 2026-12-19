@@ -15,3 +15,7 @@
 - 22 组规格拆成 66 条独立检查条款；子条款沿用原组功能及设计、任务、验收映射，不折叠历史总清单。
 
 - 93 条历史 ref 都已确定相对 PR #23 的祖先/同一/分叉关系：[补充远端比较](HISTORY_REMOTE_COMPARE.json)。11 个分叉仍需逐能力审计；不是功能全量验收。
+
+## 资产治理接续
+- 受保护基线 [316a2bc](https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/316a2bc7ed1f77e1b0159ee110de1da19eb6051f)，原故障 [CI 50442820168](https://github.com/alanyangsheng88b/Alan-Video-Lab/actions/runs/50442820168)。新提交查实际 GitHub #24 head；按 REQ-23 与 T07 各任务记录真实证明，不覆盖之前锁定契约。
+- 先完成归档读回及浏览器权限测试，再做完整人物 + 人声 + 动效 + 场景实渲染；同时原断言复验两项 CI。11 分叉索引、各专属工作台、历史真实功能和独立 Claude 验收均继续留在任务表。

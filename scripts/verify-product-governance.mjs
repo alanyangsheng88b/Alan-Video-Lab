@@ -16,8 +16,9 @@ export function readContract(root=canonical) {
   for (const doc of ['AGENTS.md','docs/PROJECT_STATE.md',...['PRODUCT_SPEC','UI_CONTRACT','MASTER_TASKS','CHECKPOINT'].map(n=>g+n+'.md')]) {
     if (!file(doc).trim()) throw Error('empty governing document: '+doc);
   }
+  const docNames=['PRODUCT_SPEC','UI_CONTRACT','ASSET_MANAGEMENT'];
   return {registry:json('FEATURE_REGISTRY'), matrix:json('ACCEPTANCE_MATRIX'),
-    sourceDocs:Object.fromEntries(['PRODUCT_SPEC','UI_CONTRACT'].map(n=>[n,file(g+n+'.md')])),
+    sourceDocs:Object.fromEntries(docNames.map(n=>[n,file(g+n+'.md')])),
     lock:json('FROZEN_INDEX'), historical:json('HISTORICAL_AUDIT'), backlog:file(g+'MASTER_TASKS.md')};
 }
 
@@ -43,7 +44,7 @@ export function freezeContract({registry,matrix,historical,sourceDocs}) {
  };
 }
 
-export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {release=false,sha,priorLock,priorMatrix,githubVerdict}={}) {
+export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {release=false,sha,priorLock,priorMatrix,priorSourceDocs,githubVerdict}={}) {
   const errors=[];
   function fail(msg){errors.push(msg);}
   function index(rows,label) {
@@ -70,6 +71,13 @@ export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {
     for(const [group,original] of Object.entries(l.semantics??{}))
       for(const [id,hash] of Object.entries(original)) {
         if(currentSemantics[group]?.[id]===hash)continue;
+        // A documented owner scope addition can append a new Markdown section;
+        // the old content must be byte-identical and match the prior Git digest.
+        if(l===priorLock&&group==='sourceDocs'&&id==='PRODUCT_SPEC') {
+          const before=priorSourceDocs?.[id], now=sourceDocs?.[id];
+          if(typeof before==='string'&&digest(before)===hash&&now?.startsWith(before)
+             &&/^\n## REQ-\d+ · /.test(now.slice(before.length))) continue;
+        }
         // A later candidate may add cases. Its previous test definition must still
         // be byte-identical after dropping the newly appended cases.
         if(l===priorLock&&group==='tests') {
@@ -143,7 +151,7 @@ export function validate({registry,matrix,lock,historical,sourceDocs,backlog}, {
 if(pathToFileURL(process.argv[1]??'').href===import.meta.url){
  const args=process.argv.slice(2);
  const flag=k=>args.includes(k)?args[args.indexOf(k)+1]:undefined;
- let priorLock,priorMatrix;const base=flag('--base');
+ let priorLock,priorMatrix,priorSourceDocs;const base=flag('--base');
  if(base){
    if(!fullSha(base))throw Error('expected exact --base SHA');
    const shown=spawnSync('git',['show',base+':docs/governance/FROZEN_INDEX.json'],{cwd:canonical,encoding:'utf8'});
@@ -152,13 +160,19 @@ if(pathToFileURL(process.argv[1]??'').href===import.meta.url){
      const matrix=spawnSync('git',['show',base+':docs/governance/ACCEPTANCE_MATRIX.json'],{cwd:canonical,encoding:'utf8'});
      if(matrix.status!==0)throw Error('cannot read acceptance matrix at previous frozen commit');
      priorMatrix=JSON.parse(matrix.stdout);
+     priorSourceDocs=Object.fromEntries(Object.keys(priorLock.semantics?.sourceDocs??{}).map(name=>{
+       if(!/^[A-Z_]+$/.test(name))throw Error('invalid frozen document name');
+       const file=spawnSync('git',['show',base+':docs/governance/'+name+'.md'],{cwd:canonical,encoding:'utf8'});
+       if(file.status!==0)throw Error('cannot read previous frozen document '+name);
+       return [name,file.stdout];
+     }));
    }
    else {
      const p=spawnSync('git',['rev-parse','--verify',base+'^{commit}'],{cwd:canonical,encoding:'utf8'});
      if(p.status!==0)throw Error('cannot read exact base commit');
    }
  }
- const result=validate(readContract(),{release:args.includes('--release'),sha:flag('--sha'),priorLock,priorMatrix});
+ const result=validate(readContract(),{release:args.includes('--release'),sha:flag('--sha'),priorLock,priorMatrix,priorSourceDocs});
  console.log(`${result.requirements} requirements / ${result.features} features / ${result.tests} tests / ${result.gates} release gates`);
  if(result.errors.length){console.error(result.errors.join('\n'));process.exitCode=1;}
  else console.log(args.includes('--release')?'Registered release evidence structurally valid; final external CI and owner approvals must be independently read back.':'Structure valid; release NOT implied.');

@@ -1644,6 +1644,202 @@
           "test": "AT-CHAR-03"
         }
       ]
+    },
+    {
+      "id": "REQ-23-01",
+      "parent": "REQ-23",
+      "description": "准确复现 50442820168 导出；原时限内取得文件；原 720p30、900 帧、原码率及解码断言；冷启动及 CPU 软件渲染复跑，保持原有编辑交互",
+      "mappings": [
+        {
+          "feature": "CI-GAN",
+          "design": "D-CI-GAN",
+          "task": "T07-CI-GAN",
+          "test": "AT-CI-GAN"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-02",
+      "parent": "REQ-23",
+      "description": "原始 1672px Chromium 测试；三块真实预览；暂停后跳到新位置，时钟、角色一帧同步；重复播放和 seek、WebKit 对照，不调松任何时限或模型",
+      "mappings": [
+        {
+          "feature": "CI-WIDE",
+          "design": "D-CI-WIDE",
+          "task": "T07-CI-WIDE",
+          "test": "AT-CI-WIDE"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-03",
+      "parent": "REQ-23",
+      "description": "Medium 原件 SHA、大小、发布版、使用范围与能力；低、中、特写三档；相关 Blender、纹理和动作源逐项找回；骨骼层级与 52 个真实通道；12 表情和活动配方；完整分类、依赖、原提交、测试状态、历史版本和回滚",
+      "mappings": [
+        {
+          "feature": "ASSET-11",
+          "design": "D-ASSET-11",
+          "task": "T07-ASSET-11",
+          "test": "AT-ASSET-11"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-04",
+      "parent": "REQ-23",
+      "description": "只核实已有账户资源与免费条件；不擅自新增付费存储；授权原始二进制不可变归档；Blender 源工程和高精研究资产分域；公开仓、公开 CDN、匿名端点不出任何私人字节；独立读回校验哈希和字节数，回滚可复验",
+      "mappings": [
+        {
+          "feature": "ASSET-12",
+          "design": "D-ASSET-12",
+          "task": "T07-ASSET-12",
+          "test": "AT-ASSET-12"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-05",
+      "parent": "REQ-23",
+      "description": "Mac、Blender、Dot、Codex、GPU 和其他生成入口统一收据；GLB、GLTF、Blender、绑定、骨骼、表情、动作、姿势、手势、服装、贴图；口型、表演、3DGS/4DGS、缩略图及视频；经质量验收、版本登记、持久化回读；失败仍待归档",
+      "mappings": [
+        {
+          "feature": "ASSET-13",
+          "design": "D-ASSET-13",
+          "task": "T07-ASSET-13",
+          "test": "AT-ASSET-13"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-06",
+      "parent": "REQ-23",
+      "description": "发现真实授权档位、本机导入、可验证的本机缓存；三档切换、进度、失败与重试；不得无声降级；真实能力、缩略图和动态预览；版本选择、更新提示、历史工程锁定和回滚；未认证、域外重定向、篡改文件和端点超时失败验证",
+      "mappings": [
+        {
+          "feature": "ASSET-14",
+          "design": "D-ASSET-14",
+          "task": "T07-ASSET-14",
+          "test": "AT-ASSET-14"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-07",
+      "parent": "REQ-23",
+      "description": "全新浏览器从私有云自主载入，中档 SHA 对照 Mac；65骨骼/52形变；逐一渲染、应用12种真实表情及动作/姿势/手势；重开保存；真实有声混合剪辑渲染和下载；明确无 Mac 计算及文件服务，全程未使用代理模型",
+      "mappings": [
+        {
+          "feature": "ASSET-15",
+          "design": "D-ASSET-15",
+          "task": "T07-ASSET-15",
+          "test": "AT-ASSET-15"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-08",
+      "parent": "REQ-23",
+      "description": "11 个固定 head 对比分支的功能、交互、代码、原件与测试；历史模型四机位步态、动作库、姿势、衣服、手势、口型；上传视频动捕、姿势复刻并与声音、场景、动效、时间轴真实联动；将每项真实证据与代码检查及不可用区别标注",
+      "mappings": [
+        {
+          "feature": "AUDIT-02",
+          "design": "D-AUDIT-02",
+          "task": "T07-AUDIT-02",
+          "test": "AT-AUDIT-02"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-09",
+      "parent": "REQ-23",
+      "description": "原始 SVG、HTML、设计规范、令牌及独立视觉验收；九行完整、横竖画幅、真实资产人物和动作预览、保留所有专业工作台；逐区域原件、现况、差异、修后真实截图及独立审查；未设计的专业工作台先由 Claude 设计；不能把普通代理的纪要说成 Claude 验收",
+      "mappings": [
+        {
+          "feature": "VIS-03",
+          "design": "D-VIS-03",
+          "task": "T07-VIS-03",
+          "test": "AT-VIS-03"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23-10",
+      "parent": "REQ-23",
+      "description": "每任务贯通 Requirement、Feature、Acceptance ID 和真实证据；PROJECT_STATE、CHECKPOINT 更新精确版本、未完成、恢复步骤；区分独立预览与正式验收；main、正式站和旧预览保留",
+      "mappings": [
+        {
+          "feature": "GOV-11",
+          "design": "D-GOV-11",
+          "task": "T07-GOV-11",
+          "test": "AT-GOV-11"
+        }
+      ]
+    },
+    {
+      "id": "REQ-23",
+      "description": "Alan 12-19 13:18：CI、分叉、资产、正式 Claude 视觉及持续契约，按完整子条款执行",
+      "mappings": [
+        {
+          "feature": "CI-GAN",
+          "design": "D-CI-GAN",
+          "task": "T07-CI-GAN",
+          "test": "AT-CI-GAN"
+        },
+        {
+          "feature": "CI-WIDE",
+          "design": "D-CI-WIDE",
+          "task": "T07-CI-WIDE",
+          "test": "AT-CI-WIDE"
+        },
+        {
+          "feature": "ASSET-11",
+          "design": "D-ASSET-11",
+          "task": "T07-ASSET-11",
+          "test": "AT-ASSET-11"
+        },
+        {
+          "feature": "ASSET-12",
+          "design": "D-ASSET-12",
+          "task": "T07-ASSET-12",
+          "test": "AT-ASSET-12"
+        },
+        {
+          "feature": "ASSET-13",
+          "design": "D-ASSET-13",
+          "task": "T07-ASSET-13",
+          "test": "AT-ASSET-13"
+        },
+        {
+          "feature": "ASSET-14",
+          "design": "D-ASSET-14",
+          "task": "T07-ASSET-14",
+          "test": "AT-ASSET-14"
+        },
+        {
+          "feature": "ASSET-15",
+          "design": "D-ASSET-15",
+          "task": "T07-ASSET-15",
+          "test": "AT-ASSET-15"
+        },
+        {
+          "feature": "AUDIT-02",
+          "design": "D-AUDIT-02",
+          "task": "T07-AUDIT-02",
+          "test": "AT-AUDIT-02"
+        },
+        {
+          "feature": "VIS-03",
+          "design": "D-VIS-03",
+          "task": "T07-VIS-03",
+          "test": "AT-VIS-03"
+        },
+        {
+          "feature": "GOV-11",
+          "design": "D-GOV-11",
+          "task": "T07-GOV-11",
+          "test": "AT-GOV-11"
+        }
+      ]
     }
   ],
   "tests": [
@@ -3822,6 +4018,258 @@
           "condition": "iphone-landscape"
         }
       ]
+    },
+    {
+      "id": "AT-CI-GAN",
+      "feature": "CI-GAN",
+      "mode": "real-render",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "failed",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CI-GAN-C01",
+          "condition": "准确复现 50442820168 导出；原时限内取得文件"
+        },
+        {
+          "id": "AT-CI-GAN-C02",
+          "condition": "原 720p30、900 帧、原码率及解码断言"
+        },
+        {
+          "id": "AT-CI-GAN-C03",
+          "condition": "冷启动及 CPU 软件渲染复跑，保持原有编辑交互"
+        }
+      ]
+    },
+    {
+      "id": "AT-CI-WIDE",
+      "feature": "CI-WIDE",
+      "mode": "real-browser",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "failed",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-CI-WIDE-C01",
+          "condition": "原始 1672px Chromium 测试；三块真实预览"
+        },
+        {
+          "id": "AT-CI-WIDE-C02",
+          "condition": "暂停后跳到新位置，时钟、角色一帧同步"
+        },
+        {
+          "id": "AT-CI-WIDE-C03",
+          "condition": "重复播放和 seek、WebKit 对照，不调松任何时限或模型"
+        }
+      ]
+    },
+    {
+      "id": "AT-ASSET-11",
+      "feature": "ASSET-11",
+      "mode": "audit",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-11-C01",
+          "condition": "Medium 原件 SHA、大小、发布版、使用范围与能力"
+        },
+        {
+          "id": "AT-ASSET-11-C02",
+          "condition": "低、中、特写三档；相关 Blender、纹理和动作源逐项找回"
+        },
+        {
+          "id": "AT-ASSET-11-C03",
+          "condition": "骨骼层级与 52 个真实通道；12 表情和活动配方"
+        },
+        {
+          "id": "AT-ASSET-11-C04",
+          "condition": "完整分类、依赖、原提交、测试状态、历史版本和回滚"
+        }
+      ]
+    },
+    {
+      "id": "AT-ASSET-12",
+      "feature": "ASSET-12",
+      "mode": "audit",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "blocked",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-12-C01",
+          "condition": "只核实已有账户资源与免费条件；不擅自新增付费存储"
+        },
+        {
+          "id": "AT-ASSET-12-C02",
+          "condition": "授权原始二进制不可变归档；Blender 源工程和高精研究资产分域"
+        },
+        {
+          "id": "AT-ASSET-12-C03",
+          "condition": "公开仓、公开 CDN、匿名端点不出任何私人字节"
+        },
+        {
+          "id": "AT-ASSET-12-C04",
+          "condition": "独立读回校验哈希和字节数，回滚可复验"
+        }
+      ]
+    },
+    {
+      "id": "AT-ASSET-13",
+      "feature": "ASSET-13",
+      "mode": "audit",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-13-C01",
+          "condition": "Mac、Blender、Dot、Codex、GPU 和其他生成入口统一收据"
+        },
+        {
+          "id": "AT-ASSET-13-C02",
+          "condition": "GLB、GLTF、Blender、绑定、骨骼、表情、动作、姿势、手势、服装、贴图"
+        },
+        {
+          "id": "AT-ASSET-13-C03",
+          "condition": "口型、表演、3DGS/4DGS、缩略图及视频"
+        },
+        {
+          "id": "AT-ASSET-13-C04",
+          "condition": "经质量验收、版本登记、持久化回读；失败仍待归档"
+        }
+      ]
+    },
+    {
+      "id": "AT-ASSET-14",
+      "feature": "ASSET-14",
+      "mode": "real-browser",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-14-C01",
+          "condition": "发现真实授权档位、本机导入、可验证的本机缓存"
+        },
+        {
+          "id": "AT-ASSET-14-C02",
+          "condition": "三档切换、进度、失败与重试；不得无声降级"
+        },
+        {
+          "id": "AT-ASSET-14-C03",
+          "condition": "真实能力、缩略图和动态预览"
+        },
+        {
+          "id": "AT-ASSET-14-C04",
+          "condition": "版本选择、更新提示、历史工程锁定和回滚"
+        },
+        {
+          "id": "AT-ASSET-14-C05",
+          "condition": "未认证、域外重定向、篡改文件和端点超时失败验证"
+        }
+      ]
+    },
+    {
+      "id": "AT-ASSET-15",
+      "feature": "ASSET-15",
+      "mode": "real-render",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "blocked",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-ASSET-15-C01",
+          "condition": "全新浏览器从私有云自主载入，中档 SHA 对照 Mac；65骨骼/52形变"
+        },
+        {
+          "id": "AT-ASSET-15-C02",
+          "condition": "逐一渲染、应用12种真实表情及动作/姿势/手势"
+        },
+        {
+          "id": "AT-ASSET-15-C03",
+          "condition": "重开保存；真实有声混合剪辑渲染和下载"
+        },
+        {
+          "id": "AT-ASSET-15-C04",
+          "condition": "明确无 Mac 计算及文件服务，全程未使用代理模型"
+        }
+      ]
+    },
+    {
+      "id": "AT-AUDIT-02",
+      "feature": "AUDIT-02",
+      "mode": "audit",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-AUDIT-02-C01",
+          "condition": "11 个固定 head 对比分支的功能、交互、代码、原件与测试"
+        },
+        {
+          "id": "AT-AUDIT-02-C02",
+          "condition": "历史模型四机位步态、动作库、姿势、衣服、手势、口型"
+        },
+        {
+          "id": "AT-AUDIT-02-C03",
+          "condition": "上传视频动捕、姿势复刻并与声音、场景、动效、时间轴真实联动"
+        },
+        {
+          "id": "AT-AUDIT-02-C04",
+          "condition": "将每项真实证据与代码检查及不可用区别标注"
+        }
+      ]
+    },
+    {
+      "id": "AT-VIS-03",
+      "feature": "VIS-03",
+      "mode": "real-browser",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-VIS-03-C01",
+          "condition": "原始 SVG、HTML、设计规范、令牌及独立视觉验收"
+        },
+        {
+          "id": "AT-VIS-03-C02",
+          "condition": "九行完整、横竖画幅、真实资产人物和动作预览、保留所有专业工作台"
+        },
+        {
+          "id": "AT-VIS-03-C03",
+          "condition": "逐区域原件、现况、差异、修后真实截图及独立审查"
+        },
+        {
+          "id": "AT-VIS-03-C04",
+          "condition": "未设计的专业工作台先由 Claude 设计；不能把普通代理的纪要说成 Claude 验收"
+        }
+      ]
+    },
+    {
+      "id": "AT-GOV-11",
+      "feature": "GOV-11",
+      "mode": "audit",
+      "procedure": "逐项执行并归档可复核的精确提交、环境和结果，不以独立样例替代",
+      "status": "pending",
+      "evidence": [],
+      "cases": [
+        {
+          "id": "AT-GOV-11-C01",
+          "condition": "每任务贯通 Requirement、Feature、Acceptance ID 和真实证据"
+        },
+        {
+          "id": "AT-GOV-11-C02",
+          "condition": "PROJECT_STATE、CHECKPOINT 更新精确版本、未完成、恢复步骤"
+        },
+        {
+          "id": "AT-GOV-11-C03",
+          "condition": "区分独立预览与正式验收；main、正式站和旧预览保留"
+        }
+      ]
     }
   ],
   "releaseGates": [
@@ -4448,6 +4896,127 @@
       ],
       "designState": "claude-reference",
       "requiredProof": "具名设备、OS、浏览器、版本、应用操作与屏幕录屏；不公开私人内容"
+    },
+    {
+      "id": "D-CI-GAN",
+      "feature": "CI-GAN",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#req-23--人物资产完整性视觉契约与真实-ci-修复"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-CI-WIDE",
+      "feature": "CI-WIDE",
+      "module": "M05",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#req-23--人物资产完整性视觉契约与真实-ci-修复"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-ASSET-11",
+      "feature": "ASSET-11",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/ASSET_MANAGEMENT.md"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-ASSET-12",
+      "feature": "ASSET-12",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/ASSET_MANAGEMENT.md"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-ASSET-13",
+      "feature": "ASSET-13",
+      "module": "M10",
+      "documentAnchors": [
+        "docs/governance/ASSET_MANAGEMENT.md"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-ASSET-14",
+      "feature": "ASSET-14",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/ASSET_MANAGEMENT.md"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-ASSET-15",
+      "feature": "ASSET-15",
+      "module": "M03",
+      "documentAnchors": [
+        "docs/governance/ASSET_MANAGEMENT.md"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-AUDIT-02",
+      "feature": "AUDIT-02",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#req-23--人物资产完整性视觉契约与真实-ci-修复"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-VIS-03",
+      "feature": "VIS-03",
+      "module": "M02",
+      "documentAnchors": [
+        "docs/governance/UI_CONTRACT.md#逐区域验收矩阵"
+      ],
+      "regions": [
+        "UI-ED-01",
+        "UI-ED-02",
+        "UI-ED-03",
+        "UI-ED-04",
+        "UI-ED-05",
+        "UI-ED-06",
+        "UI-ED-07",
+        "UI-ED-08",
+        "UI-ED-09",
+        "UI-ED-10"
+      ],
+      "designState": "claude-reference",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
+    },
+    {
+      "id": "D-GOV-11",
+      "feature": "GOV-11",
+      "module": "GOV",
+      "documentAnchors": [
+        "docs/governance/PRODUCT_SPEC.md#req-23--人物资产完整性视觉契约与真实-ci-修复"
+      ],
+      "regions": [],
+      "designState": "contract",
+      "requiredProof": "精确版本 + 实际操作/审计记录 + 失败与未验证项"
     }
   ]
 }

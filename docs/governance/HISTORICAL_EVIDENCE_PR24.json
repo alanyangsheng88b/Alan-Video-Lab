@@ -1,0 +1,378 @@
+{
+  "current": "316a2bc7ed1f77e1b0159ee110de1da19eb6051f",
+  "scope": "Exact public GitHub heads/anchor blobs plus prior reproducible receipts; not exhaustive feature/runtime acceptance. GitHub 404 assigned to looked-up exact paths only, not whole capability absence. Workflow summaries may include synthetic PR merges.",
+  "rows": [
+    {
+      "name": "V5.0 Hybrid Gaussian",
+      "ref": "refs/heads/feature/alan-v5-dynamic-gaussian-human",
+      "historicalHead": "e077f57daab3cd47aa9052b1a1b429d0f1a75355",
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "paths": [
+        {
+          "path": "tools/character-studio/v50-dynamic/web/binding.mjs",
+          "prior": "3b449e577de704cf2348325f621c80c6e887e9f0",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "tools/character-studio/v50-dynamic/docs/hybrid-visibility.md",
+          "blob": "ebefd44d3947985cd773c0cdaef8b1af346bb7b3"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 50204279813,
+          "conclusion": "success"
+        },
+        {
+          "name": "Alan Character V5.0 binding reference",
+          "id": 50194783495,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50194783449,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50194790296,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Synthetic rig bound to mesh; Canvas p50 124.5 ms vs 165 ms in Hybrid. No owner V11.3, GPU/mobile, or product-quality claim.",
+      "disposition": "retain_experimental"
+    },
+    {
+      "name": "V5.1 Unified Human",
+      "ref": "refs/heads/feature/alan-v5.1-unified-human",
+      "historicalHead": "b2cbc965109ac4e48c0293225ec89a1b95494a0c",
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "paths": [
+        {
+          "path": "apps/alan-character-studio/unified-v51.mjs",
+          "prior": "d569993e3744098f1599e03a6c33ced9260abe16",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/v51/test-receipts.md",
+          "blob": "73438b5e32093ce47d5bcca18211a8c2270b502c"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 50208524208,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50205443565,
+          "conclusion": "success"
+        },
+        {
+          "name": "Alan Character V5.1 native photo and Gaussian",
+          "id": 50205443667,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50205449666,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Fresh synthetic PNG to 65-bone/52-channel generated GLB and 2-second 720p30 H.264 import-export; no audio, not V11.3, hosted worker absent.",
+      "disposition": "independent_experimental"
+    },
+    {
+      "name": "V5.2 Reconstruction",
+      "ref": "refs/heads/feature/alan-v5.2-reconstruction-research",
+      "historicalHead": "cbdddd9081329629f91c7c3e12abb9816f8dc329",
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "paths": [
+        {
+          "path": "tools/character-studio/v52-research/docs/MAC-SHARP.zh.md",
+          "prior": "dd1c708722dd0e3fdfc66254fb52268b5c0dbf4e",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "tools/character-studio/v52-research/docs/MAC-SHARP.zh.md",
+          "blob": "dd1c708722dd0e3fdfc66254fb52268b5c0dbf4e"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 50214914305,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50211564203,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "M1 MPS SHARP research reproduction: 1,179,648 generated splats, ~180.14s; no viewer quality retest or product-independence. Keep research-only.",
+      "disposition": "retain_research_only"
+    },
+    {
+      "name": "V5.3 Native Gaussian",
+      "ref": "refs/heads/feature/alan-v5.3-native-gaussian",
+      "historicalHead": "1faa7b3bf3458cf30ba65f16c206ecc6363ef10c",
+      "mergeBase": "ca5d16ae37f2979022af33021a86791ba3e10833",
+      "paths": [
+        {
+          "path": "apps/alan-character-studio/gaussian-correspondence.mjs",
+          "prior": "c32ce2470c343b1e7d93d2738c11463f10eb1974",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/v53/garment-fidelity-and-mac-browser-acceptance.md",
+          "blob": "a5f89a0fc8642475c95abb4cdd7aab5b1ee2809e"
+        },
+        {
+          "path": "docs/v53/dynamic-gaussian-alan-coverage.zh.md",
+          "blob": "213882a3f71fb59c0c348e802ae2a6f22e940b69"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 50229092844,
+          "conclusion": "success"
+        },
+        {
+          "name": "Video Lab CI",
+          "id": 50229097477,
+          "conclusion": "success"
+        },
+        {
+          "name": "Alan Character V5.3 native Gaussian",
+          "id": 50229097558,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Current garment fallback is a sketch, not actual garment restoration; sample binding used procedural Alan, closed-eyelid binding had 8/20 invalid in chosen left group.",
+      "disposition": "retain_experimental"
+    },
+    {
+      "name": "V5.3 Single Image CPU",
+      "ref": "refs/heads/feature/alan-v5.3-single-image-cpu-proof",
+      "historicalHead": "09219dd7efa0e0482c37879cc9acbf49de18d0e0",
+      "mergeBase": "c88ca5f694834c4fbacbd00b68a3d5e9e130ea37",
+      "paths": [
+        {
+          "path": ".github/workflows/alan-triposplat-cpu-proof.yml",
+          "prior": "72a9c11f74ec91fbdc3cbe00fe5de88437dfdfdb",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/v53/standalone-cpu-proof.md",
+          "blob": "b7b7d2605466572fe5b93bf80c0617d6b0f6b04b"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 50223772135,
+          "conclusion": "success"
+        },
+        {
+          "name": "Public standard Ubuntu CPU TripoSplat proof",
+          "id": 50223772372,
+          "conclusion": "failure"
+        }
+      ],
+      "audit": "Dedicated standard CPU experiment failed inference (timeout exit 124, run 50223772372); generic CI success isn’t inference evidence.",
+      "disposition": "not_verified"
+    },
+    {
+      "name": "Alpha15 Private Film",
+      "ref": "refs/heads/feature/alpha15-film-render",
+      "historicalHead": "a26b852b8d2d2684309297343e9c45ce861fca83",
+      "mergeBase": "c425567af70c079e19b9dd35fc2e1f16e05bd2a5",
+      "paths": [
+        {
+          "path": "server/private-film.mjs",
+          "prior": "2d0dc2f4885413463453e6f20a52cc2ca5c23342",
+          "current": null
+        },
+        {
+          "path": "server/mix-voice-bed.py",
+          "prior": "8901db3ac5007b42ac96eeca57b7713177d8724e",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/local-private-film.md",
+          "blob": "5a246d3488b39dd9ff6c2fc3c87dfdbbc88489f5"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49004115932,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Separate offline resumable frame and voice-ducked mix modules are absent at these exact paths in PR #24. It is not existing browser export; verify alternative implementation before claiming upgrade or loss; source only for scoped auxiliary path.",
+      "disposition": "investigate_replacement"
+    },
+    {
+      "name": "Alpha17 Collaboration UI",
+      "ref": "refs/heads/feature/alpha17-collaboration-ui",
+      "historicalHead": "e5e3d2c4bcdf085a8cdbb384812f33e54dc7c0ee",
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "paths": [
+        {
+          "path": "src/edit-review-ui.js",
+          "prior": "d6d2785b7229f4945af71613b5ab72734dde8d9a",
+          "current": "daa705521b5007d4550f8d2261bd5b764bf6eda7"
+        }
+      ],
+      "receipts": [
+        {
+          "path": "openspec/changes/review-edit-workspace/tasks.md",
+          "blob": "1e8fbd08e3ff15b1cb5af88df4a83cb63c7efa8d"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49067509541,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Exact head-source differs from current, prior integrated Chromium+WebKit receipt all four widths for manual review. Fixture JSON, not AI provider, no physical iOS.",
+      "disposition": "reverify_current"
+    },
+    {
+      "name": "Alpha17 Edit Commands",
+      "ref": "refs/heads/feature/alpha17-edit-commands",
+      "historicalHead": "f18af4c317aad094ab0feafa38666b87a1b8d686",
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "paths": [
+        {
+          "path": "src/edit-commands.mjs",
+          "prior": "5d3802b6acc11add69fed54064c50775653e484c",
+          "current": "760510db2becaedb31c6e8cdf9d72e7a59f8a72a"
+        }
+      ],
+      "receipts": [
+        {
+          "path": "openspec/changes/review-scoped-edits/tasks.md",
+          "blob": "fd372434230525d49950cba782923918e7877c80"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49068043240,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Current module differs, prior integrated Chromium actual compositor permitted scope/reject/undo; exact-head browser only not proven from checkout audit.",
+      "disposition": "reverify_current"
+    },
+    {
+      "name": "Alpha17 Private Sample",
+      "ref": "refs/heads/feature/alpha17-private-sample",
+      "historicalHead": "27b101501a58c33e0ae2b63ca02648dbdae64331",
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "paths": [
+        {
+          "path": "src/private-sample.mjs",
+          "prior": "7d81d4a68bf7b12cfdb829be739fd177710b3448",
+          "current": "af994afdbf03356de95a41a54459d2ded795b7f9"
+        },
+        {
+          "path": "src/private-sample.css",
+          "prior": "b10b57c8745ac8a588c08a42d2736aa353dc4973",
+          "current": "b10b57c8745ac8a588c08a42d2736aa353dc4973"
+        }
+      ],
+      "receipts": [
+        {
+          "path": "openspec/changes/open-private-sample/tasks.md",
+          "blob": "f017b49981287a8d384a18e9ea0cb534490c06b9"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49067888692,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Private sample CSS matches exact head; loader different; older owner-isolated receipt: Chromium two audio stems/3D presenter/edit/reload. It does not prove hosted access or current private model acquisition.",
+      "disposition": "reverify_current"
+    },
+    {
+      "name": "Alpha17 Review Acceptance",
+      "ref": "refs/heads/feature/alpha17-review-acceptance",
+      "historicalHead": "09c29fa4b717d81ce1be9140c878fd18f48609d0",
+      "mergeBase": "8c128bc8ab431eca78f357779059b041f16e8e70",
+      "paths": [
+        {
+          "path": "tests/collaboration-release.probe.mjs",
+          "prior": "a9c59c67c467e0bf19527d2c29fdc9473826f9d9",
+          "current": "a9c59c67c467e0bf19527d2c29fdc9473826f9d9"
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/qa/alpha17-collaboration.md",
+          "blob": "759440f4d902da745a4092f5fee77ce2b943bc8c"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49067963485,
+          "conclusion": "success"
+        }
+      ],
+      "audit": "Exact release probe blob already inherited. Recorded local integration tree was 81543747… not the current release; 2s synthetic paper fixture, not V11.3 render.",
+      "disposition": "reverify_current"
+    },
+    {
+      "name": "Alpha4 V11.3 Geometry Lab",
+      "ref": "refs/heads/feature/video-lab-v2-alpha4-v113-geometry-lab",
+      "historicalHead": "7ab97a37861affc1644dd7206c79b1d0603f3e98",
+      "mergeBase": "d2307fc5f6a3bc09a5f88b30404616a099579d38",
+      "paths": [
+        {
+          "path": "tools/alan-v11/alpha4_laugh_tail.py",
+          "prior": "adab038bf987b43a4841490f966fa2d64b8af317",
+          "current": null
+        }
+      ],
+      "receipts": [
+        {
+          "path": "docs/alpha4/geometry-lab-v2.md",
+          "blob": "8fbea91aa3a93f6f8e37c2ad50f6133600195ce6"
+        }
+      ],
+      "workflowRuns": [
+        {
+          "name": "Video Lab CI",
+          "id": 49844945384,
+          "conclusion": "failure"
+        }
+      ],
+      "audit": "Original private V11.3 experiment only. Matched 0°/45°/80° visually rejected as default even though left mouth curvature reduced; #49844945384 verify failed. Don’t promote. No source/asset merge.",
+      "disposition": "rejected_default_keep_experiment"
+    }
+  ]
+}

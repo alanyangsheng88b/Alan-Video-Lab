@@ -88,3 +88,13 @@ test('atomic product clause must share its approved parent requirement links',()
  c.lock.semantics=freezeContract(c);
  assert.ok(validate(c).errors.some(e=>e.includes('not a traceable part of parent REQ-11B')));
 });
+
+test('owner-ordered product additions permit appending but never editing earlier clauses',()=>{
+ const c=readContract(), older=structuredClone(c);
+ c.sourceDocs.PRODUCT_SPEC+='\n## REQ-99 · Supplemental accepted scope\nA new owner instruction.\n';
+ c.lock.semantics=freezeContract(c);
+ const prior={priorLock:older.lock,priorMatrix:older.matrix,priorSourceDocs:older.sourceDocs};
+ assert.deepEqual(validate(c,prior).errors,[]);
+ c.sourceDocs.PRODUCT_SPEC=c.sourceDocs.PRODUCT_SPEC.replace('产品骨架','可移除'),c.lock.semantics=freezeContract(c);
+ assert.ok(validate(c,prior).errors.some(e=>e.includes('sourceDocs / PRODUCT_SPEC')));
+});

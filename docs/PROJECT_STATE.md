@@ -136,3 +136,9 @@ Opt-in recovery of completed private results is separate from ephemeral input pr
 ## Character Studio V4.2
 
 See [three-case TLS CPU results](neural-v42/README.md). A permanent authorized inference endpoint and high-fidelity rig validation remain open.
+
+### 2026-12-19 · 契约扩展、资产身份与 CI 回归（PR #24）
+- 新授权基线：`316a2bc7ed1f77e1b0159ee110de1da19eb6051f`，PR #23/base、main、正式站与旧预览不动。
+- REQ-23 所有子项已纳入同一主管验收矩阵。发布门禁仍闭合。新增 ASSET_MANAGEMENT、ALAN_ASSET_REGISTRY 与精确 11 历史分叉证据。
+- CI #50442820168：导出 98% 时仍在编码；宽屏失败时滑块已跳转但画面未重绘；问题与真实修复分开记录。
+- 原版中档本机身份全证实；低/特写/历史 Blender 须继续私有查找与实测。R2 账户权限尚不可读，不因阶段性登记而视作云端完成。
