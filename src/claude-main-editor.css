@@ -265,3 +265,20 @@ body:not(.light) #app.cine-shell[data-claude-editor][data-alpha3-workspace=editi
     max-height:var(--claude-folded-mobile-height);
  }
 }
+
+/* Keep the current clip and actual preview visually primary. The native
+   annotation card and dialog are preserved, but not always in front of them. */
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]) #studioAssistant[data-claude-annotation=closed] > #cineAnnotation{display:none}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing]:not([data-a3-special]) #studioAssistant[data-claude-annotation=open] > #cineAnnotation{order:-9}
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #studioAssistant #claudeMarkTab[aria-expanded=true]{
+  color:var(--avl-color-accent-hover);background:var(--avl-color-accent-muted);border-color:var(--avl-color-border-strong)
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #studioAssistant #cineAnnotate{
+  background:var(--avl-color-bg-raised);color:var(--avl-color-text-primary);
+  border-color:var(--avl-color-border-strong);box-shadow:none;border-radius:var(--avl-radius-md)
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing] #studioAssistant #cineAnnotate:hover{
+  background:var(--avl-color-bg-hover);border-color:var(--avl-color-accent-hover)
+ }
+}
