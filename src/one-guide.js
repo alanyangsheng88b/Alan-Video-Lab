@@ -187,6 +187,29 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
   if(index===1)intro.append(button('guideAddShot','＋ 添加镜头',()=>editBoard('duplicate')));
   board.append(intro);
   const cards=node('div','guideCards'),controls=node('div','guideControls');
+  const position=node('output','guideShotPosition');
+  let previous=null,next=null;
+  function browse(delta){
+   const i=cues.findIndex(c=>c.id===activeId),cue=cues[i+delta];
+   if(i<0||!cue)return;
+   invoke(()=>{
+    selectClip(cue.id);focus(cue);
+    const list=cards.getBoundingClientRect(),card=cards.children[i+delta].getBoundingClientRect();
+    if(card.right>list.right||card.left<list.left)cards.scrollLeft+=card.left-list.left-2;
+   });
+  }
+  if(index===1&&cues.length>1){
+   const navigation=node('div','guideShotNavigation');
+   navigation.setAttribute('role','group');navigation.setAttribute('aria-label','浏览分镜');
+   previous=button('guidePreviousShot','‹',()=>browse(-1));
+   next=button('guideNextShot','›',()=>browse(1));
+   previous.setAttribute('aria-label','上一个镜头');next.setAttribute('aria-label','下一个镜头');
+   previous.setAttribute('aria-controls','guideCards');next.setAttribute('aria-controls','guideCards');
+   previous.title='上一个镜头';next.title='下一个镜头';
+   position.setAttribute('aria-label','当前镜头');
+   navigation.append(previous,position,next);
+   intro.insertBefore(navigation,intro.lastElementChild);
+  }
   cards.style.setProperty('--guide-count',Math.min(5,cues.length));
   const frames=[],token=++thumbGeneration;
   const focus=cue=>{
@@ -199,6 +222,11 @@ export function installOneGuide({title,form,production,selectClip,importAudio,ha
    }
    controls.replaceChildren();
    const n=cues.indexOf(cue);
+   if(previous&&next){
+    position.value=(n+1)+' / '+cues.length;
+    previous.setAttribute('aria-disabled',String(n===0));
+    next.setAttribute('aria-disabled',String(n===cues.length-1));
+   }
    const addControl=(id,label,fn,disabled=false)=>{
     const b=button(id,label,fn);b.disabled=disabled;controls.append(b);return b;
    };
