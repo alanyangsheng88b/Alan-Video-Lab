@@ -1,4 +1,5 @@
 import {expect,test} from '@playwright/test';
+import {previewPixels} from "./first-frame-preview.probe";
 
 test('at the reference desktop size all nine compact timeline rows are fully visible', async ({page})=>{
   await page.setViewportSize({width:1440,height:900});
@@ -23,6 +24,7 @@ test('1366×768 compact fits the Claude preview, nine tracks and functional prev
   await expect(page.locator('#claudeDensity')).toBeVisible();
   const screen=page.locator('#screen');
   await expect(screen).toHaveAttribute('data-painted-time',/^[\d.]+$/);
+  expect((await previewPixels(screen)).colors).toBeGreaterThan(16);
   const preview=await screen.evaluate((e:HTMLCanvasElement)=>{
     const r=e.getBoundingClientRect();
     const scale=Math.min(r.width/e.width,r.height/e.height);
@@ -58,4 +60,37 @@ test('1366×768 compact fits the Claude preview, nine tracks and functional prev
   await expect(page.locator('#reviewMarks')).toBeVisible();
   await page.locator('#markClose').click();
   await expect(page.locator('#reviewMarks')).toBeHidden();
+});
+
+test('preview graphics failure is visible and a genuine recovered frame clears it without edits', async ({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  // Block only WebGL2 creation. The real canvas, scheduler, renderer,
+  // renderer error handling, button and paint continue to run normally.
+  await page.addInitScript(()=>{
+    const native=HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(window,'allowFirstFrameWebGL',{value:()=>{ blocked=false; }});
+    let blocked=true;
+    HTMLCanvasElement.prototype.getContext=function(kind,...options){
+      if(blocked&&kind==='webgl2')return null;
+      return Reflect.apply(native,this,[kind,...options]);
+    } as typeof native;
+  });
+  await page.goto('/?studio=editor&layout=alpha3');
+  const screen=page.locator('#screen');
+  const alert=page.getByText('此浏览器未能启动 3D 预览。',{exact:false});
+  const retry=page.getByRole('button',{name:'重试预览'});
+  const project=()=>page.evaluate(()=> (window as any).alanEditor.describe());
+  await page.waitForFunction(()=> typeof (window as any).alanEditor?.describe==="function");
+  const before=await project();
+  await expect(alert).toBeInViewport();
+  await expect(retry).toBeInViewport();
+  expect(await screen.getAttribute('data-painted-time')).toBeNull();
+  expect(await previewPixels(screen)).toEqual({opaque:0,colors:0});
+  await page.evaluate(()=> Reflect.get(window,'allowFirstFrameWebGL')());
+  await retry.click();
+  await expect(screen).toHaveAttribute('data-painted-time',/^[\d.]+$/);
+  expect((await previewPixels(screen)).colors).toBeGreaterThan(16);
+  await expect(alert).toBeHidden();
+  await expect(retry).toBeHidden();
+  expect(await project()).toEqual(before);
 });

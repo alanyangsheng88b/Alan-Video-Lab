@@ -125,3 +125,17 @@ main aside.assistant.drawer-open,.simple-workspace main aside.assistant.drawer-o
 @media(max-width:800px) and (orientation:portrait){#animationDirector button,#recordingWorkbench button{min-height:44px}#boneGraph{min-height:130px}#directorPlan{max-height:110px}}
 
 #handPoseEditor{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}#handPoseEditor summary{font-weight:600;cursor:pointer}#handPoseEditor[open]{display:flex;flex-direction:column;gap:6px}#handPoseEditor input[type=range]{width:100%;touch-action:pan-y}#handPoseEditor button{min-height:36px}.hand-key-list{display:flex;flex-wrap:wrap;gap:4px}@media(max-width:800px){#handPoseEditor button,#handPoseEditor select{min-height:44px}}
+
+/* Only failed monitor renders show this local recovery control. */
+.preview-failure[hidden]{display:none}
+.stage:has(> .preview-failure:not([hidden])){position:relative}
+.preview-failure:not([hidden]){
+ position:absolute;inset:0;z-index:2;display:grid;align-content:center;justify-items:center;
+ gap:6px;padding:8px;text-align:center;pointer-events:none;overflow:auto
+}
+.preview-failure p{
+ margin:0;padding:6px 10px;max-width:40ch;
+ color:var(--avl-color-text-primary,var(--fg));background:var(--avl-color-bg-panel,var(--panel));
+ border:1px solid var(--avl-color-border-default,var(--line))
+}
+.preview-failure button{pointer-events:auto;min-height:44px}
