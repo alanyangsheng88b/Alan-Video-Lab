@@ -1,3 +1,4 @@
+import {observeNativeExports} from './ux-native-tasks.mjs';
 import {mountVoiceScript} from './voice-script-studio.js';
 
 import {installPerformanceVideo} from './performance-video-ui.js';
@@ -5,6 +6,7 @@ import {installPerformanceDirector} from './performance-director-ui.js';
 import {voiceHandoff} from './voice-engine-handoff.js';
 import {EDITOR_MODULES} from './editor-contract.mjs';
 import {cinematicSets} from './cinematic-sets.mjs';
+import {MOTION_SCENES} from './motion-library-scenes.mjs';
 import './alpha3-catalog.css';
 import './voice-script-studio.css';
 
@@ -13,6 +15,7 @@ const info={
  character:['人物','表情、姿势、动作和换装'],
  writing:['文案','逐句改写字幕，编排分镜'],
  motion:['动效','动态文字、波形与科技片头'],
+ 'motion-library':['人物与动作库','预览动作、姿势和可组合布景'],
  scene:['场景','切换布景、取景与调色'],
  electronics:['电子仿真','插入电路并调整实验参数'],
  three:['Three.js','对象树、材质与三维变换'],
@@ -21,7 +24,9 @@ const info={
  editing:['剪辑','编排多轨时间轴与画面'],
  assets:['素材','导入本机媒体，核对引用'],
  render:['渲染导出','检查音画并生成视频文件'],
- project:['工程管理','保存工程、备份和恢复']
+ project:['工程管理','保存工程、备份和恢复'],
+ templates:['模板中心','浏览内置示例并追加到当前时间轴'],
+ tasks:['任务中心','查看此页面的本机浏览器导出记录']
 };
 const by=id=>document.getElementById(id);
 function el(tag,text,cls){
@@ -47,6 +52,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
  root.setAttribute('aria-labelledby','a3-catalog-title');app.append(root);
  const status=el('div');status.id='a3-catalog-status';status.setAttribute('role','status');
  const restore=[];
+ const nativeTasks=observeNativeExports({project:()=>new URL(location.href).searchParams.get('project')});
  let id=null,changed=()=>false,busy=false,draw=null;
  const tell=(text,error=false)=>{status.textContent=text;status.dataset.error=String(error)};
  const attempt=fn=>event=>{
@@ -123,6 +129,48 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
   const at=readTime();
   return list.find(c=>c.id===getSelectedId())??list.find(c=>c.start<=at&&at<c.end)??list[0];
  }
+ function templates(){
+  const layout=el('div',null,'ac-template-grid');
+  const science=el('section',null,'ac-resource-panel'),motion=el('section',null,'ac-resource-panel');
+  science.append(subtitle('科学场景'),hint('选中后将科学示意插到当前播放头，不覆盖已有片段。'));
+  const search=by('search');
+  if(search)search.setAttribute('aria-label','搜索科学动画模板');
+  borrow(search,science);borrow(by('templates'),science);
+  motion.append(subtitle('原生动效'),hint('同一套可编辑动效；选择画幅，添加到当前工程。'));
+  const shelf=by('motionShelf');
+  if(shelf){const wasOpen=shelf.open;borrow(shelf,motion);shelf.open=true;restore.push(()=>{shelf.open=wasOpen});}
+  else motion.append(hint('原生动效模板在此设备尚未加载。'),route('motion','打开动效工作台'));
+  const guard=event=>{
+   if(!event.target.closest('button'))return;
+   try{check()}catch(error){event.preventDefault();event.stopImmediatePropagation();tell(error.message,true);}
+  };
+  layout.addEventListener('click',guard,true);
+  layout.append(science,motion);
+  mirror.observe(by('notice'),{childList:true,characterData:true,subtree:true});
+  root.append(hint('内置目录 · 不连接云端。这里把模板加到当前工程；不会创建新工程。'),layout);
+ }
+ function tasks(){
+  const pane=el('section',null,'ac-resource-panel ac-task-panel');
+  pane.setAttribute('aria-label','本机浏览器导出记录');
+  root.append(hint('这里只显示此页面实际观测到的浏览器导出；刷新后不保留。Mac、Dot 和第三方暂无统一队列，不代表它们空闲。'),pane);
+  const names={encoding:'编码中',complete:'已生成文件',failed:'导出失败',cancelled:'已取消'};
+  const render=rows=>{
+   const children=[subtitle('本机浏览器 · 本次会话')];
+   if(!rows.length)children.push(hint('本次会话尚未提交浏览器导出。'));
+   for(const row of rows){
+    const card=el('article',null,'ac-task-row');
+    card.append(el('strong',names[row.stage]),hint('视频导出 · 由当前浏览器执行'));
+    if(row.project)card.append(hint('工程 ID：'+row.project));
+    card.append(hint('开始：'+new Date(row.startedAt).toLocaleTimeString('zh-CN')));
+    if(row.stage==='complete')card.append(hint(row.format.toUpperCase()+' · '+row.bytes.toLocaleString('zh-CN')+' 字节 · 已交给浏览器下载；未追踪磁盘保存状态'));
+    if(row.message)card.append(hint(row.message));
+    children.push(card);
+   }
+   children.push(route('render','前往导出检查'));
+   pane.replaceChildren(...children);
+  };
+  render(nativeTasks.read());restore.push(nativeTasks.subscribe(render));
+ }
  function setup(left,center,right){
   const target=stack(),params=stack(),detail=stack();
   const reset=()=>{changed=()=>false;refreshPanels();tell('已从当前工程重新读取。')};
@@ -178,27 +226,54 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    };
    return;
   }
+  const openMotionLibrary=()=>trigger('openMotionLibrary');
+  function libraryLaunch(text){
+   const launch=btn(text,()=>{if(canLeave())openMotionLibrary()},'ac-main');
+   launch.setAttribute('aria-haspopup','dialog');
+   launch.setAttribute('aria-controls','motionLibraryPro');
+   return launch;
+  }
+  if(id==='motion-library'){
+   left.prepend(subtitle('动作与姿势'),hint('在原生动作库试演、组合动作，确认后一次添加到工程。'));
+   detail.append(subtitle('打开场景与动作库'),hint('实时 Alan 预演、镜头和起止姿势沿用原生工作区。试演不会修改工程。'),
+    libraryLaunch('打开原生动作库'));
+   right.append(subtitle('添加到哪里'),hint('原生面板会显示可用时间位置。确认后添加场景和角色两轨，并保留撤销。'),
+    route('character','打开人物工作台'));
+   draw=(_,tracks)=>{
+    target.replaceChildren(clips(tracks.filter(t=>t.track===7&&t.kind==='scene'),'当前工程没有独立角色片段。'));
+   };
+   return;
+  }
   if(id==='scene'){
    left.prepend(subtitle('镜头'));
    left.append(insert('＋ 加入 GaN 场景','ganDemo'));
-   draw=state=>{
+   draw=(state,tracks)=>{
     const shot=active(state.scenes);
     target.replaceChildren(clips(state.scenes,'先加入三维场景。图片、视频和电路示意不支持换景。'));
     params.replaceChildren(subtitle('场景与镜头'));detail.replaceChildren();
-    if(!shot)return;
-    const sets=el('div',null,'ac-sets');
-    for(const [k,v] of Object.entries(cinematicSets)){
-     if(k==='backdrop')continue;
-     const b=btn(v,()=>{if(canLeave())commit(state.revision,{op:'scene',id:shot.id,set:k})});
-     b.dataset.a3Set=k;b.setAttribute('aria-pressed',String(k===shot.set));sets.append(b);
+    const sets=el('div',null,'ac-sets ac-scene-gallery');
+    sets.setAttribute('role','group');sets.setAttribute('aria-label','更换当前镜头的布景');
+    const locked=tracks.some(t=>t.id===shot?.id&&t.locked);
+    for(const scene of MOTION_SCENES.filter(scene=>scene.category!=='background')){
+     const b=btn('',()=>{if(shot&&canLeave())commit(state.revision,{op:'scene',id:shot.id,set:scene.id})},'ac-scene-card');
+     const image=el('img');image.src=scene.thumbnail;image.alt='';image.loading='lazy';
+     b.append(image,el('span',scene.label));b.disabled=!shot||locked;
+     b.dataset.a3Set=scene.id;b.setAttribute('aria-pressed',String(scene.id===shot?.set));sets.append(b);
     }
+    detail.append(subtitle('布景图库'),hint(locked?'当前镜头已锁定，解锁后才能更换布景。':
+      shot?'点图卡更换当前镜头的布景，保留其他片段，可撤销。':'先加入或选择一个可编辑三维镜头，再应用图卡。'),sets);
+    params.append(subtitle('新增背景场景'),hint('深色、浅色和自定义图片可在原生动作库试演并新增到时间轴，不替换当前镜头。'),
+     libraryLaunch('打开完整背景与动作库'));
+    if(!shot)return;
+    const solid=btn(cinematicSets.solid,()=>{if(canLeave())commit(state.revision,{op:'scene',id:shot.id,set:'solid'})});
+    solid.dataset.a3Set='solid';solid.setAttribute('aria-pressed',String(shot.set==='solid'));solid.disabled=locked;
     const ranges=[];
     function slider(text,min,max,value){
      const input=el('input'),out=el('span');input.type='range';input.min=min;input.max=max;input.value=value;
      input.oninput=()=>{out.textContent=text+input.value};input.oninput();
      const wrap=el('label');wrap.append(out,input);ranges.push([input,input.value]);return wrap;
     }
-    params.append(el('strong',shot.name),sets,hint('选择布景立即写入当前镜头，可撤销。'),
+    params.append(el('strong',shot.name),solid,
      slider('视角（度） ',20,80,shot.fov),slider('电影色彩（%） ',0,100,shot.grade*100),
      btn('应用镜头',()=>commit(state.revision,{op:'camera',id:shot.id,fov:Number(ranges[0][0].value),grade:Number(ranges[1][0].value)/100}),'ac-main'),btn('还原参数',reset));
     changed=()=>ranges.some(([input,start])=>input.value!==start);
@@ -463,10 +538,12 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
   try{
    id=key;app.dataset.a3Catalog=id;root.dataset.view=id;root.hidden=false;
    const head=el('div',null,'ac-heading');
-   const title=el('h1',id==='directory'?'全部工作台':id==='voice'?'声音与表演导演':info[id][0]+'工作台');title.tabIndex=-1;title.id='a3-catalog-title';
+   const title=el('h1',id==='directory'?'全部工作台':id==='voice'?'声音与表演导演':['templates','tasks'].includes(id)?info[id][0]:info[id][0]+'工作台');title.tabIndex=-1;title.id='a3-catalog-title';
    const back=route('editing','返回剪辑');back.id='a3-back';
    head.append(title,back);tell('');root.append(head,status);
    if(id==='directory')directory();
+   else if(id==='templates')templates();
+   else if(id==='tasks')tasks();
    else{
     const body=el('div',null,'ac-layout');
     const cols=['tools','center','inspector'].map(k=>el('div',null,'ac-'+k));
