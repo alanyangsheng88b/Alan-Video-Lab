@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readContract,validate} from '../scripts/verify-product-governance.mjs';
+import {readContract,validate,freezeContract} from '../scripts/verify-product-governance.mjs';
 
 test('initial contract is traceable but release stays blocked',()=>{
  const c=readContract(), result=validate(c);
@@ -65,4 +65,18 @@ test('rewriting history counts or visual prose does not shrink approved scope',(
  const {errors}=validate(c);
  for(const group of ['sourceDocs','historyRefs','historyPRs','historyModules','historyFeatures'])
    assert.ok(errors.some(e=>e.includes('changed without audited migration '+group)));
+});
+
+
+test('expand append-only cases against a prior verified freeze without permitting removal',()=>{
+ const c=readContract(), older=structuredClone(c);
+ const id='AT-VIS-01';
+ const vis=c.matrix.tests.find(t=>t.id===id);
+ vis.cases.push({id:id+'-NEW01',condition:'verified new viewport'});
+ c.lock.semantics=freezeContract(c);
+ const prior={priorLock:older.lock,priorMatrix:older.matrix};
+ assert.deepEqual(validate(c,prior).errors,[]);
+ vis.cases.shift();
+ c.lock.semantics=freezeContract(c);
+ assert.ok(validate(c,prior).errors.some(e=>e.includes('tests / AT-VIS-01')));
 });
