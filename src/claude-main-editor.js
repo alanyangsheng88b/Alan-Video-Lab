@@ -110,7 +110,7 @@ export function installClaudeMainEditor({app,readZoom,setZoom}){
  document.addEventListener('pointerdown',e=>{if(!projectOptions.contains(e.target))projectOptions.open=false});
  const slot=document.createComment('native workspace navigation');
  rail.before(slot);
- const dock=matchMedia('(min-width: 1430px) and (min-height: 700px)');
+ const dock=matchMedia('(min-width: 1360px) and (min-height: 700px)');
  const sync=()=>{
   const inline=dock.matches&&app.dataset.alpha3Workspace==='editing';
   for(const [item,place] of projectSlots){

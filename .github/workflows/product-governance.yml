@@ -27,4 +27,4 @@ jobs:
           done
           node scripts/verify-product-governance.mjs
           node scripts/verify-alan-asset-registry.mjs
-          node --test tests/product-governance.test.mjs tests/alan-asset-registry.test.mjs
+          node --test tests/product-governance.test.mjs tests/alan-asset-registry.test.mjs tests/stage-alan-assets.test.mjs

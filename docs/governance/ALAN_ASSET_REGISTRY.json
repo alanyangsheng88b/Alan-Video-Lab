@@ -17,13 +17,21 @@
         "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
       },
       "storage": {
-        "state": "unlocated",
-        "cloudIndex": null,
-        "receipt": null
+        "state": "cloud-verified",
+        "cloudIndex": "owner-release-archive-v12:ALAN-V113-LOW",
+        "receipt": "https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/316a2bc7ed1f77e1b0159ee110de1da19eb6051f",
+        "anonymousDenied": true,
+        "hashReadback": "b5cb3daeeb4d3ab3865f7613098db85ec018d656d419270ccbd6b33cdfb3c22a"
       },
       "access": "owner-only",
       "redistribution": false,
-      "measurement": null,
+      "measurement": {
+        "bones": 65,
+        "arkitMorphs": 52,
+        "triangles": 91858,
+        "embeddedTextures": 2,
+        "embeddedAnimations": 0
+      },
       "capabilities": {
         "expressions": "当前未校验档位",
         "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
@@ -33,7 +41,7 @@
         "Alan V11.3 人物工作台",
         "版本化动作/表情 SceneIR"
       ],
-      "status": "historical-pin-only",
+      "status": "cloud-readback-and-structure-verified",
       "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
     },
     {
@@ -51,9 +59,11 @@
         "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
       },
       "storage": {
-        "state": "original-local-verified",
-        "cloudIndex": null,
-        "receipt": null
+        "state": "cloud-verified",
+        "cloudIndex": "owner-release-archive-v12:ALAN-V113-MEDIUM",
+        "receipt": "https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/316a2bc7ed1f77e1b0159ee110de1da19eb6051f",
+        "anonymousDenied": true,
+        "hashReadback": "4bab20e48b3ada5bd1a62d452ec69cc5df8089ffe67fbd0d00122ec08a9d556f"
       },
       "access": "owner-only",
       "redistribution": false,
@@ -67,7 +77,7 @@
         "embeddedAnimations": 0
       },
       "capabilities": {
-        "expressions": "12 项已在原件 Mac Chrome 校验；非独立云端验收",
+        "expressions": "12 项已在原始中档 Mac Chrome 校验；新候选远端视觉待核。",
         "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
       },
       "dependencies": [
@@ -75,7 +85,7 @@
         "Alan V11.3 人物工作台",
         "版本化动作/表情 SceneIR"
       ],
-      "status": "original-inspected-local-and-12-presets-chrome",
+      "status": "cloud-readback-verified-and-canonical-local-tested",
       "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
     },
     {
@@ -93,13 +103,21 @@
         "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
       },
       "storage": {
-        "state": "unlocated",
-        "cloudIndex": null,
-        "receipt": null
+        "state": "cloud-verified",
+        "cloudIndex": "owner-release-archive-v12:ALAN-V113-CLOSEUP",
+        "receipt": "https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/316a2bc7ed1f77e1b0159ee110de1da19eb6051f",
+        "anonymousDenied": true,
+        "hashReadback": "ae10846319fb76a83cffcc6194b2c414b6b192a3237bec26a54bbf5be37d3d27"
       },
       "access": "owner-only",
       "redistribution": false,
-      "measurement": null,
+      "measurement": {
+        "bones": 65,
+        "arkitMorphs": 52,
+        "triangles": 248722,
+        "embeddedTextures": 2,
+        "embeddedAnimations": 0
+      },
       "capabilities": {
         "expressions": "当前未校验档位",
         "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
@@ -109,7 +127,7 @@
         "Alan V11.3 人物工作台",
         "版本化动作/表情 SceneIR"
       ],
-      "status": "historical-pin-only",
+      "status": "cloud-readback-and-structure-verified",
       "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
     },
     {
@@ -120,20 +138,28 @@
       "version": "11.2",
       "path": "/private/alan-assets/v11.2/v112.glb",
       "sha256": "3be522cb34f3fe41c02fe3e983f115b591560fc80bedc525d9337139d63ddd17",
-      "byteLength": null,
+      "byteLength": 7156536,
       "provenance": {
         "method": "原始对照资产的历史发布固定值",
         "sourceCommit": "f35c2fbdec59e297f1554ad2a8165938d726ceb8",
         "rights": "发布登记为 Alan 本人使用；禁止再分发，不代替权属调查"
       },
       "storage": {
-        "state": "unlocated",
-        "cloudIndex": null,
-        "receipt": null
+        "state": "cloud-verified",
+        "cloudIndex": "owner-release-archive-v12:ALAN-V112-V112",
+        "receipt": "https://github.com/alanyangsheng88b/Alan-Video-Lab/commit/316a2bc7ed1f77e1b0159ee110de1da19eb6051f",
+        "anonymousDenied": true,
+        "hashReadback": "3be522cb34f3fe41c02fe3e983f115b591560fc80bedc525d9337139d63ddd17"
       },
       "access": "owner-only",
       "redistribution": false,
-      "measurement": null,
+      "measurement": {
+        "bones": 65,
+        "arkitMorphs": 52,
+        "triangles": 69718,
+        "embeddedTextures": 2,
+        "embeddedAnimations": 0
+      },
       "capabilities": {
         "expressions": "当前未校验档位",
         "actions": "独立 SceneIR 配方，不是 GLB 内嵌；完整真实动作、步态、服装、手势与口型待测"
@@ -143,7 +169,7 @@
         "Alan V11.3 人物工作台",
         "版本化动作/表情 SceneIR"
       ],
-      "status": "historical-pin-only",
+      "status": "cloud-readback-and-structure-verified",
       "rollback": "保留不可变字节和完整版本目录；历史工程不改引用，不自动降级。授权人可显式选旧版本。"
     }
   ]

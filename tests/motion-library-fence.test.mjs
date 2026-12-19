@@ -101,3 +101,10 @@ test('an overloaded audition yields a paint after updating cached cards without 
  assert.deepEqual(motion.planAudition([a],{...next,yieldAfterCard:true,dirty:true}),{hero:true,tiles:[a]});
  assert.deepEqual(motion.planAudition([a],next),{hero:true,tiles:[a]});
 });
+
+test('paused seek reserves the current batch for one refined hero before any card work',()=>{
+ const cards=Array.from({length:8},(_,id)=>({id,cache:[{slot:0},{slot:6}]}));
+ const options={count:12,heroDue:true,shared:true,dirty:true,yieldAfterCard:true,pausedSeek:true};
+ assert.deepEqual(motion.planAudition(cards,options),{hero:true,tiles:[],paintCards:false,still:true});
+ assert.deepEqual(motion.planAudition(cards,{...options,heroDue:false}),{hero:false,tiles:[],paintCards:false,still:true});
+});

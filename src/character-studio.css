@@ -229,3 +229,11 @@ body:has(> #characterStudio[open]) > #app{contain:paint;overflow:clip;max-inline
  #characterStudio .cs-compare button{min-height:33px}
  #characterStudio .cs-foot .cs-line{font-size:0;gap:0}
 }
+
+#characterCloudAssets{display:grid;gap:8px;padding:12px;border:1px solid var(--cs-line);border-radius:10px;background:#0e1e30}
+#characterCloudAssets :is(h3,.cs-tip){margin:0}
+#characterCloudAssets progress{width:100%;accent-color:var(--cs-accent)}
+#characterCloudAssets .cs-options button{white-space:normal;overflow-wrap:anywhere}
+#characterStudio .cs-local-model{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:10px}
+
+.cloud-actor-status:not([hidden]){margin:0;padding:5px 9px;color:#ffe2a1;background:#382a18;font-size:12px;overflow-wrap:anywhere}

@@ -4,7 +4,7 @@
 - [ ] Run genuine interactive history cases and independently sign results.
 ## 2. Asset recovery and runtime
 - [x] Identify Mac Medium by size, release SHA, 65 bones and 52 ARKit morphs.
-- [ ] Verify and read back all original private files from authorized durable storage.
+- [x] Verify and read back the four pinned original GLBs from authorized durable storage; original Blender source and external maps remain tracked under REQ-23.
 - [ ] Verify controls, model lock and rollback behavior across reloads and versions.
 - [ ] Independently export the real cloud model with actor, voice, effects, scene and timeline without Mac.
 ## 3. Integration
