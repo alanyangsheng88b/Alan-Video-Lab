@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 const editor='/?studio=editor&layout=alpha3';
 async function open(page:import('@playwright/test').Page,suffix=''){
@@ -112,5 +113,72 @@ test.describe('compact landscape timeline first-screen touch',()=>{
   expect(rows).toEqual(['4','3','2','7','1','0','background','5','6']);
   await page.locator('#undo').tap();
   await expect(clips).toHaveCount(baseline);
+ });
+ test('UI-ED-09 taps native play, pause and seek on the first folded screen',async({page})=>{
+  const app=await open(page);
+  await expect(app).toHaveAttribute('data-claude-editor','true');
+  // Load two real generated scene clips through the native project input.
+  // The project colors are intentionally distinct to prove real pixels.
+  const fixture=JSON.parse(await readFile(new URL('./fixtures/render-smoke.json',import.meta.url),'utf8'));
+  const first=fixture.clips[0],second=structuredClone(first);
+  Object.assign(first,{id:'transport-first',duration:4});
+  Object.assign(second,{id:'transport-second',start:4,duration:4});
+  first.ir.background='#122943';second.ir.background='#ab316c';fixture.clips=[first,second];
+  await page.evaluate(()=>{
+   (window as any).paintForTransport=null;
+   document.addEventListener('alan:frame-painted',()=>{
+    const c=document.querySelector<HTMLCanvasElement>('#screen')!;
+    (window as any).paintForTransport={scene:c.dataset.sceneClip,time:Number(c.dataset.paintedTime)};
+   });
+  });
+  await page.locator('#jsonFile').setInputFiles({name:'landscape-transport.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  const screen=page.locator('#screen');
+  await expect.poll(()=>page.evaluate(()=> (window as any).paintForTransport)).toMatchObject({scene:'transport-first',time:0});
+  const scroll=()=>page.evaluate(()=>scrollY);
+  const mark=async()=>Number(await screen.getAttribute('data-painted-time'));
+  const sample=()=>screen.evaluate((c:HTMLCanvasElement)=>{
+   const {data}=c.getContext('2d')!.getImageData(0,0,c.width,c.height);
+   return Array.from({length:15},(_,y)=>Array.from({length:20},(_,x)=>{
+    const i=4*(Math.floor((y+1)*c.height/16)*c.width+Math.floor((x+1)*c.width/21));
+    return [data[i],data[i+1],data[i+2],data[i+3]];
+   })).flat();
+  });
+  const quickClick=async(selector:string,fraction=.5)=>{
+   const hit=await page.locator(selector).evaluate((el,f)=>{
+    const r=el.getBoundingClientRect(),x=r.left+r.width*f,y=r.top+r.height/2;
+    return {x,y,r:r.toJSON(),viewport:{width:innerWidth,height:innerHeight},scroll:scrollY,hit:el.contains(document.elementFromPoint(x,y))};
+   },fraction);
+   expect(hit.scroll).toBe(0);
+   expect(hit.r.width).toBeGreaterThanOrEqual(44);
+   expect(hit.r.height).toBeGreaterThanOrEqual(44);
+   expect(hit.r.top).toBeGreaterThanOrEqual(0);
+   expect(hit.r.left).toBeGreaterThanOrEqual(0);
+   expect(hit.r.bottom,selector+' must be fully in the initial viewport').toBeLessThanOrEqual(hit.viewport.height);
+   expect(hit.r.right).toBeLessThanOrEqual(hit.viewport.width);
+   expect(hit.hit,selector+' must be the actual hit-tested control').toBe(true);
+   await page.touchscreen.tap(hit.x,hit.y);
+  };
+  expect((await sample()).filter(x=>x[3]===255)).toHaveLength(300);
+  await quickClick('#play');
+  await expect(page.locator('#play')).toContainText('暂停');
+  await expect.poll(mark).toBeGreaterThan(0);
+  await quickClick('#play');
+  await expect(page.locator('#play')).toContainText('播放');
+  const paused=await page.evaluate(()=> (window as any).alanEditor.describe().time) as number;
+  expect(paused).toBeGreaterThan(0);
+  expect(paused).toBeLessThan(4);
+  await expect.poll(mark).toBe(paused);
+  const frame=await sample();
+  await page.evaluate(()=>new Promise<void>(resolve=>{
+   let left=12;function next(){if(--left===0)resolve();else requestAnimationFrame(next)}requestAnimationFrame(next);
+  }));
+  expect(await mark()).toBe(paused);
+  expect(await sample()).toEqual(frame);
+  await quickClick('#seek',.78);
+  await expect.poll(()=>page.evaluate(()=> (window as any).paintForTransport)).toMatchObject({scene:'transport-second',time:expect.any(Number)});
+  expect(await mark()).toBeGreaterThan(4);
+  const sought=await sample();
+  expect(sought.filter((x,i)=>x.some((v,k)=>k<3&&Math.abs(v-frame[i][k])>18)).length).toBeGreaterThan(50);
+  expect(await scroll()).toBe(0);
  });
 });
