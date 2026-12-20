@@ -1,3 +1,4 @@
+import {nativeMosfetPartTree} from './electronics-registry.mjs';
 import {qualityControl,viewNames,viewHint} from './cinematic-controls.js';
 import {proStage,proControls,installProWorkspace} from './sculta-pro.js';
 import {previewCamera} from './sculta-viewport.js';
@@ -184,6 +185,7 @@ export function installScultaUI({app,quick,main}){
  function partList(){
   const {model}=state;
   const list=by('PartList'),shape=by('Shape');list.replaceChildren();shape.replaceChildren();
+  const knowledge=model.template==='mosfet'?nativeMosfetPartTree(model.parts):null;
   for(const part of model.parts){
    const row=node('div'),title=node('button'),swatch=node('i'),eye=node('button');
    const off=hidden.has(part.id);
@@ -200,6 +202,19 @@ export function installScultaUI({app,quick,main}){
    };
    row.append(title,eye);list.append(row);
    if(part.id===highlight){
+    const item=knowledge?.get(part.id);
+    if(item){
+     const k=item.knowledge[0];
+     const terminal=item.ports[0];
+     shape.append(node('strong',item.part.names.zh+' / '+item.part.names.en),
+       node('div','教学示意 · '+k.body));
+     if(terminal)shape.append(node('div','功能端口：'+terminal.symbol+' · 实际脚号按器件数据手册'));
+     if(k.sourceUrl){
+      const link=node('a','查看 MOSFET 技术资料');
+      link.href=k.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+      shape.append(link);
+     }
+    }
     shape.append(node('strong',part.name+' · 构造过程 / mm'));
     for(const p of part.primitives){
      const fmt=v=>Number(v.toFixed(3));

@@ -480,3 +480,34 @@ import './guided-science.test.mjs';
 import './local-narration.test.mjs';
 
 import './browser-audio.test.mjs';
+
+test('planar NMOS depicts a continuous silicon cross-section and four inspectable contacts',()=>{
+ const s=electronicsScene('mosfet',{duration:10,section:.55});
+ const parts=new Map(s.objects.map(o=>[o.id,o]));
+ for(const id of ['substrate','source','drain','oxide','gate','channel','body-contact','source-contact','drain-contact','surface-body'])
+  assert.ok(parts.has(id),'missing cross-section part '+id);
+ for(const id of ['gate','source-contact','drain-contact','body-contact','channel'])
+  assert.ok(s.labels.some(l=>l.object===id),'missing inspection label '+id);
+ const axis=(id,a,edge)=>parts.get(id).position[a]+edge*parts.get(id).scale[a]/2;
+ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`);
+ for(const id of ['source','drain','surface-body'])close(axis(id,1,-1),axis('substrate',1,1));
+ for(const [terminal,region] of [['source-contact','source'],['drain-contact','drain']])close(axis(terminal,1,-1),axis(region,1,1));
+ close(axis('channel',0,-1),axis('source',0,1));
+ close(axis('channel',0,1),axis('drain',0,-1));
+ assert.ok(axis('channel',1,1)<axis('oxide',1,1));
+ assert.ok(axis('oxide',1,1)<=axis('gate',1,-1)+1e-9);
+ assert.ok(s.review.some(x=>/东芝/.test(x)&&/非比例/.test(x)));
+});
+
+test('planar NMOS gate animation forms and removes only a qualitative inversion highlight',()=>{
+ const s=electronicsScene('mosfet',{duration:13,explode:.6});
+ const track=s.tracks.find(t=>t.object==='channel'&&t.property==='opacity');
+ assert.equal(track.keys[0].value,0);
+ assert.ok(track.keys.some(k=>k.value>=.75));
+ assert.equal(track.keys.at(-1).value,0);
+ assert.equal(track.keys.at(-1).time,13);
+ assert.ok(s.review.some(text=>/以源极为参考/.test(text)&&/足够正栅压/.test(text)&&/栅氧仍绝缘/.test(text)));
+ assert.equal(s.captions[0].text,'简化平面 NMOS：栅氧隔离，栅压形成反型沟道。',
+   'preserve exact text for the existing verified Mandarin voice archive');
+ assert.deepEqual(s.signals,[],'teaching model must not invent solved currents');
+});

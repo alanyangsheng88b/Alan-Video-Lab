@@ -15,10 +15,19 @@ export function validateElectronics(raw){
 }
 export function resolveElectronics(manifest,entry){
  if(manifest?.schema!=='electronics-asset-catalog/v1'||!Array.isArray(manifest.assets))throw Error('电子资产目录不可用');
- const r=manifest.assets.find(a=>a.id===entry.id&&a.version===assemblyVersion);
+ const matches=manifest.assets.filter(a=>a?.id===entry.id&&a.version===assemblyVersion);
+ if(matches.length>1)throw Error('电子资产目录有重复的版本记录');
+ const [r]=matches;
  const file='/electronics/'+entry.stem+'/model.glb',poster='/electronics/'+entry.stem+'/assembled.webp';
  if(!r||r.model?.path!==file||r.thumbnail?.path!==poster||!hex.test(r.model.sha256)||!Number.isInteger(r.model.bytes)||r.model.bytes<32||r.model.bytes>8*1024*1024)throw Error('电子资产文件未配置');
  return {...r,path:file,poster,sha256:r.model.sha256,bytes:r.model.bytes};
+}
+// Do not fall back by product/category when reopening a pinned project.
+export function resolvePinnedElectronics(manifest,raw){
+ const spec=validateElectronics(raw);
+ const record=resolveElectronics(manifest,byId.get(spec.id));
+ if(record.sha256!==spec.sha256)throw Error('工程锁定的电子资产版本与当前库不符');
+ return record;
 }
 export async function fetchElectronicsManifest(){
  let r;

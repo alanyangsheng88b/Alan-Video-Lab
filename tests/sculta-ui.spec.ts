@@ -98,6 +98,11 @@ test('CAD part highlights, exploded view, append/undo and single-part cut use re
  await expect(page.locator('[data-cad-part]')).toHaveCount(6);
  await page.locator('[data-cad-part=tab]').click();await mesh(page);
  await expect(page.locator('#scultaShape')).toContainText('减去 圆柱 Ø3.2');
+ await expect(page.locator('#scultaShape')).toContainText('金属散热片 / Heat spreader');
+ await expect(page.locator('#scultaShape')).toContainText('教学示意');
+ await page.locator('[data-cad-part=gate]').click();await mesh(page);
+ await expect(page.locator('#scultaShape')).toContainText('功能端口：G');
+ await expect(page.locator('#scultaShape')).toContainText('实际脚号按器件数据手册');
  await page.getByRole('button',{name:'隐藏环氧塑封体'}).click();await mesh(page);
  await page.screenshot({path:info.outputPath('sculta-exploded.png')});
  await page.locator('#scultaInsert').click();

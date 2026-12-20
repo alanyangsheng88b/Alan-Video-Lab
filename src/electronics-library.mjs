@@ -17,13 +17,40 @@ export function electronicsScene(kind,options={}){
  const add=(id,name,pos,scale,color,shape='box',opacity=1)=>{objects.push({id,name,shape,position:pos,scale,color,opacity,rotation:[0,0,0],metalness:.2,roughness:.5});return id};
  const label=(id,text)=>labels.push({object:id,text});const tr=(object,property,keys)=>tracks.push({object,property,keys:keys.map(([time,value])=>({time,value,ease:'smooth'}))});
  const cap=text=>captions.push({start:0,end:duration,text});
- if(kind==='sic'||kind==='mosfet'){
- const sic=kind==='sic';add('substrate',sic?'n+ SiC 衬底':'p 型硅衬底',[0,-1,0],[5,.65,3*cut],C.blue);
- if(sic){add('drift','n− 漂移区',[0,-.45,0],[5,.55,3*cut],C.cyan);add('drain','背面漏极 D',[0,-1.44-spread*.3,0],[5,.16,3*cut],C.metal);for(const sign of [-1,1])add('body'+(sign+1),'p 型体区',[sign*1.6,-.04,0],[1.45,.28,3*cut],C.purple)}
- else add('drain','漏区 D',[1.55,-.3,0],[1.3,.45,3*cut],C.cyan);
+ if(kind==='mosfet'){
+ // Toshiba, "How do N-channel MOSFETs work?" lateral enhancement-mode example:
+ // https://toshiba.semicon-storage.com/us/semiconductor/knowledge/faq/mosfet/how-do-n-channel-mosfets-work.html
+ // Assembled silicon occupies a single continuous volume; the front cut exposes
+ // the inlaid regions rather than showing floating doped slabs. Dimensions
+ // and the thin surface highlight are exaggerated, not a process cross-section.
+ const depth=3*cut, silicon='#5478a8', implant='#46b2bc';
+ const slab=(id,name,x0,x1,y0,y1,z=depth,color=silicon)=>add(id,name,
+   [(x0+x1)/2,(y0+y1)/2,0],[x1-x0,y1-y0,z],color);
+ slab('substrate','p 型硅衬底',-2.9,2.9,-1.15,-.34);
+ slab('body-left','p 型体区 · 左侧',-2.9,-2,-.34,0);
+ slab('surface-body','p 型体区 · 栅下',-.8,.8,-.34,0);
+ slab('body-right','p 型体区 · 右侧',2,2.9,-.34,0);
+ slab('source','n+ 源区',-2,-.8,-.34,0,depth,implant);
+ slab('drain','n+ 漏区',.8,2,-.34,0,depth,implant);
+ slab('source-contact','源极 S',-1.72,-1.1,0,.25,depth*.73,C.metal);
+ slab('drain-contact','漏极 D',1.1,1.72,0,.25,depth*.73,C.metal);
+ slab('body-contact','体端 B',-2.82,-2.19,0,.25,depth*.73,C.metal);
+ slab('oxide','栅氧化绝缘层',-1.02,1.02,.04+spread*.21,.115+spread*.21,depth,'#c18bce');
+ slab('gate','栅极 G',-.94,.94,.115+spread*.7,.41+spread*.7,depth*.9,C.gold);
+ const channel=slab('channel','反型沟道 · 条件示意',-.8,.8,.002,.034,depth*.98,'#80e6ac');
+ objects.find(o=>o.id===channel).opacity=0;
+ tr(channel,'opacity',[[0,0],[duration*.2,0],[duration*.34,.86],[duration*.68,.86],[duration*.84,0],[duration,0]]);
+ for(const id of ['gate','source-contact','drain-contact','body-contact','oxide','channel']){
+   label(id,objects.find(o=>o.id===id).name);
+ }
+ cap('简化平面 NMOS：栅氧隔离，栅压形成反型沟道。');
+ review.push('依据东芝《Understanding MOSFET Operation Principles and Mechanisms》中的横向增强型示例；教学非比例，不代表芯片制造尺寸或特定导通阈值。','以源极为参考，足够正栅压形成沟道，栅氧仍绝缘。绿色只标示反型沟道形成或消失，不显示电流、速度、损耗或仿真值；独立体端的动画不代表封装引脚数。');
+ }else if(kind==='sic'){
+ add('substrate','n+ SiC 衬底',[0,-1,0],[5,.65,3*cut],C.blue);
+ add('drift','n− 漂移区',[0,-.45,0],[5,.55,3*cut],C.cyan);add('drain','背面漏极 D',[0,-1.44-spread*.3,0],[5,.16,3*cut],C.metal);for(const sign of [-1,1])add('body'+(sign+1),'p 型体区',[sign*1.6,-.04,0],[1.45,.28,3*cut],C.purple);
  add('source','源区 S',[-1.55,-.3,0],[1.3,.45,3*cut],C.cyan);add('oxide','栅氧化层',[0,.07+spread*.2,0],[1.6,.08,3*cut],C.purple);add('gate','栅极 G',[0,.29+spread,0],[1.6,.32,3*cut],C.gold);add('channel','反型沟道（示意）',[0,-.08,0],[1.9,.055,2.9*cut],C.green,'box',.12);
  tr('channel','opacity',[[0,.12],[duration*.3,.85],[duration*.7,.85],[duration,.12]]);for(const id of ['source','drain','gate','oxide','channel'])label(id,objects.find(o=>o.id===id).name);
- cap(sic?'垂直功率 SiC MOSFET：栅极控制沟道，漂移区承担阻断电压。':'简化平面 NMOS：栅氧隔离，栅压形成反型沟道。');review.push(sic?'简化垂直结构，不代表所有沟槽/平面 SiC 工艺。':'平面 NMOS 示例，并非所有功率硅 MOSFET 结构。')
+ cap('垂直功率 SiC MOSFET：栅极控制沟道，漂移区承担阻断电压。');review.push('简化垂直结构，不代表所有沟槽/平面 SiC 工艺。')
  }else if(kind==='pcb'){
  for(let i=0;i<4;i++){const y=-.6+i*(.35+spread*.35);add('layer'+i,i%2?'介质层':'铜层',[0,y,0],[5,i%2?.28:.06,3*cut],i%2?C.green:C.gold,'box',i%2?.75:1);label('layer'+i,i%2?'介质':'铜层')}
  for(let i=0;i<3;i++){add('via'+i,'镀铜过孔',[i-1,.0+spread*.5,0],[.16,1.3+spread, .16],C.gold,'cylinder');add('trace'+i,'顶层走线',[0,.65+spread*1.1,(i-1)*.65*cut],[3,.05,.11],C.gold)}

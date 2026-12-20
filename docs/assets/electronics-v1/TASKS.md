@@ -22,3 +22,5 @@
 - [Nichicon 电解技术资料](https://www.nichicon.co.jp/english/products/pdf/aluminum.pdf)：湿式径向教学结构；氧化层是电介质，电解液作为实际阴极接触，阴极箔用于集流；纸隔离层不要标为主要介质，安全阀随系列核验。
 - [Vishay MRS16/MRS25](https://www.vishay.com/docs/28724/mrs16m25.pdf)：金属膜轴向电阻，螺旋刻槽是膜缺口，不是电阻丝；具体色环与标称值随料号。
 - [KOA RK73H](https://www.koaspeer.com/products/resistors/general-purpose/rk73h/)：1J/0603 候选，基板、膜层、内外端电极与保护层分别显示；修调形状没有型号级证据就不指定。
+
+> 原型仅供历史参考；以 [原位集成契约](../../../openspec/changes/standardize-electronics-library/in-place.md) 为准，不开发独立编辑工作台。
