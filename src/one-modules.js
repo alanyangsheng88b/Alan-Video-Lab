@@ -41,7 +41,7 @@ const moduleIcon=()=>{
  p.setAttribute('d','M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z');s.append(p);
  return s;
 };
-export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools}){
+export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools}){
  const openRuntime=installRuntimePanel({openExport});
  const panel=el('section','oneModulesPanel');panel.hidden=true;panel.className='one-panel';
  const title=el('h3','oneModulesTitle','专业模块');title.tabIndex=-1;
@@ -122,6 +122,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     add('writing-label','添加中文标注',()=>pop('addText'),true);break;
    case 'motion':
     add('motion-shelf','原生动效素材',showMotion);
+    if(motionTools){tools.append(motionTools.panel);motionTools.refresh()}
     add('motion-edit','编辑当前动效',()=>{
      if(!inspect({hasMotion:true}))throw Error('请先加入一个可编辑动效。');
     });break;
