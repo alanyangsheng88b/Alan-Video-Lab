@@ -40,7 +40,7 @@ export function validateScene(raw){
   if(electronics)fail('mixed single and multiple electronic assets');
   const anchors=new Set();
   electronicsInstances=arr(s.electronicsInstances,4).map(instance=>{
-   obj(instance,['id','version','sha256','motion','anchor','start','duration']);
+   obj(instance,['id','version','sha256','motion','anchor','start','duration','variant']);
    const {anchor,start,duration:window,...identity}=instance;
    if(typeof anchor!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(anchor)||anchors.has(anchor))fail('invalid or duplicate electronic instance anchor');
    anchors.add(anchor);

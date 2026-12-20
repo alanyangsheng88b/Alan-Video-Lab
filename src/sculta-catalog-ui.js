@@ -1,4 +1,4 @@
-import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,resolveElectronics} from './electronics-assets.mjs';
+import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,findImportedVariantAssets,resolveElectronics} from './electronics-assets.mjs';
 
 // Fixed line icons, never provider-supplied SVG. All model data is rendered
 // as text. The cards open proposals, not timeline insertions.
@@ -18,7 +18,7 @@ const glyphs={
 const names={mosfet:'MOSFET',gan:'GaN HEMT',igbt:'IGBT',diode:'二极管',resistor:'电阻',capacitor:'电容',inductor:'电感',ic:'IC 封装',pcb:'PCB',connector:'连接器',flange:'五孔法兰'};
 export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  const query=by('LibrarySearch'),cards=by('Cards');
- let standard=null,pending=null;
+ let standard=null,pending=null,reviewed=[];
  function paint(){
   const keyword=query.value.trim().toLowerCase();
   cards.replaceChildren();
@@ -51,6 +51,13 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
    const seen=standard;
    card.onclick=run(()=>openElectronics(canonicalElectronicsEntry,seen));cards.append(card);
   }
+  for(const {entry,record} of reviewed){
+   if(![entry.title,record.declaration.labelEn,record.label].join(' ').toLowerCase().includes(keyword))continue;
+   const card=node('button');card.type='button';card.dataset.cadAsset=record.declaration.stem;
+   const img=node('img');img.src=record.poster;img.alt='';img.loading='lazy';img.width=60;img.height=48;
+   card.append(img,node('b',entry.title),node('small','版本锁定 · '+record.label));
+   card.onclick=run(()=>openElectronics(entry,record));cards.append(card);
+  }
   by('LibraryCount').textContent=cards.childElementCount>printCount?
    cards.childElementCount+' 种 · 含已核验的标准 GLB':cards.childElementCount?cards.childElementCount+' 种 · 可编辑示意模型':
    cards.dataset.standardCatalog==='loading'?'正在检查授权器件…':'没有匹配的已授权器件，试试“电”或“GaN”';
@@ -61,11 +68,13 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  return {discover(){
   if(!openElectronics||pending)return pending;
   standard=null;cards.dataset.standardCatalog='loading';paint();
-  pending=fetchCanonicalElectronicsManifest().then(manifest=>{
+  const extras=fetchVariantElectronicsManifest().then(m=>{reviewed=findImportedVariantAssets(m)}).catch(()=>{reviewed=[]});
+  const board=fetchCanonicalElectronicsManifest().then(manifest=>{
    standard=resolveElectronics(manifest,canonicalElectronicsEntry);cards.dataset.standardCatalog='verified';
   }).catch(()=>{
    cards.dataset.standardCatalog='unavailable';
-  }).finally(()=>{
+  });
+  pending=Promise.all([board,extras]).finally(()=>{
    pending=null;paint();
   });
   return pending;

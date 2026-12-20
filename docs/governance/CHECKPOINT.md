@@ -51,3 +51,8 @@
 - Resume from [V11 delivery/evidence matrix](../assets/electronics-v1/V11-DELIVERY.md) and [in-place OpenSpec](../../openspec/changes/standardize-electronics-library/in-place.md). Canonical metadata and historic resolution use different manifest routes; exclusive discovery does not imply old project rewrites.
 - The ESP32 asset is an in-place derivation of an accepted historical exhibit, not a newly surveyed manufacturing model; source materials and released immutable archives remain separate. Standard fixture is not a release receipt.
 - Before release, check native-browser project journeys, high-quality visuals, same-frame independent animations, decoded audible high-definition output and hash-bound cold playback. No private file bytes or storage identifiers in public Git.
+
+## V12 checkpoint
+- User-merged V11 main: `abd476d14574cd0f059a6a953974b884dbbf623e`. The original private Site is the only release channel. Candidate private asset uses pinned ESP32 SHA `2c253c24ac8e31b17ebf7e4c67a971dbb4e70339801a1c3c85df9bce4cd9431e`; two legacy fingerprints are unchanged.
+- Release checkpoint: verify the original private Site access and saved version, exact application SHA, user operation and previous rollback. Do not mark release status from a draft, file, or CI alone. Latest instructions take precedence over historical preapproval wording.
+- Next tranche: integrate precise per-view animation capabilities for TO-220AB, MLCC and MRS25; optional lateral NMOS carrier animation from `5b8ed94` preserves the older narrated flow. Complete all native workflow, compatibility and one-click 1080p voiced MOSFET gates before claiming the next tranche.

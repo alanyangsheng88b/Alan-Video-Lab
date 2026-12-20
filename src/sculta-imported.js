@@ -1,10 +1,10 @@
-import {canonicalElectronicsEntry,createElectronicsScene,fetchCanonicalElectronicsManifest,resolveElectronics} from './electronics-assets.mjs';
+import {canonicalElectronicsEntry,createElectronicsScene,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,getImportedVariant,isVariantElectronics,resolveElectronics} from './electronics-assets.mjs';
 import {validateScene} from './scene-ir.mjs';
 
 const official='https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html';
 const evidence={'official-documented':'官方资料',measured:'已测量',typical:'典型参考',teaching:'教学示意',unknown:'未核实'};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const motions=[['lesson','完整拆装 · 30 秒'],['still','组装态 · 10 秒'],['turn','旋转 · 10 秒'],['disassemble','拆解 · 10 秒'],['assemble','复装 · 10 秒']];
+const motions=[['lesson','完整拆装 · 30 秒'],['reveal','揭示与复装 · 10 秒'],['charge','充放电（定性） · 10 秒'],['still','组装态 · 10 秒'],['turn','旋转 · 10 秒'],['disassemble','拆解 · 10 秒'],['assemble','复装 · 10 秒']];
 
 // A pinned GLB uses the native Sculta stage. The existing procedural state
 // remains intact and no review/size controls are claimed for imported geometry.
@@ -21,12 +21,13 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  guide.href=official;guide.target='_blank';guide.rel='noopener noreferrer';
  const motion=node('select');motion.id='scultaImportedMotion';motion.setAttribute('aria-label','入轨动画');
  for(const [id,label] of motions)motion.add(new Option(label,id));
+ const views=node('select');views.id='scultaImportedViews';views.setAttribute('aria-label','器件视图');
  const narrated=button('Lesson','加入 30 秒有声科普示例');narrated.hidden=!lesson;
  const add=button('Insert','加入 3D 时间轴');add.hidden=true;add.disabled=true;
  const together=button('Together','加入选中场景同框');together.hidden=true;
  by('Status').nextElementSibling.append(add,together);
  const header=node('div');header.className='cad-row';header.append(returning,retry);
- panel.append(header,summary,dimensions,node('strong','部件名称与属性'),detail,list,guide);
+ panel.append(header,summary,dimensions,views,node('strong','部件名称与属性'),detail,list,guide);
  if(insert){const label=node('label','入轨动画');label.htmlFor=motion.id;panel.append(label,motion)}
  if(lesson)panel.append(narrated);
  by('Body').querySelector('.cad-editor').append(panel);
@@ -49,6 +50,14 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  const isOpen=()=>!!current;
  const time=()=>{seek.value=String(Math.round(progress*100));value.textContent=seek.value+'%'};
  function update(){
+  const variant=current&&isVariantElectronics(current.entry.id), clip=asset?.clips?.[0];
+  views.disabled=inserting||!ready;guide.hidden=!!variant;
+  narrated.hidden=!lesson||!!variant;
+  buttons.get('explode').style.display=variant?'none':'';
+  buttons.get('assemble').style.display=variant?'none':'';
+  buttons.get('demo').style.display=variant&&!clip?'none':'';
+  buttons.get('demo').textContent=variant?(clip?.mode==='charge'?'充放电演示':'揭示与复装'):'演示';
+  seek.hidden=value.hidden=!!(variant&&!clip);
   for(const [id,b] of buttons){b.setAttribute('aria-pressed',String(active===id));b.disabled=!ready||inserting}
   for(const b of [seek,out,ins,reset,motion,...list.querySelectorAll('button')])b.disabled=!ready||inserting;
   add.hidden=!current||!insert;together.hidden=!current||!append||!canAppend?.();
@@ -56,7 +65,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   returning.disabled=retry.disabled=inserting;time();
  }
  function metadata(r){
-  summary.textContent=r.version+' · GLB 原材质 · 几何版本锁定，可拆装与入轨；非参数化固体或电路仿真。';
+  summary.textContent=r.variant?r.version+' · '+r.label+' · '+r.declaration.note:r.version+' · GLB 原材质 · 几何版本锁定，可拆装与入轨；非参数化固体或电路仿真。';
   const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.visualBoundsMm??r.dimensions?.visualMm;
   const isTuple=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>Number.isFinite(x)&&x>0);
   dimensions.textContent=[isTuple(boards,2)?'官方 PCB 外形：'+boards.map(x=>x.toFixed(2)).join(' × ')+' mm':'',
@@ -71,8 +80,8 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   detail.replaceChildren(node('strong',p.label+' / '+p.labelEn),node('small',evidence[p.evidence]||evidence.unknown),node('p',p.explanation));
   const parent=asset?.parts.find(n=>n.id===p.parentId);
   if(parent)detail.append(node('small','上级部件：'+parent.label));
-  for(const href of (Array.isArray(p.sources)?p.sources:[]).slice(0,4)){
-   if(typeof href!=='string'||!/^https:\/\/(?:docs|dl)\.espressif\.com\/[^\s]+$/.test(href))continue;
+  for(const href of (Array.isArray(p.sources)?p.sources:asset?.sources??[]).slice(0,4)){
+   if(typeof href!=='string'||!/^https:\/\/(?:(?:docs|dl)\.espressif\.com|www\.infineon\.com|fscdn\.rohm\.com|www\.murata\.com|article\.murata\.com|www\.vishay\.com)\/[^\s]+$/.test(href))continue;
    const a=node('a',href.includes('/schematics/')?'官方电路图':'官方部件资料');
    a.href=href;a.target='_blank';a.rel='noopener noreferrer';detail.append(a);
   }
@@ -100,7 +109,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   function tick(now){
    work=0;if(!ready||!current||!dialog.open)return;
    const x=clamp((now-begin)/duration,0,1);
-   progress=next==='demo'?ease(x<=.5?x*2:(1-x)*2):next==='turn'?old:old+((next==='explode'?1:0)-old)*ease(x);
+   progress=next==='demo'?(asset?.variant?x:ease(x<=.5?x*2:(1-x)*2)):next==='turn'?old:old+((next==='explode'?1:0)-old)*ease(x);
    rotation=next==='turn'?base+2*Math.PI*x:base;
    paint();time();
    if(ready&&x<1)work=requestAnimationFrame(tick);
@@ -130,9 +139,11 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   if(ready&&d){e.preventDefault();view.yaw+=d[0];view.pitch=clamp(view.pitch+d[1],-1.18,1.18);queue()}};
  canvas.addEventListener('wheel',e=>{if(ready){e.preventDefault();zoom(Math.exp(e.deltaY*.001))}},{passive:false});
  function disposeRuntime(){halt();resize.disconnect();rt?.dispose();rt=null;ready=false;drag=null}
- async function open(entry=canonicalElectronicsEntry,expected){
-  if(entry.id!==canonicalElectronicsEntry.id)throw Error('此入口仅打开已标准化的电子资产');
-  const token=++serial;disposeRuntime();current={entry,expected};asset=ir=null;
+ async function open(entry=canonicalElectronicsEntry,expected,variant=expected?.variant??entry.defaultVariant){
+  const isVariant=isVariantElectronics(entry.id);
+  if(!isVariant&&entry.id!==canonicalElectronicsEntry.id)throw Error('此入口仅打开已标准化的电子资产');
+  const token=++serial;disposeRuntime();current={entry,expected,variant};asset=ir=null;
+  views.replaceChildren(...(isVariant?entry.views.map(([id,label])=>new Option(label,id)):[]));views.value=variant??'';views.style.display=isVariant?'':'none';
   progress=0;rotation=0;view={yaw:0,pitch:0,zoom:1};active='assemble';motion.value='lesson';
   dialog.dataset.cadImported='true';panel.hidden=tools.hidden=false;retry.hidden=true;
   by('Name').textContent=entry.title;by('SourceLabel').textContent='版本锁定 · 3D';
@@ -141,10 +152,14 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   returning.focus({preventScroll:true});
   const live=()=>token===serial&&current&&dialog.open;
   try{
-   const rec=resolveElectronics(await fetchCanonicalElectronicsManifest(),entry);
+   const rec=isVariant?getImportedVariant(await fetchVariantElectronicsManifest(),entry,variant):resolveElectronics(await fetchCanonicalElectronicsManifest(),entry);
    if(!live())return;
-   if(expected&&rec.sha256!==expected.sha256)throw Error('资产目录已变化，请返回器件库重新选择');
-   const loaded=validateScene(createElectronicsScene(entry,rec,'disassemble',10));
+   if(expected&&(!isVariant||expected.variant===variant)&&rec.sha256!==expected.sha256)throw Error('资产目录已变化，请返回器件库重新选择');
+   const initial=isVariant?(rec.clips?.[0]?.mode??'still'):'disassemble';
+   const options=isVariant?rec.declaration.modes:motions.filter(([mode])=>!['reveal','charge'].includes(mode)).map(([mode])=>mode);
+   motion.replaceChildren(...motions.filter(([mode])=>options.includes(mode)).map(([mode,label])=>new Option(label,mode)));
+   motion.value=isVariant?initial:'lesson';
+   const loaded=validateScene(createElectronicsScene(entry,rec,initial,10));
    const {makeGeneratedRuntime}=await import('./generated-runtime.js');
    if(!live())return;
    const engine=makeGeneratedRuntime({mobile:matchMedia('(max-width: 760px)').matches});rt=engine;
@@ -160,14 +175,15 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
    }
    delete canvas.dataset.progress;delete canvas.dataset.frame;
    stage.replaceChildren(canvas);ready=true;resize.observe(stage);update();paint();
-   if(ready)status('可拆解或旋转，选中部件查看属性。');
+   if(ready)status(isVariant?'可旋转，选中部件查看属性。仅展示此视图已核验的动画。':'可拆解或旋转，选中部件查看属性。');
   }catch(e){
    if(!live())return;
    disposeRuntime();update();retry.hidden=false;
    placeholder.textContent='未加载标准模型，未替换为旧资产。';summary.textContent='可重试或返回器件库。';status(e.message,true);
   }
  }
- retry.onclick=()=>{if(current)void open(current.entry,current.expected)};
+ retry.onclick=()=>{if(current)void open(current.entry,current.expected,current.variant)};
+ views.onchange=()=>{if(current)void open(current.entry,current.expected,views.value)};
  async function apply(asLesson,asTogether=false){
   if(!ready||inserting||!current||!asset)return;
   inserting=true;halt();update();
