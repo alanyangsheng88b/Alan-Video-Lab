@@ -18,10 +18,45 @@ const glyphs={
 const names={mosfet:'MOSFET',gan:'GaN HEMT',igbt:'IGBT',diode:'二极管',resistor:'电阻',capacitor:'电容',inductor:'电感',ic:'IC 封装',pcb:'PCB',connector:'连接器',flange:'五孔法兰'};
 export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  const query=by('LibrarySearch'),cards=by('Cards');
- let standard=null,pending=null;
+ let standard=null,pending=null,state='idle',problem='';
+ const fixedThumbnail='/electronics/standard/'+canonicalElectronicsEntry.stem+'/assembled.webp';
+ function canonicalCard(keyword){
+  const text=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase();
+  if(!text.includes(keyword))return;
+  const card=node('button');card.type='button';card.dataset.cadAsset=canonicalElectronicsEntry.stem.replace(/-v11$/,'');
+  card.dataset.catalogStatus=state;
+  card.title='在科学 CAD 内预览 ESP32-S3-DevKitC-1 v1.1、21 个部件与拆装动画';
+  const cover=node('span');cover.className='sculta-standard-cover';
+  const photo=node('img');photo.alt='';photo.decoding='async';photo.hidden=true;
+  const label=node('small','ESP32');label.className='sculta-standard-cover-label';
+  cover.append(photo,label);
+  // Do not offer a stale or unverified preview when the manifest is missing.
+  if(standard?.poster===fixedThumbnail){
+   photo.onload=()=>{photo.hidden=false;label.hidden=true};
+   photo.onerror=()=>{photo.hidden=true;label.hidden=false;card.dataset.thumbnailStatus='unavailable'};
+   photo.src=fixedThumbnail;
+  }
+  const detail=node('small',state==='verified'?'21 个部件 · 可拆装 GLB':state==='unavailable'?'读取失败 · 点击重试':state==='loading'?'正在核验版本…':'点击核验并打开');
+  card.append(cover,node('b',canonicalElectronicsEntry.title),detail);
+  card.onclick=run(async()=>{
+   const record=standard??await discover();
+   if(record)return openElectronics(canonicalElectronicsEntry,record);
+   const failure=cards.querySelector('[data-cad-standard-error]');
+   failure?.focus({preventScroll:true});
+  });
+  cards.append(card);
+  if(state==='unavailable'){
+   const failure=node('div');failure.dataset.cadStandardError='';failure.tabIndex=-1;
+   const retry=node('button','重试加载 ESP32');retry.type='button';retry.onclick=()=>void discover();
+   const message=node('p',problem);message.setAttribute('role','status');failure.append(message,retry);cards.append(failure);
+  }
+ }
  function paint(){
   const keyword=query.value.trim().toLowerCase();
   cards.replaceChildren();
+  const showStandard=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase().includes(keyword);
+  canonicalCard(keyword);
+  let schematicCount=0;
   for(const [id,entry] of Object.entries(catalog)){
    const text=[id,names[id],entry.name,entry.keywords,entry.category,entry.description].join(' ').toLowerCase();
    if(!text.includes(keyword))continue;
@@ -37,37 +72,26 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
     if(model.template===id&&Object.entries(entry.parameters).every(([k,f])=>model.parameters[k]===f.default)){home();return}
     api.template(id);
    });
-   cards.append(card);
+   cards.append(card);schematicCount++;
   }
-  const printCount=cards.childElementCount;
-  const text=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase();
-  if(standard&&text.includes(keyword)){
-   const card=node('button');card.type='button';card.dataset.cadAsset=canonicalElectronicsEntry.stem.replace(/-v11$/,'');
-   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-   svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
-   const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',glyphs.pcb);svg.append(p);
-   card.append(svg,node('b','ESP32-S3-DevKitC-1 v1.1'),node('small','版本锁定 · 可拆装 GLB'));
-   card.title='在科学 CAD 内预览标准开发板、部件说明与拆装动画；资产需授权';
-   const seen=standard;
-   card.onclick=run(()=>openElectronics(canonicalElectronicsEntry,seen));cards.append(card);
-  }
-  by('LibraryCount').textContent=cards.childElementCount>printCount?
-   cards.childElementCount+' 种 · 含已核验的标准 GLB':cards.childElementCount?cards.childElementCount+' 种 · 可编辑示意模型':
-   cards.dataset.standardCatalog==='loading'?'正在检查授权器件…':'没有匹配的已授权器件，试试“电”或“GaN”';
+  const count=schematicCount+(showStandard?1:0);
+  by('LibraryCount').textContent=count?count+' 种'+(showStandard?(state==='verified'?' · 含正式 ESP32':state==='unavailable'?' · ESP32 加载失败':' · 正在核验 ESP32'):' · 可编辑示意模型'):'没有匹配的器件，试试“ESP32”或“GaN”';
+ }
+ function discover(){
+  if(!openElectronics)return Promise.resolve(null);
+  if(pending)return pending;
+  state='loading';problem='';cards.dataset.standardCatalog=state;paint();
+  pending=fetchCanonicalElectronicsManifest().then(manifest=>{
+   standard=resolveElectronics(manifest,canonicalElectronicsEntry);state='verified';return standard;
+  }).catch(e=>{
+   standard=null;state='unavailable';problem=e?.message||'无法读取正式 ESP32 资产，请重试。';return null;
+  }).finally(()=>{
+   cards.dataset.standardCatalog=state;pending=null;paint();
+  });
+  return pending;
  }
  query.oninput=paint;
  by('LibraryClear').onclick=()=>{query.value='';paint();query.focus()};
  paint();
- return {discover(){
-  if(!openElectronics||pending)return pending;
-  standard=null;cards.dataset.standardCatalog='loading';paint();
-  pending=fetchCanonicalElectronicsManifest().then(manifest=>{
-   standard=resolveElectronics(manifest,canonicalElectronicsEntry);cards.dataset.standardCatalog='verified';
-  }).catch(()=>{
-   cards.dataset.standardCatalog='unavailable';
-  }).finally(()=>{
-   pending=null;paint();
-  });
-  return pending;
- }};
+ return {discover};
 }
