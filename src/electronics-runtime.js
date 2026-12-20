@@ -58,7 +58,15 @@ function makeElectronicsInstanceRuntime(manifests){
    let k=3/max; carrier.scale.setScalar(k);carrier.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-k);
    const materials=new Map();
    gltf.scene.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
-    for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.color&&!materials.has(m))materials.set(m,m.color.clone());
+    for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.color&&!materials.has(m)){
+      // This exact authored TO-220 mesh has UV-degenerate nickel faces plus
+      // untangentized tinned leads. Avoid undefined anisotropic TBN shading;
+      // keep its layer geometry, metalness, roughness, and original file pin.
+      if(variant&&rec.declaration.stem==='silicon-power-nmos-to220ab'&&m.isMeshPhysicalMaterial&&m.anisotropy>0){
+        m.anisotropy=0;m.needsUpdate=true;
+      }
+      materials.set(m,m.color.clone());
+    }
    }});
    return {gltf,mixer,action,clip,carrier,key,materials,variant,tint:null};
   })();
