@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {fetchElectronicsManifest,fetchCanonicalElectronicsManifest,isStandardElectronics,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
+import {fetchElectronicsManifest,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,isVariantElectronics,isStandardElectronics,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
+
+import {inspectVariantGLTF,sampleVariantClip} from './electronics-variants.mjs';
 
 function makeElectronicsInstanceRuntime(manifests){
  let cached=null,active=null,sequence=0;
@@ -17,36 +19,48 @@ function makeElectronicsInstanceRuntime(manifests){
   if(cached?.key===key)return cached.promise;
   const previous=cached, generation=++sequence;
   const promise=(async()=>{
-   if(previous){try{const p=await previous.promise;p.mixer.uncacheRoot(p.gltf.scene);release(p.gltf)}catch{}}
-   const standard=isStandardElectronics(spec.id);
+   if(previous){try{const p=await previous.promise;p.mixer?.uncacheRoot(p.gltf.scene);release(p.gltf)}catch{}}
+   const variant=isVariantElectronics(spec.id), standard=variant?'variant':isStandardElectronics(spec.id)?'standard':'archival';
    if(!manifests.has(standard)){
-    const load=standard?fetchCanonicalElectronicsManifest:fetchElectronicsManifest;
+    const load=variant?fetchVariantElectronicsManifest:standard==='standard'?fetchCanonicalElectronicsManifest:fetchElectronicsManifest;
     manifests.set(standard,load().catch(e=>{manifests.delete(standard);throw e}));
    }
    const rec=resolvePinnedElectronics(await manifests.get(standard),spec);
-   const response=await fetch(rec.path,{credentials:'same-origin'});
+   const response=await fetch(rec.path,{credentials:'same-origin',redirect:'error'});
    if(!response.ok)throw Error('电子三维资产未找到');
    const bytes=await response.arrayBuffer();
    if(bytes.byteLength!==rec.bytes)throw Error('电子资产大小校验失败');
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
    if(digest!==spec.sha256)throw Error('电子资产校验失败，未加载');
+   const nodes=variant?inspectVariantGLTF(rec.declaration,new Uint8Array(bytes)):null;
    const gltf=await new GLTFLoader().parseAsync(bytes,'');
    if(generation!==sequence){release(gltf);throw Error('电子资产加载已取消')}
-   const clip=gltf.animations.find(a=>a.name==='explode');
-   if(!clip){release(gltf);throw Error('电子资产没有已登记的拆装动画')}
-   const mixer=new T.AnimationMixer(gltf.scene);
-   const action=mixer.clipAction(clip);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();
+   const clip=gltf.animations.find(a=>a.name===(variant?nodes.clips[0]?.name:'explode'));
+   if((!variant||nodes.clips.length)&&!clip){release(gltf);throw Error('电子资产没有已登记动画')}
+   const mixer=clip?new T.AnimationMixer(gltf.scene):null;
+   const action=mixer?.clipAction(clip);
+   if(action){action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play()}
    const carrier=new T.Group();carrier.add(gltf.scene);
-   // Derived library files are in glTF metres. Frame fitting uses a render-only wrapper.
+   const modelNodes=new Map(),byIndex=new Map(nodes?.parts.flatMap(p=>p.nodeIndices.map(i=>[i,p.id]))??[]);
+   if(variant)gltf.scene.traverse(o=>{
+    const i=gltf.parser.associations.get(o)?.nodes;
+    if(!Number.isInteger(i))return;
+    if(nodes.ignoreNodes.includes(i))o.userData.ignoreElectronicsPick=true;
+    if(byIndex.has(i)){o.userData.selectionId=byIndex.get(i);modelNodes.set(i,o)}
+   });
+   if(variant&&[...byIndex.keys()].some(i=>!modelNodes.has(i))){release(gltf);throw Error('电子资产部件无法绑定')}
+   if(action&&variant)mixer.setTime(nodes.clips[0].from);
    gltf.scene.updateMatrixWorld(true);
-   const bounds=new T.Box3().setFromObject(gltf.scene),size=bounds.getSize(new T.Vector3());
+   const fit=nodes&&rec.fitPartId?nodes.parts.find(p=>p.id===rec.fitPartId):null;
+   const fitNode=fit?modelNodes.get(fit.nodeIndices[0]):null;
+   const bounds=new T.Box3().setFromObject(fitNode??gltf.scene),size=bounds.getSize(new T.Vector3());
    const max=Math.max(size.x,size.y,size.z);if(!(max>0&&max<10)){release(gltf);throw Error('电子资产尺寸无效')}
    let k=3/max; carrier.scale.setScalar(k);carrier.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-k);
    const materials=new Map();
    gltf.scene.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
     for(const m of Array.isArray(n.material)?n.material:[n.material])if(m.color&&!materials.has(m))materials.set(m,m.color.clone());
    }});
-   return {gltf,mixer,action,clip,carrier,key,materials,tint:null};
+   return {gltf,mixer,action,clip,carrier,key,materials,variant,tint:null};
   })();
   cached={key,promise,ready:null};
   try{const ready=await promise;if(cached?.key===key&&sequence===generation)cached.ready=ready;return ready}
@@ -56,6 +70,7 @@ function makeElectronicsInstanceRuntime(manifests){
   if(!active)return null;
   const hits=raycaster.intersectObject(active.carrier,true);
   for(const hit of hits){for(let node=hit.object;node&&node!==active.carrier;node=node.parent){
+   if(node.userData.ignoreElectronicsPick)break;
    if(typeof node.userData.selectionId==='string')return {partId:node.userData.selectionId,distance:hit.distance};
    if(typeof node.userData.assetPartId==='string')return {partId:node.userData.assetPartId,distance:hit.distance};
   }}
@@ -69,12 +84,14 @@ function makeElectronicsInstanceRuntime(manifests){
    anchor.material.colorWrite=false;anchor.material.depthWrite=false;anchor.castShadow=false;
   },update(spec,t,duration,style){if(active&&spec){
     const {action,mixer,clip,gltf}=active;
-    action.enabled=true;action.paused=false;action.reset().play();
-    mixer.setTime(assemblyProgress(spec.motion,t,duration)*clip.duration);
+    if(action){
+      action.enabled=true;action.paused=false;action.reset().play();
+      mixer.setTime(active.variant?sampleVariantClip(spec,t,duration):assemblyProgress(spec.motion,t,duration)*clip.duration);
+    }
     const tint=style?.color??'#ffffff';
     if(active.tint!==tint){active.tint=tint;const multiplier=new T.Color(tint);
       for(const [mat,original] of active.materials)mat.color.copy(original).multiply(multiplier)}
-  }},detach(){active?.carrier.removeFromParent();active=null},dispose(){this.detach();sequence++;const p=cached;cached=null;p?.promise.then(v=>{v.mixer.uncacheRoot(v.gltf.scene);release(v.gltf)},()=>{})}};
+  }},detach(){active?.carrier.removeFromParent();active=null},dispose(){this.detach();sequence++;const p=cached;cached=null;p?.promise.then(v=>{v.mixer?.uncacheRoot(v.gltf.scene);release(v.gltf)},()=>{})}};
 }
 
 // Slots own separate parsed object trees, AnimationMixers, and materials. The
