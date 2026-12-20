@@ -98,7 +98,13 @@ async function inspectShape(page,viewport,s){
   assert.ok(maxError<.015,'mark moved on resize: '+viewport.width+'px, '+box);
   await expect(page.locator('#markSend')).toBeInViewport();
   assert.ok(await page.locator('#reviewMarks').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await page.screenshot({path:join(out,s.name+'-mark-'+viewport.width+'.png')});
+  const screenshotName=s.name+'-mark-'+viewport.width+'.png', captureStarted=performance.now();
+  try{await page.screenshot({path:join(out,screenshotName)})}
+  catch(error){
+    console.error('Scoped review screenshot failed',JSON.stringify({screenshotName,viewport,
+      elapsedMs:Math.round(performance.now()-captureStarted),shapeVisible:true,alignmentError:maxError}));
+    throw error;
+  }
   return {width:viewport.width,maxError};
 }
 async function annotate(page,s){
