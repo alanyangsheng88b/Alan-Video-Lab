@@ -77,6 +77,7 @@ import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
 import {installExportControls} from './export-controls.js';
 import {installWorkspaceLayoutV3} from './workspace-layout-v3.mjs';
+import './workspace-layout-v3.css';
 import {usePresenterAsset,presenterAssetRevision,clearPresenterAsset} from './presenter.js';
 import {REVIEWED_ACTOR_KEY,verifyReviewedActor,reviewActorSize,isReviewedActorCapable} from './local-reviewed-actor.mjs';
 import {cloudActorPreference,configuredDefaultActor,DEFAULT_ACTOR_META,loadCloudActorAvailability,loadCloudReviewedActor,projectCloudActorKey,readCloudActorPreference} from './cloud-reviewed-actor.mjs';

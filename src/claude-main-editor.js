@@ -1,7 +1,5 @@
-import {installWorkspaceLayoutV3} from './workspace-layout-v3.mjs';
 import '../design/claude-v2/04-design-system/tokens.css';
 import './claude-main-editor.css';
-import './workspace-layout-v3.css';
 
 const viewKey='alan-v2:editor-density';
 const by=id=>document.getElementById(id);
@@ -155,7 +153,6 @@ export function installClaudeMainEditor({app,readZoom,setZoom}){
  dock.addEventListener('change',sync);
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-alpha3-workspace']});
  sync();
- installWorkspaceLayoutV3(app);
 }
 
 const thumbCache=new WeakMap();
