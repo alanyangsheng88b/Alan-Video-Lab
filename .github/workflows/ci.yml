@@ -8,6 +8,20 @@ permissions:
   contents: read
 jobs:
   verify:
+    # Keep the existing required check name. Neither suite may be dropped or
+    # masked by a successful sibling job.
+    needs: [core, motion-audition]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require all preserved verification suites
+        env:
+          CORE_RESULT: ${{ needs.core.result }}
+          MOTION_RESULT: ${{ needs['motion-audition'].result }}
+        run: test "$CORE_RESULT" = success && test "$MOTION_RESULT" = success
+
+  core:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -40,7 +54,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
         run: >-
           npm run e2e -- --reporter=list,json
-          --grep-invert '30 second GaN real H264 export and decoded playback'
+          --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)'
       - name: Replay scoped ChatGPT edits through the real browser review
         run: node tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay
       - name: Upload browser screenshots and failure traces
@@ -77,6 +91,36 @@ jobs:
         with:
           name: alan-video-lab-dist
           path: dist
+
+  motion-audition:
+    name: Real motion library pixels (exclusive software renderer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      # Preserve both browser projects, the same six test identities, real
+      # pixel thresholds and per-test timeouts. A slow sibling browser must
+      # not compete for this Chromium software compositor.
+      - name: Motion library regressions on both browser engines
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-motion-library/browser-report.json
+        run: >
+          npm run e2e -- --workers=1 --reporter=list,json
+          --grep '(^|[ /])motion-library\.spec\.ts([ :]|$)'
+          --output test-results-motion-library
+      - name: Retain exact browser evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: alan-video-lab-motion-library-evidence
+          path: test-results-motion-library
+          if-no-files-found: ignore
 
   offline-science:
     name: Offline Mandarin science film
