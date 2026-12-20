@@ -76,7 +76,7 @@ import {installGuidedScience} from './guided-science-ui.js';
 import {installExportControls} from './export-controls.js';
 import {usePresenterAsset,presenterAssetRevision,clearPresenterAsset} from './presenter.js';
 import {REVIEWED_ACTOR_KEY,verifyReviewedActor,reviewActorSize,isReviewedActorCapable} from './local-reviewed-actor.mjs';
-import {cloudActorPreference,loadCloudActorAvailability,loadCloudReviewedActor,projectCloudActorKey,readCloudActorPreference} from './cloud-reviewed-actor.mjs';
+import {cloudActorPreference,configuredDefaultActor,DEFAULT_ACTOR_META,loadCloudActorAvailability,loadCloudReviewedActor,projectCloudActorKey,readCloudActorPreference} from './cloud-reviewed-actor.mjs';
 import {createEditCommands} from './edit-commands.mjs';
 import {describeFace,parseFaceTrack} from './face-channels.mjs';
 import {visemeTimeline,mergeCueKeys} from './facial-rig.mjs';
@@ -118,6 +118,8 @@ function rememberHydratedRevision(raw){
 }
 const packagedEditor=sampleWorkspace({read:readEditorStore,write:(p,key,guard)=>writeStore(p,key??slotKey,guard),loadActor:usePresenterAsset,homeWhenUnspecified:true});
 const {saveProject,loadProject}=packagedEditor;
+const stagedActorDefault=document.querySelector('meta[name="'+DEFAULT_ACTOR_META+'"]')?.content;
+let openingDefaultActor=!packagedEditor.enabled&&stagedActorDefault!==undefined;
 const localSaveScope=()=>slotKey??'current';
 // The private example and its owner-only default workspace retain their
 // earlier separate persistence rules. Native local current and named slots
@@ -927,6 +929,16 @@ const historyPageReplace=url=>window.history.replaceState(null,'',url);
 const currentPreviewStamp=()=>previewStamp(projectSequence,editEpoch,presenterAssetRevision(),time,screen.width,screen.height);
 const timelineFrame=previewTicket(loop);
 async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
+ // A staged original must win the first paint: never flash the older actor
+ // or create its GPU resources while restoring the project's model choice.
+ if(openingDefaultActor||app.dataset.cloudActorState==='loading')return;
+ if(app.dataset.cloudActorState==='blocked'&&(!clips.length||
+    clips.some(c=>c.ir?.presenter&&active(c,time)&&!muted.has(c.track)))){
+  // Missing identity is not a license to draw a different actor. Scenes
+  // at times without Alan remain viewable while the user resolves it.
+  ctx.clearRect(0,0,screen.width,screen.height);delete screen.dataset.paintedTime;
+  delete screen.dataset.presenterPosition;visibleScene=null;return;
+ }
  if(document.hidden||app.hidden||characterRendererLease||app.dataset.a3Special==='motion'){timelineFrame.request();return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  if(playing&&!exporting){seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt);if(time>=duration())playing=false;for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
@@ -1186,11 +1198,13 @@ function installScienceStudio(host){
     if(exporting||takeSession)throw Error('请先停止录制或导出');
     source=new File([release.actor.getSourceBytes()],'Alan Studio 已校验源模型.glb',{type:'model/gltf-binary'});
    }
-   const lockedCloud=()=>['loading','ready','blocked'].includes(app.dataset.cloudActorState);
+   const lockedCloud=()=>['loading','blocked'].includes(app.dataset.cloudActorState)||
+    app.dataset.cloudActorState==='ready'&&app.dataset.cloudActorMode!=='default';
    if(lockedCloud())throw Error('此工程已锁定人物版本；请在「人物 → 模型」明确切换。');
    const caps=await usePresenterAsset(source,{qualify:()=>!lockedCloud()&&!exporting&&!takeSession});
    if(release)app.dataset.studioSdkAsset=release.sha256;else delete app.dataset.studioSdkAsset;
    faceStatus.textContent=describeFace(caps);app.dataset.actorSource='imported';app.dataset.motionDisplayModel=release?'Alan · SDK 发布包':'Alan · 本机模型';dirty=true;
+   clearCloudActorStatus();
    say(release?'SDK 已校验并载入角色；当前视频时间轴未被替换。':'面部模型已在当前会话载入');
   }catch(e){say(e.message)}finally{release?.dispose();face.value=''}
  };
@@ -1534,13 +1548,14 @@ $('jsonFile').onchange=async e=>{
   load(data);
   if(fresh){
    documentId=crypto.randomUUID().replaceAll('-','');slotKey='alan-v2-project:'+documentId;currentSummaryId=documentId;
-   if(app.dataset.actorSource==='cloud-reviewed'){
-    clearPresenterAsset();delete app.dataset.motionDisplayModel;delete app.dataset.cloudActorTier;
-    app.dataset.actorSource='public';dirty=true;timelineFrame.request();
+   if(app.dataset.actorSource==='cloud-reviewed'||['loading','blocked'].includes(app.dataset.cloudActorState)){
+    if(app.dataset.actorSource==='cloud-reviewed')resetToBasicActor();
+    clearCloudActorStatus();
    }
-   setCloudActorStatus();
    const u=new URL(location.href);u.searchParams.set('studio','editor');u.searchParams.set('project',documentId);u.searchParams.delete('flow');
    historyPageReplace(u);scheduleSave();
+   if(!packagedEditor.enabled&&app.dataset.actorSource!=='imported'&&app.dataset.actorSource!=='local-reviewed')
+    await restoreInitialActor();
   }
   say(projectMediaRefs.some(row=>row.sha256)?'工程 JSON 已打开。选择「重连工程素材」按指纹找回原素材。':'工程 JSON 已打开；如有外部媒体，请保留原始素材。');
  }catch(err){say(err.message)}finally{e.target.value=''}
@@ -1596,7 +1611,7 @@ $('cancel').onclick=()=>abort?.abort();
 dimensions(screen);refresh();
 // initialized before the first editor refresh
 // The default welcome model must not race a packaged actor on first paint.
-if(localRender||!packagedEditor.enabled)timelineFrame.request();
+if(localRender||!packagedEditor.enabled&&!openingDefaultActor)timelineFrame.request();
 if(localRender){window.__alanRender={async actor(base64){
   if(typeof base64!=='string'||base64.length>Math.ceil(20*1024*1024/3)*4)throw Error('Invalid local actor');
   const bytes=Uint8Array.from(atob(base64),v=>v.charCodeAt(0));
@@ -1620,7 +1635,8 @@ else if(packagedEditor.enabled){
   if(document.hidden){playing=false;for(const {el} of assetMap.values())el.pause?.()}
  });
 }
-else initialProjectReady=restoreProjectCloudActor().then(found=>found?undefined:restoreReviewedActor()).then(loadProject).then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message));
+else initialProjectReady=restoreInitialActor().then(loadProject).then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message))
+ .finally(()=>{if(openingDefaultActor){openingDefaultActor=false;dirty=true;timelineFrame.request()}});
 
 async function loadReviewedActor(bytes,stillCurrent,cloudEntry){
  const entry=cloudEntry??await verifyReviewedActor(bytes);
@@ -1633,26 +1649,48 @@ async function loadReviewedActor(bytes,stillCurrent,cloudEntry){
  dirty=true;timelineFrame.request();
 }
 function setCloudActorStatus(state='',message=''){
+ const wasWaiting=['loading','blocked'].includes(app.dataset.cloudActorState);
  if(state)app.dataset.cloudActorState=state;else delete app.dataset.cloudActorState;
+ if(wasWaiting&&state!=='loading'){dirty=true;timelineFrame.request()}
  const banner=$('cloudActorStatus');
  if(!banner)return;
  banner.hidden=!message;banner.textContent=message;
 }
-async function restoreProjectCloudActor(){
+function clearCloudActorStatus(){
+ delete app.dataset.cloudActorTier;
+ delete app.dataset.cloudActorMode;
+ setCloudActorStatus();
+}
+function resetToBasicActor(){
+ clearPresenterAsset();delete app.dataset.motionDisplayModel;delete app.dataset.studioSdkAsset;
+ app.dataset.actorSource='public';dirty=true;timelineFrame.request();
+}
+function blockCloudActor(mode,error){
+ const subject=mode==='default'?'默认 Alan V11.3（中档）':'工程指定的 Alan 原版';
+ setCloudActorStatus('blocked',subject+'暂不可用：'+(error?.message||'读取失败')+'。未用其他模型替代。请到「人物 → 模型」重试，或明确选择基础模型。');
+}
+async function restoreInitialActor(){
+ const scope=projectCloudActorKey(slotKey);
+ const current=()=>scope===projectCloudActorKey(slotKey)&&app.dataset.actorSource!=='imported';
+ let mode='explicit';
  try{
-  const pref=readCloudActorPreference(await readStore(projectCloudActorKey(slotKey)));
-  if(!pref)return false;
-  if(pref.tier===null)return true;
+  let pref=readCloudActorPreference(await readStore(scope));
+  if(!current())return;
+  if(pref?.tier===null)return; // an explicitly chosen base model is not "unset"
+  if(!pref){
+   if(await restoreReviewedActor(current)||!current())return;
+   mode='default';
+   pref=configuredDefaultActor(stagedActorDefault);
+   if(!pref)return;
+  }
   const signal=AbortSignal.timeout(45000);
-  setCloudActorStatus('loading','正在核验并加载此工程锁定的 Alan V11.3 原版。');
+  const subject=mode==='default'?'默认 Alan V11.3 中档原版':'此工程锁定的 Alan V11.3 原版';
+  setCloudActorStatus('loading','正在核验并加载'+subject+'。');
   const {bytes,entry}=await loadCloudReviewedActor(pref.tier,{signal});
-  await loadReviewedActor(bytes,()=>!signal.aborted&&!exporting&&!takeSession&&app.dataset.actorSource!=='imported',entry);
-  app.dataset.cloudActorTier=entry.id;
+  await loadReviewedActor(bytes,()=>current()&&!signal.aborted&&!exporting&&!takeSession,entry);
+  app.dataset.cloudActorTier=entry.id;app.dataset.cloudActorMode=mode;
   setCloudActorStatus('ready');
- }catch(e){
-  setCloudActorStatus('blocked','工程指定的 Alan 原版暂不可用：'+(e?.message||'读取失败')+'。如显示基础参考，它不是原版；请到「人物 → 模型」恢复后再导出。');
- }
- return true;
+ }catch(error){if(current())blockCloudActor(mode,error)}
 }
 const cloudReview=packagedEditor.enabled||localRender?null:{
  availability:loadCloudActorAvailability,
@@ -1664,28 +1702,29 @@ const cloudReview=packagedEditor.enabled||localRender?null:{
   if(!stillCurrent())throw Error('请先结束当前操作再加载模型');
   const {bytes,entry}=await loadCloudReviewedActor(tier,{signal,onProgress});
   await loadReviewedActor(bytes,stillCurrent,entry);
-  app.dataset.cloudActorTier=entry.id;
+  app.dataset.cloudActorTier=entry.id;app.dataset.cloudActorMode='explicit';
   setCloudActorStatus('ready');
   try{await writeStore(cloudActorPreference(tier),key)}
   catch{setCloudActorStatus('ready','当前会话已使用原版模型，但人物版本偏好未能保存，刷新后请重新选择。')}
  },
  async clear(){
   await writeStore(cloudActorPreference(null),projectCloudActorKey(slotKey));
-  if(app.dataset.actorSource!=='public'){
-   clearPresenterAsset();delete app.dataset.motionDisplayModel;delete app.dataset.cloudActorTier;
-   app.dataset.actorSource='public';dirty=true;timelineFrame.request();
-  }
-  setCloudActorStatus();
+  if(app.dataset.actorSource!=='public')resetToBasicActor();
+  clearCloudActorStatus();
  }
 };
-async function restoreReviewedActor(){
+async function restoreReviewedActor(current){
  try{
   const saved=await readStore(REVIEWED_ACTOR_KEY);
-  if(saved==null)return;
-  await loadReviewedActor(saved,()=>!exporting&&!takeSession&&app.dataset.actorSource!=='imported');
- }catch(e){
-  app.dataset.reviewedActorWarning='未能恢复本机 Alan V11.3，当前使用基础模型。请重新选择已核验模型。';
-  say(app.dataset.reviewedActorWarning);
+  if(saved==null||!current())return false;
+  await loadReviewedActor(saved,()=>current()&&!exporting&&!takeSession);
+  return true;
+ }catch(error){
+  if(current()){
+   app.dataset.reviewedActorWarning='未能恢复您选择的本机 Alan V11.3。请重新选择已核验模型。';
+   blockCloudActor('explicit',error);
+  }
+  return true;
  }
 }
 const localReview=packagedEditor.enabled||localRender?null:{
@@ -1696,17 +1735,16 @@ const localReview=packagedEditor.enabled||localRender?null:{
   const bytes=await file.arrayBuffer(),stillCurrent=()=>stillOpen()&&!exporting&&!takeSession&&!viewGesture;
   await loadReviewedActor(bytes,stillCurrent);
   delete app.dataset.reviewedActorWarning;
-  setCloudActorStatus();
+  clearCloudActorStatus();
   try{await writeStore(null,projectCloudActorKey(slotKey));await writeStore(bytes,REVIEWED_ACTOR_KEY)}
   catch(e){app.dataset.reviewedActorWarning='模型已用于当前会话，但浏览器未能保存。刷新后请重新选择。'}
  },
  async clear(){
   await writeStore(null,REVIEWED_ACTOR_KEY);
-  if(app.dataset.actorSource==='local-reviewed'){
-   clearPresenterAsset();delete app.dataset.motionDisplayModel;
-   app.dataset.actorSource='public';dirty=true;timelineFrame.request();
-  }
+  if(app.dataset.actorSource==='local-reviewed')resetToBasicActor();
   delete app.dataset.reviewedActorWarning;
+  clearCloudActorStatus();
+  await restoreInitialActor();
  }
 };
 

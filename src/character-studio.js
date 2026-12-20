@@ -171,7 +171,9 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   reference.setAttribute('aria-pressed','false');
   const comparisons=el('div','cs-compare');comparisons.hidden=compare.hidden&&reference.hidden;comparisons.append(compare,reference);
   const design=el('img','cs-reference');design.id='characterDesignImage';reference.setAttribute('aria-controls',design.id);design.alt='原始角色设定图（视觉参考，不是模型画面）';design.hidden=true;
-  picture.append(canvas,design,zoom,comparisons);stage.append(bar,picture,controls);
+  const missing=el('div','cs-asset-warning');missing.hidden=true;missing.setAttribute('role','status');
+  missing.append(el('strong','','原版 Alan 暂不可用'),el('p','','请在模型面板重试、选择其他原版精度，或主动使用基础模型。'));
+  picture.append(canvas,design,zoom,comparisons,missing);stage.append(bar,picture,controls);
   const panel=el('div','cs-panel');panel.id='characterPanel';
   const picker=el('div','cs-picker'),inspector=el('div','cs-inspector');
   const tools=el('div','cs-tune');
@@ -185,6 +187,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   const apply=button('添加到片尾',()=>{
    try{
     if(!guard()||pending||!view.ready)throw Error('模型尚未准备好，请稍后再试');
+    if(models?.cloudReview?.blocked())throw Error('请选择经过核验的原版，或明确选用基础模型。');
     if(!hasChange())throw Error('请先选择预设或调整参数。');
     if(editing)target.commit(audition);else insert(audition,{preserveFrame:!!session});
     dialog.close('applied');notice(editing?'已更新人物 · '+target.range+'，可撤销。':'已将角色、服装和表演一起添加到片尾，可撤销。');
@@ -197,14 +200,20 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   let tab=route&&!session?'model':'face',framing='face',page=0,group='',pending=true,parts=[],caps,pose,light=editing?'keep':'studio',tier=isPhone()?'edit':'preview';
   const info=s=>set(status,s);
   const fail=e=>{info(e?.message||'预览失败');if(!view?.ready){apply.disabled=true;pending=false}};
+  function showMissing(active){
+   missing.hidden=!active;
+   canvas.style.visibility=active?'hidden':'';
+   for(const b of [...bar.children,...zoom.children,play,seek])b.disabled=active;
+  }
   const view=createCharacterViewport({canvas,onError:fail,
    onReady(capabilities,diagnostic){
     if(!dialog.open)return;
     caps=capabilities;pose=diagnostic;
     parts=(pose.wardrobeParts??[]).filter(p=>Object.hasOwn(garments,p));
-    pending=false;apply.disabled=!hasChange();destination.disabled=false;seek.max=audition.duration;
+    pending=false;apply.disabled=!hasChange()||!!models?.cloudReview?.blocked();destination.disabled=false;seek.max=audition.duration;
     for(const b of tabs.children)b.disabled=false;
-    set(model,app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:session?'基础模型':'Alan'));
+    showMissing(false);
+    set(model,app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:session?'基础模型 · 非 V11.3':'Alan'));
     if(session&&!parts.length)set(model,model.textContent+' · 此模型不支持换装');
     show();
    },
@@ -285,7 +294,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   function refresh(next,at){
    try{
     const draft={...state,...next},ir=compile(draft);audition=ir;
-    const changed=hasChange();apply.disabled=!changed;
+    const changed=hasChange();apply.disabled=!changed||!!models?.cloudReview?.blocked();
     state=draft;seek.max=ir.duration;view.change(ir,at);
     if(session)dialog.dataset.dirty=String(editing?changed:editable(ir)!==cleanAppend);
     const chosen=state.acting?.pose??state.acting?.action;
@@ -382,8 +391,8 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     await leasePreview?.(lifecycle.signal);await view.load(audition);
    }catch(e){
     if(!dialog.open)return;
-    pending=false;apply.disabled=!view.ready||!hasChange();destination.disabled=false;
-    for(const b of tabs.children)b.disabled=false;
+    pending=false;apply.disabled=!view.ready||!hasChange()||!!models?.cloudReview?.blocked();destination.disabled=false;
+    for(const b of tabs.children)b.disabled=!view.ready;
     cloudState.error=e?.message||'模型加载失败';fail(e);
    }finally{
     cloudState.loading=null;
@@ -414,11 +423,13 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    const still={wardrobe:state.wardrobe,duration:4,speed:1,intensity:1};
    if(tab==='model'){
     section('人物与镜头');
-    const summary=el('div','cs-stats');
-    for(const [num,label] of [[pose.bones.length,'骨骼'],[(caps.arkitCount??0)+'/52','面部通道'],[parts.length,'可换部件']]){
-     const item=el('div');item.append(el('b','',String(num)),el('span','',label));summary.append(item);
+    if(pose){
+     const summary=el('div','cs-stats');
+     for(const [num,label] of [[pose.bones.length,'骨骼'],[(caps.arkitCount??0)+'/52','面部通道'],[parts.length,'可换部件']]){
+      const item=el('div');item.append(el('b','',String(num)),el('span','',label));summary.append(item);
+     }
+     tools.append(summary);
     }
-    tools.append(summary);
     if(models?.choices?.length>1){
      picker.append(select('characterLOD','模型精度',models.choices,models.current(),async(id,input)=>{
       pending=true;view.pause();apply.disabled=true;input.disabled=true;destination.disabled=true;
@@ -429,7 +440,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
        if(dialog.open)await view.load(audition);
       }catch(e){
        if(!dialog.open)return;
-       pending=false;input.disabled=false;input.value=models.current();apply.disabled=!view.ready||!hasChange();destination.disabled=false;
+       pending=false;input.disabled=false;input.value=models.current();apply.disabled=!view.ready||!hasChange()||!!models?.cloudReview?.blocked();destination.disabled=false;
        for(const b of tabs.children)b.disabled=false;
        fail(e);
       }
@@ -451,8 +462,9 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
       try{await action();if(dialog.open){await leasePreview?.(lifecycle.signal);await view.load(audition)}}
       catch(error){
        if(!dialog.open)return;
-       pending=false;apply.disabled=!view.ready||!hasChange();destination.disabled=false;
-       for(const b of [...tabs.children,...controls])b.disabled=false;
+       pending=false;apply.disabled=!view.ready||!hasChange()||!!models?.cloudReview?.blocked();destination.disabled=false;
+       for(const b of tabs.children)b.disabled=!view.ready;
+       for(const b of controls)b.disabled=false;
        fail(error);
       }
      }
@@ -461,6 +473,10 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
      const localBox=el('div','cs-local-model');localBox.append(...controls,pick);picker.append(localBox);
      hint('明确选择后，已核验模型会仅在当前浏览器保存，并用于此网站的各项目。模型不上传，也不随工程同步。');
      if(local.warning())hint(local.warning());
+    }
+    if(!pose){
+     info('请先选择可用的原版 Alan。');
+     return;
     }
     section('观察部位');
     const row=el('div','cs-options');
@@ -643,8 +659,14 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
    session.dirty=()=>dialog.dataset.dirty==='true';
   }
   dialog.showModal();
-  Promise.resolve(ready).then(()=>{if(dialog.open&&!lifecycle.signal.aborted)return leasePreview?.(lifecycle.signal)}).then(()=>{
-   if(dialog.open&&!lifecycle.signal.aborted)return view.load(audition);
+  Promise.resolve(ready).then(async()=>{
+   if(!dialog.open||lifecycle.signal.aborted)return;
+   if(models?.cloudReview?.blocked()){
+    pending=false;tab='model';set(model,'原版 Alan 未加载');showMissing(true);show();
+    return;
+   }
+   await leasePreview?.(lifecycle.signal);
+   if(dialog.open&&!lifecycle.signal.aborted)await view.load(audition);
   }).catch(fail);
  }
 }
