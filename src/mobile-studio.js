@@ -196,7 +196,7 @@ function installInspector(panel,trigger){
  });
 }
 
-export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf}){
+export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf,insertElectronic,insertElectronicLesson,appendElectronic,canAppendElectronic}){
  // Match the compact layout in mobile-studio.css, including tablet portrait and split view.
  const compact=matchMedia('(max-width:1024px), (max-height:500px)');
  const scrollToEditor=target=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
@@ -285,7 +285,7 @@ export function installMobileStudio({app,nav,main,tools,presets,motion,bar,left,
  roleTab.addEventListener('click',()=>scrollToEditor(shortcuts));
  // DOM order mirrors the working order. The timeline stays near the canvas even on a phone.
  main.after(timeline,shortcuts,quick);
- installScultaUI({app,quick,main});
+ installScultaUI({app,quick,main,insertElectronic,insertElectronicLesson,appendElectronic,canAppendElectronic});
  // Keep the existing motion library immediately available. Move dense authoring panels below the timeline on phones.
  const editing=el('section','studio-editing');const eh=el('div','studio-section-heading');eh.append(el('strong','','角色与专业编辑'),el('small','','录制 · AI · 精细控制'));editing.append(eh);
  for(const id of ['motionStudio','recordingWorkbench','animationDirector','scienceStudio']){const p=by(id);if(p)editing.append(p)}

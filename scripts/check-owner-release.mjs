@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {MANIFEST_SHA256,RELEASE,validateManifest,verifyGLB} from '../packages/alan-character-assets/index.mjs';
 import {DEFAULT_ACTOR_CONTENT} from '../src/cloud-reviewed-actor.mjs';
-import {electronicsCatalog,resolveElectronics} from '../src/electronics-assets.mjs';
+import {canonicalElectronicsEntry,canonicalElectronicsManifest,electronicsCatalog,resolveElectronics} from '../src/electronics-assets.mjs';
 
 const electronicsPins=Object.freeze({
   claude:'4fa0519ba35d887c6d2ed24bfa5c9cc7d437f95742c206cdbf34fee81d99e5d9',
@@ -24,7 +24,7 @@ const comment=/<!--[\s\S]*?-->/g;
 const isOverlay=path=>/^\/(private|electronics|production-voice)\//.test(path);
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function require(ok){if(!ok)throw Object.assign(Error('mismatch'),{code:'MISMATCH'})}
-export async function tryOwnerRelease(dist,commit,{trustedDist}={}) {
+export async function tryOwnerRelease(dist,commit,{trustedDist,standardReceipt}={}) {
   if(!/^[0-9a-f]{40}$/.test(commit??''))throw Error('Expected exact application commit');
   const root=await realpath(dist);
   const verified=[],failures=[];
@@ -81,6 +81,26 @@ export async function tryOwnerRelease(dist,commit,{trustedDist}={}) {
   }
   for(const [path,digest] of Object.entries(electronicsExtras))
     await check(path,8*2**20,b=>require(hash(b)===digest));
+  // A pre-release overlay may not appear in any owner publication. Accepted release
+  // requires independent identities for both the manifest and immutable GLB.
+  const standardPresent=await lstat(join(root,canonicalElectronicsManifest)).then(()=>true,e=>{
+    if(e.code==='ENOENT')return false;throw e;
+  });
+  if(standardPresent||standardReceipt){
+    const standard=await check(canonicalElectronicsManifest,512*1024,b=>{
+      const expected=standardReceipt?.manifestSHA256;
+      require(/^[0-9a-f]{64}$/.test(expected??'')&&hash(b)===expected);
+      const m=JSON.parse(b);
+      require(m.assets.length===1);
+      const r=resolveElectronics(m,canonicalElectronicsEntry);
+      require(r.fixture===false&&r.sha256===standardReceipt?.modelSHA256);
+      return r;
+    });
+    if(standard){
+      await check(standard.path,8*2**20,b=>require(b.readUInt32LE()===0x46546c67&&b.length===standard.bytes&&hash(b)===standard.sha256));
+      await check(standard.poster,2**20,b=>require(b.length===standard.thumbnail.bytes&&hash(b)===standard.thumbnail.sha256));
+    }
+  }
   if(trustedDist){
     const trusted=await realpath(trustedDist);
     if(trusted===root)throw Error('Trusted clean compilation must be separate from the owner overlay');
@@ -109,7 +129,8 @@ export async function tryOwnerRelease(dist,commit,{trustedDist}={}) {
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const [, , dist,commit,trustedDist]=process.argv;
   if(!dist)throw Error('Usage: node scripts/check-owner-release.mjs STAGED_DIST APP_COMMIT [TRUSTED_CLEAN_DIST]');
-  const report=await tryOwnerRelease(dist,commit,{trustedDist});
+  const standardReceipt=process.env.ALAN_ELECTRONICS_STANDARD_REQUIRED==='1'?{manifestSHA256:process.env.ALAN_ELECTRONICS_STANDARD_MANIFEST_SHA256,modelSHA256:process.env.ALAN_ELECTRONICS_STANDARD_MODEL_SHA256}:undefined;
+  const report=await tryOwnerRelease(dist,commit,{trustedDist,standardReceipt});
   console.log(JSON.stringify(report,null,2));
   if(!report.pass)process.exitCode=1;
 }

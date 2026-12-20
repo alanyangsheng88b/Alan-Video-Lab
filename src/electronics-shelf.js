@@ -1,8 +1,8 @@
-import {electronicsCatalog,fetchElectronicsManifest,resolveElectronics,createElectronicsScene} from './electronics-assets.mjs';
+import {fetchElectronicsManifest,fetchCanonicalElectronicsManifest,listDiscoverableElectronics,isStandardElectronics,createElectronicsScene} from './electronics-assets.mjs';
 import {validateScene} from './scene-ir.mjs';
 
 const make=(type,text)=>Object.assign(document.createElement(type),{textContent:text??''});
-export function mountElectronicsShelf(host,{insert,lesson,notice}){
+export function mountElectronicsShelf(host,{insert,lesson,notice,openStandard}){
  const shell=make('details');shell.className='keyframe-panel';shell.id='electronicsShelf';
  const results=make('div');const search=make('input');search.type='search';search.placeholder='搜索 ESP32、MCU、开发板';search.setAttribute('aria-label','搜索电子元器件');
  const hint=make('p','独立来源 · 版本锁定；仅提供外观与动画，不包含电路仿真。');hint.className='muted';
@@ -12,19 +12,22 @@ export function mountElectronicsShelf(host,{insert,lesson,notice}){
  async function load(){
   if(busy||all)return;
   busy=true;results.replaceChildren(make('p','正在核验资产目录…'));refresh.hidden=true;
-  try{all=await fetchElectronicsManifest();render()}
+  try{
+   const [standard,legacy]=await Promise.allSettled([fetchCanonicalElectronicsManifest(),fetchElectronicsManifest()]);
+   if(legacy.status==='rejected'&&standard.status==='rejected')throw legacy.reason;
+   all={standard:standard.status==='fulfilled'?standard.value:null,legacy:legacy.status==='fulfilled'?legacy.value:null};render();
+  }
   catch(e){results.replaceChildren(make('p',e.message));refresh.hidden=false}finally{busy=false}
  }
  function render(){
   if(!all)return;
   const q=search.value.trim().toLowerCase();results.replaceChildren();
-  for(const entry of electronicsCatalog){
-   let r;try{r=resolveElectronics(all,entry)}catch{continue}
+  for(const {entry,record:r} of listDiscoverableElectronics(all.standard,all.legacy)){
    if(![entry.title,'电子元器件','开发板','MCU',...(r.keywords??[])].join(' ').toLowerCase().includes(q))continue;
    const article=make('article');article.dataset.electronicId=entry.id;article.style.cssText='margin:.8rem 0;padding:.5rem;border:1px solid var(--line,#384157);border-radius:.5rem';
    const img=make('img');img.src=r.poster;img.alt=entry.title+' 原始展台截图';img.loading='lazy';img.style.cssText='display:block;width:100%;height:auto;border-radius:.3rem;aspect-ratio:16/9;object-fit:cover';
-   const preview=make('button','三维预览');preview.onclick=()=>void openPreview(entry,r,insert,notice);
-   const add=make('button','插入时间轴');add.onclick=()=>insert(validateScene(createElectronicsScene(entry,r,'lesson',30)));
+   const preview=make('button','三维预览');preview.onclick=()=>{if(isStandardElectronics(entry.id)){if(openStandard)void Promise.resolve().then(()=>openStandard(entry,r)).catch(e=>notice(e.message));else notice('请在科学 CAD → Sculta 中打开此资产。');}else void openPreview(entry,r,insert,notice);};
+   const add=make('button','插入时间轴');add.onclick=()=>{try{insert(validateScene(createElectronicsScene(entry,r,'lesson',30)))}catch(e){notice(e.message)}};
    article.append(img,make('p',entry.title),preview,add);
    if(lesson){const b=make('button','载入 30 秒科普示例');b.onclick=async()=>{b.disabled=true;try{await lesson(validateScene(createElectronicsScene(entry,r,'lesson',30)))}catch(e){notice(e.message)}finally{b.disabled=false}};article.append(b)}
    results.append(article);

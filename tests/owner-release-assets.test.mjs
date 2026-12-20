@@ -49,3 +49,14 @@ test('a serving bundle copied from wrong compilation is rejected even with an ex
  assert(r.failures.some(x=>x.path==='/assets/index-a.js'&&x.code==='TRUSTED_BUILD_BYTES_DIFFER'));
  assert(r.failures.some(x=>x.path==='/private/alan-assets/availability.json'&&x.code==='MISMATCH'));
 });
+
+test('the staging browser fixture cannot qualify as a production standard electronics manifest',async t=>{
+ const {dist,put}=await fixture(t);
+ const file='/electronics/standard/manifest.json';
+ const mock=JSON.stringify({schema:'electronics-asset-catalog/standard-v1',assets:[{id:'electronics.esp32-s3-devkitc-1-v1.1',version:'1.1-standard.1',fixture:true,status:'verified',visibility:'owner-only',runtimeUnit:'m',upAxis:'Y',capabilities:{circuitSimulation:false,animationClips:['explode']},parts:[{id:'board',selectionId:'board',parentId:null,label:'基板',labelEn:'Board',explanation:'教学模型',evidence:'teaching'}],model:{path:'/electronics/standard/esp32-s3-devkitc-1-v11/model.glb',sha256:'a'.repeat(64),bytes:128},thumbnail:{path:'/electronics/standard/esp32-s3-devkitc-1-v11/assembled.webp',sha256:'b'.repeat(64),bytes:128}}]});
+ const {createHash}=await import('node:crypto');
+ const receipt={manifestSHA256:createHash('sha256').update(mock).digest('hex'),modelSHA256:'a'.repeat(64)};
+ await put(file,mock);
+ const r=await tryOwnerRelease(dist,sha,{standardReceipt:receipt});
+ assert(r.failures.some(row=>row.path===file&&row.code==='MISMATCH'));
+});

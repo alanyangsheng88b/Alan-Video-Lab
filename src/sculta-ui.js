@@ -5,6 +5,7 @@ import {previewCamera} from './sculta-viewport.js';
 import {createScultaStudio,catalog,examples} from './sculta-model.mjs';
 import {serviceOrigin,requestFor,examplePath,obtainResult,verifyBundle,saveFile,decodeFile} from './sculta-access.mjs';
 import {diagram} from './sculta-diagram.js';
+import {installScultaImported} from './sculta-imported.js';
 import './sculta-ui.css';
 
 const by=id=>document.getElementById('sculta'+id);
@@ -90,7 +91,7 @@ const markup=[
  '</div>'
 ].join('');
 
-export function installScultaUI({app,quick,main}){
+export function installScultaUI({app,quick,main,insertElectronic,insertElectronicLesson,appendElectronic,canAppendElectronic}){
  // An insecure LAN context lacks the identity and digest primitives. Leave the editor usable.
  if(!globalThis.crypto?.randomUUID||!globalThis.crypto?.subtle){
   const help=node("small","科学 CAD 需要 HTTPS 或 localhost");
@@ -125,7 +126,18 @@ export function installScultaUI({app,quick,main}){
  // A slight three-quarter angle exposes TO-220 thickness and chamfers.
  // Preview-only orbit: do not alter the clip camera, dimensions or export.
  const home=()=>state.model.template==='mosfet'?{yaw:.31,pitch:.15,zoom:1.06}:{yaw:0,pitch:0,zoom:1};
- const camera=previewCamera({by,home,canMove:()=>!!asset&&dialog.open&&!pending&&!replacement&&!insertBusy&&!job?.loading,render:()=>render()});
+ const camera=previewCamera({by,home,canMove:()=>!imported.isOpen()&&!!asset&&dialog.open&&!pending&&!replacement&&!insertBusy&&!job?.loading,render:()=>render()});
+ const imported=installScultaImported({by,dialog,node,status,insert:insertElectronic,lesson:insertElectronicLesson,append:appendElectronic,canAppend:canAppendElectronic,
+  back:()=>{
+   if(imported.busy())return;
+   imported.close();fill();sync();workspace.choose('Browse');resume();
+   by('LibrarySearch').focus({preventScroll:true});
+  },
+  done:()=>{
+   dialog.close();main.scrollIntoView({block:'start'});
+   document.getElementById('play').focus({preventScroll:true});
+  }
+ });
  const length=()=>mode==='demo'?12:8;
  const timeLabel=()=>by('Time').textContent=(progress*length()).toFixed(1)+' / '+length()+' s';
  function sync(){
@@ -369,8 +381,18 @@ export function installScultaUI({app,quick,main}){
    workspace.top();resume();
   }
  }
+ function openElectronics(entry,record){
+  guard();
+  if(pending||replacement||imported.busy())throw Error('请先完成当前操作');
+  if(!dialog.open){
+   if(scene()?.pause?.()===false)throw Error('请先停止导出或录制');
+   dialog.showModal();
+  }
+  stop();workspace.top();return imported.open(entry,record);
+ }
  function review(create){
   guard();
+  if(imported.isOpen())throw Error('标准开发板为只读几何，请先返回器件库');
   if(pending||replacement)throw Error('请先接受或拒绝当前提议');
   if(!dialog.open)open();
   const proposal=create();
@@ -445,7 +467,7 @@ export function installScultaUI({app,quick,main}){
   }finally{insertBusy=false;sync()}
  }
  const api=Object.freeze({
-  open,read:studio.read,revision:studio.revision,brief:studio.brief,suggest:studio.suggest,
+  open,openElectronics,read:studio.read,revision:studio.revision,brief:studio.brief,suggest:studio.suggest,
   recipeBrief:studio.recipeBrief,recipe:parameters=>review(()=>studio.recipe(parameters)),
   proposeRecipe:(packet,target)=>review(()=>studio.proposeRecipe(packet,target)),
   propose:(request,target)=>review(()=>studio.propose(request,target)),
@@ -455,9 +477,9 @@ export function installScultaUI({app,quick,main}){
   undo:()=>history(studio.undo),redo:()=>history(studio.redo)
  });
  window.alanSculta=api;
- workspace=installProWorkspace({dialog,api,by,node,run,pressed,click,status,catalog});
+ workspace=installProWorkspace({dialog,api,by,node,run,pressed,click,status,catalog,openElectronics});
  qualityControl('scultaQuality',by('StageActions'),status,()=>{
-  if(dialog.open&&asset&&!pending&&!replacement&&!insertBusy&&!job?.loading)render();
+  if(!imported.isOpen()&&dialog.open&&asset&&!pending&&!replacement&&!insertBusy&&!job?.loading)render();
  });
  by('StageActions').append(by('Tour'));
  by('StageActions').after(by('Look'));
@@ -471,11 +493,12 @@ export function installScultaUI({app,quick,main}){
   const el=by(name);el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-controls',dialog.id);
   click(name,open);
  }
- click('Close',()=>dialog.close());
+ click('Close',()=>{if(!imported.busy())dialog.close()});
  dialog.addEventListener('keydown',event=>event.stopPropagation());
- dialog.oncancel=event=>{if(insertBusy)event.preventDefault()};
+ dialog.oncancel=event=>{if(insertBusy||imported.busy())event.preventDefault()};
  dialog.onclose=()=>{
   if(dialog.open)return;
+  if(imported.isOpen()){imported.close();fill();restoreFrame()}
   stop();
   if(replacement){try{scene().reject(replacement.id)}catch{}replacement=null}
   if(pending){studio.reject(pending.id);pending=null;fill()}

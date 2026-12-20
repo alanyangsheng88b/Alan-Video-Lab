@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {fetchElectronicsManifest,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
+import {fetchElectronicsManifest,fetchCanonicalElectronicsManifest,isStandardElectronics,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
 
-export function makeElectronicsRuntime(){
- let cached=null,manifest=null,active=null,sequence=0;
+function makeElectronicsInstanceRuntime(manifests){
+ let cached=null,active=null,sequence=0;
  function release(gltf){
   const resources=new Set();gltf.scene.removeFromParent();gltf.scene.traverse(n=>{if(!n.isMesh)return;resources.add(n.geometry);
    for(const m of Array.isArray(n.material)?n.material:[n.material]){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}
@@ -18,7 +18,12 @@ export function makeElectronicsRuntime(){
   const previous=cached, generation=++sequence;
   const promise=(async()=>{
    if(previous){try{const p=await previous.promise;p.mixer.uncacheRoot(p.gltf.scene);release(p.gltf)}catch{}}
-   const rec=resolvePinnedElectronics(await (manifest??=fetchElectronicsManifest().catch(e=>{manifest=null;throw e})),spec);
+   const standard=isStandardElectronics(spec.id);
+   if(!manifests.has(standard)){
+    const load=standard?fetchCanonicalElectronicsManifest:fetchElectronicsManifest;
+    manifests.set(standard,load().catch(e=>{manifests.delete(standard);throw e}));
+   }
+   const rec=resolvePinnedElectronics(await manifests.get(standard),spec);
    const response=await fetch(rec.path,{credentials:'same-origin'});
    if(!response.ok)throw Error('电子三维资产未找到');
    const bytes=await response.arrayBuffer();
@@ -47,12 +52,12 @@ export function makeElectronicsRuntime(){
   try{const ready=await promise;if(cached?.key===key&&sequence===generation)cached.ready=ready;return ready}
   catch(e){if(sequence===generation)cached=null;throw e}
  }
- return {prepare,pick(raycaster){
+ return {prepare,pickHit(raycaster){
   if(!active)return null;
   const hits=raycaster.intersectObject(active.carrier,true);
   for(const hit of hits){for(let node=hit.object;node&&node!==active.carrier;node=node.parent){
-   if(typeof node.userData.selectionId==='string')return node.userData.selectionId;
-   if(typeof node.userData.assetPartId==='string')return node.userData.assetPartId;
+   if(typeof node.userData.selectionId==='string')return {partId:node.userData.selectionId,distance:hit.distance};
+   if(typeof node.userData.assetPartId==='string')return {partId:node.userData.assetPartId,distance:hit.distance};
   }}
   return null;
  },attach(spec,anchor){
@@ -70,4 +75,53 @@ export function makeElectronicsRuntime(){
     if(active.tint!==tint){active.tint=tint;const multiplier=new T.Color(tint);
       for(const [mat,original] of active.materials)mat.color.copy(original).multiply(multiplier)}
   }},detach(){active?.carrier.removeFromParent();active=null},dispose(){this.detach();sequence++;const p=cached;cached=null;p?.promise.then(v=>{v.mixer.uncacheRoot(v.gltf.scene);release(v.gltf)},()=>{})}};
+}
+
+// Slots own separate parsed object trees, AnimationMixers, and materials. The
+// scene shares one camera; only manifests are shared across asset instances.
+export const electronicsInstancesOf=ir=>ir?.electronicsInstances??(ir?.electronics?[ir.electronics]:[]);
+const singlePin=({start,duration,...pin})=>({...pin,anchor:'productAsset'});
+export function makeElectronicsRuntime(){
+ const manifests=new Map(),slots=new Map();
+ let active=[],disposed=false;
+ function detach(){for(const [,slot] of active)slot.detach();active=[]}
+ function requireSlot(anchor){const slot=slots.get(anchor);if(!slot)throw Error('电子资产尚未完成加载');return slot}
+ return {
+  async prepare(raw){
+   if(disposed)throw Error('电子资产渲染器已关闭');
+   const specs=electronicsInstancesOf(raw);
+   // The editor prepares its actor overlay after preparing the physical scene.
+   // A layer without electronics must not invalidate the base scene's slots.
+   if(!specs.length)return;
+   const keep=new Set(specs.map(s=>s.anchor));
+   for(const [anchor,slot] of slots)if(!keep.has(anchor)){slot.dispose();slots.delete(anchor)}
+   await Promise.all(specs.map(spec=>{
+    if(!slots.has(spec.anchor))slots.set(spec.anchor,makeElectronicsInstanceRuntime(manifests));
+    return requireSlot(spec.anchor).prepare(singlePin(spec));
+   }));
+  },
+  attach(ir,meshes){
+   detach();
+   for(const spec of electronicsInstancesOf(ir)){
+    const slot=requireSlot(spec.anchor),anchor=meshes.get(spec.anchor);
+    if(!anchor)throw Error('场景缺少电子资产锚点');
+    slot.attach(singlePin(spec),anchor);
+    active.push([spec,slot]);
+   }
+  },
+  update(ir,t,duration,styles){
+   for(const [spec,slot] of active)slot.update(singlePin(spec),t-(spec.start??0),spec.duration??duration,styles.get(spec.anchor));
+  },
+  pick(raycaster,scoped){
+   let nearest=null;
+   for(const [spec,slot] of active){
+    const hit=slot.pickHit(raycaster);
+    if(hit&&(!nearest||hit.distance<nearest.distance))nearest={...hit,anchor:spec.anchor};
+   }
+   if(!nearest)return null;
+   return scoped?{anchor:nearest.anchor,partId:nearest.partId}:nearest.partId;
+  },
+  detach,
+  dispose(){disposed=true;detach();for(const slot of slots.values())slot.dispose();slots.clear();manifests.clear()}
+ };
 }
