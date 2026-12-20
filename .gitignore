@@ -160,3 +160,6 @@ vite.config.ts.timestamp-*
 /public/models/Alan_preview_2048.glb
 
 /public/vendor/occt/
+
+# Owner-only asset overlay; never commit original or derived private binaries.
+/public/electronics/

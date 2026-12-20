@@ -1,0 +1,11 @@
+{
+  "schema": "electronics-asset-registration/v1",
+  "deploymentManifest": "/electronics/manifest.json",
+  "distribution": "owner-only",
+  "classification": "teaching-visualization-not-circuit-simulation",
+  "assets": [
+    {"id":"electronics.esp32-s3-devkitc-1-v1.1.claude","version":"1.1-runtime.1","source":"Claude original exhibit archive","sourceUnit":"mm","runtimeUnit":"m","motion":"GLB explode/assemble","originalUnchanged":true},
+    {"id":"electronics.esp32-s3-devkitc-1-v1.1.dot","version":"1.1-runtime.1","source":"Dot original exhibit archive","sourceUnit":"mm","runtimeUnit":"m","motion":"GLB explode/assemble","originalUnchanged":true}
+  ],
+  "extensions": ["model", "materials", "parts", "ports", "animations", "knowledge", "camera", "lighting"]
+}

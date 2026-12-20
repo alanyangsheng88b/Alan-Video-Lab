@@ -456,6 +456,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
   }
   if(id==='assets'){
    left.prepend(subtitle('本机素材'),insert('＋ 导入媒体','import'),hint('点击文件加入时间轴，文件留在本机。'));
+   const electronicShelf=by('electronicsShelf');if(electronicShelf)borrow(electronicShelf,left);
    borrow(by('assets'),left);
    left.append(insert('重连工程素材','relinkProjectMedia'));
    const show=clipProps();
