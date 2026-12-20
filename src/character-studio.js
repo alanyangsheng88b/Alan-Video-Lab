@@ -213,7 +213,8 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
     pending=false;apply.disabled=!hasChange()||!!models?.cloudReview?.blocked();destination.disabled=false;seek.max=audition.duration;
     for(const b of tabs.children)b.disabled=false;
     showMissing(false);
-    set(model,app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:session?'基础模型 · 非 V11.3':'Alan'));
+    set(model,models?.cloudReview?.historicalReference()?'仅供查看 · 基础参考，不是原版':
+     app.dataset.motionDisplayModel||(app.dataset.sampleModel?'Alan '+app.dataset.sampleModel:session?'基础模型 · 非 V11.3':'Alan'));
     if(session&&!parts.length)set(model,model.textContent+' · 此模型不支持换装');
     show();
    },
@@ -661,7 +662,7 @@ export function installCharacterStudio({app,nav,ready,sample,pause,guard,insert,
   dialog.showModal();
   Promise.resolve(ready).then(async()=>{
    if(!dialog.open||lifecycle.signal.aborted)return;
-   if(models?.cloudReview?.blocked()){
+   if(models?.cloudReview?.blocked()&&!models.cloudReview.historicalReference()){
     pending=false;tab='model';set(model,'原版 Alan 未加载');showMissing(true);show();
     return;
    }
