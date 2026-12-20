@@ -37,3 +37,13 @@
 #oneModulesPanel[data-module-focused=true] #oneModulesNav,
 #oneModulesPanel[data-module-focused=true] > small {display:none}
 #oneModulesPanel[data-module-focused=true] #oneModuleActions {grid-template-columns:1fr}
+
+/* A single native edit, above the existing advanced editor links. */
+#oneProMotion{grid-column:1/-1;display:grid;gap:6px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px}
+#oneProMotion :is(strong,small,output){overflow-wrap:anywhere}
+#oneProMotion :is(small,output){font-size:.8rem}
+#oneProMotion label{display:grid;gap:4px;min-width:0;font-size:.8rem;margin-top:6px}
+#oneProMotion :is(input,select){min-width:0;width:100%;box-sizing:border-box;min-height:44px;font-size:16px}
+#oneProMotion .one-motion-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#oneProMotionApply{flex:1}
+#oneProMotion :is([hidden],output:empty){display:none}

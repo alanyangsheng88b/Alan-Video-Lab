@@ -1,6 +1,7 @@
 import './one-workspace.css';
 import {installOneProEditing} from './one-pro-editing.js';
 import {installOneProCharacter} from './one-pro-character.js';
+import {installOneProMotion} from './one-pro-motion.js';
 
 const svg={
  start:'M4 5h16v14H4zM12 8v8m-4-4h8',play:'M8 5l12 7-12 7z',folder:'M3 7h7l2 2h9v11H3z',
@@ -33,7 +34,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated,proEditing,proCharacter}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated,proEditing,proCharacter,proMotion}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -254,6 +255,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  function refresh(){
   if(!editorTools.panel.hidden)editorTools.refresh();
   if(!modules.panel.hidden&&characterTools.panel.isConnected)characterTools.refresh();
+  if(!modules.panel.hidden&&motionTools.panel.isConnected)motionTools.refresh();
   const r=read();
   // Called once per preview frame. Do not invalidate layout/attributes during
   // steady playback just to repaint an unchanged toolbar.
@@ -281,7 +283,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,renderThumbnail,
   resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion,openDedicated});
  const characterTools=installOneProCharacter(proCharacter);
- const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,
+ const motionTools=installOneProMotion(proMotion);
+ const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,motionTools,
   openGuide(step,target){
    showStarter();
    if(form.hidden)throw Error('请先结束其他操作。');

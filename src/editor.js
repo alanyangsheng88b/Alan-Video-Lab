@@ -11,7 +11,8 @@ import {PROJECT_SCHEMA,readProjectEnvelope,createProjectExport,matchMediaFile} f
 import nativeVoiceSource from './assets/native-motion-gan.mp3?inline';
 import {drawMotion} from './alan-motion.mjs';
 import {createMotionScene,readMotionExample,placementForMotionExample,featuredMotionLayout,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
-import {installNativeMotionShelf,renderNativeMotionInspector} from './native-motion-ui.js';
+import {installNativeMotionShelf,pickNativeMotionLayer,selectNativeMotionLayer,renderNativeMotionInspector} from './native-motion-ui.js';
+import {isMotionTextLayer,withMotionLayerTitle} from './motion-layer-title.mjs';
 import {prepareMotionText} from './native-motion-fonts.js';
 import {createCharacterTiers} from './character-tiers.mjs';
 import {installCharacterStudio} from './character-studio.js';
@@ -1027,7 +1028,23 @@ $('search').oninput=renderLibrary;$('import').onclick=()=>$('file').click();$('f
 $('sarDemo').onclick=()=>{try{if(exporting||locked.has(1))throw Error('Three.js 轨道不可修改');const ir=validateScene(sarDemo);addScene('generated',time,{name:ir.title,ir,duration:ir.duration});$('mode').textContent='内置原创 SAR 示例 · 非实时 AI';say('示例已插入，支持编辑与导出')}catch(e){say(e.message)}};
 const aiOrigin='http://localhost:8787';
 $('providerTest').onclick=async()=>{try{const r=await fetch(aiOrigin+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('HTTP '+r.status);const p=await r.json();say((p.configured?'本机已配置 '+p.provider+' / '+p.model:'LLM 未配置')+' · MiniMax '+(p.voiceConfigured?'已配置':'未配置')+'（尚未验证调用）')}catch(e){say('本机服务不可达：'+e.message)}};
-function updateIR(c,raw){if(exporting||locked.has(c.track)||!clips.includes(c))throw Error('片段不可修改');const ir=validateScene(raw);change(()=>{c.ir=ir;c.name=ir.title;c.scene='generated'})}
+function updateIR(c,raw,{preserveName=false}={}){if(exporting||locked.has(c.track)||!clips.includes(c))throw Error('片段不可修改');const ir=validateScene(raw);change(()=>{c.ir=ir;if(!preserveName)c.name=ir.title;c.scene='generated'})}
+function motionTitleBlock(c,source,{allowPlayback=false}={}){
+ if(!c?.ir?.motion||c.scene!=='generated'||c.kind!=='scene'||c!==selectedClip()||source!==c.ir)return '片段已变化，请重新选择。';
+ if(app.inert||exporting||generationBusy||takeSession||viewGesture||(!allowPlayback&&playing)||production.pending())
+  return '请先暂停并结束导出、录制或草稿审阅。';
+ if(locked.has(c.track)||muted.has(c.track)||c.nla?.disabled)return '请先解锁并启用动效所在轨道。';
+ return '';
+}
+function writeMotionTitle(c,source,layerId,title,{allowPlayback=false}={}){
+ const reason=motionTitleBlock(c,source,{allowPlayback});
+ if(reason)throw Error(reason);
+ const next=withMotionLayerTitle(source,layerId,title);
+ if(next===source)return false;
+ playing=false;updateIR(c,next,{preserveName:true});
+ say('已更新动效文字，可撤销。');
+ return true;
+}
 function renderBezierEditor(host,c,property,tr,blocked){
  host.replaceChildren();if(!tr||tr.keys.length<2)return;const select=node('select');select.id=property==='@bone'?'boneBezierSegment':'bezierSegment';for(let i=0;i<tr.keys.length-1;i++)select.append(new Option(tr.keys[i].time.toFixed(2)+' → '+tr.keys[i+1].time.toFixed(2)+'s',String(i)));
  const channel=node('select');if(property==='@bone'){channel.id='boneBezierAxis';channel.append(new Option('全部轴','all'),new Option('X 轴','0'),new Option('Y 轴','1'),new Option('Z 轴','2'));host.append(channel)}const cv=node('canvas');cv.id=property==='@bone'?'boneBezierHandles':'bezierHandles';cv.width=240;cv.height=140;cv.setAttribute('aria-label','可拖动 Bézier 控制柄');const out=node('output');let handles,drag=-1;const pad=14,W=cv.width-pad*2,H=cv.height-pad*2;
@@ -1095,6 +1112,7 @@ function buildSceneObjects(){
   renderNativeMotionInspector(holder,c,{blocked:blocked||!!takeSession,advanced:motionAdvanced,notice:say,fps:frameRate,
    localTime:()=>Math.max(0,Math.min(ir.duration,Math.round(localTime(c,time)*frameRate)/frameRate)),
    seek:t=>{playing=false;seek(c.start+t-c.offset)},
+   commitTitle:(layerId,title)=>writeMotionTitle(c,ir,layerId,title,{allowPlayback:true}),
    commit:raw=>{if(takeSession)throw Error('录制时不能编辑动效');playing=false;updateIR(c,raw)},
    save:template=>download(new Blob([JSON.stringify({motionProjectVersion:1,ratio:template.motion.orientation==='portrait'?'9:16':'16:9',fps:frameRate,clips:[{id:id(),kind:'scene',scene:'generated',track:2,start:0,offset:0,duration:template.duration,name:template.title,ir:template}]},null,2)],{type:'application/json'}),'alan-motion-template.json')
   });
@@ -2347,6 +2365,33 @@ if(!localRender&&workspaceRoute==='native'){
     if(typeof text!=='string'||!text.trim()||text.length>180)throw Error('输入 1–180 字的字幕。');
     if(text===expected)return;
     change(()=>writeCaption(c,text,clips));say('已更新字幕 · 可撤销');
+   }
+  },
+  proMotion:{
+   read(){
+    const c=selectedClip(),rev=productionKey();
+    if(!c?.ir?.motion||c.scene!=='generated'||c.kind!=='scene')
+     return {clipId:null,name:'',revision:rev,layers:[],canWrite:false,reason:'在时间轴选中原生动效片段，或从下方打开素材。'};
+    const layers=c.ir.motion.layers.filter(isMotionTextLayer);
+    const layer=pickNativeMotionLayer(c),reason=motionTitleBlock(c,c.ir);
+    return {clipId:c.id,name:c.name,revision:rev,layers,
+     layerId:isMotionTextLayer(layer)?layer.id:null,canWrite:!reason,
+     reason:reason||(!layers.length?'该片段没有文字图层。可在原生动效图层工具中添加。':
+      '编辑只作用于当前图层；点击应用后写入工程。')};
+   },
+   selectLayer({clipId,revision,layerId}){
+    const c=selectedClip();
+    if(c?.id!==clipId||revision!==productionKey()||!c?.ir?.motion?.layers.some(l=>l.id===layerId&&isMotionTextLayer(l)))
+     throw Error('片段或图层已变化，请重新选择。');
+    const reason=motionTitleBlock(c,c.ir);if(reason)throw Error(reason);
+    selectNativeMotionLayer(c,layerId);
+    renderSceneObjects();renderProps();
+   },
+   write({clipId,revision,layerId,title}){
+    const c=selectedClip(),layer=pickNativeMotionLayer(c);
+    if(c?.id!==clipId||revision!==productionKey()||layer?.id!==layerId||!isMotionTextLayer(layer))
+     throw Error('片段或图层已变化，请重新选择。');
+    return writeMotionTitle(c,c.ir,layerId,title);
    }
   },
   proCharacter:{

@@ -1,6 +1,7 @@
 import {drawMotion,motionLayer,motionTemplate,sampleMotionLayer} from './alan-motion.mjs';
 import {editableMotionExamples,motionNames} from './motion-studio-project.mjs';
 import {prepareMotionText} from './native-motion-fonts.js';
+import {isMotionTextLayer} from './motion-layer-title.mjs';
 import './native-motion-studio.css';
 
 const el=(tag,label)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;return n}
@@ -45,9 +46,18 @@ export function installNativeMotionShelf(host,actions){
  return box;
 }
 const selections=new Map();
+export function pickNativeMotionLayer(clip){
+ const layers=clip?.ir?.motion?.layers??[];
+ return layers.find(l=>l.id===selections.get(clip.id))??
+  layers.find(isMotionTextLayer)??layers[0];
+}
+export function selectNativeMotionLayer(clip,layerId){
+ if(!clip.ir.motion.layers.some(l=>l.id===layerId))throw Error('图层已变化，请重新选择。');
+ selections.set(clip.id,layerId);
+}
 export function renderNativeMotionInspector(host,clip,api){
  const panel=el('section');panel.id='motionInspector';panel.append(el('h4','原生动效 · 图层与关键帧'));
- const m=clip.ir.motion,d=clip.ir.duration,layers=m.layers,selected=layers.find(l=>l.id===selections.get(clip.id))??layers.find(l=>['text','subtitle','type','ui','science','cinema'].includes(l.kind))??layers[0];
+ const m=clip.ir.motion,d=clip.ir.duration,layers=m.layers,selected=pickNativeMotionLayer(clip);
  const locked=api.blocked;
  const error=(e)=>api.notice(e.message??String(e));
  const commit=fn=>{try{if(locked)throw Error('请先解锁动效轨道');const ir=structuredClone(clip.ir);fn(ir.motion);api.commit(ir)}catch(e){error(e)}};
@@ -72,7 +82,7 @@ export function renderNativeMotionInspector(host,clip,api){
  for(const l of layers){
   const b=btn((l.parent?'↳ ': '')+(l.hidden?'隐藏 · ':'')+motionNames[l.kind]+' · '+(l.title||l.id),()=>{
    const target=panel.parentElement??host,scroller=target.closest('.assistant'),scroll=scroller?.scrollTop;
-   selections.set(clip.id,l.id);panel.remove();renderNativeMotionInspector(target,clip,api);
+   selectNativeMotionLayer(clip,l.id);panel.remove();renderNativeMotionInspector(target,clip,api);
    if(scroller&&scroll!=null)scroller.scrollTop=scroll;
    target.querySelector('#motionInspector [aria-pressed="true"]')?.focus({preventScroll:true});
   });
@@ -87,7 +97,12 @@ export function renderNativeMotionInspector(host,clip,api){
  for(const b of buttons.children)b.disabled=locked;
  const common=fields(panel);
  const edit=(key)=>v=>update(l=>l[key]=v);
- field(common,'标题','title',selected.title,edit('title'),{type:'text',maxLength:100});
+ field(common,'标题','title',selected.title,title=>{
+  try{api.commitTitle(selected.id,title)}catch(e){
+   panel.querySelector('[data-motion-field=title]').value=selected.title;
+   error(e);
+  }
+ },{type:'text',maxLength:100});
  if(!['group','shape','particles'].includes(selected.kind))field(common,'副标题','subtitle',selected.subtitle,edit('subtitle'),{type:'text',maxLength:120});
  if(selected.kind!=='group')field(common,'强调色','color',selected.color,edit('color'),{type:'color'});
  if(!['group','shape','particles'].includes(selected.kind))field(common,'字形（缺字时回退）','font',selected.font,edit('font'),{options:[['黑体','sans'],['等宽','mono'],['衬线','serif']]});
