@@ -24,6 +24,7 @@ import {createProductionStudio} from './production-studio.mjs';
 import {installProductionWorkspace} from './production-ui.js';
 import {connectCatalogRefresh} from './cad-catalog-refresh.mjs';
 import {installFaceProWorkspace} from './face-pro-workspace.js';
+import {capabilitiesForFace} from './face-pro-commands.mjs';
 import './face-pro-entry.css';
 import {installMotionLibraryWorkspace} from './motion-library-workspace.js';
 import "./motion-library-entry.css";
@@ -2285,11 +2286,81 @@ if(!localRender&&workspaceRoute==='native'){
    if(!clip||productionBlocked())throw Error('片段已更改，或工程忙碌。请暂停后重试。');
    select(clip);seek(Number.isFinite(targetTime)&&active(clip,targetTime)?targetTime:clip.start);
  }
+ // Gate fast expression authoring on the user's explicitly selected visible
+ // actor. The full Face Pro workspace retains its legacy actor chooser.
+ let quickFaceCache=null;
+ function readProCharacter(){
+  const c=selectedClip(),actor=c?.ir?.presenter?c:null,
+   busy=productionBlocked()||!!production.pending(), renderer=generatedRuntime?.presenterDiagnostics,
+   cloudBlocked=['loading','blocked'].includes(app.dataset.cloudActorState);
+  const frame=Math.round(time*frameRate);
+  const displayed=actor&&active(actor,time)&&!muted.has(actor.track)&&!actor.nla?.disabled&&
+   (actor.track===7?screen.dataset.actorClip===actor.id:screen.dataset.sceneClip===actor.id);
+  const caps=displayed&&!cloudBlocked?renderer?.face:null;
+  const available=actor?actor.start+actor.duration-frame/frameRate:0;
+  let supports=null;
+  if(caps){
+   if(quickFaceCache?.caps!==caps||quickFaceCache.ir!==actor.ir)
+    quickFaceCache={caps,ir:actor.ir,supports:capabilitiesForFace(caps,actor)};
+   supports=quickFaceCache.supports;
+  }
+  const rangeOK=actor&&frame/frameRate>=actor.start-1e-7&&available>=1/60-1e-7;
+  const canApply=!!(actor&&caps&&rangeOK&&!busy&&!locked.has(actor.track));
+  const reason=!actor?'请在时间轴选中人物，或添加站立片段。':busy?'请暂停并结束导出、录制或草稿审阅。':
+    cloudBlocked?'原版人物资产正在核验或无法加载。':!displayed?'请把播放头移到选中的人物片段内。':
+    !caps?'等待当前人物画面完成，不能用未核实的形变。':locked.has(actor.track)?'人物轨已锁定。':
+    !rangeOK?'片段末尾没有足够空间，请移动播放头。':'选预设和强度后，可从当前播放头写入表情。';
+  return {id:actor?.id??null,name:actor?.name??'',frame,supports,canApply,reason,
+   age:actor?.ir?.presenter?.face?.clips?.length??0,
+   model:caps?(caps.reconstructedV113?'Alan V11.3':'当前人物')+' · '+caps.arkitCount+'/52 形变':'',
+   canCreate:!busy&&!cloudBlocked&&!locked.has(7)&&!muted.has(7)};
+ }
  const oneUI=oneWorkspace=installOneWorkspace({
   installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip:selectProductionClip,
   openDedicated:alpha3?id=>alpha2Shell?.openModule(id):null,
   importAudio:importProductionAudio,
   hasAudio:track=>clips.some(c=>c.kind==='audio'&&c.track===track),
+  proEditing:{
+   read(){
+    const c=selectedClip(),busy=productionBlocked()||!!production.pending();
+    const allowed=!!c&&!busy&&!locked.has(c.track);
+    return {clip:c?{id:c.id,name:c.name,start:c.start,duration:c.duration,track:c.track,
+     caption:c.kind==='text'&&c.track===4?c.text:null}:null,
+     import:!busy,subtitle:!busy&&!locked.has(4),
+     split:allowed&&canSplit(c,cutPoint(time,frameRate)),duplicate:allowed,caption:allowed&&c.kind==='text'&&c.track===4};
+   },
+   write({id,expected,text}){
+    const c=selectedClip();
+    if(productionBlocked()||production.pending()||!c||c.id!==id||c.kind!=='text'||c.track!==4||locked.has(4))
+     throw Error('请暂停并选中未锁定的字幕片段。');
+    if(c.text!==expected)throw Error('字幕已在其他面板改变，请重新输入。');
+    if(typeof text!=='string'||!text.trim()||text.length>180)throw Error('输入 1–180 字的字幕。');
+    if(text===expected)return;
+    change(()=>writeCaption(c,text,clips));say('已更新字幕 · 可撤销');
+   }
+  },
+  proCharacter:{
+   read:readProCharacter,
+   create(){
+    if(!readProCharacter().canCreate)throw Error('请先结束当前操作，并解锁、启用人物轨。');
+    const ir=motionAssetIR('idle',4,1,1);
+    const at=clips.length?Math.ceil(duration()*frameRate-1e-8)/frameRate:0;
+    if(at+ir.duration>3600)throw Error('超过工程时长上限。');
+    addScene('generated',at,{track:7,name:ir.title,ir,duration:ir.duration});
+    objectId='@presenter';seek(at);
+    say('人物站立片段已加到片尾，可撤销。');
+   },
+   apply({id:target,frame,settings}){
+    const x=readProCharacter(),commands=faceProStudio?.commands;
+    if(!commands||x.id!==target||x.frame!==frame||!x.canApply)throw Error('人物或播放头已变化，请重新选择。');
+    const now=commands.describe();
+    if(now.clipId!==target||now.frame!==frame||!now.supports[settings.preset]?.enabled)
+     throw Error('当前人物不支持所选表情，或选中片段已变化。');
+    const proposal=commands.plan({revision:now.revision,op:'insert',clipId:target,settings});
+    const result=commands.apply(proposal.token);
+    say('已在人物片段写入原生表情，可撤销。');return result;
+   }
+  },
   renderThumbnail:async (clipId,targetTime)=>{
    const c=clips.find(x=>x.id===clipId&&x.track===1&&x.kind==='scene');
    if(!c||productionBlocked()||characterRendererLease)return null;

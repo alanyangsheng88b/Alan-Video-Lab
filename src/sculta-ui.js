@@ -1,4 +1,5 @@
 import {nativeMosfetPartTree} from './electronics-registry.mjs';
+import {canonicalElectronicsEntry} from './electronics-assets.mjs';
 import {qualityControl,viewNames,viewHint} from './cinematic-controls.js';
 import {proStage,proControls,installProWorkspace} from './sculta-pro.js';
 import {previewCamera} from './sculta-viewport.js';
@@ -381,14 +382,14 @@ export function installScultaUI({app,quick,main,insertElectronic,insertElectroni
    workspace.top();resume();
   }
  }
- function openElectronics(entry,record){
+ function openElectronics(entry,record,{explodeOnReady=false}={}){
   guard();
   if(pending||replacement||imported.busy())throw Error('请先完成当前操作');
   if(!dialog.open){
    if(scene()?.pause?.()===false)throw Error('请先停止导出或录制');
    dialog.showModal();
   }
-  stop();workspace.top();return imported.open(entry,record);
+  stop();workspace.top();return imported.open(entry,record,undefined,explodeOnReady);
  }
  function review(create){
   guard();
@@ -468,6 +469,7 @@ export function installScultaUI({app,quick,main,insertElectronic,insertElectroni
  }
  const api=Object.freeze({
   open,openElectronics,read:studio.read,revision:studio.revision,brief:studio.brief,suggest:studio.suggest,
+  previewEsp32Explosion:()=>openElectronics(canonicalElectronicsEntry,undefined,{explodeOnReady:true}),
   recipeBrief:studio.recipeBrief,recipe:parameters=>review(()=>studio.recipe(parameters)),
   proposeRecipe:(packet,target)=>review(()=>studio.proposeRecipe(packet,target)),
   propose:(request,target)=>review(()=>studio.propose(request,target)),

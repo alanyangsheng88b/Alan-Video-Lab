@@ -1,4 +1,6 @@
 import './one-workspace.css';
+import {installOneProEditing} from './one-pro-editing.js';
+import {installOneProCharacter} from './one-pro-character.js';
 
 const svg={
  start:'M4 5h16v14H4zM12 8v8m-4-4h8',play:'M8 5l12 7-12 7z',folder:'M3 7h7l2 2h9v11H3z',
@@ -31,7 +33,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated,proEditing,proCharacter}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -87,13 +89,26 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
   el('small',null,'仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
- const h=left.querySelector('h3');h.after(form,ex);
+ const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$});
+ const h=left.querySelector('h3');h.after(form,ex,editorTools.panel);
+ const editingDesktop=matchMedia('(min-width:1025px) and (min-height:501px)');
+ function proSideBySide(){
+  return editingDesktop.matches&&!app.matches('.simple-workspace,.cine-focus,.immersive-preview');
+ }
+ function openProEditing(){
+  const timeline=$('timelineToggle');
+  if(timeline?.getAttribute('aria-expanded')==='false')timeline.click();
+  showLeft(editorTools.panel);
+  editorTools.refresh();focusInDrawer(editorTools.heading);
+ }
  // These are views of one drawer, not separate editing sessions. Hiding a
  // view never rejects a reviewed proposal or authorizes an export.
  function showLeft(section){
   if(!ex.hidden&&section!==ex)authorizeExport(null);
   ex.hidden=section!==ex;form.hidden=section!==form;modules.panel.hidden=section!==modules.panel;
-  right.classList.remove('drawer-open');left.classList.add('drawer-open');
+  editorTools.panel.hidden=section!==editorTools.panel;
+  if(section!==editorTools.panel||!proSideBySide())right.classList.remove('drawer-open');
+  left.classList.add('drawer-open');
   left.scrollTop=0;
  }
  function focusInDrawer(field,block=field){
@@ -190,7 +205,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
    right.classList.remove('drawer-open');properties.focus({preventScroll:true});return;
   }
   if(app.classList.contains('cine-focus'))$('cineFocus')?.click();
-  left.classList.remove('drawer-open');right.classList.add('drawer-open');right.scrollTop=0;
+  if((editorTools.panel.hidden&&!characterTools.panel.isConnected)||!proSideBySide())left.classList.remove('drawer-open');
+  right.classList.add('drawer-open');right.scrollTop=0;
   const p=right.querySelector('#contextPath')??right.querySelector('#properties');if(p){p.tabIndex=-1;p.focus({preventScroll:true})}};
  mark.onclick=()=>{if(!read().blocked){$('reviewOpen')?.click()}};
  function openExport(){
@@ -202,7 +218,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  new MutationObserver(()=>{
   if(left.classList.contains('drawer-open'))return;
   if(!ex.hidden)authorizeExport(null);
-  ex.hidden=modules.panel.hidden=true;
+  ex.hidden=modules.panel.hidden=editorTools.panel.hidden=true;
   if(!form.closest('#guideStudio[open]'))form.hidden=true;
  }).observe(left,{attributes:true,attributeFilter:['class']});
  exRun.onclick=()=>{
@@ -236,6 +252,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  });
  let previous;
  function refresh(){
+  if(!editorTools.panel.hidden)editorTools.refresh();
+  if(!modules.panel.hidden&&characterTools.panel.isConnected)characterTools.refresh();
   const r=read();
   // Called once per preview frame. Do not invalidate layout/attributes during
   // steady playback just to repaint an unchanged toolbar.
@@ -262,7 +280,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  }
  const guide=installOneGuide({title,form,production,selectClip,importAudio,hasAudio,focusInDrawer,renderThumbnail,
   resume:showStarter,closeDrawer:()=>dismiss(start),playFromStart,showMotion,openDedicated});
- const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,
+ const characterTools=installOneProCharacter(proCharacter);
+ const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,
   openGuide(step,target){
    showStarter();
    if(form.hidden)throw Error('请先结束其他操作。');
@@ -278,5 +297,5 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  readyObserver.observe(form,{attributes:true,attributeFilter:['hidden']});
  readyObserver.observe(app,{attributes:true,attributeFilter:['data-sample-state','inert']});
  readyObserver.observe($('lanes'),{childList:true});
- refresh();return {refresh,openStarter:showStarter,openExport,openModule:modules.openModule,openRuntime:modules.openRuntime};
+ refresh();return {refresh,openStarter:showStarter,openExport,openProEditing,openModule:modules.openModule,openRuntime:modules.openRuntime};
 }

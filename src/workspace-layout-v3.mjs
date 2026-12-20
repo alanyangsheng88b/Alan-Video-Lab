@@ -91,6 +91,18 @@ export function installWorkspaceLayoutV3(app){
  }
  opts.append(reset);menu.append(summary,opts);
  const rect=n=>n.getBoundingClientRect();
+ function positionMenu(){
+  if(!menu.open)return;
+  // The quick toolbar is horizontally scrollable and clips local overflow.
+  // Anchor in viewport space without moving the controls out of native details.
+  const anchor=rect(summary),below=Math.max(0,innerHeight-anchor.bottom-12),above=Math.max(0,anchor.top-12);
+  const openAbove=below<Math.min(opts.scrollHeight,160)&&above>below;
+  opts.style.right=Math.max(8,innerWidth-anchor.right)+'px';
+  opts.style.top=openAbove?'auto':Math.max(8,anchor.bottom+4)+'px';
+  opts.style.bottom=openAbove?Math.max(8,innerHeight-anchor.top+4)+'px':'auto';
+  opts.style.maxHeight=Math.max(32,openAbove?above:below)+'px';
+ }
+ menu.addEventListener('toggle',positionMenu);
  const size=k=>Math.round(k==='left'?rect(left).width:k==='right'?rect(right).width:k==='timeline'?rect(timeline).height:
   k==='trackHeader'?rect(labels()??ruler).width:sections[k]?rect(sections[k]).height:0);
  const nativeView=()=>alpha?app.dataset.alpha3Workspace==='editing':
@@ -179,6 +191,7 @@ export function installWorkspaceLayoutV3(app){
   raf=0;
   const visible=show();controls.hidden=!visible||focused;menu.hidden=!visible||focused;focus.hidden=!visible;
   if(!visible)return;
+  positionMenu();
   for(const [k,[button,name]] of Object.entries(folds)){
    const state=collapsed.has(k);button.textContent=(state?'展开':'折叠')+name;
    button.setAttribute('aria-expanded',String(!state));

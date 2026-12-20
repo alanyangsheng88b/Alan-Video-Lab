@@ -41,7 +41,7 @@ const moduleIcon=()=>{
  p.setAttribute('d','M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z');s.append(p);
  return s;
 };
-export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart}){
+export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools}){
  const openRuntime=installRuntimePanel({openExport});
  const panel=el('section','oneModulesPanel');panel.hidden=true;panel.className='one-panel';
  const title=el('h3','oneModulesTitle','专业模块');title.tabIndex=-1;
@@ -108,6 +108,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   tools.replaceChildren();
   switch(active){
    case 'character':
+    if(characterTools){tools.append(characterTools.panel);characterTools.refresh();}
     add('character-studio','人物、换装与精度',()=>pop('openCharacterStudio'));
     add('character-face','表情与口型',()=>pop('openFacePro'));
     add('character-motion','场景与动作库',()=>pop('openMotionLibrary'));break;
@@ -122,9 +123,18 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
    case 'scene':
     add('scene-guide','选取或编辑场景',()=>openGuide(3));
     add('scene-library','场景库',()=>pop('openMotionLibrary'));break;
-   case 'electronics':
+   case 'electronics': {
+    const explode=add('electronics-esp32-explode','爆炸预览 ESP32',()=>{
+     const native=window.alanSculta;
+     if(!native?.previewEsp32Explosion)throw Error('原科学 CAD 正在加载，请稍后重试。');
+     return native.previewEsp32Explosion();
+    });
+    explode.setAttribute('aria-haspopup','dialog');
+    explode.setAttribute('aria-controls','scultaDialog');
+    explode.title='用原科学 CAD 的三维视口拆解 ESP32-S3-DevKitC-1 v1.1；不会加入时间轴。';
     add('electronics-cad','科学 CAD',()=>pop('scultaLaunch'));
     add('electronics-shelf','电子科普示例',()=>{showLeft(null);focusInDrawer(by('search'))});break;
+   }
    case 'three':
     add('three-inspector','对象与材质',()=>{
      if(!inspect({kind:'scene',generated:true,useObject:true}))throw Error('请先在时间轴添加一个三维场景。');

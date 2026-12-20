@@ -144,10 +144,10 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   if(ready&&d){e.preventDefault();view.yaw+=d[0];view.pitch=clamp(view.pitch+d[1],-1.18,1.18);queue()}};
  canvas.addEventListener('wheel',e=>{if(ready){e.preventDefault();zoom(Math.exp(e.deltaY*.001))}},{passive:false});
  function disposeRuntime(){halt();resize.disconnect();rt?.dispose();rt=null;ready=false;drag=null}
- async function open(entry=canonicalElectronicsEntry,expected,variant=expected?.variant??entry.defaultVariant){
+ async function open(entry=canonicalElectronicsEntry,expected,variant=expected?.variant??entry.defaultVariant,explodeOnReady=false){
   const isVariant=isVariantElectronics(entry.id);
   if(!isVariant&&entry.id!==canonicalElectronicsEntry.id)throw Error('此入口仅打开已标准化的电子资产');
-  const token=++serial;disposeRuntime();current={entry,expected,variant};asset=ir=null;
+  const token=++serial;disposeRuntime();current={entry,expected,variant,explodeOnReady};asset=ir=null;
   views.replaceChildren(...(isVariant?entry.views.map(([id,label])=>new Option(label,id)):[]));views.value=variant??'';views.style.display=isVariant?'':'none';
   progress=0;rotation=0;view={yaw:0,pitch:0,zoom:1};active='assemble';motion.value='lesson';
   selectedThumb.hidden=true;selectedThumb.removeAttribute('src');
@@ -182,14 +182,17 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
    }
    delete canvas.dataset.progress;delete canvas.dataset.frame;
    stage.replaceChildren(canvas);ready=true;resize.observe(stage);update();paint();
-   if(ready)status(isVariant?'可旋转，选中部件查看属性。仅展示此视图已核验的动画。':'可拆解或旋转，选中部件查看属性。');
+   if(ready){
+    status(isVariant?'可旋转，选中部件查看属性。仅展示此视图已核验的动画。':'可拆解或旋转，选中部件查看属性。');
+    if(explodeOnReady&&!isVariant)animate('explode');
+   }
   }catch(e){
    if(!live())return;
    disposeRuntime();update();retry.hidden=false;
    placeholder.textContent='未加载标准模型，未替换为旧资产。';summary.textContent='可重试或返回器件库。';status(e.message,true);
   }
  }
- retry.onclick=()=>{if(current)void open(current.entry,current.expected,current.variant)};
+ retry.onclick=()=>{if(current)void open(current.entry,current.expected,current.variant,current.explodeOnReady)};
  views.onchange=()=>{if(current)void open(current.entry,current.expected,views.value)};
  async function apply(asLesson,asTogether=false){
   if(!ready||inserting||!current||!asset)return;

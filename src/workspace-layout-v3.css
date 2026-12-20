@@ -12,7 +12,7 @@
 .ws-v3-menu summary{cursor:pointer;padding:5px 8px;border:1px solid var(--edge,#4a6780);border-radius:5px;list-style:none}
 .ws-v3-menu summary::-webkit-details-marker{display:none}
 .ws-v3-menu summary:focus-visible{outline:2px solid #6acddd}
-.ws-v3-options{position:absolute;z-index:16;inset-inline-end:0;inset-block-start:calc(100% + 4px);display:grid;gap:3px;min-width:max-content;padding:5px;background:var(--panel,#172936);border:1px solid var(--edge,#4a6780);border-radius:6px;box-shadow:0 5px 20px #0007}
+.ws-v3-options{position:fixed;z-index:16;inset:auto;display:grid;gap:3px;min-width:max-content;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;padding:5px;background:var(--panel,#172936);border:1px solid var(--edge,#4a6780);border-radius:6px;box-shadow:0 5px 20px #0007}
 .ws-v3-options button{text-align:start}
 .ws-v3-focus{margin-inline-start:auto;flex:none}
 @media(pointer:coarse){.ws-v3-menu summary,.ws-v3-options button,.ws-v3-focus{min-height:42px}}

@@ -1,0 +1,13 @@
+#oneProEditing.one-panel{min-width:0;padding:10px 12px;gap:9px;border-color:var(--line,#29384b);box-shadow:none}
+#oneProEditing .one-pro-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#oneProEditing :is(button,textarea){min-width:0}
+#oneProEditing button{white-space:normal;min-height:30px;text-align:start;font-size:.78rem;padding:5px 7px}
+#oneProEditing .one-pro-context,#oneProEditing .one-pro-caption{display:grid;gap:5px;border-top:1px solid var(--line,#29384b);padding-top:8px}
+#oneProEditing .one-pro-caption[hidden]{display:none}
+#oneProEditing .one-pro-context strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#oneProEditing textarea{min-height:62px}
+#oneProEditing details{border-top:1px solid var(--line,#29384b);padding-top:6px}
+#oneProEditing summary{cursor:pointer;color:var(--muted)}
+#oneProEditing output:empty{display:none}
+#app[data-one-workspace=true] #studioLibrary:has(>#oneProEditing:not([hidden]))>:not(.drawer-toggle,#oneProEditing,.sheet-resize){display:none}
+@media(max-width:1024px),(max-height:500px){#oneProEditing button{min-height:44px}}

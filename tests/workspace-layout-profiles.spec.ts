@@ -98,3 +98,25 @@ test('a desktop timeline fold does not overwrite the native compact timeline',as
  await expect(menu).toBeVisible();
  await expect(toggle).toHaveAttribute('aria-expanded','false');
 });
+
+test('layout menu paints above the 1348px toolbar and accepts actual pointer input',async({page})=>{
+ await page.setViewportSize({width:1348,height:926});
+ await page.goto('/?studio=editor',{waitUntil:'domcontentloaded'});
+ const menu=page.locator('.ws-v3-menu summary');
+ await menu.click();
+ const fold=page.getByRole('button',{name:'折叠时间轴',exact:true});
+ await expect(fold).toBeVisible();
+ const hit=()=>fold.evaluate(el=>{
+  const r=el.getBoundingClientRect(),point=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+  return !!point&&(point===el||el.contains(point));
+ });
+ await expect.poll(hit).toBe(true);
+ await fold.click();
+ await expect(page.locator('#timelineToggle')).toHaveAttribute('aria-expanded','false');
+ const expand=page.getByRole('button',{name:'展开时间轴',exact:true});
+ await expand.click();
+ await expect(page.locator('#timelineToggle')).toHaveAttribute('aria-expanded','true');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('.ws-v3-menu')).not.toHaveAttribute('open','');
+ await expect(menu).toBeFocused();
+});
