@@ -4,7 +4,7 @@ description: >-
   Apply Alan AI Software Development Framework (ASDF) to software planning, product design, UI/UX, architecture, implementation, refactoring, review, asset management, and release. Use for multi-agent collaboration, contract-driven development, SVG/HTML prototypes, historical feature preservation, reproducible acceptance, or when asked to follow Alan AI 软件开发规范.
 metadata:
   author: Alan
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Alan AI 软件开发规范 · Agent Skill
@@ -50,7 +50,9 @@ Git 仓库为工程事实入口；大型二进制可使用经授权的私有资�
 - G0：需求完整、本批五类契约与依赖明确。
 - G1：真实功能与受影响测试通过，保护历史能力。
 - G2：指定 SHA 的候选软件真实运行，设计、资产恢复、核心旅程及独立审查具备证据。
-- G3：全部必需验收、CI、安全、兼容、迁移、回滚达标，并获产品负责人批准。
+- G3：全部必需验收、CI、安全、兼容、迁移、回滚达标，且具备产品负责人有效的发布授权。
+
+发布授权可以是本次批准，也可以是已记录、仍有效的项目持续授权。后者须明确仓库、分支、目标发布渠道、可见性与适用批次；范围内的批次通过所有规定门禁后，直接完成获准的合并与发布，不再逐批重复请示。该授权不等于启用无人值守自动合并，不得绕过检查，不得扩展到其他项目、公开权限、费用或重大范围变更；未覆盖、无法核验或已撤销时，仍须取得本次批准。
 
 区分原型、Mock、模拟浏览器、真机和生产验证。无证据保持待验收或阻塞。默认使用独立分支、Draft PR、私有候选；未经授权不修改 main、正式环境、公开权限或产生额外费用。
 
