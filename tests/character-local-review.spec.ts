@@ -69,6 +69,17 @@ test('a project actor version survives refresh and missing authorization is show
  const project='9bfa7ec9a93c0eeafeed30fcfabef21a';
  const url='/?studio=editor&layout=alpha3&project='+project;
  let reads=0;
+ const storedChoice=()=>page.evaluate(project=>new Promise<unknown>((resolve,reject)=>{
+  const db=indexedDB.open('alan-video-lab',1);
+  db.onerror=()=>reject(db.error);
+  db.onsuccess=()=>{
+   const conn=db.result,tx=conn.transaction('projects','readonly');
+   const get=tx.objectStore('projects').get('alan:reviewed-cloud-actor:v1:alan-v2-project:'+project);
+   tx.oncomplete=()=>{conn.close();resolve(get.result)};
+   tx.onabort=()=>{conn.close();reject(tx.error)};
+  };
+ }),project);
+ const pinned={version:'11.3.0-g4',tier:'medium',sha256:'4bab20e48b3ada5bd1a62d452ec69cc5df8089ffe67fbd0d00122ec08a9d556f'};
  await page.route('**/private/alan-assets/v11.3/medium.glb',route=>{
   reads++;return route.fulfill({status:403,body:'Denied'});
  });
@@ -98,8 +109,10 @@ test('a project actor version survives refresh and missing authorization is show
  await expect(panel.locator('#characterApply')).toBeDisabled();
  await panel.getByRole('button',{name:'前往模型查看私有云端 Alan V11.3'}).click();
  await expect(panel.locator('#characterApply')).toBeDisabled();
+ await expect.poll(storedChoice).toEqual(pinned);
  await panel.getByRole('button',{name:'改用公开基础模型'}).click();
  await expect(panel.locator('#characterApply')).toBeEnabled();
+ await expect.poll(storedChoice).toMatchObject({tier:null});
  await expect(page.locator('#cloudActorStatus')).toBeHidden();
  await page.reload();
  await expect(page.locator('#app')).toHaveAttribute('data-actor-source','public');
