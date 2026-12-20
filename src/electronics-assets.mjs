@@ -1,3 +1,4 @@
+import {VARIANT_ASSETS,resolveVariantPin,variantCatalogPath,variantCatalogSchema} from './electronics-variants.mjs';
 // Catalog describes authorized, separately staged releases. Nothing in this
 // module ships model bytes or user-supplied URLs in the public source tree.
 export const electronicsCatalog=[
@@ -19,9 +20,16 @@ const standardSchema='electronics-asset-catalog/standard-v1';
 const legacySchema='electronics-asset-catalog/v1';
 const versionFor=id=>standardEntries.get(id)?.version??assemblyVersion;
 export const isStandardElectronics=id=>standardEntries.has(id);
+export const isVariantElectronics=id=>VARIANT_ASSETS.some(row=>row.id===id);
 const hex=/^[0-9a-f]{64}$/;
 export function validateElectronics(raw){
  const fields=['id','version','sha256','anchor','motion'];
+ if(raw&&isVariantElectronics(raw.id)){
+  fields.push('variant');
+  if(Object.keys(raw).some(k=>!fields.includes(k))||raw.anchor!=='productAsset')throw Error('电子资产引用无效');
+  resolveVariantPin(raw);
+  return Object.fromEntries(fields.map(k=>[k,raw[k]]));
+ }
  if(!raw||typeof raw!=='object'||Object.keys(raw).some(k=>!fields.includes(k))||!byId.has(raw.id)||raw.version!==versionFor(raw.id)||!hex.test(raw.sha256)||raw.anchor!=='productAsset'||!['still','turn','disassemble','assemble','lesson'].includes(raw.motion))throw Error('电子资产版本、校验值或动画无效');
  return Object.fromEntries(fields.map(k=>[k,raw[k]]));
 }
@@ -73,10 +81,36 @@ export function listDiscoverableElectronics(standard,legacy){
 // Do not fall back by product/category when reopening a pinned project.
 export function resolvePinnedElectronics(manifest,raw){
  const spec=validateElectronics(raw);
+ if(isVariantElectronics(spec.id))return getVerifiedVariant(manifest,spec);
  const record=resolveElectronics(manifest,byId.get(spec.id));
  if(record.sha256!==spec.sha256)throw Error('工程锁定的电子资产版本与当前库不符');
  return record;
 }
+function getVerifiedVariant(manifest,spec){
+ const d=resolveVariantPin(spec);
+ if(manifest?.schema!==variantCatalogSchema||!Array.isArray(manifest.assets)||manifest.assets.length>8)throw Error('电子资产视图清单无效');
+ const hits=manifest.assets.filter(r=>r.id===spec.id&&r.version===spec.version);
+ const row=hits[0],m=row?.variants?.[spec.variant],path=variantCatalogPath.replace('/manifest.json','/')+d.stem+'/'+spec.variant;
+ if(hits.length!==1||row?.visibility!=='owner-only'||!(row.status==='verified'||(import.meta.env?.DEV&&row.status==='review-candidate'))||
+  m?.model?.path!==path+'.glb'||m.model.sha256!==d.model.sha256||m.model.bytes!==d.model.bytes||
+  m.thumbnail?.path!==path+'.png'||m.thumbnail.sha256!==d.thumb.sha256||m.thumbnail.bytes!==d.thumb.bytes)throw Error('电子资产视图未通过核验');
+ const parts=m.parts.map(p=>({...p,explanation:p.explanation??d.note,evidence:'typical'}));
+ return {...m,path:m.model.path,poster:m.thumbnail.path,sha256:d.model.sha256,bytes:d.model.bytes,declaration:d,
+   version:spec.version,variant:spec.variant,parts,sources:d.sources};
+}
+export function getImportedVariant(manifest,entry,variant=entry.defaultVariant){
+ const asset=VARIANT_ASSETS.find(a=>a.id===entry.id);
+ if(!asset||!Object.hasOwn(asset.variants,variant))throw Error('未知电子资产视图');
+ return getVerifiedVariant(manifest,{id:asset.id,version:asset.version,variant,motion:'still',sha256:asset.variants[variant].model.sha256});
+}
+export function findImportedVariantAssets(manifest){
+ return VARIANT_ASSETS.flatMap(asset=>{
+  const entry={id:asset.id,title:asset.label,background:'#101726',defaultVariant:asset.defaultVariant,
+   views:Object.entries(asset.variants).map(([id,v])=>[id,v.label])};
+  try{return [{entry,record:getImportedVariant(manifest,entry)}]}catch{return []}
+ });
+}
+export function fetchVariantElectronicsManifest(){return fetchCatalog(variantCatalogPath,variantCatalogSchema)}
 export function fetchElectronicsManifest(){return fetchCatalog(electronicsManifest,legacySchema)}
 export function fetchCanonicalElectronicsManifest(){return fetchCatalog(canonicalElectronicsManifest,standardSchema)}
 async function fetchCatalog(endpoint,schema){
@@ -102,7 +136,7 @@ export function createElectronicsScene(entry,record,motion='lesson',duration=30)
    ]:[])],captions:[],signals:[],labels:[],
    review:['精细外观与原网页拆装演示；教学可视化，不代表真实电路仿真。','以资产版本和 SHA-256 锁定模型；原始源码与派生件分开保管。'],
    cinema:{studio:true,environment:.86,shadow:true,exposure:1.05},
-   electronics:validateElectronics({id:entry.id,version:record.version,sha256:record.sha256,anchor:part.id,motion})};
+   electronics:validateElectronics({id:entry.id,version:record.version,sha256:record.sha256,anchor:part.id,motion,...(record.variant?{variant:record.variant}:{})})};
 }
 export function assemblyProgress(mode,t,duration){
  const x=Math.max(0,Math.min(1,t/duration));

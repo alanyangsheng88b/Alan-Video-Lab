@@ -99,3 +99,5 @@
 #scultaImportedPanel .sculta-imported-asset-card img{width:82px;height:49px;object-fit:contain;grid-row:span 2;border-radius:5px;background:#0e1724}
 #scultaImportedPanel .sculta-imported-asset-card img[hidden]{display:none}
 #scultaImportedPanel .sculta-imported-asset-card small{grid-column:2;color:#a0cfe1}
+#scultaDialog .sculta-variant-cover{width:48px;height:48px}
+#scultaDialog .sculta-variant-cover img{object-fit:cover}

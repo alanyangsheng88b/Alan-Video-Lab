@@ -1,4 +1,4 @@
-import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,resolveElectronics} from './electronics-assets.mjs';
+import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,findImportedVariantAssets,resolveElectronics} from './electronics-assets.mjs';
 
 // Fixed line icons, never provider-supplied SVG. All model data is rendered
 // as text. The cards open proposals, not timeline insertions.
@@ -18,7 +18,7 @@ const glyphs={
 const names={mosfet:'MOSFET',gan:'GaN HEMT',igbt:'IGBT',diode:'二极管',resistor:'电阻',capacitor:'电容',inductor:'电感',ic:'IC 封装',pcb:'PCB',connector:'连接器',flange:'五孔法兰'};
 export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  const query=by('LibrarySearch'),cards=by('Cards');
- let standard=null,pending=null,state='idle',problem='';
+ let standard=null,pending=null,reviewed=[],extraJob=null,extraProblem='',state='idle',problem='';
  const fixedThumbnail='/electronics/standard/'+canonicalElectronicsEntry.stem+'/assembled.webp';
  function canonicalCard(keyword){
   const text=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase();
@@ -56,6 +56,24 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
   cards.replaceChildren();
   const showStandard=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase().includes(keyword);
   canonicalCard(keyword);
+  let extraCount=0;
+  for(const {entry,record} of reviewed){
+   if(![entry.title,record.declaration.labelEn,record.label].join(' ').toLowerCase().includes(keyword))continue;
+   const card=node('button');card.type='button';card.dataset.cadAsset=record.declaration.stem;
+   const cover=node('span');cover.className='sculta-standard-cover sculta-variant-cover';
+   const photo=node('img');photo.alt='';photo.decoding='async';photo.hidden=true;
+   const label=node('small','3D');
+   photo.onload=()=>{photo.hidden=false;label.hidden=true};photo.onerror=()=>{photo.hidden=true;label.hidden=false};
+   photo.src=record.poster;cover.append(photo,label);
+   card.append(cover,node('b',entry.title),node('small',record.label+' · 版本锁定'));
+   card.onclick=run(()=>openElectronics(entry,record));cards.append(card);extraCount++;
+  }
+  if(extraProblem&&!keyword){
+   const notice=node('div');notice.dataset.cadStandardError='';notice.dataset.cadVariantsError='';
+   const message=node('p','补充器件读取失败：'+extraProblem);message.setAttribute('role','status');
+   const retry=node('button','重试补充器件');retry.type='button';retry.onclick=()=>void discoverExtras();
+   notice.append(message,retry);cards.append(notice);
+  }
   let schematicCount=0;
   for(const [id,entry] of Object.entries(catalog)){
    const text=[id,names[id],entry.name,entry.keywords,entry.category,entry.description].join(' ').toLowerCase();
@@ -74,8 +92,19 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
    });
    cards.append(card);schematicCount++;
   }
-  const count=schematicCount+(showStandard?1:0);
+  const count=schematicCount+extraCount+(showStandard?1:0);
   by('LibraryCount').textContent=count?count+' 种'+(showStandard?(state==='verified'?' · 含正式 ESP32':state==='unavailable'?' · ESP32 加载失败':' · 正在核验 ESP32'):' · 可编辑示意模型'):'没有匹配的器件，试试“ESP32”或“GaN”';
+ }
+ function discoverExtras(){
+  if(!openElectronics||extraJob)return extraJob;
+  extraProblem='';
+  extraJob=fetchVariantElectronicsManifest().then(m=>{
+   reviewed=findImportedVariantAssets(m);
+   if(reviewed.length!==3)extraProblem='有器件未通过版本校验';
+  }).catch(e=>{
+   reviewed=[];extraProblem=e?.message||'无法读取补充器件清单';
+  }).finally(()=>{extraJob=null;paint()});
+  return extraJob;
  }
  function discover(){
   if(!openElectronics)return Promise.resolve(null);
@@ -93,5 +122,5 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  query.oninput=paint;
  by('LibraryClear').onclick=()=>{query.value='';paint();query.focus()};
  paint();
- return {discover};
+ return {discover(){void discoverExtras();return discover()}};
 }
