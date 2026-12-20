@@ -41,11 +41,32 @@ export function electronicsScene(kind,options={}){
  // not a separate physical layer between oxide and silicon.
  const channel=add('channel','反型沟道 · 条件示意',[0,-.018,depth/2+.01],[1.6,.024,.02],'#80e6ac');
  objects.find(o=>o.id===channel).opacity=0;
- tr(channel,'opacity',[[0,0],[duration*.2,0],[duration*.34,.86],[duration*.68,.86],[duration*.84,0],[duration,0]]);
+ const showCarriers=options.carriers===true;
+ const [inversionReady,biasOn,biasOff,gateLowered,off]=[.34,.43,.70,.74,.84];
+ const at=fraction=>duration*fraction;
+ tr(channel,'opacity',[[0,0],[at(.2),0],[at(inversionReady),.86],[at(showCarriers?gateLowered:.68),.86],[at(off),0],[duration,0]]);
  for(const id of ['gate','source-contact','drain-contact','body-contact','oxide','channel']){
    label(id,objects.find(o=>o.id===id).name);
  }
- cap('简化平面 NMOS：栅氧隔离，栅压形成反型沟道。');
+ if(showCarriers){
+  // Front-face direction markers in the silicon, not simulated carriers.
+  // Inversion precedes drain bias; removing the bias precedes lowering the gate.
+  for(let i=0;i<4;i++){
+   const y=-.055,z=depth/2+.055,from=-1.5+i*.16,to=1.06+i*.16;
+   const marker=add('carrier-marker-'+i,'电子漂移方向标记（定性）',[from,y,z],[.09,.09,.09],'#eef9ff','sphere',0);
+   tracks.push({object:marker,property:'position',keys:[
+    {time:at(biasOn),value:[from,y,z],ease:'linear'},
+    {time:at(biasOff),value:[to,y,z],ease:'linear'},
+   ]});
+   tr(marker,'opacity',[[0,0],[at(biasOn),0],[at(biasOn+.03),.9],[at(biasOff-.03),.9],[at(biasOff),0],[duration,0]]);
+  }
+  const cue=(begin,end,text)=>captions.push({start:at(begin),end:at(end),text});
+  cue(0,inversionReady,'栅压尚未形成连续反型沟道；栅氧保持绝缘。');
+  cue(inversionReady,biasOn,'栅压足够高，先形成反型沟道；此时漏源等势，无净漂移。');
+  cue(biasOn,biasOff,'漏极为正且漏源电压较低，电子从源区移向漏区；常规电流方向相反。');
+  cue(biasOff,1,'撤去漏源偏压，净漂移停止；随后降低栅压，反型沟道消退。');
+  review.push('前剖面标记仅表示低正漏源偏压时的电子漂移方向，不代表数量、浓度、路径尺度、速度或电流强度；不穿过栅氧。');
+ }else cap('简化平面 NMOS：栅氧隔离，栅压形成反型沟道。');
  review.push('依据东芝《Understanding MOSFET Operation Principles and Mechanisms》中的横向增强型示例；教学非比例，不代表芯片制造尺寸或特定导通阈值。','以源极为参考，足够正栅压形成沟道，栅氧仍绝缘。绿色只标示反型沟道形成或消失，不显示电流、速度、损耗或仿真值；独立体端的动画不代表封装引脚数。');
  }else if(kind==='sic'){
  add('substrate','n+ SiC 衬底',[0,-1,0],[5,.65,3*cut],C.blue);

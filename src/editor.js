@@ -1222,8 +1222,18 @@ function installScienceStudio(host){
  const model=node('select');model.id='scienceModel';model.append(...ELECTRONICS.map(([id,name])=>new Option(name,id)));
  const cut=node('input');cut.id='scienceSection';cut.type='range';cut.min=.15;cut.max=1;cut.step=.05;cut.value=1;
  const explode=node('input');explode.id='scienceExplode';explode.type='range';explode.min=0;explode.max=2;explode.step=.1;explode.value=0;
- for(const [name,input] of [['成片时长（秒）',seconds],['科学模型',model],['剖切显示深度',cut],['爆炸分离',explode]]){const label=node('label',name);label.append(input);panel.append(label)}
- const make=node('button','＋ 插入参数化科学模型');make.id='scienceInsert';make.onclick=()=>{try{const ir=electronicsScene(model.value,{duration:Number(seconds.value),section:Number(cut.value),explode:Number(explode.value)});addScene('generated',time,{name:ir.title,ir,duration:ir.duration});say('可编辑科学模型已插入')}catch(e){say(e.message)}};
+ const modelControls=node('section');modelControls.id='scienceModelControls';modelControls.setAttribute('aria-label','参数化科学模型');
+ for(const [name,input] of [['成片时长（秒）',seconds],['科学模型',model],['剖切显示深度',cut],['爆炸分离',explode]]){const label=node('label',name);label.append(input);modelControls.append(label)}
+ const drift=node('input');drift.id='scienceNMOSDrift';drift.type='checkbox';
+ const driftLabel=node('label','演示电子漂移（定性）');driftLabel.append(drift);modelControls.append(driftLabel);
+ function updateDrift(){
+  const available=model.value==='mosfet';driftLabel.hidden=!available;drift.disabled=!available;
+  driftLabel.style.display=available?'':'none';
+  if(!available)drift.checked=false;
+ }
+ model.addEventListener('change',updateDrift);updateDrift();
+ const make=node('button','＋ 插入参数化科学模型');make.id='scienceInsert';make.onclick=()=>{try{if(exporting||takeSession||generationBusy||viewGesture||app.inert)throw Error('请先结束当前操作');if(locked.has(1))throw Error('目标轨道已锁定');const ir=electronicsScene(model.value,{duration:Number(seconds.value),section:Number(cut.value),explode:Number(explode.value),carriers:!drift.disabled&&drift.checked});addScene('generated',time,{name:ir.title,ir,duration:ir.duration});say('可编辑科学模型已插入')}catch(e){say(e.message)}};
+ modelControls.append(make);panel.append(modelControls);
  const film=node('button','生成完整科普影片');film.id='scienceFilm';film.className='primary';const status=node('output');status.id='scienceFilmStatus';
  film.onclick=()=>{try{if(exporting||takeSession||[1,4,7].some(i=>locked.has(i)))throw Error('请解锁科学、字幕、角色轨道');const p=createScienceFilm(prompt.value,{duration:Number(seconds.value),ratio,fps:frameRate}),at=time;change(()=>{for(const item of p.clips)clips.push({...item,id:id(),start:at+item.start});selected=clips.at(-p.clips.length).id});seek(at);status.textContent=p.duration+'秒 · '+p.narration.length+'段讲解 · '+p.clips.length+'个片段';say('可编辑影片已生成；可导出工程 JSON 和视频')}catch(e){say(e.message);status.textContent=e.message}};
  const voice=node('button','试听当前影片中文旁白');voice.id='scienceVoice';voice.onclick=()=>{if(!('speechSynthesis' in window))return say('浏览器不支持语音合成');const captions=clips.filter(c=>c.track===4&&c.kind==='text').sort((a,b)=>a.start-b.start);if(!captions.length)return say('请先生成影片');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(captions.map(c=>c.text).join(' '));u.lang='zh-CN';u.rate=1.05;speechSynthesis.speak(u);say('系统语音试听（不录入导出音轨）')};
@@ -1284,7 +1294,7 @@ function installScienceStudio(host){
    return {actor,clips,assets:assetMap,muted,blocked:playing||exporting||takeSession||locked.has(actor?.track)};
   },commit:updateIR,say
  });
- panel.prepend(prompt);panel.append(production,make,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
+ panel.prepend(prompt);panel.append(production,film,ai,voice,tts,status,faceLabel,faceStatus,details,timingLabel,node('small','本地模板与真实 AI 分开；真实 AI / MiniMax 需要本机服务及授权凭据，可能产生费用。MiniMax 对当前字幕生成独立音频。'));host.append(panel);
 }
 function showFaceCoverage(face,preview){
  // Use the pixels that match the projected bones; screen still holds the previous frame.
