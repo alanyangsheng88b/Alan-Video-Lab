@@ -91,9 +91,9 @@
 #scultaDialog #scultaCards [data-cad-asset="esp32-s3-devkitc-1"]{grid-column:1/-1;grid-template-columns:96px minmax(0,1fr);border-color:#447086;min-height:82px}
 #scultaDialog .sculta-standard-cover{width:96px;height:58px;grid-row:span 2;display:grid;place-items:center;align-self:center;overflow:hidden;border-radius:6px;background:#0e1724;color:#a0cfe1}
 #scultaDialog .sculta-standard-cover img{width:100%;height:100%;object-fit:contain}
-#scultaDialog #scultaCards [data-cad-standard-error]{grid-column:1/-1;padding:8px 10px;border:1px solid #916747;border-radius:8px;color:#ffd4ae}
-#scultaDialog #scultaCards [data-cad-standard-error] p{margin:0 0 6px}
-#scultaDialog #scultaCards [data-cad-standard-error] button{display:inline-flex;min-height:32px}
+#scultaDialog #scultaCards .sculta-catalog-error{grid-column:1/-1;padding:8px 10px;border:1px solid #916747;border-radius:8px;color:#ffd4ae}
+#scultaDialog #scultaCards .sculta-catalog-error p{margin:0 0 6px}
+#scultaDialog #scultaCards .sculta-catalog-error button{display:inline-flex;min-height:32px}
 
 #scultaImportedPanel .sculta-imported-asset-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;align-items:center;padding:8px;border:1px solid #447086;border-radius:8px;background:#10233a}
 #scultaImportedPanel .sculta-imported-asset-card img{width:82px;height:49px;object-fit:contain;grid-row:span 2;border-radius:5px;background:#0e1724}

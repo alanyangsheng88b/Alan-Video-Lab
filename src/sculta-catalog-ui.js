@@ -46,7 +46,7 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
   });
   cards.append(card);
   if(state==='unavailable'){
-   const failure=node('div');failure.dataset.cadStandardError='';failure.tabIndex=-1;
+   const failure=node('div');failure.dataset.cadStandardError='';failure.classList.add('sculta-catalog-error');failure.tabIndex=-1;
    const retry=node('button','重试加载 ESP32');retry.type='button';retry.onclick=()=>void discover();
    const message=node('p',problem);message.setAttribute('role','status');failure.append(message,retry);cards.append(failure);
   }
@@ -69,7 +69,7 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
    card.onclick=run(()=>openElectronics(entry,record));cards.append(card);extraCount++;
   }
   if(extraProblem&&!keyword){
-   const notice=node('div');notice.dataset.cadStandardError='';notice.dataset.cadVariantsError='';
+   const notice=node('div');notice.dataset.cadVariantsError='';notice.classList.add('sculta-catalog-error');
    const message=node('p','补充器件读取失败：'+extraProblem);message.setAttribute('role','status');
    const retry=node('button','重试补充器件');retry.type='button';retry.onclick=()=>void discoverExtras();
    notice.append(message,retry);cards.append(notice);
