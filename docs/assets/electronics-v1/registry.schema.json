@@ -1,0 +1,729 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alan Electronics Registry V1.0 (draft)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        "alan-electronics/v1"
+      ]
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Asset"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "assets"
+  ],
+  "$defs": {
+    "Localized": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "zh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "zh",
+        "en"
+      ]
+    },
+    "Pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "sha256"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "organization",
+        "title",
+        "revision",
+        "locator",
+        "scope"
+      ]
+    },
+    "File": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "runtime-glb",
+            "source-blend",
+            "texture",
+            "poster",
+            "preview",
+            "knowledge",
+            "animation",
+            "acceptance"
+          ]
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "storageKey": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        }
+      },
+      "required": [
+        "role",
+        "mediaType",
+        "bytes",
+        "sha256",
+        "storageKey"
+      ]
+    },
+    "Part": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nodeId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "materialIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        },
+        "evidence": {
+          "enum": [
+            "official-documented",
+            "measured",
+            "typical",
+            "teaching",
+            "unknown"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "parentId",
+        "nodeId",
+        "names",
+        "materialIds",
+        "evidence",
+        "sourceIds"
+      ]
+    },
+    "Material": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "metallic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "textureIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "names",
+        "metallic",
+        "roughness",
+        "textureIds",
+        "sourceIds"
+      ]
+    },
+    "Port": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "partId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "inout",
+            "passive",
+            "not-applicable"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "partId",
+        "names",
+        "number",
+        "kind",
+        "direction",
+        "sourceIds"
+      ]
+    },
+    "Property": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "value": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "enum": [
+            "official-documented",
+            "measured",
+            "typical",
+            "teaching",
+            "unknown"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        },
+        "tolerance": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "names",
+        "value",
+        "unit",
+        "scope",
+        "evidence",
+        "sourceIds"
+      ]
+    },
+    "Animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "kind": {
+          "enum": [
+            "assembly",
+            "section",
+            "principle",
+            "camera"
+          ]
+        },
+        "driver": {
+          "enum": [
+            "glb-clip",
+            "declarative"
+          ]
+        },
+        "binding": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "targetPartIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        },
+        "durationSec": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reversible": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "enum": [
+            "official-documented",
+            "measured",
+            "typical",
+            "teaching",
+            "unknown"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "names",
+        "kind",
+        "driver",
+        "binding",
+        "targetPartIds",
+        "durationSec",
+        "reversible",
+        "evidence",
+        "sourceIds"
+      ]
+    },
+    "Knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "body": {
+          "$ref": "#/$defs/Localized"
+        },
+        "subjectPartId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "enum": [
+            "official-documented",
+            "measured",
+            "typical",
+            "teaching",
+            "unknown"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "names",
+        "body",
+        "subjectPartId",
+        "evidence",
+        "sourceIds"
+      ]
+    },
+    "Dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instanceId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "mountPartId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "ref": {
+          "$ref": "#/$defs/Pin"
+        },
+        "translationM": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "quaternion": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "evidence": {
+          "enum": [
+            "official-documented",
+            "measured",
+            "typical",
+            "teaching",
+            "unknown"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "instanceId",
+        "mountPartId",
+        "ref",
+        "translationM",
+        "quaternion",
+        "evidence",
+        "sourceIds"
+      ]
+    },
+    "Asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pin": {
+          "$ref": "#/$defs/Pin"
+        },
+        "names": {
+          "$ref": "#/$defs/Localized"
+        },
+        "category": {
+          "enum": [
+            "development-board",
+            "semiconductor",
+            "capacitor",
+            "resistor",
+            "pcb"
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visibility": {
+          "enum": [
+            "active",
+            "archive",
+            "hidden"
+          ]
+        },
+        "reviewState": {
+          "enum": [
+            "candidate",
+            "verified",
+            "rejected"
+          ]
+        },
+        "distribution": {
+          "enum": [
+            "owner-only",
+            "authorized-private",
+            "public-approved"
+          ]
+        },
+        "rightsNote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtimeUnit": {
+          "enum": [
+            "m"
+          ]
+        },
+        "sourceUnit": {
+          "enum": [
+            "m",
+            "mm",
+            "unknown"
+          ]
+        },
+        "orientation": {
+          "enum": [
+            "right-handed-y-up"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "rotate",
+              "explode",
+              "section",
+              "transparent",
+              "inspect-port",
+              "principle",
+              "timeline",
+              "export-glb",
+              "export-video"
+            ]
+          },
+          "minItems": 0
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/File"
+          },
+          "minItems": 1
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Part"
+          },
+          "minItems": 1
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Material"
+          },
+          "minItems": 0
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "minItems": 0
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          },
+          "minItems": 0
+        },
+        "animations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Animation"
+          },
+          "minItems": 0
+        },
+        "knowledge": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Knowledge"
+          },
+          "minItems": 0
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "minItems": 0
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "pin",
+        "names",
+        "category",
+        "aliases",
+        "variant",
+        "visibility",
+        "reviewState",
+        "distribution",
+        "rightsNote",
+        "runtimeUnit",
+        "sourceUnit",
+        "orientation",
+        "capabilities",
+        "files",
+        "parts",
+        "materials",
+        "ports",
+        "properties",
+        "animations",
+        "knowledge",
+        "dependencies",
+        "sources"
+      ]
+    }
+  }
+}
