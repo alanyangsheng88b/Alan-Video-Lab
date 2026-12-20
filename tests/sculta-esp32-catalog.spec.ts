@@ -48,3 +48,41 @@ test('ESP32 and supplemental catalog failures retain independent retry targets',
   expect([espRequests,extraRequests]).toEqual([2,2]);
   await expect(page.locator('#scultaCards [data-cad-asset]')).toHaveCount(12);
 });
+
+test.describe('B03 left scientific CAD shortcut on the default desktop route',()=>{
+ test.use({hasTouch:false,isMobile:false});
+ test('reports an unavailable ESP32 manifest and retries without replacing the native workbench',async({page})=>{
+  // Deliberately missing/denied public catalog responses: no owner GLB,
+  // substitute model, or claim of a successful render.
+  let requests=0;
+  await page.route('**/electronics/standard/manifest.json',route=>route.fulfill({
+   status:++requests===1?403:404,contentType:'application/json',body:'{}'
+  }));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?studio=editor');
+  const route=page.url();
+  const take=()=>page.evaluate(()=>{
+   const {clips,time,frame}=(window as any).alanEditor.describe();
+   return {clips,time,frame};
+  });
+  await page.locator('#alpha2ModuleRail [data-alpha2-module="electronics"]').click();
+  const before=await take();
+  await page.getByRole('button',{name:'爆炸预览 ESP32',exact:true}).click();
+  const modal=page.locator('#scultaDialog');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#scultaStatus')).toContainText('没有读取权限');
+  await expect(modal.locator('#scultaImportedCanvas')).toHaveCount(0);
+  await modal.getByRole('button',{name:'重试加载',exact:true}).click();
+  await expect(modal.locator('#scultaStatus')).toContainText('没有部署');
+  expect(requests).toBe(2);
+  await expect(modal.locator('#scultaImportedCanvas')).toHaveCount(0);
+  expect(await take()).toEqual(before);
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await page.locator('#oneModuleDetail [data-studio-action="electronics-cad"]').click();
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button',{name:'器件库',exact:true})).toBeVisible();
+  expect(await take()).toEqual(before);
+  expect(page.url()).toBe(route);
+ });
+});

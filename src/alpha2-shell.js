@@ -39,10 +39,7 @@ export function installAlpha2Shell({openBuildVersion,app,ui,initialHome,read,pau
   unshow();
   for(const [key,tab] of tabs)tab.setAttribute('aria-pressed',String(id===key));
   if(id==='editing'){
-   app.querySelector('.library')?.classList.remove('drawer-open');
-   app.querySelector('.assistant')?.classList.remove('drawer-open');
-   const timeline=lookup('timelineToggle');
-   if(timeline?.getAttribute('aria-expanded')==='false')timeline.click();
+   ui.openProEditing();
   }else ui.openModule(id);
  }
  for(const [id,label] of Object.entries(labels)){

@@ -1,0 +1,9 @@
+#oneProCharacter.one-panel{grid-column:1/-1;min-width:0;padding:10px 12px;gap:9px;border-color:var(--line,#29384b)}
+#oneProCharacter .one-char-context,#oneProCharacter section{
+ border-top:1px solid var(--line,#29384b);padding-top:8px;display:grid;gap:6px
+}
+#oneProCharacter .one-char-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#oneProCharacter button{min-height:30px;padding:4px 6px;font-size:.78rem;white-space:normal}
+#oneProCharacter [aria-pressed=true]{background:var(--a2-select,#164168);color:var(--fg);border-color:var(--accent)}
+#oneProCharacter :is(output,small):empty{display:none}
+@media(max-width:1024px),(max-height:500px){#oneProCharacter button{min-height:44px}}
