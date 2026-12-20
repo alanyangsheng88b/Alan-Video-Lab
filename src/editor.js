@@ -1,3 +1,4 @@
+import {appendElectronicsSpecimen} from './electronics-compose.mjs';
 import {mountElectronicsShelf} from './electronics-shelf.js';
 import {appendAssetPreview,claudeEditorEnabled,installClaudeMainEditor} from './claude-main-editor.js';
 import {mountClaudeMediaLibrary} from './claude-media-library.js';
@@ -391,8 +392,20 @@ async function insertNativeMotion(kind,orientation,overlay,at=time){
 function addScene(scene,at=time,params={}){if(locked.has(params.track??1))return say('目标轨道已锁定');const c={id:id(),track:1,kind:'scene',name:names[scene],scene,start:Math.max(0,at),duration:10,offset:0,voltage:scene==='buck'?12:5,speed:1,opacity:1,resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0,...params};change(()=>{clips.push(c);selected=c.id})}
 function addAsset(key,at=time,track){const a=assetMap.get(key);if(!a)return;const k=a.kind;const target=k==='audio'?(track===6?6:5):0;if(locked.has(target))return say('目标轨道已锁定');const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration:k==='image'?5:(Number.isFinite(a.el.duration)?a.el.duration:5),offset:0,gain:1};change(()=>{clips.push(c);selected=c.id})}
 let claudeMediaLibrary=null;
+function canAppendElectronic(){
+ const c=selectedClip();
+ return Boolean(c?.scene==='generated'&&c.track===1&&!locked.has(1)&&!exporting&&
+  ((c.ir?.electronicsInstances?.length>0&&c.ir.electronicsInstances.length<4)||c.ir?.electronics));
+}
+function appendElectronic(ir){
+ const c=selectedClip();
+ if(!canAppendElectronic())throw Error('请先选中已有电子器件的 3D 片段');
+ const at=Math.max(0,Math.min(c.ir.duration-.01,localTime(c,Math.max(c.start,time))));
+ updateIR(c,appendElectronicsSpecimen(c.ir,ir,{start:at}));
+ say('已将电子器件加入同一镜头，保留独立拆装进度');
+}
 function insertElectronicScene(ir){
- if(exporting||locked.has(1))return say('3D 场景轨道已锁定或正在导出');
+ if(exporting||locked.has(1))throw Error('3D 场景轨道已锁定或正在导出');
  const at=time;addScene('generated',at,{name:ir.title,ir,duration:ir.duration});seek(at);say('已插入已锁定版本的电子资产至 3D 时间轴');
 }
 async function insertElectronicLesson(ir){
@@ -415,7 +428,10 @@ async function insertElectronicLesson(ir){
  const captions=data.lines.map(l=>({id:id(),kind:'text',track:4,name:l.text,text:l.text,start:start+l.start,duration:l.end-l.start,offset:0}));
  change(()=>{assetMap.set(key,makeAsset(key,file));clips.push(board,vo,...captions);selected=clipId});seek(start);say('已插入可编辑的 30 秒电子科普示例（标准普通话，非 Alan 专属音色）');
 }
-const mountElectronicAssets=host=>mountElectronicsShelf(host,{insert:insertElectronicScene,notice:say,lesson:insertElectronicLesson});
+const mountElectronicAssets=host=>mountElectronicsShelf(host,{insert:insertElectronicScene,notice:say,lesson:insertElectronicLesson,openStandard:(entry,record)=>{
+ if(!window.alanSculta?.openElectronics)throw Error('原 Sculta 工作台仍在加载，请稍后重试。');
+ return window.alanSculta.openElectronics(entry,record);
+}});
 function renderLibrary(){const holder=$('templates');
  if(!localRender&&!$('electronicsShelf'))mountElectronicAssets(holder.parentElement);
 
@@ -1810,7 +1826,7 @@ if(!localRender){
  const timeline=document.querySelector('.timeline'), timelineBar=timeline.querySelector('.bar');const toggle=node('button','收起轨道');toggle.id='timelineToggle';toggle.setAttribute('aria-expanded','true');timelineBar.prepend(toggle);toggle.onclick=()=>{const closed=timeline.classList.toggle('timeline-collapsed');toggle.textContent=closed?'展开轨道':'收起轨道';toggle.setAttribute('aria-expanded',String(!closed))};const expand=node('button','全屏时间轴');expand.id='timelineFull';expand.setAttribute('aria-pressed','false');timelineBar.prepend(expand);expand.onclick=()=>{const full=timeline.classList.toggle('timeline-full');expand.setAttribute('aria-pressed',String(full));expand.textContent=full?'退出全屏':'全屏时间轴';if(full&&timeline.classList.contains('timeline-collapsed'))toggle.click()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&timeline.classList.contains('timeline-full'))expand.click()});
  const modes=node('button','简洁模式');modes.id='workspaceMode';modes.setAttribute('aria-pressed','false');nav.after(modes);modes.onclick=()=>{const simple=app.classList.toggle('simple-workspace');modes.textContent=simple?'专业模式':'简洁模式';modes.setAttribute('aria-pressed',String(simple));if(simple){$('animationInspector').open=false;for(const p of [left,right])p.classList.remove('drawer-open')}};
  for(const panel of [left,right]){const b=node('button','关闭面板');b.className='drawer-toggle';b.onclick=()=>panel.classList.remove('drawer-open');panel.prepend(b)}
- installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf});
+ installMobileStudio({app,nav,main,tools,presets,motion,bar,left,right,timeline,timelineBar,modes,perf,insertElectronic:insertElectronicScene,insertElectronicLesson,appendElectronic,canAppendElectronic});
  contextInspector.refresh();
  const appLaunch=node('button');appLaunch.id='openMotionLibrary';appLaunch.type='button';
  appLaunch.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="15" cy="4" r="2"/><path d="m7 21 4-4 1-5m-7 0 4-4 4 1 4 4h4m-8-4-2 7 5 2 1 4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>场景与动作库</span>';

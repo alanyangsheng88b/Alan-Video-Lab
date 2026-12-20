@@ -114,3 +114,26 @@
  #scultaParameters label{font-size:12px}
  #scultaDialog #scultaParameters label small{font-size:10px}
 }
+
+/* Imported assets share the scientific CAD dialog, without fake dimensions. */
+#scultaDialog:not([data-cad-imported]) #scultaImportedInsert,
+#scultaDialog[data-cad-imported] :is(#scultaPro,#scultaUndo,#scultaRedo,#scultaPaths,#scultaLibrary,#scultaRecipe,#scultaPicks,#scultaTabs,#scultaFields,#scultaReview,#scultaService,#scultaCaption,#scultaStageActions,#scultaPrecision,#scultaSelected,#scultaLook,#scultaModes,#scultaSeekRow,#scultaExports,#scultaAccept,#scultaReject,#scultaCancel,#scultaInsert){display:none!important}
+#scultaDialog[data-cad-imported] #scultaClose{margin-left:auto}
+#scultaDialog #scultaImportedInsert{background:#27d3e9;border-color:#6decf5;color:#062034;font-weight:700}
+#scultaViewport #scultaImportedCanvas{touch-action:none;cursor:grab;object-fit:fill}
+#scultaImportedCanvas:active{cursor:grabbing}
+#scultaViewport>p{padding:12px;color:var(--muted)}
+#scultaImportedTools{display:grid;gap:8px}
+#scultaImportedTools input{flex:1}
+#scultaImportedTools output{min-width:4ch;color:var(--muted);font-variant-numeric:tabular-nums}
+#scultaImportedPanel{display:grid;gap:8px}
+#scultaImportedPanel p{margin:0;color:var(--muted)}
+#scultaImportedParts{display:grid;gap:4px;max-height:18rem;overflow:auto;overscroll-behavior:contain}
+#scultaImportedParts button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+#scultaImportedPart{padding:10px;border:1px solid var(--line);border-radius:8px;background:#071426}
+#scultaImportedPart small{margin:4px 0}
+@media(max-width:810px){
+ #scultaImportedParts{max-height:13rem}
+ #scultaDialog[data-cad-imported] .cad-foot{align-items:stretch}
+}
+

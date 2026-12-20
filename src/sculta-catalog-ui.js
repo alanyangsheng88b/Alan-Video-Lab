@@ -1,3 +1,5 @@
+import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,resolveElectronics} from './electronics-assets.mjs';
+
 // Fixed line icons, never provider-supplied SVG. All model data is rendered
 // as text. The cards open proposals, not timeline insertions.
 const glyphs={
@@ -14,8 +16,9 @@ const glyphs={
  flange:'M5 17h54v30H5z M25 32a7 7 0 1 0 14 0 7 7 0 1 0-14 0 M11 23h2v2h-2z M51 23h2v2h-2z M11 39h2v2h-2z M51 39h2v2h-2z'
 };
 const names={mosfet:'MOSFET',gan:'GaN HEMT',igbt:'IGBT',diode:'二极管',resistor:'电阻',capacitor:'电容',inductor:'电感',ic:'IC 封装',pcb:'PCB',connector:'连接器',flange:'五孔法兰'};
-export function installCatalog({catalog,api,by,node,run,home}){
+export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
  const query=by('LibrarySearch'),cards=by('Cards');
+ let standard=null,pending=null;
  function paint(){
   const keyword=query.value.trim().toLowerCase();
   cards.replaceChildren();
@@ -36,9 +39,35 @@ export function installCatalog({catalog,api,by,node,run,home}){
    });
    cards.append(card);
   }
-  by('LibraryCount').textContent=cards.childElementCount?cards.childElementCount+' 种 · 可编辑示意模型':'没有匹配的器件，试试“电”或“GaN”';
+  const printCount=cards.childElementCount;
+  const text=[canonicalElectronicsEntry.title,'ESP32 开发板 MCU USB 统一资产',...(Array.isArray(standard?.keywords)?standard.keywords:[])].join(' ').toLowerCase();
+  if(standard&&text.includes(keyword)){
+   const card=node('button');card.type='button';card.dataset.cadAsset=canonicalElectronicsEntry.stem.replace(/-v11$/,'');
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
+   const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',glyphs.pcb);svg.append(p);
+   card.append(svg,node('b','ESP32-S3-DevKitC-1 v1.1'),node('small','版本锁定 · 可拆装 GLB'));
+   card.title='在科学 CAD 内预览标准开发板、部件说明与拆装动画；资产需授权';
+   const seen=standard;
+   card.onclick=run(()=>openElectronics(canonicalElectronicsEntry,seen));cards.append(card);
+  }
+  by('LibraryCount').textContent=cards.childElementCount>printCount?
+   cards.childElementCount+' 种 · 含已核验的标准 GLB':cards.childElementCount?cards.childElementCount+' 种 · 可编辑示意模型':
+   cards.dataset.standardCatalog==='loading'?'正在检查授权器件…':'没有匹配的已授权器件，试试“电”或“GaN”';
  }
  query.oninput=paint;
  by('LibraryClear').onclick=()=>{query.value='';paint();query.focus()};
  paint();
+ return {discover(){
+  if(!openElectronics||pending)return pending;
+  standard=null;cards.dataset.standardCatalog='loading';paint();
+  pending=fetchCanonicalElectronicsManifest().then(manifest=>{
+   standard=resolveElectronics(manifest,canonicalElectronicsEntry);cards.dataset.standardCatalog='verified';
+  }).catch(()=>{
+   cards.dataset.standardCatalog='unavailable';
+  }).finally(()=>{
+   pending=null;paint();
+  });
+  return pending;
+ }};
 }

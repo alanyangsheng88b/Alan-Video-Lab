@@ -47,6 +47,7 @@ export function installProWorkspace(ctx){
   pane=id;
   for(const key of ['Home','Browse','RecipeOpen'])pressed(by(key),key===id);
   sync(false);top();
+  if(id==='Browse')nativeCatalog.discover();
   // Show the actual cards or construction controls immediately; on small
   // screens a dedicated tool row remains available above the scrolling pane.
   if(compact.matches&&id!=='Home')body.scrollTop=editor.getBoundingClientRect().top-body.getBoundingClientRect().top;
@@ -58,7 +59,7 @@ export function installProWorkspace(ctx){
   by('Picks').hidden=by('Tabs').hidden=by('Fields').hidden=reviewing||pane!=='Home';
  }
  const recipe=installRecipe(ctx);
- installCatalog({...ctx,home});
+ const nativeCatalog=installCatalog({...ctx,home});
  for(const id of ['Home','Browse','RecipeOpen'])click(id,()=>choose(id));
  const mode=()=>{
   dialog.classList.toggle('cad-expert',pro);pressed(by('Pro'),pro);
