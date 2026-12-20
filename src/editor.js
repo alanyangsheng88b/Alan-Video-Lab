@@ -76,6 +76,8 @@ import {ELECTRONICS,electronicsScene,classifyTopic} from './electronics-library.
 import {createScienceFilm} from './science-film.mjs';
 import {installGuidedScience} from './guided-science-ui.js';
 import {installExportControls} from './export-controls.js';
+import {installWorkspaceLayoutV3} from './workspace-layout-v3.mjs';
+import './workspace-layout-v3.css';
 import {usePresenterAsset,presenterAssetRevision,clearPresenterAsset} from './presenter.js';
 import {REVIEWED_ACTOR_KEY,verifyReviewedActor,reviewActorSize,isReviewedActorCapable} from './local-reviewed-actor.mjs';
 import {cloudActorPreference,configuredDefaultActor,DEFAULT_ACTOR_META,loadCloudActorAvailability,loadCloudReviewedActor,projectCloudActorKey,readCloudActorPreference} from './cloud-reviewed-actor.mjs';
@@ -1362,7 +1364,7 @@ $('motionRecord').onclick=()=>{try{
  takeSession.timer=setInterval(motionTick,MOTION_STEP*1000);
  }catch(e){say(e.message)}};
 $('motionStop').onclick=stopTake;
-document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro,#faceProStudio,#productionStudio,#characterStudio,#claudeTimelineResize'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
+document.addEventListener('keydown',e=>{if(e.target?.closest?.('#motionLibraryPro,#faceProStudio,#productionStudio,#characterStudio,#claudeTimelineResize,[data-ws-boundary]'))return;if(takeSession&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopTake();return}if(takeSession&&(e.ctrlKey||e.metaKey||['Space','Delete','Backspace'].includes(e.code))){e.preventDefault();e.stopImmediatePropagation();return}if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;if(!takeSession&&!(e.code in keyDir)&&!['KeyZ','Period'].includes(e.code))return;if(!motionInput())return;e.stopImmediatePropagation();if(e.code in keyDir){e.preventDefault();held.add(e.code)}else if(!e.repeat&&(e.code==='KeyZ'||e.code==='Period')){e.preventDefault();pendingAction=e.code==='KeyZ'?'wave':'jump'}else if(e.code==='Escape'){e.preventDefault();stopTake()}},true);
 document.addEventListener('keyup',e=>{if((takeSession||rehearsal)&&e.code in keyDir){e.preventDefault();e.stopImmediatePropagation();held.delete(e.code)}},true);
 window.addEventListener('blur',clearMotion);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;clearMotion();if(takeSession)stopTake();if(!pendingFinalDelete&&(clips.length||assetMap.size)&&(!eligibleLocalScope(localSaveScope())||saveTimer!==null&&saveTimer!==undefined))persist().catch(()=>{})}else{last=performance.now();dirty=true;previewRetryAt=0;previewFailures=0}});
@@ -2400,6 +2402,9 @@ else if(!localRender){
   }).observe(app,{attributes:true,attributeFilter:['data-sample-state']});
  }
 }
+
+if(!localRender&&workspaceRoute==='native'&&!alpha3&&entryQuery.get('studio')==='editor'&&!entryQuery.has('layout'))
+ queueMicrotask(()=>installWorkspaceLayoutV3(app));
 
 // Local first-party bridge. No message listener, network listener or eval.
 window.alanEditor=createEditCommands({

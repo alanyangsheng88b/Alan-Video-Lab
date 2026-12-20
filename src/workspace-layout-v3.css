@@ -1,0 +1,48 @@
+.ws-v3-controls[hidden],.ws-v3-sep[hidden],.ws-v3-menu[hidden],.ws-v3-focus[hidden]{display:none!important}
+.ws-v3-controls{position:fixed;inset:0;pointer-events:none;z-index:12}
+.ws-v3-sep{position:fixed;pointer-events:auto;touch-action:none;color:var(--claude-line,var(--edge,#4a6780));outline-offset:-1px}
+.ws-v3-sep[aria-orientation=vertical]{width:var(--ws-separator-hit,12px);cursor:col-resize}
+.ws-v3-sep[aria-orientation=horizontal]{height:var(--ws-separator-hit,12px);cursor:row-resize}
+.ws-v3-sep:hover,.ws-v3-sep:focus-visible{background:#6acddd40;outline:1px solid #6acddd}
+.ws-v3-sep:after{content:'';position:absolute;background:currentColor;border-radius:2px;inset:auto}
+.ws-v3-sep[aria-orientation=vertical]:after{width:2px;height:36px;max-height:85%;left:50%;top:50%;transform:translate(-50%,-50%)}
+.ws-v3-sep[aria-orientation=horizontal]:after{width:36px;height:2px;left:50%;top:50%;transform:translate(-50%,-50%)}
+.ws-v3-menu{position:relative;flex:none}
+.ws-v3-menu :is(summary,button),.ws-v3-focus{touch-action:manipulation}
+.ws-v3-menu summary{cursor:pointer;padding:5px 8px;border:1px solid var(--edge,#4a6780);border-radius:5px;list-style:none}
+.ws-v3-menu summary::-webkit-details-marker{display:none}
+.ws-v3-menu summary:focus-visible{outline:2px solid #6acddd}
+.ws-v3-options{position:absolute;z-index:16;inset-inline-end:0;inset-block-start:calc(100% + 4px);display:grid;gap:3px;min-width:max-content;padding:5px;background:var(--panel,#172936);border:1px solid var(--edge,#4a6780);border-radius:6px;box-shadow:0 5px 20px #0007}
+.ws-v3-options button{text-align:start}
+.ws-v3-focus{margin-inline-start:auto;flex:none}
+@media(pointer:coarse){.ws-v3-menu summary,.ws-v3-options button,.ws-v3-focus{min-height:42px}}
+@media(min-width:1025px) and (min-height:501px){
+ #app.cine-shell[data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview),
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview) {
+   --a2-assets:var(--ws-left,var(--claude-assets,clamp(210px,17vw,312px)));
+   --a2-inspector:var(--ws-right-zero,var(--ws-right,var(--claude-inspector,clamp(276px,21.5vw,410px))));
+   --label:var(--ws-tracks,var(--claude-lane-label,clamp(150px,14vw,232px)));
+ }
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-ws-v3=active] {
+   --claude-stage-height:var(--ws-focus-h,max(300px,calc(100dvh - var(--claude-top) - var(--ws-timeline,var(--claude-timeline-height,var(--avl-size-timeline))) - var(--avl-size-statusbar) - 8px)));
+ }
+ #app.cine-shell[data-one-workspace=true][data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview) > #studioLibrary {resize:none;max-width:var(--a2-assets)}
+ /* A selected native module keeps its real library in the desktop grid.
+    The legacy floating drawer layer must not intercept the dock separator. */
+ #app.cine-shell[data-one-workspace=true][data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview) > #studioLibrary.drawer-open {
+   z-index:auto;box-shadow:none;
+ }
+ #app.cine-shell[data-ws-v3=active] > .timeline:not(.timeline-full,.timeline-collapsed),
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview) > .timeline:not(.timeline-full,.timeline-collapsed) {height:var(--ws-timeline,auto);min-height:0}
+ #app.cine-shell[data-ws-v3=active] > .timeline:not(.timeline-full,.timeline-collapsed) #lanes,
+ #app.cine-shell[data-claude-editor][data-alpha3-workspace=editing][data-ws-v3=active]:not(.simple-workspace,.cine-focus,.immersive-preview) > .timeline:not(.timeline-full,.timeline-collapsed) #lanes{max-height:max(90px,calc(var(--ws-timeline,900px) - 64px));overflow-y:auto}
+ #app[data-ws-v3=active] #studioLibrary #templates{block-size:var(--ws-left-sections,auto);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ #app[data-ws-v3=active] #studioAssistant #prompt{block-size:var(--ws-inspector-sections,auto);overflow:auto;resize:none}
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-left-folded] > #studioLibrary,
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-right-folded] #studioAssistant{display:none!important}
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-right-folded]{--ws-right-zero:0px}
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-viewport]{--ws-focus-h:max(300px,calc(100dvh - 145px));--stage-h:var(--ws-focus-h);--ws-right-zero:0px}
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-viewport] > :is(#studioLibrary,.timeline,.studio-quick,.studio-action-strip,.studio-editing),
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-viewport] #studioAssistant{display:none!important}
+ #app.cine-shell[data-ws-v3=active][data-ws-v3-viewport] > main{grid-column:1/-1;margin:0}
+}
