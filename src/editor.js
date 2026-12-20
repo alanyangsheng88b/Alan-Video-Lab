@@ -1651,6 +1651,7 @@ async function loadReviewedActor(bytes,stillCurrent,cloudEntry){
 function setCloudActorStatus(state='',message=''){
  const wasWaiting=['loading','blocked'].includes(app.dataset.cloudActorState);
  if(state)app.dataset.cloudActorState=state;else delete app.dataset.cloudActorState;
+ if(state!=='blocked')delete app.dataset.cloudActorReference;
  if(wasWaiting&&state!=='loading'){dirty=true;timelineFrame.request()}
  const banner=$('cloudActorStatus');
  if(!banner)return;
@@ -1665,18 +1666,24 @@ function resetToBasicActor(){
  clearPresenterAsset();delete app.dataset.motionDisplayModel;delete app.dataset.studioSdkAsset;
  app.dataset.actorSource='public';dirty=true;timelineFrame.request();
 }
-function blockCloudActor(mode,error){
+function blockCloudActor(mode,error,historicalReference=false){
  const subject=mode==='default'?'默认 Alan V11.3（中档）':'工程指定的 Alan 原版';
- setCloudActorStatus('blocked',subject+'暂不可用：'+(error?.message||'读取失败')+'。未用其他模型替代。请到「人物 → 模型」重试，或明确选择基础模型。');
+ // Only an existing validated tier preference can show a labeled reference
+ // in the character inspector. The timeline and export remain blocked.
+ if(historicalReference)app.dataset.cloudActorReference='true';
+ else delete app.dataset.cloudActorReference;
+ const reference=historicalReference?'人物工作台可查看基础参考，它不是原版，不能应用或导出。':'未用其他模型替代。';
+ setCloudActorStatus('blocked',subject+'暂不可用：'+(error?.message||'读取失败')+'。'+reference+'请到「人物 → 模型」重试，或明确选择基础模型。');
 }
 async function restoreInitialActor(){
  const scope=projectCloudActorKey(slotKey);
  const current=()=>scope===projectCloudActorKey(slotKey)&&app.dataset.actorSource!=='imported';
- let mode='explicit';
+ let mode='explicit',historicalReference=false;
  try{
   let pref=readCloudActorPreference(await readStore(scope));
   if(!current())return;
   if(pref?.tier===null)return; // an explicitly chosen base model is not "unset"
+  historicalReference=!!pref?.tier;
   if(!pref){
    if(await restoreReviewedActor(current)||!current())return;
    mode='default';
@@ -1690,12 +1697,13 @@ async function restoreInitialActor(){
   await loadReviewedActor(bytes,()=>current()&&!signal.aborted&&!exporting&&!takeSession,entry);
   app.dataset.cloudActorTier=entry.id;app.dataset.cloudActorMode=mode;
   setCloudActorStatus('ready');
- }catch(error){if(current())blockCloudActor(mode,error)}
+ }catch(error){if(current())blockCloudActor(mode,error,historicalReference)}
 }
 const cloudReview=packagedEditor.enabled||localRender?null:{
  availability:loadCloudActorAvailability,
  current:()=>app.dataset.actorSource==='cloud-reviewed'?app.dataset.cloudActorTier:null,
  blocked:()=>app.dataset.cloudActorState==='blocked'?$('cloudActorStatus')?.textContent:'',
+ historicalReference:()=>app.dataset.cloudActorState==='blocked'&&app.dataset.cloudActorReference==='true',
  async load(tier,{signal,isOpen,onProgress}){
   const key=projectCloudActorKey(slotKey);
   const stillCurrent=()=>key===projectCloudActorKey(slotKey)&&isOpen()&&!signal.aborted&&!exporting&&!takeSession&&!viewGesture;
