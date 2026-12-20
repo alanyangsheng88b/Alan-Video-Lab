@@ -65,3 +65,13 @@ test('model preference is scoped by native project slot and locks only the canon
   assert.throws(()=>readCloudActorPreference({...pref,sha256:'0'.repeat(64)}),/版本/);
   assert.throws(()=>readCloudActorPreference({...pref,bytes:'not allowed'}),/版本/);
 });
+
+test('the optional deployment default pins the original 11.3.0-g4 Medium digest and cannot select a URL',async()=>{
+  const {configuredDefaultActor,cloudActorPreference,DEFAULT_ACTOR_CONTENT}=await import('../src/cloud-reviewed-actor.mjs');
+  assert.equal(configuredDefaultActor(undefined),null);
+  assert.equal(configuredDefaultActor(null),null);
+  assert.deepEqual(configuredDefaultActor(DEFAULT_ACTOR_CONTENT),cloudActorPreference('medium'));
+  assert.equal(configuredDefaultActor(DEFAULT_ACTOR_CONTENT).sha256,'4bab20e48b3ada5bd1a62d452ec69cc5df8089ffe67fbd0d00122ec08a9d556f');
+  for(const bad of ['', '11.3.0-g4/low','11.2.0/medium','https://example.com/medium.glb'])
+    assert.throws(()=>configuredDefaultActor(bad),/版本配置/);
+});

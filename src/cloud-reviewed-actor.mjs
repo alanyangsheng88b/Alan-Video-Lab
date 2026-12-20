@@ -80,6 +80,16 @@ export async function loadCloudReviewedActor(tier,options={}){
 }
 
 const lockedVersion='11.3.0-g4';
+export const DEFAULT_ACTOR_META='alan-default-actor';
+export const DEFAULT_ACTOR_CONTENT=lockedVersion+'/medium';
+// A build advertises the default only when an operator has staged original
+// assets. The marker is not authorization and cannot redirect a model load.
+export function configuredDefaultActor(marker){
+ if(marker===undefined||marker===null)return null;
+ if(marker!==DEFAULT_ACTOR_CONTENT)throw Error('默认 Alan 模型版本配置不符');
+ return cloudActorPreference('medium');
+}
+
 export const projectCloudActorKey=(slot='current')=>'alan:reviewed-cloud-actor:v1:'+slot;
 export function cloudActorPreference(tier){
  if(tier!==null&&!modelSizes.has(tier))throw Error('未知 Alan V11.3 模型档位');
