@@ -1,5 +1,10 @@
 # Changelog
 
+## ESP32 electronics candidate
+- Register separate Claude and Dot assemblies in an owner-only catalog; use the existing material/CAD and 3D timeline surfaces.
+- Keep unmodified source archives private; use metre-based, hash-verified animation derivatives and native Video Lab subtitles, audio and compositor.
+- Native circuit simulation is not implied. Keep component-specific authoring and independent device/visual acceptance separately pending until verified.
+
 ## Unreleased · Short landscape editing
 
 - Keep the folded timeline inside the same safe viewport as the preview after rotating from the storyboard, including when clip tools wrap. Scroll the native track list to reach Music without moving the page.
