@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {fetchElectronicsManifest,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
+import {fetchElectronicsManifest,fetchCanonicalElectronicsManifest,isStandardElectronics,resolvePinnedElectronics,assemblyProgress} from './electronics-assets.mjs';
 
 export function makeElectronicsRuntime(){
- let cached=null,manifest=null,active=null,sequence=0;
+ let cached=null,active=null,sequence=0;
+ const manifests=new Map();
  function release(gltf){
   const resources=new Set();gltf.scene.removeFromParent();gltf.scene.traverse(n=>{if(!n.isMesh)return;resources.add(n.geometry);
    for(const m of Array.isArray(n.material)?n.material:[n.material]){resources.add(m);for(const v of Object.values(m))if(v?.isTexture)resources.add(v)}
@@ -18,7 +19,12 @@ export function makeElectronicsRuntime(){
   const previous=cached, generation=++sequence;
   const promise=(async()=>{
    if(previous){try{const p=await previous.promise;p.mixer.uncacheRoot(p.gltf.scene);release(p.gltf)}catch{}}
-   const rec=resolvePinnedElectronics(await (manifest??=fetchElectronicsManifest().catch(e=>{manifest=null;throw e})),spec);
+   const standard=isStandardElectronics(spec.id);
+   if(!manifests.has(standard)){
+    const load=standard?fetchCanonicalElectronicsManifest:fetchElectronicsManifest;
+    manifests.set(standard,load().catch(e=>{manifests.delete(standard);throw e}));
+   }
+   const rec=resolvePinnedElectronics(await manifests.get(standard),spec);
    const response=await fetch(rec.path,{credentials:'same-origin'});
    if(!response.ok)throw Error('电子三维资产未找到');
    const bytes=await response.arrayBuffer();

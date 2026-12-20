@@ -45,3 +45,9 @@
 ## 电子资产 V1 · 原位升级接续
 - 基线 main ed4030d88ba711355bb9d5a2dd7dd11bfde508ee；[原位集成契约](../../openspec/changes/standardize-electronics-library/in-place.md) 优先于 #38 的独立工作台草案。
 - 正在验证旧资产固定版本/哈希与原 TO-220 属性区原位接入。此批不声称已新建正式模型、全量改造或运行云端发布。下一步：对两份旧工程实测像素、验证 TO-220 六部件选择/尺寸/编辑及有声导出，再制作 ESP32 统一模型和教学放大层。
+
+## V11 electronics candidate checkpoint
+- Source baseline `d63bbfdf5c9174d9bf6da4e2c4f9f5c270d9ce2a`; already-deployed private v10 is not modified by this candidate. Keep original owner-only audience and archive pins.
+- Resume from [V11 delivery/evidence matrix](../assets/electronics-v1/V11-DELIVERY.md) and [in-place OpenSpec](../../openspec/changes/standardize-electronics-library/in-place.md). Canonical metadata and historic resolution use different manifest routes; exclusive discovery does not imply old project rewrites.
+- The ESP32 asset is an in-place derivation of an accepted historical exhibit, not a newly surveyed manufacturing model; source materials and released immutable archives remain separate. Standard fixture is not a release receipt.
+- Before release, check native-browser project journeys, high-quality visuals, same-frame independent animations, decoded audible high-definition output and hash-bound cold playback. No private file bytes or storage identifiers in public Git.

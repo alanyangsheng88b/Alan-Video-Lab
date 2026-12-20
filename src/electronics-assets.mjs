@@ -6,21 +6,69 @@ export const electronicsCatalog=[
 ];
 export const assemblyVersion='1.1-runtime.1';
 export const electronicsManifest='/electronics/manifest.json';
-const byId=new Map(electronicsCatalog.map(e=>[e.id,e]));
+export const canonicalElectronicsManifest='/electronics/standard/manifest.json';
+export const canonicalElectronicsEntry=Object.freeze({
+ id:'electronics.esp32-s3-devkitc-1-v1.1',
+ version:'1.1-standard.1', stem:'esp32-s3-devkitc-1-v11',
+ title:'ESP32-S3-DevKitC-1 v1.1', label:'统一开发板',
+ background:'#101726',
+});
+const standardEntries=new Map([[canonicalElectronicsEntry.id,canonicalElectronicsEntry]]);
+const byId=new Map([...electronicsCatalog, ...standardEntries.values()].map(e=>[e.id,e]));
+const standardSchema='electronics-asset-catalog/standard-v1';
+const legacySchema='electronics-asset-catalog/v1';
+const versionFor=id=>standardEntries.get(id)?.version??assemblyVersion;
+export const isStandardElectronics=id=>standardEntries.has(id);
 const hex=/^[0-9a-f]{64}$/;
 export function validateElectronics(raw){
  const fields=['id','version','sha256','anchor','motion'];
- if(!raw||typeof raw!=='object'||Object.keys(raw).some(k=>!fields.includes(k))||!byId.has(raw.id)||raw.version!==assemblyVersion||!hex.test(raw.sha256)||raw.anchor!=='productAsset'||!['still','turn','disassemble','assemble','lesson'].includes(raw.motion))throw Error('电子资产版本、校验值或动画无效');
+ if(!raw||typeof raw!=='object'||Object.keys(raw).some(k=>!fields.includes(k))||!byId.has(raw.id)||raw.version!==versionFor(raw.id)||!hex.test(raw.sha256)||raw.anchor!=='productAsset'||!['still','turn','disassemble','assemble','lesson'].includes(raw.motion))throw Error('电子资产版本、校验值或动画无效');
  return Object.fromEntries(fields.map(k=>[k,raw[k]]));
 }
-export function resolveElectronics(manifest,entry){
- if(manifest?.schema!=='electronics-asset-catalog/v1'||!Array.isArray(manifest.assets))throw Error('电子资产目录不可用');
- const matches=manifest.assets.filter(a=>a?.id===entry.id&&a.version===assemblyVersion);
+function validateStandardParts(parts){
+ if(!Array.isArray(parts)||!parts.length||parts.length>128)throw Error('电子资产部件树无效');
+ const index=new Map(), picks=new Set(), key=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+ for(const p of parts){
+  if(!p||!key.test(p.id??'')||!key.test(p.selectionId??'')||index.has(p.id)||picks.has(p.selectionId)||
+   !['official-documented','measured','typical','teaching','unknown'].includes(p.evidence)||
+   [p.label,p.labelEn,p.explanation].some(x=>typeof x!=='string'||!x.trim()||x.length>1500)||
+   !(p.parentId===null||(typeof p.parentId==='string'&&key.test(p.parentId))))throw Error('电子资产部件属性无效');
+  index.set(p.id,p);picks.add(p.selectionId);
+ }
+ for(const p of index.values()){
+  let current=p;const seen=new Set();
+  while(current.parentId!==null){
+   if(seen.has(current.id))throw Error('电子资产部件树有循环');
+   seen.add(current.id);current=index.get(current.parentId);
+   if(!current)throw Error('电子资产部件缺少父级');
+  }
+ }
+}
+export function resolveElectronics(manifest,requested){
+ const entry=byId.get(requested?.id);
+ if(!entry)throw Error('未知电子资产');
+ const standard=isStandardElectronics(entry.id);
+ if(manifest?.schema!==(standard?standardSchema:legacySchema)||!Array.isArray(manifest.assets))throw Error('电子资产目录不可用');
+ const matches=manifest.assets.filter(a=>a?.id===entry.id&&a.version===versionFor(entry.id));
  if(matches.length>1)throw Error('电子资产目录有重复的版本记录');
  const [r]=matches;
- const file='/electronics/'+entry.stem+'/model.glb',poster='/electronics/'+entry.stem+'/assembled.webp';
+ const dir=(standard?'/electronics/standard/':'/electronics/')+entry.stem;
+ const file=dir+'/model.glb',poster=dir+'/assembled.webp';
  if(!r||r.model?.path!==file||r.thumbnail?.path!==poster||!hex.test(r.model.sha256)||!Number.isInteger(r.model.bytes)||r.model.bytes<32||r.model.bytes>8*1024*1024)throw Error('电子资产文件未配置');
+ if(standard){
+  if(r.status!=='verified'||r.visibility!=='owner-only'||r.runtimeUnit!=='m'||r.upAxis!=='Y'||
+   !hex.test(r.thumbnail.sha256)||!Number.isInteger(r.thumbnail.bytes)||r.thumbnail.bytes<32||r.thumbnail.bytes>1024*1024||
+   r.capabilities?.circuitSimulation!==false||!Array.isArray(r.capabilities?.animationClips)||!r.capabilities.animationClips.includes('explode'))throw Error('电子资产尚未通过发布核验');
+  validateStandardParts(r.parts);
+ }
  return {...r,path:file,poster,sha256:r.model.sha256,bytes:r.model.bytes};
+}
+export function listDiscoverableElectronics(standard,legacy){
+ const read=(manifest,entries)=>entries.flatMap(entry=>{
+  try{return [{entry,record:resolveElectronics(manifest,entry)}]}catch{return []}
+ });
+ const primary=read(standard,[...standardEntries.values()]);
+ return [...primary,...read(legacy,electronicsCatalog).filter(({entry})=>!primary.some(x=>entry.id.startsWith(x.entry.id+'.')))];
 }
 // Do not fall back by product/category when reopening a pinned project.
 export function resolvePinnedElectronics(manifest,raw){
@@ -29,9 +77,11 @@ export function resolvePinnedElectronics(manifest,raw){
  if(record.sha256!==spec.sha256)throw Error('工程锁定的电子资产版本与当前库不符');
  return record;
 }
-export async function fetchElectronicsManifest(){
+export function fetchElectronicsManifest(){return fetchCatalog(electronicsManifest,legacySchema)}
+export function fetchCanonicalElectronicsManifest(){return fetchCatalog(canonicalElectronicsManifest,standardSchema)}
+async function fetchCatalog(endpoint,schema){
  let r;
- try{r=await fetch(electronicsManifest,{credentials:'same-origin',redirect:'error',cache:'no-store'})}
+ try{r=await fetch(endpoint,{credentials:'same-origin',redirect:'error',cache:'no-store'})}
  catch{throw Error('无法连接电子元器件资产库，请检查网络或登录状态。')}
  if(r.status===401)throw Error('请登录后重新读取电子元器件资产库。');
  if(r.status===403)throw Error('当前账号没有读取权限，请检查资产库授权。');
@@ -39,7 +89,7 @@ export async function fetchElectronicsManifest(){
  if(r.status!==200)throw Error('电子元器件资产库暂不可用（HTTP '+r.status+'）。');
  if(!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')??''))throw Error('资产库地址返回了网页而不是资产清单，请检查部署。');
  const m=await r.json().catch(()=>{throw Error('电子元器件资产清单不是有效 JSON。')});
- if(m?.schema!=='electronics-asset-catalog/v1'||!Array.isArray(m.assets))throw Error('电子元器件资产清单版本不匹配。');
+ if(m?.schema!==schema||!Array.isArray(m.assets))throw Error('电子元器件资产清单版本不匹配。');
  return m;
 }
 export function createElectronicsScene(entry,record,motion='lesson',duration=30){
