@@ -1222,7 +1222,7 @@ function installScienceStudio(host){
  for(const [name,input] of [['成片时长（秒）',seconds],['科学模型',model],['剖切显示深度',cut],['爆炸分离',explode]]){const label=node('label',name);label.append(input);panel.append(label)}
  const drift=node('input');drift.id='scienceNMOSDrift';drift.type='checkbox';
  const driftLabel=node('label','演示电子漂移（定性）');driftLabel.append(drift);panel.append(driftLabel);
- function updateDrift(){driftLabel.hidden=model.value!=='mosfet';drift.disabled=driftLabel.hidden}
+ function updateDrift(){driftLabel.hidden=model.value!=='mosfet';driftLabel.style.display=driftLabel.hidden?'none':'';drift.disabled=driftLabel.hidden}
  model.addEventListener('change',updateDrift);updateDrift();
  const make=node('button','＋ 插入参数化科学模型');make.id='scienceInsert';make.onclick=()=>{try{const ir=electronicsScene(model.value,{duration:Number(seconds.value),section:Number(cut.value),explode:Number(explode.value),carriers:!drift.disabled&&drift.checked});addScene('generated',time,{name:ir.title,ir,duration:ir.duration});say('可编辑科学模型已插入')}catch(e){say(e.message)}};
  const film=node('button','生成完整科普影片');film.id='scienceFilm';film.className='primary';const status=node('output');status.id='scienceFilmStatus';
