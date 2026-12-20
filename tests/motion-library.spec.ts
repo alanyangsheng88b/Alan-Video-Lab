@@ -70,8 +70,42 @@ function changed(a: number[], b: number[]) {
 }
 async function animated(canvas: Locator, label = "motion canvas") {
   await expect(canvas).toHaveAttribute('data-rendered', 'true', {timeout: 45000});
-  const baseline = await sample(canvas);
-  await expect.poll(async () => changed(baseline, await sample(canvas)), {timeout: 30000, message: label + ': visible pose pixels must advance'}).toBeGreaterThan(12);
+  // Watch published frames inside the page. Runner-side polling can keep
+  // hitting the same phase of a two-pose loop under slow software rendering.
+  const {baseline, pixels} = await canvas.evaluate((el: HTMLCanvasElement) => new Promise<{baseline: number[]; pixels: number}>(resolve => {
+    const small = document.createElement('canvas');
+    small.width = small.height = 72;
+    const ctx = small.getContext('2d', {willReadFrequently: true})!;
+    const read = () => {
+      ctx.drawImage(el, 0, 0, small.width, small.height);
+      return ctx.getImageData(0, 0, small.width, small.height).data;
+    };
+    const first = read();
+    const deadline = performance.now() + 30000;
+    let frame = Number(el.dataset.frame);
+    let pixels = 0;
+    const observer = new MutationObserver(() => {
+      if (performance.now() >= deadline) return finish();
+      const nextFrame = Number(el.dataset.frame);
+      if (!(nextFrame > frame)) return;
+      frame = nextFrame;
+      const next = read();
+      if (performance.now() >= deadline) return finish();
+      let count = 0;
+      for (let i = 0; i < first.length; i += 4)
+        if (Math.abs(first[i] - next[i]) + Math.abs(first[i + 1] - next[i + 1]) + Math.abs(first[i + 2] - next[i + 2]) > 32) count++;
+      pixels = Math.max(pixels, count);
+      if (pixels > 12) finish();
+    });
+    const timeout = window.setTimeout(finish, Math.max(0, deadline - performance.now()));
+    function finish() {
+      observer.disconnect();
+      clearTimeout(timeout);
+      resolve({baseline: [...first], pixels});
+    }
+    observer.observe(el, {attributes: true, attributeFilter: ['data-frame']});
+  }));
+  expect(pixels, label + ': visible pose pixels must advance').toBeGreaterThan(12);
   return baseline;
 }
 
