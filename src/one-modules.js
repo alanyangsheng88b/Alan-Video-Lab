@@ -61,7 +61,11 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  panel.append(title,el('small',null,'切换工具不会改动工程。始终使用当前画面和时间轴。'),nav,detail);
  const choices=new Map();
  const moduleIds=new Set(EDITOR_MODULES.map(module=>module.id));
- let active='character';
+ let active='character',restoreScienceControls=()=>{};
+ function releaseScienceControls(){
+  restoreScienceControls();restoreScienceControls=()=>{};
+ }
+ new MutationObserver(()=>{if(panel.hidden)releaseScienceControls();}).observe(panel,{attributes:true,attributeFilter:['hidden']});
  for(const [label,rows] of groups){
   const group=el('div',null);group.className='one-module-group';
   group.append(el('small',null,label));
@@ -105,6 +109,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   const {row}=choices.get(active);
   for(const [id,{b}] of choices)b.setAttribute('aria-pressed',String(id===active));
   heading.textContent=row[1];description.textContent=row[2];notice.textContent='';
+  releaseScienceControls();
   tools.replaceChildren();
   switch(active){
    case 'character':
@@ -133,7 +138,16 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     explode.setAttribute('aria-controls','scultaDialog');
     explode.title='用原科学 CAD 的三维视口拆解 ESP32-S3-DevKitC-1 v1.1；不会加入时间轴。';
     add('electronics-cad','科学 CAD',()=>pop('scultaLaunch'));
-    add('electronics-shelf','电子科普示例',()=>{showLeft(null);focusInDrawer(by('search'))});break;
+    add('electronics-shelf','电子科普示例',()=>{showLeft(null);focusInDrawer(by('search'))});
+    // Dock the existing model form while Electronics owns the left drawer.
+    // Keep one native input state, handler and timeline, including on dismissal.
+    const modelForm=by('scienceModelControls');
+    if(modelForm?.parentNode){
+     const anchor=document.createComment('science-model-controls-return');
+     modelForm.before(anchor);tools.append(modelForm);
+     restoreScienceControls=()=>anchor.replaceWith(modelForm);
+    }
+    break;
    }
    case 'three':
     add('three-inspector','对象与材质',()=>{

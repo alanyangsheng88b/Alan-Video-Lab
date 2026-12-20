@@ -11,6 +11,9 @@
 #oneModuleDetail{display:grid;gap:6px;padding:9px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 #oneModuleDescription{font-size:.8rem;margin:0;line-height:1.55;overflow-wrap:anywhere}
 #oneModuleActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#oneModuleActions #scienceModelControls{grid-column:1/-1;display:grid;gap:7px;min-width:0;padding-top:6px;border-top:1px solid var(--line)}
+#oneModuleActions #scienceModelControls label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem}
+#oneModuleActions #scienceModelControls :is(input:not([type=checkbox]),select){min-width:0;max-width:52%}
 #oneModuleBack{justify-self:start;color:var(--accent)}
 #oneModuleStatus:empty{display:none}
 #oneModuleStatus{color:#ffc697}
