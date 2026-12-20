@@ -94,8 +94,12 @@ test('a project actor version survives refresh and missing authorization is show
  await page.locator('#alpha3Rail [data-a3-route=character]').click();
  const panel=page.locator('#characterStudio');
  await expect(panel.locator('#characterPreview')).toHaveAttribute('data-rendered','true',{timeout:90000});
+ await expect(panel.locator('.cs-model')).toContainText('仅供查看 · 基础参考，不是原版');
+ await expect(panel.locator('#characterApply')).toBeDisabled();
  await panel.getByRole('button',{name:'前往模型查看私有云端 Alan V11.3'}).click();
+ await expect(panel.locator('#characterApply')).toBeDisabled();
  await panel.getByRole('button',{name:'改用公开基础模型'}).click();
+ await expect(panel.locator('#characterApply')).toBeEnabled();
  await expect(page.locator('#cloudActorStatus')).toBeHidden();
  await page.reload();
  await expect(page.locator('#app')).toHaveAttribute('data-actor-source','public');
