@@ -6,3 +6,11 @@ Alan 决策：2026-12-20；以当时的 main `2af298b` 为本轮基线。主线�
 3. 只维护一个会随 main 推进的软件预览入口；隔离的本地/CI 验证不是第二个长期产品频道。私有模型和声音只在已授权的私有运行覆盖层装配，不进入公开 GitHub；公开源和私有构建均验相同应用 SHA。
 4. 在切换前保存上一个已验收提交、构建来源和可恢复部署版本。小问题优先修复；严重问题回切最近可用部署，并用可审计的 revert 修复 main，不销毁历史。旧版能还原其所需私有模型与权限。
 5. 合并、部署状态、真实 Runtime SHA、CI 和剩余限制在一次回执里列清，绝不把仅本地候选称为线上主线。
+
+## 统一站的双运行时资产门禁
+
+- 干净公共构建仍使用 `node scripts/check-joined-studios.mjs`，并且绝不含私有二进制。在获准、核实为 owner-only 的临时 Site 构建上，分别装配剪辑台的 `/private/alan-assets/` 与独立人物工具的 `/private/manifest.json` 及清单锁定的 GLB。它们是不同读取契约，不得以其中一套的通过替代另一套。
+- 用 `node scripts/stage-joined-actor.mjs --previously-verified-owner-only-site SITE_DIR SITE_ID AUTHORIZED_ARCHIVE_DIR` 仅装配原始目录；清单及每个模型都验证固定 SHA、大小和结构。历史对照档仍保持原 SHA，不自动降级。
+- 电子资产按两份历史工程锁分别装配，不能只找到入口或只存在一个 GLB。打包后执行 `node scripts/check-owner-release.mjs STAGED_DIST EXACT_APP_SHA TRUSTED_CLEAN_DIST`，缺清单、HTML 回退、SHA 错误或模型缺档均拒绝。该命令只代表文件验收。
+- 正式切换之前，在已授权隔离浏览器验证独立人物页面完成渲染、剪辑台加载同一档人物；搜索 ESP32 能预览两版，验证拆装、导入旧工程、保存及重开，保留旧版及新包分别对应的 Git 与部署版本。登录后文件读回与匿名拒绝分别核验；本地 200、CI 或部署回执都不能代替用户的授权会话。
+- 2026-12-20 用户提供的两条实际失败：统一预览 v8 的剪辑台三档模型存在，但缺少独立人物工作台的固定清单与四份按 SHA 寻址文件；同一 v8 没有 ESP32 运行资产。PR #37 的原预备包补齐两份 ESP32，却仍缺独立人物清单与四模型，不能原样发布。

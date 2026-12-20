@@ -25,3 +25,18 @@ test('animation samples remain deterministic under seeks and reverse assembly',(
  assert.equal(assemblyProgress('assemble',4,10),.6);
  assert.equal(assemblyProgress('disassemble',4,10),.4);
 });
+
+test('catalog distinguishes missing deployment, sign-in, authorization and HTML fallback',async t=>{
+ const {fetchElectronicsManifest}=await import('../src/electronics-assets.mjs');
+ for(const [status,type,message] of [
+  [404,'text/plain',/没有部署/],
+  [401,'text/html',/请登录/],
+  [403,'application/json',/没有读取权限/],
+  [200,'text/html',/网页而不是/],
+  [502,'text/plain',/502/],
+ ]){
+  const fetch=async()=>new Response('fixture',{status,headers:{'content-type':type}});
+  const mock=t.mock.method(globalThis,'fetch',fetch);
+  try{await assert.rejects(fetchElectronicsManifest(),message)}finally{mock.mock.restore()}
+ }
+});

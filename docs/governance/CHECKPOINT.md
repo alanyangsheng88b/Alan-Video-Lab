@@ -35,3 +35,9 @@
 
 - 从 [Draft #30](https://github.com/alanyangsheng88b/Alan-Video-Lab/pull/30) `c1abde59b2721207ac060f3f7c42c290419588d3` 新建 `candidate/video-lab-rotate-timeline`。不要修改历史 PR 或发布站。
 - `T03-VIS-01 / AT-VIS-01-C09 / UI-ED-09` 的 [本轮 OpenSpec](../../openspec/changes/keep-rotated-timeline-in-viewport/proposal.md)：两引擎原完整 CI 相同 80.2% 裁切；变更仅供折叠横屏的本地轨道滚动。继续核对候选精确 SHA 的完整 CI 和实机浏览器，保持整个 UI 契约未关闭。
+
+## 2026-12-20 · 主线完整性与云端恢复
+- main 查验基准 2af298bfd828a5a7ee3f55d35ef77d7d4d96bded；#37 原集成头 b07839afd9f5e4ad4c6d72b453e20000451d444f。旧基线授权记录由 Alan 2026-12-20 15:00/15:17 的产品级常设发布授权取代：通过完整且真实的门禁才由 PR 合并，不再单独等待审批。当前不满足门禁。
+- [历史审计冻结表](HISTORY_MAIN_2AF298B.md) 和 [机器可读证据](HISTORY_MAIN_2AF298B.json) 已核查 109 Branch refs、36 可见 PR、11 历史分叉和 56 登记项。源码存在、分叉能力、相关 CI、真实产品证据分别标记；并非全功能运行通过。
+- 当前优先故障：已核实统一 v8 的独立人物工作台没有同源原版清单与 SHA 模型，与剪辑台不同；v8 也未装 ESP32。#37 原包只补了后者。恢复入口见 [主线发布契约](../assets/MAIN_RELEASE_WORKFLOW.md)；先从已授权历史归档核实清单和四个原件，随后在隔离包与正常登录后验双入口。
+- 未验收：本人授权会话端到端、Mac 断开下所有云端工程能力、上传原声与合成盲听、全量历史功能语义恢复、独立视觉与手机验收。现有成片只能证明标准普通话音轨，不是 Alan 克隆。

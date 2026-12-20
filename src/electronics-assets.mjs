@@ -20,7 +20,19 @@ export function resolveElectronics(manifest,entry){
  if(!r||r.model?.path!==file||r.thumbnail?.path!==poster||!hex.test(r.model.sha256)||!Number.isInteger(r.model.bytes)||r.model.bytes<32||r.model.bytes>8*1024*1024)throw Error('电子资产文件未配置');
  return {...r,path:file,poster,sha256:r.model.sha256,bytes:r.model.bytes};
 }
-export async function fetchElectronicsManifest(){const r=await fetch(electronicsManifest,{credentials:'same-origin'});if(!r.ok||!r.headers.get('content-type')?.includes('json'))throw Error('本预览没有授权的电子元器件资产库');return r.json()}
+export async function fetchElectronicsManifest(){
+ let r;
+ try{r=await fetch(electronicsManifest,{credentials:'same-origin',redirect:'error',cache:'no-store'})}
+ catch{throw Error('无法连接电子元器件资产库，请检查网络或登录状态。')}
+ if(r.status===401)throw Error('请登录后重新读取电子元器件资产库。');
+ if(r.status===403)throw Error('当前账号没有读取权限，请检查资产库授权。');
+ if(r.status===404)throw Error('当前发布没有部署电子元器件资产库。');
+ if(r.status!==200)throw Error('电子元器件资产库暂不可用（HTTP '+r.status+'）。');
+ if(!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')??''))throw Error('资产库地址返回了网页而不是资产清单，请检查部署。');
+ const m=await r.json().catch(()=>{throw Error('电子元器件资产清单不是有效 JSON。')});
+ if(m?.schema!=='electronics-asset-catalog/v1'||!Array.isArray(m.assets))throw Error('电子元器件资产清单版本不匹配。');
+ return m;
+}
 export function createElectronicsScene(entry,record,motion='lesson',duration=30){
  const v=(t,n,ease)=>({time:t,value:n,...(ease?{ease}:{})});
  const keys=motion==='turn'||motion==='lesson'?[v(0,[0,0,0],'smooth'),v(duration*(motion==='lesson'?.23:1),[0,motion==='lesson'?2*Math.PI-.003:2*Math.PI-.003,0])]:[];

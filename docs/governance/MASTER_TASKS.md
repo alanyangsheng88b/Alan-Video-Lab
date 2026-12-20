@@ -83,3 +83,9 @@
 - [ ] `T07-AUDIT-02`（`REQ-23-08` → `AUDIT-02` → `D-AUDIT-02` → `AT-AUDIT-02`）：11 个历史并行分支逐能力核验。
 - [ ] `T07-VIS-03`（`REQ-23-09` → `VIS-03` → `D-VIS-03` → `AT-VIS-03`）：Claude 剪辑工作台视觉交付。
 - [ ] `T07-GOV-11`（`REQ-23-10` → `GOV-11` → `D-GOV-11` → `AT-GOV-11`）：契约持续执行与不可缩减恢复。
+
+## 主线与云端恢复（2026-12-20）
+- [ ] T08-OWNER-ASSETS · 独立人物工作台和剪辑台均读取原件；ESP32 两份原模型独立锁定；验证获授权会话与未授权拒绝（CHAR-02、CHAR-03、ASSET-14、ASSET-15）。
+- [ ] T08-HISTORY · 以 2af298b 的静态历史证据为起点，核实候选回归与分叉成熟性，不把 3DGS 缺少独立入口误报为引擎消失（AUDIT-01、AUDIT-02、LAB-01、LEGACY-01）。
+- [ ] T08-VOICE-REF · 原声、克隆结果、普通配音分别检验；无原声级证据不标为 Alan（VOICE-03）。
+- [ ] T08-CLOUD-RESTORE · 云端物料与持久化、统一站回读、关 Mac 下的工程/实片、上线及两层回滚（ASSET-12、ASSET-15、RENDER-02、GOV-03）。

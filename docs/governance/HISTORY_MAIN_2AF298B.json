@@ -1,0 +1,1366 @@
+{
+  "main": "2af298bfd828a5a7ee3f55d35ef77d7d4d96bded",
+  "run": 50592578691,
+  "job": 156109533926,
+  "evidence": [
+    {
+      "id": "EDIT-01",
+      "module": "M02",
+      "title": "主剪辑台九行多轨、背景入口、整体两档密度",
+      "source": "#6、#20、#22",
+      "historical": "正常：八条物理轨＋一背景代理；默认紧凑",
+      "previous_status": "normal",
+      "main_paths": [
+        {
+          "name": "src/semantic-timeline.js",
+          "blob": "2cd114c0b90b5f06fe05a5dada9e221da2331434"
+        },
+        {
+          "name": "src/claude-timeline.js",
+          "blob": "0e6386d822a96b5d55b5e2d2eb05645e711bd9cb"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        }
+      ],
+      "related_ci": {
+        "pass": 19,
+        "fail": 0,
+        "skip": 1,
+        "suites": [
+          "v2-timeline-context.spec.ts",
+          "claude-main-editor.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "EDIT-02",
+      "module": "M02",
+      "title": "片段拖动、裁剪、分割、删除、吸附、播放头和撤销",
+      "source": "#6、#8、#20、#22",
+      "historical": "正常：相关场景实测；不是重写引擎",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        },
+        {
+          "name": "src/timeline-interaction.mjs",
+          "blob": "d34ba0a903c9862d7a5eaf5906e9bd24bb592962"
+        }
+      ],
+      "related_ci": {
+        "pass": 16,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "timeline.spec.ts",
+          "timeline-native.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "EDIT-03",
+      "module": "M02",
+      "title": "右键区分片段、轨头和空白；手机片段更多",
+      "source": "#20、#22",
+      "historical": "正常（模拟）；Mac / Windows 实体快捷键未核验",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/semantic-timeline.js",
+          "blob": "2cd114c0b90b5f06fe05a5dada9e221da2331434"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        }
+      ],
+      "related_ci": {
+        "pass": 7,
+        "fail": 0,
+        "skip": 1,
+        "suites": [
+          "v2-timeline-context.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "EDIT-04",
+      "module": "M02",
+      "title": "批注、审阅与 AI 提案",
+      "source": "#4、#6、#22",
+      "historical": "正常：精确目标批注与原生撤销；AI 仅手动/模拟证据",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/review-marks.js",
+          "blob": "82d41d75db32b0c6191249b4a7b2f19cbd3f9d59"
+        },
+        {
+          "name": "src/edit-review-ui.js",
+          "blob": "daa705521b5007d4550f8d2261bd5b764bf6eda7"
+        },
+        {
+          "name": "src/one-ai-controls.js",
+          "blob": "5f55b39c4c7d5fcc6b4972817e3348ab6129e687"
+        }
+      ],
+      "related_ci": {
+        "pass": 16,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "review-marks.spec.ts",
+          "one-ai-studio.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-01",
+      "module": "M03",
+      "title": "主剪辑台一步放大到人物工作台并编辑选中第二位",
+      "source": "#7、#8、#22",
+      "historical": "**退化**：1366×768 默认紧凑人物入口不满足原 40px 可点击契约；不是人物数据坏",
+      "previous_status": "normal",
+      "main_paths": [
+        {
+          "name": "src/claude-main-editor.css",
+          "blob": "a716aeb8d15c174a63ce24c62121dae20949d2fb"
+        },
+        {
+          "name": "src/alpha3-shell.js",
+          "blob": "b5239c46e5ac0858f273d3d0b3dff5f9aba129bd"
+        },
+        {
+          "name": "src/alpha3-character.js",
+          "blob": "d80f9d298ca2f5a10c058819c779dbecdf9fe501"
+        }
+      ],
+      "related_ci": {
+        "pass": 8,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "alpha3-workspaces.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-02",
+      "module": "M03",
+      "title": "V11.3 低、中、高；表达、服装、骨骼、姿态、嘴型",
+      "source": "#5 `a55538d`、#8 `d43bb2e`、#9 `2bd837f`",
+      "historical": "部分：加载链在，#22 私有候选不带私有模型。能看到示例人像不是 V11.3 已验收",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/character-tiers.mjs",
+          "blob": "c8ff01753b6b181eda2f28ccfcd0c062d0210feb"
+        },
+        {
+          "name": "src/face-pro-workspace.js",
+          "blob": "df68d31923f51b329e210b8a7f3f7eca389a8a11"
+        },
+        {
+          "name": "src/alan-wardrobe.mjs",
+          "blob": "53b929f7e2d918fe89ea82849bd205ab29aee8f2"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        }
+      ],
+      "related_ci": {
+        "pass": 6,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "face-pro.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-03",
+      "module": "M03",
+      "title": "独立人物模型导入与视频联动",
+      "source": "#5、#17、#19",
+      "historical": "部分：候选已有 GLB 本地导入；V5.1 一键/高斯不在主线",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/character-studio.js",
+          "blob": "c44295e8f7ef19caa1c29e536fbb4311e2c84f7f"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        },
+        {
+          "name": "tools/character-studio/join-build.mjs",
+          "blob": "e81abc629b7b09fbfd893b5665d528cb8f7fdfc5"
+        }
+      ],
+      "related_ci": {
+        "pass": 1,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "one-joined-studios.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "SCRIPT-01",
+      "module": "M01",
+      "title": "文案、片尾本机分镜模板、逐句字幕",
+      "source": "#6、#8、#13、#14",
+      "historical": "正常；台词更改具旁白待更新状态",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        },
+        {
+          "name": "src/voice-sentence-context.mjs",
+          "blob": "3106b52fdad58fc2897fc635fc708385eb383bf6"
+        },
+        {
+          "name": "src/one-guide.js",
+          "blob": "02e43dbb4bdfe8872476124ae6cc5cf548ed46d7"
+        }
+      ],
+      "related_ci": {
+        "pass": 5,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "alpha3-catalog.spec.ts",
+          "voice-script-studio.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "SCRIPT-02",
+      "module": "M01",
+      "title": "标题、公式和科学标注内容",
+      "source": "#4、#5、#9",
+      "historical": "正常，入口分散于文案、动效和批注",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/native-motion-ui.js",
+          "blob": "113110edcc0589cc92d0a317af3433b1881ce595"
+        },
+        {
+          "name": "src/motion-studio-project.mjs",
+          "blob": "3bab4240d0ff891cf5d79eaf3b501cf5569eedb6"
+        },
+        {
+          "name": "src/review-marks.js",
+          "blob": "82d41d75db32b0c6191249b4a7b2f19cbd3f9d59"
+        }
+      ],
+      "related_ci": {
+        "pass": 12,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "unified-motion-library.spec.ts",
+          "review-marks.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "MOT-01",
+      "module": "M06",
+      "title": "可编辑 MG、动态字体、UI Motion、科技 HUD 和关键帧",
+      "source": "#4 `7079957`、#8、#9",
+      "historical": "正常：专业工作台保留；主素材库未把所有类型汇总",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/alpha3-motion.js",
+          "blob": "dc7c64f44a12c9da7d78ab5b1c9574e42838e517"
+        },
+        {
+          "name": "src/native-motion-ui.js",
+          "blob": "113110edcc0589cc92d0a317af3433b1881ce595"
+        },
+        {
+          "name": "src/motion-studio-project.mjs",
+          "blob": "3bab4240d0ff891cf5d79eaf3b501cf5569eedb6"
+        }
+      ],
+      "related_ci": {
+        "pass": 11,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "native-motion.spec.ts",
+          "unified-motion-library.spec.ts",
+          "alpha3-workspaces.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "MOT-02",
+      "module": "M06",
+      "title": "旧历史动效 / 科学短片同工程落轨",
+      "source": "#4、#5、#8",
+      "historical": "正常：10 批示例可编辑，混合生产原生；不代表所有外部主题导入",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/native-motion-ui.js",
+          "blob": "113110edcc0589cc92d0a317af3433b1881ce595"
+        },
+        {
+          "name": "src/scene-ir.mjs",
+          "blob": "b1053a4daaba23d015c3f33d2c00016e607b7fe6"
+        }
+      ],
+      "related_ci": {
+        "pass": 2,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "unified-motion-library.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "SCENE-01",
+      "module": "M07",
+      "title": "背景图库及场景代理、布景与镜头",
+      "source": "#5、#8、#20",
+      "historical": "正常，可由时间轴背景进入原生场景库",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        },
+        {
+          "name": "src/scenes.js",
+          "blob": "148e1b6265c83ca06681fef4c639e3a277e4b9e1"
+        },
+        {
+          "name": "src/camera-director-ui.js",
+          "blob": "85460da031ad3a816143119fb6134561dec27006"
+        }
+      ],
+      "related_ci": {
+        "pass": 3,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "ux-scene-gallery.spec.ts",
+          "alpha3-catalog.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "SCENE-02",
+      "module": "M07",
+      "title": "灯光、环境、3D 对象、材质",
+      "source": "#4–#8、#19",
+      "historical": "正常：保留成熟面板；部分入口通过完整目录",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/studio-lighting.js",
+          "blob": "fb8918d09da2886eac092360366037b3d2630bdb"
+        },
+        {
+          "name": "src/material-studio-ui.js",
+          "blob": "4d8b2d95cceeb884f682c9baf253a414159775fc"
+        },
+        {
+          "name": "src/cinematic-sets.mjs",
+          "blob": "f4968f4d60512e979efcc8ca4dd25178466df311"
+        },
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        }
+      ],
+      "related_ci": {
+        "pass": 5,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "alpha3-catalog.spec.ts",
+          "cinematic-shell.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "CAD-01",
+      "module": "M08",
+      "title": "科学 CAD、电子器件、RC 电路参数和科学标注",
+      "source": "#4、#5、#19",
+      "historical": "正常；外部自定义 Sculta 服务不属于静态候选",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/sculta-pro.js",
+          "blob": "738a666b79652ba3836bd4e9a6f706d7faf4f92c"
+        },
+        {
+          "name": "src/sculta-electronics.mjs",
+          "blob": "54e446cbd86c7bb6ed3a8df3002071e62e9d287b"
+        },
+        {
+          "name": "src/sculta-catalog-ui.js",
+          "blob": "dfa4312765cad0b5d83e7bb4559de0f987f14931"
+        }
+      ],
+      "related_ci": {
+        "pass": 7,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "alpha3-catalog.spec.ts",
+          "sculta-pro-scene.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "CAD-02",
+      "module": "M08",
+      "title": "STEP / GLB 以及口径与制造警示",
+      "source": "#4、#5、#19",
+      "historical": "正常（固定样件）；任意外部模型未保证",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/cad-import.js",
+          "blob": "7051cd5887639ddceb53d5d0704252456d209857"
+        },
+        {
+          "name": "src/step-import.mjs",
+          "blob": "9f0763affebaac6e0eba5a1111558c87a8f736c3"
+        },
+        {
+          "name": "src/sculta-recipe.mjs",
+          "blob": "16fd875384aca53025ffe15cda58802e4a8ff089"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "VOICE-01",
+      "module": "M04",
+      "title": "逐句录音/导入、真实 PCM 波形、A/B、应用、回到对应片段",
+      "source": "#10、#13、#14、#15",
+      "historical": "正常：浏览器本机路径，无需 Mac 常开",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/voice-script-studio.js",
+          "blob": "d93dfe5e7a7f3385488b4d73daa58d3bd279e582"
+        },
+        {
+          "name": "src/voice-engine-handoff.js",
+          "blob": "9702acb0d1a83960b56b6b6488ac9d1cd2c21436"
+        },
+        {
+          "name": "src/production-pcm.mjs",
+          "blob": "3b660d0a68adea61266d795fcef41a04505c6e39"
+        }
+      ],
+      "related_ci": {
+        "pass": 5,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "voice-script-studio.spec.ts",
+          "voice-engine-handoff.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "VOICE-02",
+      "module": "M04",
+      "title": "语速、停顿、音高、音量；保留旧音的显式同意",
+      "source": "#14、#15",
+      "historical": "正常：本地后处理；声线或模型情绪「按引擎」不声称已接",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/voice-sentence-audio.mjs",
+          "blob": "3f9e37836af424d9ac67cf5e24cb53ac3fa4dd41"
+        },
+        {
+          "name": "src/voice-sentence-boundary.mjs",
+          "blob": "63a10c5a2851a4ed70c29e1a491d0681f268669d"
+        },
+        {
+          "name": "src/voice-script-studio.js",
+          "blob": "d93dfe5e7a7f3385488b4d73daa58d3bd279e582"
+        }
+      ],
+      "related_ci": {
+        "pass": 5,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "voice-script-studio.spec.ts",
+          "voice-script-studio-range.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "VOICE-03",
+      "module": "M04",
+      "title": "Alan 声音克隆、TTS、口型／身体／手势协同",
+      "source": "#10–#15",
+      "historical": "部分：候选可导出任务 JSON、接收合法 WAV 和审阅表演；无实时私有音色、无公开托管、无已证实的精准音素/自动全身演出",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "tools/voice-engine/",
+          "blob": null
+        },
+        {
+          "name": "src/performance-director.mjs",
+          "blob": "7cc82f848235be2be5373e78c03e28ce1e331a2c"
+        },
+        {
+          "name": "src/production-performance.mjs",
+          "blob": "11a393ce0a37ddc7453c7ed5b848e2018eddc2d1"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "RENDER-01",
+      "module": "M02",
+      "title": "四画幅、帧率、分辨率、浏览器 MP4 / WebM",
+      "source": "#5、#6、#9、#19、#22",
+      "historical": "正常：候选测试 30s GaN MP4、6s 有音 WebM；私有混剪/跨环境尚未验证",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/export.js",
+          "blob": "71784dd64c4ded9c1f4169ae3baf11db4235816f"
+        },
+        {
+          "name": "src/export-controls.js",
+          "blob": "4d720408c91333f0bb77cb69fe010a923a692009"
+        },
+        {
+          "name": "src/browser-export-plan.mjs",
+          "blob": "954b6680a42e5f9729fe068bc7d34dd3eaca354a"
+        },
+        {
+          "name": "server/render.mjs",
+          "blob": "4a40379684e940ac5bc0fa2ad4b2f71a1aa96530"
+        }
+      ],
+      "related_ci": {
+        "pass": 83,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "editor.spec.ts",
+          "production-export.spec.ts",
+          "claude-main-editor.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "RENDER-02",
+      "module": "M02",
+      "title": "网页无 AI、Mac Local、Dot Cloud 可选择；任务结果来源",
+      "source": "#6、#15、#19、#20",
+      "historical": "部分：浏览器就绪；Mac/Dot 未连接显示真实状态；任务中心为会话回执",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/compute-routing.mjs",
+          "blob": "03ed314775fef3b9b419eb7a6f546dbfd9d43e72"
+        },
+        {
+          "name": "src/one-runtime-panel.js",
+          "blob": "3c26b6ef1eb6c09fa8223caa6b7df02da21e54e8"
+        },
+        {
+          "name": "src/ux-native-tasks.mjs",
+          "blob": "05d5c55c55b7ecde0c79b2565ea8125b3da6e70b"
+        }
+      ],
+      "related_ci": {
+        "pass": 2,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "ux-global-catalog.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "TPL-01",
+      "module": "M09",
+      "title": "横竖科学模板与原生编辑样例",
+      "source": "#4、#5、#20",
+      "historical": "正常：应用可撤销；「模板中心」当前向**当前**工程追加，不冒充创建新工程",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        },
+        {
+          "name": "src/native-motion-ui.js",
+          "blob": "113110edcc0589cc92d0a317af3433b1881ce595"
+        }
+      ],
+      "related_ci": {
+        "pass": 4,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "ux-global-catalog.spec.ts",
+          "unified-motion-library.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "TPL-02",
+      "module": "M09",
+      "title": "30s 旧科学工程原生占位、授权样例",
+      "source": "#5 `a55538d`、#9 `2bd837f`",
+      "historical": "部分：框架与私有加载守卫在，#22 没有发布原授权样例",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/private-sample.mjs",
+          "blob": "b5148ea25aa68cfd0a11109e2b7305bd84178bb3"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-01",
+      "module": "M10",
+      "title": "本机图像、视频、音频的导入和真实预览",
+      "source": "#6、#15、#20、#22",
+      "historical": "正常（图像/波形直接覆盖；视频原生首帧是代码路径，逐格式待回归）",
+      "previous_status": "normal",
+      "main_paths": [
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        },
+        {
+          "name": "src/claude-main-editor.js",
+          "blob": "4af2586ef36c6034521de9e229de6a6192f0e409"
+        },
+        {
+          "name": "src/storage.js",
+          "blob": "a5329080b7d1a88d515fe3e4c2510d4f9ea70e5a"
+        }
+      ],
+      "related_ci": {
+        "pass": 15,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "claude-main-editor.spec.ts",
+          "waveform.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-02",
+      "module": "M10",
+      "title": "左侧八类分类、双列、搜索过滤与真实卡片拖入",
+      "source": "#21 原始稿；#22 局部",
+      "historical": "**缺失（聚合 UI）**。不等于八类底层素材都不存在",
+      "previous_status": "missing",
+      "main_paths": [
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        },
+        {
+          "name": "src/motion-library-card.js",
+          "blob": "f840eea5bdaba221d28f252dd4a846575f1c5dd6"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-03",
+      "module": "M10",
+      "title": "保存 JSON 后按内容指纹重新链接素材",
+      "source": "#6、#15、#19",
+      "historical": "正常：项目 JSON 不含媒体原字节",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/project-document.mjs",
+          "blob": "a7c06e5c12623993af035495083d72de11ee52a9"
+        },
+        {
+          "name": "src/storage.js",
+          "blob": "a5329080b7d1a88d515fe3e4c2510d4f9ea70e5a"
+        },
+        {
+          "name": "src/editor.js",
+          "blob": "0034244cac901748038b4dcae3ca5c1b83b1c891"
+        }
+      ],
+      "related_ci": {
+        "pass": 2,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "v2-portable-project.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "ACT-01",
+      "module": "M05",
+      "title": "动作卡真首帧、试听试看、应用角色和场景组合",
+      "source": "#5、#9、#15、#19",
+      "historical": "正常于本次 CI 运行，非长期无抖动保证",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/motion-library-card.js",
+          "blob": "f840eea5bdaba221d28f252dd4a846575f1c5dd6"
+        },
+        {
+          "name": "src/motion-library-preview.js",
+          "blob": "399c3bdb3d6ca383fdd7e6316089b1476bf652d8"
+        },
+        {
+          "name": "src/motion-library-workspace.js",
+          "blob": "636dc0ef2302abbf93e7859343e032bbbe35b5c9"
+        }
+      ],
+      "related_ci": {
+        "pass": 7,
+        "fail": 1,
+        "skip": 0,
+        "suites": [
+          "motion-library.spec.ts"
+        ],
+        "failures": [
+          [
+            "chromium",
+            "tests/motion-library.spec.ts",
+            "93",
+            "5",
+            "1672px landscape › scene → real moving Alan → one reversible scene and actor pair (50.3s)"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ACT-02",
+      "module": "M05",
+      "title": "步态四机位、角色动作、迁移与服装",
+      "source": "#5、#8、#9",
+      "historical": "部分：代码及独立台入口在，授权真实素材需重验",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/v11-gait.mjs",
+          "blob": "69aa338007095a2a7db99d48df2a6b817aae674a"
+        },
+        {
+          "name": "src/v11-performance.mjs",
+          "blob": "87ca5a697f7a965855f12a873e5690279691ef43"
+        },
+        {
+          "name": "src/alan-wardrobe.mjs",
+          "blob": "53b929f7e2d918fe89ea82849bd205ab29aee8f2"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ACT-03",
+      "module": "M05",
+      "title": "上传参考视频、具体时间看片；捕捉准备度",
+      "source": "#12 `813907c`、#13、#19",
+      "historical": "部分：原生本地参考及观察在；无端到端「复刻姿势」自动写回验收",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/performance-video-ui.js",
+          "blob": "aa1357e2d8455a14bdfd35549a6ebc2f6a0f31eb"
+        },
+        {
+          "name": "src/performance-video-analysis.mjs",
+          "blob": "8c0045678ad908949cce05e67cdd1df6e0598a49"
+        },
+        {
+          "name": "apps/alan-character-studio/capture-readiness.mjs",
+          "blob": "69b80fe946082038c5a02f1dce13a4c0e3e6c38a"
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "PROJ-01",
+      "module": "M12",
+      "title": "首页 → 工程概览 → Studio；七步新手、回退和保存",
+      "source": "#6、#7、#9、#20、#22",
+      "historical": "正常；新手引导是真路由，非菜单代替",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/alpha2-home.js",
+          "blob": "f1c2dd10df4675f4e3235aa905b766eb7dd7dd7e"
+        },
+        {
+          "name": "src/ux-project-overview.js",
+          "blob": "aadd4e5a6951a6985ba1018774afa3da35b83933"
+        },
+        {
+          "name": "src/one-guide.js",
+          "blob": "02e43dbb4bdfe8872476124ae6cc5cf548ed46d7"
+        },
+        {
+          "name": "src/alpha3-route.mjs",
+          "blob": "552c01e43884977da586a93c879004422c0661dc"
+        }
+      ],
+      "related_ci": {
+        "pass": 20,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "ux-project-overview.spec.ts",
+          "alpha4-home-navigation.spec.ts",
+          "claude-main-editor.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "PROJ-02",
+      "module": "M12",
+      "title": "独立工作台共享同一工程，保存重开与历史",
+      "source": "#6–#9、#20、#22",
+      "historical": "局部退化：九目录台通过，独立人物一步入口失败；版本历史是本机，非协同云历史",
+      "previous_status": "degraded",
+      "main_paths": [
+        {
+          "name": "src/alpha3-shell.js",
+          "blob": "b5239c46e5ac0858f273d3d0b3dff5f9aba129bd"
+        },
+        {
+          "name": "src/alpha3-catalog.js",
+          "blob": "89f16d149df813d2f7b8e1c715c532070f2764e3"
+        },
+        {
+          "name": "src/project-document.mjs",
+          "blob": "a7c06e5c12623993af035495083d72de11ee52a9"
+        }
+      ],
+      "related_ci": {
+        "pass": 11,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "alpha3-catalog.spec.ts",
+          "project-save.spec.ts",
+          "alpha3-workspaces.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "PROJ-03",
+      "module": "M12",
+      "title": "版本溯源、系统偏好和工程设置分开",
+      "source": "#19、#20、#22",
+      "historical": "部分：工程设置与本机偏好能力存在；全局系统历史/备份不是新产品实现",
+      "previous_status": "unverified",
+      "main_paths": [
+        {
+          "name": "src/build-version-dialog.js",
+          "blob": "18e5c3b73603090024c165fd713c21e9ff4ec8e0"
+        },
+        {
+          "name": "src/claude-main-editor.js",
+          "blob": "4af2586ef36c6034521de9e229de6a6192f0e409"
+        },
+        {
+          "name": "src/ux-project-entry.mjs",
+          "blob": "b16d04624b8de8746782ebe224bff796dedbcd52"
+        }
+      ],
+      "related_ci": {
+        "pass": 18,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          "unified-studio-regression.spec.ts",
+          "claude-main-editor.spec.ts"
+        ],
+        "failures": []
+      }
+    },
+    {
+      "id": "LAB-01",
+      "module": "LAB",
+      "title": "真实高斯文件、本机研究台（非主线功能）",
+      "source": "#16、#17、#18",
+      "historical": "缺失于 #22；**留在独立线，不是退化**",
+      "previous_status": "experimental",
+      "main_paths": [
+        {
+          "name": "apps/alan-character-studio/native-gaussian-v53.mjs",
+          "blob": null
+        },
+        {
+          "name": "docs/v53/",
+          "blob": null
+        }
+      ],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-12",
+      "module": "M03",
+      "title": "高精度 Alan 的 12 种原生表情",
+      "source": "#5、#8、#22/#23；src/face-expressions.mjs",
+      "previous_status": "degraded",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-65",
+      "module": "M03",
+      "title": "三个档位、65 骨骼与独立能力检测",
+      "source": "#5、#8",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-FALLBACK",
+      "module": "M03",
+      "title": "公开代理低能力及诚实标识",
+      "source": "#22/#23",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CHAR-ACTION",
+      "module": "M03",
+      "title": "姿势、动作、衣服、手势、真缩略图和实时预览",
+      "source": "#5、#8、#9",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CAPTURE-13",
+      "module": "M05",
+      "title": "不是只上传回放：视频捕捉并复刻姿势",
+      "source": "130e90c9b76c324d1d24cd8d04686cd6b691f324；#12",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "HELP-01",
+      "module": "M11",
+      "title": "新手引导及从专业工作台回到教程",
+      "source": "#7、#20",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "LEGACY-01",
+      "module": "M12",
+      "title": "历史工程、独立三维／音乐／导出以及真实剪辑入口",
+      "source": "#6–#9、#20、#22",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "GOV-01",
+      "module": "GOV",
+      "title": "唯一规格、功能注册和需求追踪",
+      "source": "用户 12-19 12:06 任务",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "GOV-02",
+      "module": "GOV",
+      "title": "执行循环、可恢复检查点、持续检查",
+      "source": "用户 12-19 12:06 任务",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "GOV-03",
+      "module": "GOV",
+      "title": "不可替代的发布门禁与 Alan 最终验收",
+      "source": "用户 12-19 12:06 任务",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "VIS-01",
+      "module": "M02",
+      "title": "Claude 主剪辑台按区域及组件验收",
+      "source": "#21 原稿、#23 实测",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "VIS-02",
+      "module": "GOV",
+      "title": "未设计专台先补 SVG/HTML 再实现",
+      "source": "用户 12-19 12:06 任务",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "AUDIT-01",
+      "module": "GOV",
+      "title": "冻结并核查所有分支、PR、预览、模型和文档",
+      "source": "用户 12-19 12:06 任务",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "DEVICE-01",
+      "module": "GOV",
+      "title": "实体 Mac、Windows、iPhone 验收（非模拟）",
+      "source": "用户第 9/10 节和已批准 UX 设备矩阵",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CI-GAN",
+      "module": "M02",
+      "title": "30 秒真实 GaN H.264 导出",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "broken",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "CI-WIDE",
+      "module": "M05",
+      "title": "1672px 宽屏动作库渲染进度",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "broken",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-11",
+      "module": "M10",
+      "title": "资产身份与授权登记",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-12",
+      "module": "M10",
+      "title": "获授权云归档与回读",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-13",
+      "module": "M10",
+      "title": "生成成果持久化流程",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-14",
+      "module": "M03",
+      "title": "人物工作台私有资产入口",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "ASSET-15",
+      "module": "M03",
+      "title": "完全不依赖 Mac 的原版交付",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "AUDIT-02",
+      "module": "GOV",
+      "title": "11 个历史并行分支逐能力核验",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "VIS-03",
+      "module": "M02",
+      "title": "Claude 剪辑工作台视觉交付",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    },
+    {
+      "id": "GOV-11",
+      "module": "GOV",
+      "title": "契约持续执行与不可缩减恢复",
+      "source": "Alan 2026-12-19 13:18 已授权继续实施；#24 @ 316a2bc",
+      "previous_status": "unverified",
+      "main_paths": [],
+      "related_ci": {
+        "pass": 0,
+        "fail": 0,
+        "skip": 0,
+        "suites": [],
+        "failures": []
+      }
+    }
+  ]
+}
