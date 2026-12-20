@@ -494,7 +494,9 @@ test('planar NMOS depicts a continuous silicon cross-section and four inspectabl
  for(const [terminal,region] of [['source-contact','source'],['drain-contact','drain']])close(axis(terminal,1,-1),axis(region,1,1));
  close(axis('channel',0,-1),axis('source',0,1));
  close(axis('channel',0,1),axis('drain',0,-1));
- assert.ok(axis('channel',1,1)<axis('oxide',1,1));
+ close(axis('oxide',1,-1),axis('surface-body',1,1));
+ assert.ok(axis('channel',1,1)<axis('surface-body',1,1));
+ assert.ok(axis('channel',1,-1)>axis('surface-body',1,-1));
  assert.ok(axis('oxide',1,1)<=axis('gate',1,-1)+1e-9);
  assert.ok(s.review.some(x=>/东芝/.test(x)&&/非比例/.test(x)));
 });

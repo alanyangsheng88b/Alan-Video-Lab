@@ -35,9 +35,11 @@ export function electronicsScene(kind,options={}){
  slab('source-contact','源极 S',-1.72,-1.1,0,.25,depth*.73,C.metal);
  slab('drain-contact','漏极 D',1.1,1.72,0,.25,depth*.73,C.metal);
  slab('body-contact','体端 B',-2.82,-2.19,0,.25,depth*.73,C.metal);
- slab('oxide','栅氧化绝缘层',-1.02,1.02,.04+spread*.21,.115+spread*.21,depth,'#c18bce');
- slab('gate','栅极 G',-.94,.94,.115+spread*.7,.41+spread*.7,depth*.9,C.gold);
- const channel=slab('channel','反型沟道 · 条件示意',-.8,.8,.002,.034,depth*.98,'#80e6ac');
+ slab('oxide','栅氧化绝缘层',-1.02,1.02,spread*.21,.075+spread*.21,depth,'#c18bce');
+ slab('gate','栅极 G',-.94,.94,.075+spread*.7,.37+spread*.7,depth*.9,C.gold);
+ // Front-face teaching overlay: depict inversion on the silicon side,
+ // not a separate physical layer between oxide and silicon.
+ const channel=add('channel','反型沟道 · 条件示意',[0,-.018,depth/2+.01],[1.6,.024,.02],'#80e6ac');
  objects.find(o=>o.id===channel).opacity=0;
  tr(channel,'opacity',[[0,0],[duration*.2,0],[duration*.34,.86],[duration*.68,.86],[duration*.84,0],[duration,0]]);
  for(const id of ['gate','source-contact','drain-contact','body-contact','oxide','channel']){
