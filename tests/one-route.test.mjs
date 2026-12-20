@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-// The router is plain JS with no runtime DOM at evaluation, except its CSS import.
-const source=(await readFile(new URL('../src/one-workspace.js',import.meta.url),'utf8')).replace(/^import '\.\/one-workspace\.css';\s*/,'');
-const {editorRoute,draftPlacement}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+import {createServer} from 'vite';
+
+// Load the same module graph as the browser, including stylesheet imports.
+const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'});
+let editorRoute,draftPlacement;
+try{
+ ({editorRoute,draftPlacement}=await server.ssrLoadModule('/src/one-workspace.js'));
+}finally{
+ await server.close();
+}
 test('single native entry covers direct and old production links without a route jump',()=>{
  for(const q of ['?studio=editor','?studio=production','?studio=editor&workspace=local'])assert.equal(editorRoute(q),'native');
  assert.equal(editorRoute('?',true),'native');
