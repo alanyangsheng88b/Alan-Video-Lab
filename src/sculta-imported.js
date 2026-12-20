@@ -16,6 +16,10 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  const returning=button('Back','返回器件库'),retry=button('Retry','重试加载');
  retry.hidden=true;returning.onclick=back;
  const summary=node('p'),detail=node('section'),dimensions=node('p');
+ const selectedCard=node('section'),selectedThumb=node('img'),selectedTitle=node('strong',canonicalElectronicsEntry.title);
+ selectedCard.className='sculta-imported-asset-card';selectedThumb.alt='';selectedThumb.hidden=true;
+ selectedThumb.onload=()=>{selectedThumb.hidden=false};selectedThumb.onerror=()=>{selectedThumb.hidden=true};
+ selectedCard.append(selectedThumb,selectedTitle,node('small','器件库 · 当前器件'));
  detail.id='scultaImportedPart';detail.setAttribute('aria-live','polite');
  const guide=node('a','乐鑫官方 v1.1 引脚及原理图');
  guide.href=official;guide.target='_blank';guide.rel='noopener noreferrer';
@@ -26,12 +30,12 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  const together=button('Together','加入选中场景同框');together.hidden=true;
  by('Status').nextElementSibling.append(add,together);
  const header=node('div');header.className='cad-row';header.append(returning,retry);
- panel.append(header,summary,dimensions,node('strong','部件名称与属性'),detail,list,guide);
+ panel.append(header,selectedCard,summary,dimensions,node('strong','部件名称与属性'),detail,list,guide);
  if(insert){const label=node('label','入轨动画');label.htmlFor=motion.id;panel.append(label,motion)}
  if(lesson)panel.append(narrated);
  by('Body').querySelector('.cad-editor').append(panel);
  const mode=node('div');mode.className='cad-strip';mode.setAttribute('role','group');mode.setAttribute('aria-label','开发板预览');
- const buttons=new Map([['assemble',button('Assemble','组装')],['explode',button('Explode','拆解')],['turn',button('Turn','360°')],['demo',button('Demo','演示')]]);
+ const buttons=new Map([['assemble',button('Assemble','复装')],['explode',button('Explode','爆炸拆解')],['turn',button('Turn','360°')],['demo',button('Demo','演示')]]);
  for(const b of buttons.values())mode.append(b);
  const controls=node('div');controls.className='cad-row';
  const seek=node('input');seek.type='range';seek.min='0';seek.max='100';seek.value='0';
@@ -56,6 +60,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   returning.disabled=retry.disabled=inserting;time();
  }
  function metadata(r){
+  selectedThumb.src=r.poster;
   summary.textContent=r.version+' · GLB 原材质 · 几何版本锁定，可拆装与入轨；非参数化固体或电路仿真。';
   const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.visualBoundsMm??r.dimensions?.visualMm;
   const isTuple=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>Number.isFinite(x)&&x>0);
@@ -134,6 +139,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   if(entry.id!==canonicalElectronicsEntry.id)throw Error('此入口仅打开已标准化的电子资产');
   const token=++serial;disposeRuntime();current={entry,expected};asset=ir=null;
   progress=0;rotation=0;view={yaw:0,pitch:0,zoom:1};active='assemble';motion.value='lesson';
+  selectedThumb.hidden=true;selectedThumb.removeAttribute('src');
   dialog.dataset.cadImported='true';panel.hidden=tools.hidden=false;retry.hidden=true;
   by('Name').textContent=entry.title;by('SourceLabel').textContent='版本锁定 · 3D';
   const placeholder=node('p','正在核对模型版本与 GLB…');placeholder.setAttribute('role','status');

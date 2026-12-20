@@ -16,7 +16,8 @@ test('CAD Pro: open from the monitor, search real teaching components, switch to
  test.setTimeout(75000);
  await open(page);await mesh(page);
  await page.locator('#scultaBrowse').click();
- await expect(page.locator('[data-cad-asset]')).toHaveCount(11);
+ await expect(page.locator('[data-cad-asset]')).toHaveCount(12);
+ await expect(page.locator('[data-cad-asset]').first()).toHaveAttribute('data-cad-asset','esp32-s3-devkitc-1');
  await expect(page.locator('[data-cad-asset] svg')).toHaveCount(11);
  await expect(page.locator('[data-cad-asset]').first()).toBeInViewport({ratio:0.5});
  await page.screenshot({path:info.outputPath('library-390.png')});
