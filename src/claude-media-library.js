@@ -1,4 +1,5 @@
 import './claude-media-library.css';
+import {bindMediaInsertCard} from './media-insert-readiness.mjs';
 
 const labels={image:'图片',video:'视频',audio:'音频'};
 const node=(tag,text)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;return el};
@@ -6,7 +7,7 @@ const nameKey=text=>text.normalize('NFKC').toLocaleLowerCase();
 
 // Keep #assets and its cards native: specialised workspaces borrow this exact node.
 // Only the editor applies the view filter, and file/clip/undo state stays in editor.js.
-export function mountClaudeMediaLibrary({host,upload,preview,insert}){
+export function mountClaudeMediaLibrary({host,upload,preview,insert,retry}){
  const controls=node('section');controls.id='claudeMediaControls';
  controls.setAttribute('aria-label','筛选工程本地素材');
  const query=node('input');query.type='search';query.maxLength=180;
@@ -39,6 +40,7 @@ export function mountClaudeMediaLibrary({host,upload,preview,insert}){
  reset.onclick=()=>{query.value='';kind.value='all';filter();query.focus()};
  function remove(key,view){
   if(view.asset.refreshLibraryThumbnail===view.update)delete view.asset.refreshLibraryThumbnail;
+  if(view.asset.refreshInsertCard===view.insertReady)delete view.asset.refreshInsertCard;
   view.button.remove();cards.delete(key);
  }
  return {sync(assets){
@@ -56,9 +58,11 @@ export function mountClaudeMediaLibrary({host,upload,preview,insert}){
     const type=node('small',labels[asset.kind]);type.className='claude-media-kind';
     button.append(name,type);
     const update=preview(button,asset);asset.refreshLibraryThumbnail=update;
-    button.ondragstart=e=>e.dataTransfer.setData('text/plain','asset:'+key);
-    button.onclick=()=>insert(key);
-    view={button,asset,update,matchName:nameKey(asset.file.name)};
+    const readiness=node('small');readiness.className='claude-media-kind';button.append(readiness);
+    const insertReady=bindMediaInsertCard(button,asset,{stateLabel:readiness,insert:()=>insert(key,asset),
+     retry:()=>retry?.(key,asset),drag:e=>e.dataTransfer.setData('text/plain','asset:'+key)});
+    asset.refreshInsertCard=insertReady;
+    view={button,asset,update,insertReady,matchName:nameKey(asset.file.name)};
     cards.set(key,view);changed=true;
    }
    // Unchanged nodes retain focus, decoded thumbnails and drag identity.

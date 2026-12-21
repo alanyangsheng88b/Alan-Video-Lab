@@ -107,3 +107,54 @@ test('桌面调整时间轴高度不写入工程；收起再展开保留高度',
  expect(await size()).toBe(resized);
  expect(await state()).toEqual(original);
 });
+
+test('covered clip is selectable with native tools without rewriting project',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/?studio=editor');
+ const ir={version:1,title:'重叠片段测试',duration:10,background:'#132033',
+  camera:{position:[0,2,5],target:[0,0,0],fov:35},objects:[{id:'demo-box',name:'测试立方体',shape:'box',
+  position:[0,0,0],rotation:[0,0,0],scale:[1,1,1],color:'#f46a28',opacity:1,metalness:.1,roughness:.5}],
+  tracks:[],labels:[],captions:[],signals:[],review:['基础几何教学演示，不代表实测尺寸。']};
+ const fixture={ratio:'16:9',fps:30,clips:[
+  {id:'covered-0603',name:'0603 厚膜电阻',start:0},
+  {id:'front-trench',name:'沟槽 MOSFET',start:5}
+ ].map(c=>({...c,kind:'scene',scene:'generated',track:1,duration:10,offset:0,ir}))};
+ await page.locator('#jsonFile').setInputFiles({name:'overlap.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+ const clip=(id:string)=>page.locator('.clip[data-clip-id="'+id+'"]');
+ const lower=clip('covered-0603'),upper=clip('front-trench');
+ await expect(lower).toBeVisible();await expect(upper).toBeVisible();
+ await upper.scrollIntoViewIfNeeded();
+ expect(await lower.evaluate(a=>{
+  const r=a.getBoundingClientRect(),x=r.left+r.width*.63,y=r.top+r.height*.5;
+  return document.elementFromPoint(x,y)?.closest('.clip')?.getAttribute('data-clip-id');
+ })).toBe('front-trench');
+ const ordering=async()=>await page.evaluate(()=>{
+  const d=(window as any).alanEditor.describe();return d.clips.map(({id,start,duration,track}:any)=>({id,start,duration,track}));
+ });
+ const original=await ordering();
+ expect(original).toEqual(fixture.clips.map(({id,start,duration,track})=>({id,start,duration,track})));
+ await upper.click();
+ const timer=await page.locator('#seek').inputValue();
+ const path=page.locator('#contextPath');
+ await expect(path).toHaveAttribute('data-clip-id','front-trench');
+ const more=page.getByRole('button',{name:'片段更多',exact:true});
+ await expect(more).toHaveText('片段更多 · 1 个重叠');await more.click();
+ const menu=page.getByRole('menu',{name:'时间轴操作'});
+ await menu.getByRole('menuitem',{name:'选择重叠片段 1/1：0603 厚膜电阻（0–10 秒）'}).click();
+ await expect(lower).toBeFocused();await expect(path).toHaveAttribute('data-clip-id','covered-0603');
+ expect(await page.locator('#seek').inputValue()).toBe(timer);
+ expect(await ordering()).toEqual(original);
+ const track=page.locator('#lanes .lane[data-track="1"] .tracklabel');
+ await track.getByRole('button',{name:'锁定',exact:true}).click();
+ await lower.press('Shift+F10');
+ await expect(menu.getByRole('menuitem',{name:'删除片段（保留空位）'})).toHaveAttribute('aria-disabled','true');
+ await menu.getByRole('menuitem',{name:'选择重叠片段 1/1：沟槽 MOSFET（5–15 秒）'}).press('Enter');
+ await expect(upper).toBeFocused();await expect(path).toHaveAttribute('data-clip-id','front-trench');
+ expect(await ordering()).toEqual(original);
+ await page.locator('#save').click();await expect(page.locator('#notice')).toContainText('已保存');await page.reload();
+ await expect(upper).toBeVisible();expect(await ordering()).toEqual(original);
+ await upper.click();await more.click();
+ await menu.getByRole('menuitem',{name:/选择重叠片段.*0603/}).click();
+ await expect(path).toHaveAttribute('data-clip-id','covered-0603');
+ await expect(track.getByRole('button',{name:'✓锁定',exact:true})).toBeVisible();
+});

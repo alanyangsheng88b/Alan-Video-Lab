@@ -57,3 +57,5 @@
 #oneModuleAudio h4{margin:0;font-size:.82rem}
 #oneModuleAudioLevel{display:block;min-width:0;overflow-wrap:anywhere}
 #oneModuleAudioSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+
+#oneProMotion .one-motion-fade:not([hidden]){display:grid;gap:5px;border-top:1px solid var(--line,#29384b);padding-top:6px}
