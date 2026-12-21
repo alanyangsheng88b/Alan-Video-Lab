@@ -4,6 +4,9 @@ import {installRuntimePanel} from './one-runtime-panel.js';
 import {mountOneScienceTools} from './one-pro-science-tools.mjs';
 import {mountOneCharacterTools} from './one-pro-character-tools.mjs';
 import {mountOneEditingMenuTools} from './one-pro-editing-tools.mjs';
+import {mountOneMotionTools} from './one-pro-motion-tools.mjs';
+import {mountOneThreeTools} from './one-pro-three-tools.mjs';
+import {createOneAudioTools,mountOneVoiceTools,mountOneMusicTools} from './one-pro-audio-tools.mjs';
 
 // Navigation-only registry. All mutations, native dialogs and transport stay
 // with the existing workbench. It never owns a timeline, draft or replay state.
@@ -31,7 +34,13 @@ const groups=[
 ];
 // Register a professional module's own tools against the existing stable
 // native module ID. Unmigrated modules keep their current switch cases.
-const moduleToolMounts=new Map([['character',mountOneCharacterTools],['electronics',mountOneScienceTools],['editing',mountOneEditingMenuTools]]);
+const moduleToolMounts=new Map([
+ ['character',mountOneCharacterTools],['electronics',mountOneScienceTools],['editing',mountOneEditingMenuTools],
+ ['motion',mountOneMotionTools],
+ ['three',mountOneThreeTools],
+ ['voice',mountOneVoiceTools],
+ ['music',mountOneMusicTools],
+]);
 const by=id=>document.getElementById(id);
 function el(tag,id,label){
  const n=document.createElement(tag);if(id)n.id=id;if(label)n.textContent=label;return n;
@@ -108,33 +117,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  function add(id,label,action,mutates=false){
   const b=button(null,label,()=>run(mutates,action));b.dataset.studioAction=id;tools.append(b);return b;
  }
- const audioControls=el('section','oneModuleAudio');
- const audioLabel=el('output','oneModuleAudioLevel');
- audioLabel.setAttribute('aria-live','off');
- let audioTarget=null,audioTrack=null;
- const nudge=delta=>run(true,()=>{
-  if(!audioTarget)return;
-  proAudio.nudge(audioTrack,audioTarget.id,delta);
-  refreshAudio();
- });
- const down=button('oneModuleAudioDown','音量 −5%',()=>nudge(-.05));
- const up=button('oneModuleAudioUp','音量 +5%',()=>nudge(.05));
- const audioSteps=el('div','oneModuleAudioSteps');audioSteps.append(down,up);
- audioControls.append(el('h4',null,'所选片段音量'),audioLabel,audioSteps);
- function refreshAudio(){
-  if(!audioControls.isConnected)return;
-  audioTarget=proAudio.read(audioTrack);
-  const value=audioTarget?audioTarget.name+' · '+Math.round(audioTarget.gain*100)+'%':'请在时间轴选择'+(audioTrack===5?'旁白':'配乐')+'片段。';
-  if(audioLabel.textContent!==value)audioLabel.textContent=value;
-  const decDisabled=!audioTarget?.editable||audioTarget.gain<=0;
-  const incDisabled=!audioTarget?.editable||audioTarget.gain>=1;
-  if(down.disabled!==decDisabled)down.disabled=decDisabled;
-  if(up.disabled!==incDisabled)up.disabled=incDisabled;
- }
- function mountAudio(track){
-  if(!proAudio)return;
-  audioTrack=track;tools.append(audioControls);refreshAudio();
- }
+ const audioTools=createOneAudioTools({el,button,proAudio,run});
  function paint(){
   const {row,mount}=choices.get(active);
   for(const [id,{b}] of choices)b.setAttribute('aria-pressed',String(id===active));
@@ -142,31 +125,16 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   mountedTools.release('module-panel');
   tools.replaceChildren();
   if(mountedTools.mount(mount,{add,pop,showLeft,focusInDrawer,by,tools,characterTools,
-   leave,timeline,read,call,getScience:()=>window.alanSculta},'module-panel'))return;
+   motionTools,threeTools,inspect,showMotion,
+   leave,timeline,read,call,openGuide,track,audioTools,getScience:()=>window.alanSculta},'module-panel'))return;
   switch(active){
    case 'writing':
     if(writingTools){tools.append(writingTools.panel);writingTools.refresh();}
     add('writing-guide','分镜与字幕',()=>openGuide(2));add('writing-start','创建分镜',showStarter);
     add('writing-label','添加中文标注',()=>pop('addText'),true);break;
-   case 'motion':
-    add('motion-shelf','原生动效素材',showMotion);
-    if(motionTools){tools.append(motionTools.panel);motionTools.refresh()}
-    add('motion-edit','编辑当前动效',()=>{
-     if(!inspect({hasMotion:true}))throw Error('请先加入一个可编辑动效。');
-    });break;
    case 'scene':
     add('scene-guide','选取或编辑场景',()=>openGuide(3));
     add('scene-library','场景库',()=>pop('openMotionLibrary'));break;
-   case 'three':
-    add('three-inspector','对象与材质',()=>{
-     if(!inspect({kind:'scene',generated:true,useObject:true}))throw Error('请先在时间轴添加一个三维场景。');
-    });
-    if(threeTools){tools.append(threeTools.panel);threeTools.refresh()}
-    add('three-library','导入素材',()=>{showLeft(null);focusInDrawer(by('import'))});break;
-   case 'voice':
-    add('voice-guide','导入或匹配配音',()=>openGuide(5));add('voice-gain','定位旁白片段',()=>track(5));mountAudio(5);break;
-   case 'music':
-    add('music-upload','导入配乐',()=>openGuide(5,'oneGuideMusic'));add('music-gain','定位配乐片段',()=>track(6));mountAudio(6);break;
    case 'assets':
     add('assets-library','打开统一素材库',()=>{showLeft(null);focusInDrawer(by('import'))});
     add('assets-import','导入本地媒体',()=>call('import'));break;
@@ -189,5 +157,5 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   title.textContent=focused?'当前工具':'专业模块';
   showLeft(panel);paint();focusInDrawer(focused?heading:title);
  }
- return {panel,launcher,openModule,openRuntime,refreshAudio};
+ return {panel,launcher,openModule,openRuntime};
 }

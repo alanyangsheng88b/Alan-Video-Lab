@@ -261,9 +261,6 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   if(!editorTools.panel.hidden)mountedTools.refresh('editing-panel');
   if(!modules.panel.hidden)mountedTools.refresh('module-panel');
   if(!modules.panel.hidden&&writingTools.panel.isConnected)writingTools.refresh();
-  if(!modules.panel.hidden&&motionTools.panel.isConnected)motionTools.refresh();
-  if(!modules.panel.hidden)modules.refreshAudio();
-  if(!modules.panel.hidden&&threeTools.panel.isConnected)threeTools.refresh();
   const r=read();
   // Called once per preview frame. Do not invalidate layout/attributes during
   // steady playback just to repaint an unchanged toolbar.
