@@ -1,6 +1,6 @@
 import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
-import {selectProfile,sampleRate,frameSamples,mixSpan} from './browser-export-plan.mjs';
+import {selectProfile,sampleRate,renderFrameCount,frameSamples,mixSpan} from './browser-export-plan.mjs';
 
 function check(signal){
   if(signal?.aborted)throw Error('已取消导出');
@@ -52,7 +52,7 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
   try{
     let audioError;
     const audioTask=audio?.add(mix).then(()=>audio.close()).catch(error=>{audioError=error});
-    const frames=Math.ceil(duration*fps);
+    const frames=renderFrameCount(duration,fps);
     for(let i=0;i<frames;i++){
       check(signal);
       if(audioError)throw audioError;

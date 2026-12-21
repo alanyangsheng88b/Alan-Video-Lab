@@ -3,7 +3,7 @@
 import {validateScene} from '../../src/scene-ir.mjs';
 import {active, endTime, fadeAt, localTime} from '../../src/core.ts';
 import {drawMotion, motionAudio} from '../../src/alan-motion.mjs';
-import {frameSamples, mixSpan, sampleRate} from '../../src/browser-export-plan.mjs';
+import {renderFrameCount, frameSamples, mixSpan, sampleRate} from '../../src/browser-export-plan.mjs';
 
 export const maxInputBytes = 512 * 1024;
 const valid = (condition, message) => { if (!condition) throw Error(message); };
@@ -45,13 +45,13 @@ export function normalizeProject(raw) {
     valid([start,offset,duration,fadeIn,fadeOut].every(v=>range(v)) && duration>=1/fps &&
       offset+duration<=ir.duration+1e-8 && start+duration<=60 && range(gain,1), 'Invalid clip range');
     synthesis += ir.duration*ir.motion.layers.length;
-    cost += Math.ceil(duration*fps) * Math.max(1,ir.motion.layers.length);
+    cost += renderFrameCount(duration,fps) * Math.max(1,ir.motion.layers.length);
     return {start,offset,duration,fadeIn,fadeOut,gain,ir};
   });
   valid(cost<=28_800 && synthesis<=960, 'Scene exceeds local work budget');
   const duration=endTime(clips);
   const [width,height] = sizes[ratio];
-  return {width,height,fps,frames:Math.ceil(duration*fps),duration,clips};
+  return {width,height,fps,frames:renderFrameCount(duration,fps),duration,clips};
 }
 
 export function soundtrack({clips,duration,fps}) {

@@ -5,6 +5,10 @@ export const LEGACY_KEY='alan:workspace-layout:v1';
 export const FIELDS=['left','right','timeline','trackHeader','leftSections','inspectorSections'];
 const RANGE={left:[180,420],right:[200,420],timeline:[145,520],trackHeader:[118,280],leftSections:[72,320],inspectorSections:[65,230]};
 const COLLAPSIBLE=['left','right','timeline'];
+// The direct recovery controls project the existing fold state only.
+export function visibleFoldRestores(collapsed,{active,focused}={}){
+ return active&&!focused?COLLAPSIBLE.filter(k=>collapsed.has(k)):[];
+}
 const WORKSPACES=EDITOR_MODULES.map(m=>m.id);
 const WORKSPACE_IDS=new Set(WORKSPACES);
 export function clampSize(kind,value,frame,other=0){
@@ -74,12 +78,14 @@ export function installWorkspaceLayoutV3(app){
  const menu=document.createElement('details');menu.className='ws-v3-menu';menu.hidden=true;
  const summary=document.createElement('summary');summary.textContent='布局';summary.title='当前工作区布局独立记忆';
  const opts=document.createElement('div');opts.className='ws-v3-options';
+ const recovery=document.createElement('div');recovery.className='ws-v3-recoveries';recovery.hidden=true;
+ recovery.setAttribute('role','group');recovery.setAttribute('aria-label','恢复折叠面板');
  let state=readWorkspaceLayouts(null),storageFailed=false;
  try{state=readWorkspaceLayouts(localStorage.getItem(KEY),localStorage.getItem(LEGACY_KEY))}catch{storageFailed=true}
  let workspace=selectedWorkspace(),saved=workspaceLayout(state,workspace);
  let collapsed=new Set(saved.collapsed??[]),focused=false,active=null,raf=0,dirtyFrame=false,awaitTimeline=false;
  let compactTimelineFold=null;
- const handles={}, folds={};
+ const handles={}, folds={}, restores={};
  const reset=makeButton('重置面板尺寸',()=>{cancel();saved={};collapsed.clear();setFocus(false);applySaved();save()});
  reset.title='仅重置当前工作区；其他工作区的布局保持原样';
  const focus=makeButton('最大化视口',()=>setFocus(!focused));focus.className='ws-v3-focus';focus.hidden=true;
@@ -88,6 +94,15 @@ export function installWorkspaceLayoutV3(app){
  for(const [k,name,id] of [['left','左侧操作台','studioLibrary'],['right','右侧检查器','studioAssistant'],['timeline','时间轴','lanes']]){
   const button=makeButton('折叠'+name,()=>toggleFold(k));button.dataset.wsFold=k;
   button.setAttribute('aria-controls',id);folds[k]=[button,name];opts.append(button);
+  const restore=makeButton('恢复'+(k==='left'?'左侧':k==='right'?'右侧':name),()=>{
+   if(!visibleFoldRestores(collapsed,{active:show(),focused}).includes(k))return;
+   // The restore button disappears on success. Keep focus on the existing
+   // toolbar rather than losing keyboard focus to the document.
+   summary.focus({preventScroll:true});toggleFold(k);
+  });
+  restore.dataset.wsRestore=k;restore.className='ws-v3-recovery';restore.hidden=true;
+  restore.setAttribute('aria-label','恢复'+name);restore.setAttribute('aria-controls',id);
+  restores[k]=restore;recovery.append(restore);
  }
  opts.append(reset);menu.append(summary,opts);
  const rect=n=>n.getBoundingClientRect();
@@ -190,6 +205,9 @@ export function installWorkspaceLayoutV3(app){
  function draw(){
   raf=0;
   const visible=show();controls.hidden=!visible||focused;menu.hidden=!visible||focused;focus.hidden=!visible;
+  const available=visibleFoldRestores(collapsed,{active:visible,focused});
+  recovery.hidden=!available.length;
+  for(const [k,restore] of Object.entries(restores))restore.hidden=!available.includes(k);
   if(!visible)return;
   positionMenu();
   for(const [k,[button,name]] of Object.entries(folds)){
@@ -274,7 +292,7 @@ export function installWorkspaceLayoutV3(app){
   if(focused&&(app.contains(document.activeElement)||document.activeElement===document.body)){e.preventDefault();e.stopPropagation();setFocus(false);focus.focus({preventScroll:true})}
  };
  const closeMenu=e=>{if(menu.open&&!menu.contains(e.target))menu.open=false};
- app.append(controls);quick.append(menu,focus);
+ app.append(controls);quick.append(recovery,menu,focus);
  const resize=new ResizeObserver(queue);[left,right,timeline,ruler,...Object.values(sections).filter(Boolean)].forEach(n=>resize.observe(n));
  const bindRail=()=>{
   const node=app.querySelector('#alpha2ModuleRail');
@@ -315,7 +333,7 @@ export function installWorkspaceLayoutV3(app){
   window.removeEventListener('scroll',queue,true);window.removeEventListener('resize',beforeResize);window.removeEventListener('blur',cancel);
   document.removeEventListener('keydown',onEsc,true);document.removeEventListener('pointerdown',closeMenu,true);
   if(compactTimelineFold!==null&&!timeline.classList.contains('timeline-full'))projectTimeline(compactTimelineFold);
-  controls.remove();menu.remove();focus.remove();FIELDS.forEach(k=>app.style.removeProperty(UI[k][3]));
+  controls.remove();recovery.remove();menu.remove();focus.remove();FIELDS.forEach(k=>app.style.removeProperty(UI[k][3]));
   for(const a of ['data-ws-v3','data-ws-v3-viewport','data-ws-v3-left-folded','data-ws-v3-right-folded'])app.removeAttribute(a);
  };
 }

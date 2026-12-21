@@ -10,7 +10,7 @@ jobs:
   verify:
     # Keep the existing required check name. Neither suite may be dropped or
     # masked by a successful sibling job.
-    needs: [core, browsers, motion-audition]
+    needs: [core, browsers, chromium-evidence, motion-audition]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -19,8 +19,9 @@ jobs:
         env:
           CORE_RESULT: ${{ needs.core.result }}
           BROWSERS_RESULT: ${{ needs.browsers.result }}
+          CHROMIUM_EVIDENCE_RESULT: ${{ needs['chromium-evidence'].result }}
           MOTION_RESULT: ${{ needs['motion-audition'].result }}
-        run: test "$CORE_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$MOTION_RESULT" = success
+        run: test "$CORE_RESULT" = success && test "$BROWSERS_RESULT" = success && test "$CHROMIUM_EVIDENCE_RESULT" = success && test "$MOTION_RESULT" = success
 
   core:
     runs-on: ubuntu-24.04
@@ -90,16 +91,27 @@ jobs:
           path: dist
 
   browsers:
-    name: Browser regressions (${{ matrix.project }})
+    # Two standard Chromium runners, each with the previous two-worker budget.
+    # Keep browser projects, exclusions, and each test's evidence unchanged.
+    name: ${{ matrix.label }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - project: chromium
+          - label: Browser regressions (chromium shard 1/2)
+            project: chromium
             browser: chromium
-          - project: webkit-layout
+            shard: 1/2
+            part: 1
+          - label: Browser regressions (chromium shard 2/2)
+            project: chromium
+            browser: chromium
+            shard: 2/2
+            part: 2
+          - label: Browser regressions (webkit-layout)
+            project: webkit-layout
             browser: webkit
     steps:
       - uses: actions/checkout@v6
@@ -109,23 +121,114 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Remaining Playwright browser tests with individual evidence
+      - name: Remaining WebKit browser tests with individual evidence
+        if: matrix.project == 'webkit-layout'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
         run: >-
-          npm run e2e -- --project=${{ matrix.project }} --reporter=list,json
+          npm run e2e -- --project=webkit-layout --reporter=list,json
           --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)'
-      - name: Install FFmpeg for downloaded browser audio checks
+      - name: Remaining Chromium browser tests with individual evidence
         if: matrix.project == 'chromium'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ matrix.part }}.zip
+        run: >-
+          npm run e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }} --reporter=list,json,blob
+          --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)'
+      - name: Upload WebKit screenshots and failure traces
+        if: always() && matrix.project == 'webkit-layout'
+        uses: actions/upload-artifact@v6
+        with:
+          name: alan-video-lab-browser-evidence-webkit-layout
+          path: test-results
+          if-no-files-found: ignore
+      - name: Mark Chromium evidence scope even after test failure
+        if: always() && matrix.project == 'chromium'
+        run: |
+          mkdir -p test-results blob-report
+          printf 'Chromium shard %s from Git %s\n' '${{ matrix.shard }}' "$GITHUB_SHA" > test-results/shard-scope.txt
+          printf 'Expected native blob: report-%s.zip\n' '${{ matrix.part }}' > blob-report/shard-scope.txt
+      - name: Retain Chromium shard evidence for canonical aggregation
+        if: always() && matrix.project == 'chromium'
+        uses: actions/upload-artifact@v6
+        with:
+          name: alan-video-lab-browser-evidence-chromium-shard-${{ matrix.part }}
+          path: |
+            test-results
+            blob-report
+          if-no-files-found: error
+          retention-days: 1
+
+  chromium-evidence:
+    # Preserve the original Chromium check and canonical artifact name. The
+    # native Playwright report merger consumes both disjoint shard reports;
+    # the audio probe examines actual downloads from both runner filesystems.
+    name: Browser regressions (chromium)
+    needs: [browsers]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Retrieve Chromium shard 1 evidence
+        if: always()
+        uses: actions/download-artifact@v6
+        with:
+          name: alan-video-lab-browser-evidence-chromium-shard-1
+          path: .ci-browser-evidence/shard-1
+      - name: Retrieve Chromium shard 2 evidence
+        if: always()
+        uses: actions/download-artifact@v6
+        with:
+          name: alan-video-lab-browser-evidence-chromium-shard-2
+          path: .ci-browser-evidence/shard-2
+      - name: Preserve original shard evidence without overwrites
+        if: always()
+        run: |
+          mkdir -p test-results blob-report
+          for part in 1 2; do
+            source=".ci-browser-evidence/shard-$part"
+            if test -d "$source/test-results"; then
+              cp -a "$source/test-results" "test-results/shard-$part"
+            fi
+            if test -f "$source/blob-report/report-$part.zip"; then
+              cp "$source/blob-report/report-$part.zip" blob-report/
+            fi
+          done
+          test -s test-results/shard-1/browser-report.json
+          test -s test-results/shard-2/browser-report.json
+          test -s blob-report/report-1.zip
+          test -s blob-report/report-2.zip
+      - name: List complete Chromium selection and merge actual shard reports
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
+        run: |
+          PLAYWRIGHT_JSON_OUTPUT_FILE="" npx --no-install playwright test --list --project=chromium --reporter=json --output "$RUNNER_TEMP/chromium-list-only" \
+            --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)' > chromium-expected.json
+          npx --no-install playwright merge-reports --reporter=json blob-report
+          node scripts/check-chromium-shards.mjs chromium-expected.json test-results/shard-1/browser-report.json test-results/shard-2/browser-report.json test-results/browser-report.json
+      - name: Install FFmpeg for downloaded browser audio checks
         run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y ffmpeg
       - name: Probe downloaded browser audio and visual onset
-        if: matrix.project == 'chromium'
         run: node tests/browser-audio.probe.mjs
-      - name: Upload browser screenshots and failure traces
+      - name: Preserve native merged report attachments
+        if: always()
+        run: |
+          # Do not include these in the media probe's recursive file search.
+          if test -d blob-report/resources; then
+            mkdir -p test-results/merged-report-resources
+            cp -a blob-report/resources/. test-results/merged-report-resources/
+          fi
+      - name: Upload all Chromium screenshots and failure traces
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: alan-video-lab-browser-evidence-${{ matrix.project }}
+          name: alan-video-lab-browser-evidence-chromium
           path: test-results
           if-no-files-found: ignore
 
