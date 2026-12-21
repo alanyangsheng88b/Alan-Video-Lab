@@ -1,10 +1,11 @@
+import {installOneProCharacterTiers} from './one-pro-character-tiers.mjs';
 import {facePresets} from './face-expressions.mjs';
 import './one-pro-character.css';
 const el=(tag,t)=>{const n=document.createElement(tag);if(t)n.textContent=t;return n};
 const text=(n,t)=>{if(n.textContent!==t)n.textContent=t};
 const disable=(n,v)=>{if(n.disabled!==v)n.disabled=v};
 
-export function installOneProCharacter({read,create,apply,move}){
+export function installOneProCharacter({read,create,apply,move,reframe,tiers}){
  const panel=el('section');panel.className='one-panel one-pro-character';panel.id='oneProCharacter';
  const heading=el('h3','人物操作台');heading.id='oneProCharacterTitle';heading.tabIndex=-1;
  panel.setAttribute('aria-labelledby',heading.id);
@@ -44,7 +45,24 @@ export function installOneProCharacter({read,create,apply,move}){
   }
  }
  placement.append(el('strong','人物站位 · 每次 0.1 场景单位'),position,nudges);
- panel.append(heading,buttons,info,placement,form,status);
+ const framing=el('section');framing.setAttribute('aria-label','人物朝向与大小');
+ const values=el('small'),framingTools=el('div');framingTools.className='one-char-framing';
+ const adjustments=[];
+ for(const [kind,direction,label,accessible] of [
+  ['yaw',-1,'左转 15°','人物朝向左转 15°'],['yaw',1,'右转 15°','人物朝向右转 15°'],
+  ['height',-1,'缩小 10%','人物高度缩小 10%'],['height',1,'放大 10%','人物高度放大 10%']
+ ]){
+  const b=el('button',label);b.type='button';b.setAttribute('aria-label',accessible);
+  b.onclick=()=>{try{
+   reframe({id:state.id,kind,direction});
+   text(status,kind==='yaw'?'已调整人物朝向，保留录制路线。':'已调整人物高度，保留站位。');refresh();
+  }catch(e){text(status,e.message)}};
+  framingTools.append(b);adjustments.push({b,kind,direction});
+ }
+ framing.append(el('strong','人物朝向与大小'),values,framingTools);
+ panel.append(heading,buttons,info);
+ const tierTools=tiers?installOneProCharacterTiers(panel,tiers):null;
+ panel.append(placement,framing,form,status);
  add.onclick=()=>{try{create();text(status,'已添加站立片段，可撤销。');refresh()}catch(e){text(status,e.message)}};
  put.onclick=()=>{
   if(put.disabled)return;
@@ -57,6 +75,7 @@ export function installOneProCharacter({read,create,apply,move}){
   }catch(e){text(status,e.message);}
  };
  function refresh(){
+  tierTools?.refresh();
   const now=read();
   if(state&&state.id!==now.id)text(status,'');
   state=now;
@@ -65,6 +84,10 @@ export function installOneProCharacter({read,create,apply,move}){
   text(reason,now.reason);
   text(position,now.position?now.position.map((x,i)=>'XYZ'[i]+' '+x.toFixed(2)).join(' / '):'尚未选择人物片段');
   for(const b of moves)disable(b,!now.canMove);
+  const nextHeight=direction=>now.height*(direction===1?1.1:.9);
+  text(values,now.yaw===null?'尚未选择人物片段':
+   '朝向 '+Math.round(Math.atan2(Math.sin(now.yaw),Math.cos(now.yaw))*180/Math.PI)+'° / 高度 '+now.height.toFixed(2)+' 场景单位');
+  for(const {b,kind,direction} of adjustments)disable(b,!now.canMove||kind==='height'&&(nextHeight(direction)<.2||nextHeight(direction)>8));
   for(const [id,b] of choices){
    const enabled=!!now.supports?.[id]?.enabled;
    disable(b,!enabled||!now.canApply);

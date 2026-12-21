@@ -18,7 +18,7 @@ test('native Three tools position a scene object, update the shared inspector an
  const pixel=async()=>createHash('sha256').update(await screen.evaluate((c:HTMLCanvasElement)=>{const img=document.createElement('canvas');img.width=48;img.height=27;img.getContext('2d')!.drawImage(c,0,0,48,27);return img.toDataURL()})).digest('hex');
  await clip.click();
  await page.locator('[data-alpha2-module=three]').click();
- await left.locator('select').selectOption(id);
+ await left.locator('#oneThreeObject').selectOption(id);
  await expect(field).toHaveValue(String(x));
  await expect(left).toContainText('已有位置关键帧时，XYZ 以关键帧为准。');
  const option=await left.locator('option').first().elementHandle();
@@ -34,13 +34,31 @@ test('native Three tools position a scene object, update the shared inspector an
  await expect(field).toHaveValue(String(x));
  await page.locator('#redo').click();
  await expect(field).toHaveValue(String(updated));
+ const transform=left.locator('#oneThreeTransform');
+ await transform.selectOption('rotation');
+ const beforeRotation=await pixel();
+ await left.locator('[data-three-axis=Y]').fill('30');
+ await left.getByRole('button',{name:'应用旋转'}).click();
+ await expect.poll(async()=>Number(await page.locator('#sceneObjects [data-object-prop=rotation1]').inputValue())).toBeCloseTo(Math.PI/6,8);
+ await expect.poll(pixel).not.toBe(beforeRotation);
+ await transform.selectOption('scale');
+ const beforeScale=await pixel();
+ await field.fill('1.4');
+ await left.getByRole('button',{name:'应用缩放'}).click();
+ await expect(page.locator('#sceneObjects [data-object-prop=scale0]')).toHaveValue('1.4');
+ await expect.poll(pixel).not.toBe(beforeScale);
  await page.locator('#save').click();
  await expect(page.locator('#notice')).toContainText('已保存');
  await page.reload();
  await clip.click();
  await page.locator('[data-alpha2-module=three]').click();
- await left.locator('select').selectOption(id);
+ await left.locator('#oneThreeObject').selectOption(id);
  await expect(field).toHaveValue(String(updated));
+ await transform.selectOption('rotation');
+ await expect.poll(async()=>Number(await left.locator('[data-three-axis=Y]').inputValue())).toBeCloseTo(30,8);
+ await transform.selectOption('scale');
+ await expect(field).toHaveValue('1.4');
+ await transform.selectOption('position');
  if(process.env.THREE_SCREENSHOT)await page.screenshot({path:process.env.THREE_SCREENSHOT});
  // The same native track lock controls the left pane, right pane and history.
  const track=page.locator('#lanes .lane[data-track="1"] .tracklabel');
@@ -48,13 +66,13 @@ test('native Three tools position a scene object, update the shared inspector an
  await track.getByRole('button',{name:'锁定',exact:true}).click();
  await expect(field).toBeDisabled();
  await expect(apply).toBeDisabled();
- await expect(left.locator('select')).toBeDisabled();
+ await expect(left.locator('#oneThreeObject')).toBeDisabled();
  await expect(field).toHaveValue(String(updated));
  await track.getByRole('button',{name:'✓锁定',exact:true}).click();
  await expect(apply).toBeEnabled();
 
  // A base-only write must not replace or shift an existing position track.
- await left.locator('select').selectOption('anchor');
+ await left.locator('#oneThreeObject').selectOption('anchor');
  await page.locator('#seek').fill('0');
  await expect(screen).toHaveAttribute('data-painted-time','0');
  const nativeIR=async()=>JSON.parse(await page.locator('#irEditor').inputValue());

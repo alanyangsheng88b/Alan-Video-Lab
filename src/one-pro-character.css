@@ -7,3 +7,5 @@
 #oneProCharacter [aria-pressed=true]{background:var(--a2-select,#164168);color:var(--fg);border-color:var(--accent)}
 #oneProCharacter :is(output,small):empty{display:none}
 @media(max-width:1024px),(max-height:500px){#oneProCharacter button{min-height:44px}}
+
+#oneProCharacter .one-char-framing{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
