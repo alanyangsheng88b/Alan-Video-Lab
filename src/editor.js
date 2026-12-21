@@ -99,6 +99,7 @@ import './inspector.css';
 import {createContextInspector} from './production-context-ui.js';
 import {saveProject as writeStore,loadProject as readStore} from './storage';
 import {sampleWorkspace,playFromGesture,audioClock} from './private-sample.mjs';
+import {createSinglePreviewAudio,singlePreviewAudio} from './ordinary-preview-audio.mjs';
 import './private-sample.css';
 import {installAlpha2Shell} from './alpha2-shell.js';
 import {alpha3Entry} from './alpha3-route.mjs';
@@ -1031,20 +1032,36 @@ const historyPageReplace=url=>window.history.replaceState(null,'',url);
 const currentPreviewStamp=()=>previewStamp(projectSequence,editEpoch,presenterAssetRevision(),time,screen.width,screen.height);
 let committedCharacter=null;
 const timelineFrame=previewTicket(loop);
+const ordinaryPreviewAudio=createSinglePreviewAudio();
+const currentSingleAudio=()=>singlePreviewAudio(clips,assetMap,muted);
 async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
  // A staged original must win the first paint: never flash the older actor
  // or create its GPU resources while restoring the project's model choice.
  if(openingDefaultActor||app.dataset.cloudActorState==='loading'){committedCharacter=null;return;}
  if(document.hidden||app.hidden||characterRendererLease||app.dataset.a3Special==='motion'){timelineFrame.request();return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
- const advancing=playing&&!exporting;
+ let advancing=playing&&!exporting;
+ const singleAudio=advancing&&!packagedEditor.example&&app.dataset.cloudActorState!=='blocked'&&
+  ordinaryPreviewAudio.hasIntent()&&ordinaryPreviewAudio.matches(currentSingleAudio());
+ // More than one eligible occurrence transfers the run back to the
+ // unchanged legacy mixer; don't interrupt a still-audible stem on handoff.
+ if(!singleAudio)ordinaryPreviewAudio.finish(!advancing&&!faceAudition);
  if(advancing){
-  seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt,{duringFrame:true});
+  const next=singleAudio?ordinaryPreviewAudio.sample(time,dt):
+   {time:packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt};
+  seek(next.time,{duringFrame:true});
+  if(next.error){
+   ordinaryPreviewAudio.finish();playing=false;advancing=false;
+   say('声音未能开始或继续播放，请检查素材或浏览器声音权限后重试。');
+  }else if(next.hold){
+   if($('play').textContent!=='Ⅱ 暂停')$('play').textContent='Ⅱ 暂停';
+   timelineFrame.request();return;
+  }
   if(time>=duration())playing=false;
  }
  const sampleTime=previewSampleTime(time);
  if(clearBlockedActorPreview(sampleTime))return;
- if(advancing){for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
+ if(advancing){for(const [key,a] of assetMap){if(a.kind==='image'||a.kind==='audio'&&singleAudio)continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
  // Modal previews own their own view (CAD borrows the renderer). Keep
  // dirty set so dismissal restores the committed frame and live hit targets.
@@ -1607,7 +1624,7 @@ function syncNativeAudio(){
  }
  for(const [id,obj] of nativeSound)if(!desired.has(id)){obj.source.stop();nativeSound.delete(id)}
 }
-$('seek').oninput=e=>{playing=false;seek(+e.target.value);if(dirty)timelineFrame.expedite()};$('play').onclick=()=>{
+$('seek').oninput=e=>{playing=false;ordinaryPreviewAudio.finish(!faceAudition);seek(+e.target.value);if(dirty)timelineFrame.expedite()};$('play').onclick=()=>{
  if(exporting||app.inert)return;
  if(time>=duration())seek(0);
  playing=!playing;
@@ -1617,6 +1634,9 @@ $('seek').oninput=e=>{playing=false;seek(+e.target.value);if(dirty)timelineFrame
  if(packagedEditor.example)playFromGesture({clips,assets:assetMap,muted,time,playing,onBlocked(){
   playing=false;say('声音未能播放，请允许浏览器播放声音后重试');
  }});
+ else if(playing&&app.dataset.cloudActorState!=='blocked'&&app.dataset.cloudActorState!=='loading')
+  ordinaryPreviewAudio.begin(currentSingleAudio(),time);
+ else ordinaryPreviewAudio.finish(!faceAudition);
  wakeBlockedPreview();
 };$('back').onclick=()=>stepHead(-1);$('forward').onclick=()=>stepHead(1);$('full').onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return}if(screen.requestFullscreen){await screen.requestFullscreen();return}app.classList.toggle('immersive-preview');$('full').textContent=app.classList.contains('immersive-preview')?'退出全屏':'全屏'}catch(e){say('全屏不可用：'+e.message)}};$('zoomIn').onclick=()=>setTimelineZoom(zoom*1.3);$('zoomOut').onclick=()=>setTimelineZoom(zoom/1.3);$('fitTimeline').onclick=()=>{if(clips.length)setTimelineZoom(zoom,true)};$('ratio').onchange=e=>change(()=>{ratio=e.target.value;dimensions(screen)});$('frameRate').onchange=e=>change(()=>{frameRate=Number(e.target.value)});$('theme').onclick=()=>document.body.classList.toggle('light');
 $('new').onclick=()=>{if(!exporting&&confirm('新建将清除当前本地工程，确定？')){load({clips:[],ratio:'16:9'});scheduleSave()}};
@@ -1772,7 +1792,7 @@ else if(packagedEditor.enabled){
   })
  }).then(()=>{if(!packagedEditor.example&&!app.inert){dirty=true;timelineFrame.request()}});
  if(packagedEditor.example)document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){playing=false;for(const {el} of assetMap.values())el.pause?.()}
+  if(document.hidden){playing=false;ordinaryPreviewAudio.finish(false);for(const {el} of assetMap.values())el.pause?.()}
  });
 }
 else initialProjectReady=restoreInitialActor().then(loadProject).then(p=>{if(p&&!clips.length)load(p);else if(!p&&!clips.length){dirty=true}}).catch(e=>say(e.message))
