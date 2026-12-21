@@ -58,6 +58,13 @@ jobs:
           name: alan-video-lab-exclusive-browser-evidence
           path: test-results-exclusive-render
           if-no-files-found: ignore
+      - name: Retain separate scoped review screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: alan-video-lab-scoped-review-evidence
+          path: ${{ runner.temp }}/alan-alpha17-review/*.png
+          if-no-files-found: ignore
       - name: Install FFmpeg for renderer
         run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get install -y ffmpeg
       - name: Verify local H.264 + AAC narration timing and decoded signal

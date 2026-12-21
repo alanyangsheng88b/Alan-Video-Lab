@@ -692,7 +692,21 @@ function backgroundTimelineRow(total){
  row.append(label,body);return row;
 }
 let paintedHead=null;
-function refresh(){if(cadPending&&(cadPending.clip!==selectedClip()||cadPending.ir!==selectedClip()?.ir))cadPending=null;if(viewportMode==='measure'&&!selectedClip()?.ir?.cad)setViewMode('select');$('viewMeasure').hidden=!selectedClip()?.ir?.cad;dirty=true;lastInspector='';renderSceneObjects();time=clamp(time,0,duration());renderLibrary();renderProps();$('seek').max=duration();$('seek').step=String(1/frameRate);renderTimeline()}
+// External intents may wake a parked monitor, but never enqueue its next
+// frame while the main draw or a delegated compositor holds the renderer.
+function wakeBlockedPreview(){
+ if(app.dataset.cloudActorState!=='blocked')return;
+ // Invalidate unsafe pixels immediately, even if a decode is still pending.
+ if(clearBlockedActorPreview(previewSampleTime(time)))return;
+ if(!drawBusy)timelineFrame.request(true);
+}
+// The comparison and guide borrow the actual compositor. An external seek
+// during that lease may be the only intent to leave a parked actor frame.
+function releasePreviewBorrow(){
+ drawBusy=false;dirty=true;
+ wakeBlockedPreview();
+}
+function refresh(){if(cadPending&&(cadPending.clip!==selectedClip()||cadPending.ir!==selectedClip()?.ir))cadPending=null;if(viewportMode==='measure'&&!selectedClip()?.ir?.cad)setViewMode('select');$('viewMeasure').hidden=!selectedClip()?.ir?.cad;dirty=true;lastInspector='';renderSceneObjects();time=clamp(time,0,duration());renderLibrary();renderProps();$('seek').max=duration();$('seek').step=String(1/frameRate);renderTimeline();wakeBlockedPreview()}
 function renderTimeline(){const lanes=timelineLanes;clipDrag=null;paintedHead=null;timelineMenu.close();lanes.replaceChildren();const total=Math.max(600,duration()*zoom+60);const summary='时间标尺 · '+duration().toFixed(1)+' s · '+Math.round(zoom)+' px/s';$('ruler').dataset.summary=summary;if(!$('cineScale'))$('ruler').textContent=summary;const candidate=candidateTrackView(app);if(!candidate)lanes.append(backgroundTimelineRow(total));(candidate??TRACK_VIEW).forEach(([index,group,name])=>{if(index===null){lanes.append(backgroundTimelineRow(total));return}const row=node('div');row.className='lane';const label=node('div');label.className='tracklabel';row.dataset.track=String(index);row.dataset.timelineGroup=group;row.toggleAttribute('data-track-locked',locked.has(index));if(index===7)row.title='Alan 与三维画面共用场景深度，可以被前景遮挡';const trackName=node('button',name);trackName.className='track-name';trackName.onclick=()=>{const list=clips.filter(c=>c.track===index);const c=list.find(c=>active(c,time))??list[0];if(c)select(c)};label.append(trackName);for(const [set,txt] of [[muted,'静音'],[locked,'锁定']]){const b=node('button',set.has(index)?'✓'+txt:txt);b.onclick=()=>setTimelineTrackFlag(index,set===locked?'lock':'mute');label.append(b)}const body=node('div');body.className='trackbody';body.tabIndex=0;body.setAttribute('aria-label',name+'轨道空白区');body.style.width=total+'px';body.style.backgroundSize=zoom+'px 100%';body.onclick=e=>seekLane(e,body);body.ondragover=e=>e.preventDefault();body.ondrop=e=>dropOnTrack(e,body,index);const ends=[];for(const c of clips.filter(c=>c.track===index).sort((a,b)=>a.start-b.start)){const b=node('button',c.name);if(index===7){let lane=ends.findIndex(end=>end<=c.start);if(lane<0)lane=ends.length;ends[lane]=c.start+c.duration;b.style.top=(3+lane*30)+'px';b.style.height='27px';b.dataset.nlaRow=String(lane);b.dataset.nlaLayer=String(c.nla?.layer??0);if(c.nla?.disabled)b.style.opacity='.4';b.title='NLA '+(c.nla?.mode??'replace')+' · 权重 '+(c.nla?.weight??1)}b.className='clip type-'+c.kind+(c.id===selected?' selected':'');b.style.left=c.start*zoom+'px';b.style.width=Math.max(12,c.duration*zoom)+'px';bindClipDrag(b,c,body);bindClipSelection(b,c,body);body.append(b);if(c.ir?.presenter?.take)renderMotionSubtrack(b,c);if(c.kind==='audio')drawAudioWave(c,b);if(!locked.has(index))touchMoveClip(b,c);if(c.id===selected&&c.ir){for(const tr of [...c.ir.tracks.filter(t=>t.object===objectId),...(viewportMode==='bone'?(c.ir.presenter?.boneTracks??[]).filter(t=>t.bone===selectedBone).map(t=>({...t,property:'骨骼 '+t.bone})):[])]){for(const key of tr.keys){const at=key.time-c.offset;if(at<0||at>c.duration)continue;const mark=node('span','◆');mark.className='timeline-key';mark.style.left=(at/c.duration*100)+'%';mark.title=tr.property+' · '+key.time.toFixed(2)+'s';mark.setAttribute('aria-label',mark.title);mark.onclick=e=>{e.stopPropagation();playing=false;seek(Math.min(c.start+c.duration-.001,c.start+at));renderSceneObjects()};b.append(mark)}}}if(!locked.has(index)){bindTrim(b,c,'left');bindTrim(b,c,'right')}}if(index===7){body.style.height=Math.max(34,ends.length*30+6)+'px';row.style.minHeight=body.style.height}const cursor=node('div');cursor.className='cursor';cursor.style.left='0px';body.append(cursor);row.append(label,body);lanes.append(row)});
  const target=selectedClip();
  $('timelineContextMore').disabled=!target;
@@ -745,7 +759,11 @@ function recoverMainPreview(){
 }
 $('retryPreview').onclick=recoverMainPreview;
 function mainRuntime(){if(!generatedRuntime){generatedRuntime=makeGeneratedRuntime({mobile:mobilePreview,assetQuality:localRender?'original':mobilePreview?'1024':'2048',onContextLost:()=>{playing=false;previewRetryAt=performance.now()+1200;dirty=true;$('status').textContent='WebGL 恢复中';say('GPU 上下文丢失，已暂停预览并保留工程')},onContextRestored:()=>{contextRecoveries++;previewFailures=0;previewRetryAt=0;dirty=true}})}return generatedRuntime}
-function seek(t){const next=clamp(t,0,duration());if(time===next)return;time=next;dirty=true;updateClock()}
+function seek(t,{duringFrame=false}={}){
+ const next=clamp(t,0,duration());
+ if(time!==next){time=next;dirty=true;updateClock()}
+ if(!duringFrame)wakeBlockedPreview();
+}
 async function seekMedia(el,t){if(el.readyState<2)await new Promise((r,j)=>{const timer=setTimeout(()=>{clean();j(Error('素材读取超时'))},5000);const clean=()=>{clearTimeout(timer);el.removeEventListener('loadeddata',ok);el.removeEventListener('error',bad)};const ok=()=>{clean();r()};const bad=()=>{clean();j(Error('素材无法解码'))};el.addEventListener('loadeddata',ok);el.addEventListener('error',bad)});
  const target=clamp(t,0,Math.max(0,el.duration-.001));if(Math.abs(el.currentTime-target)<.012&&!el.seeking)return;await new Promise((r,j)=>{const timer=setTimeout(()=>{clean();j(Error('视频定位超时'))},5000);const clean=()=>{clearTimeout(timer);el.removeEventListener('seeked',ok);el.removeEventListener('error',bad)};const ok=()=>{clean();r()};const bad=()=>{clean();j(Error('视频定位失败'))};el.addEventListener('seeked',ok);el.addEventListener('error',bad);el.currentTime=target})}
 function fit(g,img,w,h){const iw=img.videoWidth||img.naturalWidth,ih=img.videoHeight||img.naturalHeight;if(!iw||!ih)return;const s=Math.min(w/iw,h/ih);g.drawImage(img,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s)}
@@ -786,15 +804,21 @@ async function renderEditComparison({before,after,note}){
  out.height=Math.max(2,Math.round(screen.height*scale));
  const g=out.getContext('2d');
  if(!g)throw Error('当前浏览器无法创建画面对比画布');
+ const firstProject=projectSequence,firstModel=presenterAssetRevision();
+ const current=()=>{
+  if(firstProject!==projectSequence||firstModel!==presenterAssetRevision())throw Error('人物模型或工程已变化，请重新比较。');
+  requireBorrowedActor(frame,before,after);
+ };
+ current();
  drawBusy=true;
  try{
   await draw(out,g,frame,true,before,note.objectId==='@presenter');
+  current();
   const beforeImage=out.toDataURL('image/png');
   await draw(out,g,frame,true,after,note.objectId==='@presenter');
+  current();
   return {before:beforeImage,after:out.toDataURL('image/png'),time:frame};
- }finally{
-  drawBusy=false;dirty=true;
- }
+ }finally{releasePreviewBorrow()}
 }
 function drawCADMeasurements(g,c,w,h){
  const fmt=n=>Number(n.toPrecision(5))+' mm',readings=[];g.save();g.globalAlpha=1;g.strokeStyle='#54e4eb';g.fillStyle='#54e4eb';g.lineWidth=Math.max(2,w/640);g.font='bold '+Math.max(12,Math.round(w*.016))+'px sans-serif';
@@ -972,6 +996,31 @@ function previewSampleTime(t){
  const end=duration();
  return t<end?t:Math.max(0,Math.ceil(end*frameRate)-1)/frameRate;
 }
+function needsOriginalActor(source,sampleTime){
+ return source.some(c=>c.ir?.presenter&&active(c,sampleTime)&&!muted.has(c.track)&&!c.nla?.disabled);
+}
+function requireBorrowedActor(sampleTime,...sources){
+ const state=app.dataset.cloudActorState;
+ if((state==='blocked'||state==='loading')&&sources.some(source=>needsOriginalActor(source,sampleTime)))
+  throw Error(state==='loading'?'原版 Alan 正在加载，请稍后重试。':'原版 Alan 暂不可用，未用其他模型替代。');
+}
+function clearBlockedActorPreview(sampleTime){
+ if(app.dataset.cloudActorState!=='blocked'||(clips.length&&
+    !needsOriginalActor(clips,sampleTime)))return false;
+ // Never substitute Alan or leave the last safe frame visible on an unsafe
+ // cut. Clear hit targets as well as pixels, so stale controls cannot edit it.
+ playing=false;dirty=true;
+ const play=$('play');if(play.textContent!=='▶ 播放')play.textContent='▶ 播放';
+ if(!faceAudition)for(const {el} of assetMap.values())if(el.paused===false)el.pause?.();
+ syncNativeAudio();
+ $('status').textContent='原版 Alan 暂不可用';
+ ctx.clearRect(0,0,screen.width,screen.height);
+ visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
+ for(const field of ['paintedTime','sceneClip','actorClip','nlaCount','nlaWeights','presenterPosition',
+  'gizmoAxes','ikControls','handPose','facePose','boneCount','selectedObject','cadMeasurements','cameraState','collision','grasp'])
+  delete screen.dataset[field];
+ return true;
+}
 const previewBuffer=node('canvas'),previewCtx=previewBuffer.getContext('2d',{alpha:false});let last=performance.now(),lastPreviewAt=0;
 const historyPageReplace=url=>window.history.replaceState(null,'',url);
 const currentPreviewStamp=()=>previewStamp(projectSequence,editEpoch,presenterAssetRevision(),time,screen.width,screen.height);
@@ -980,16 +1029,16 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  // A staged original must win the first paint: never flash the older actor
  // or create its GPU resources while restoring the project's model choice.
  if(openingDefaultActor||app.dataset.cloudActorState==='loading')return;
- if(app.dataset.cloudActorState==='blocked'&&(!clips.length||
-    clips.some(c=>c.ir?.presenter&&active(c,time)&&!muted.has(c.track)))){
-  // Missing identity is not a license to draw a different actor. Scenes
-  // at times without Alan remain viewable while the user resolves it.
-  ctx.clearRect(0,0,screen.width,screen.height);delete screen.dataset.paintedTime;
-  delete screen.dataset.presenterPosition;visibleScene=null;return;
- }
  if(document.hidden||app.hidden||characterRendererLease||app.dataset.a3Special==='motion'){timelineFrame.request();return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
- if(playing&&!exporting){seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt);if(time>=duration())playing=false;for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
+ const advancing=playing&&!exporting;
+ if(advancing){
+  seek(packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt,{duringFrame:true});
+  if(time>=duration())playing=false;
+ }
+ const sampleTime=previewSampleTime(time);
+ if(clearBlockedActorPreview(sampleTime))return;
+ if(advancing){for(const [key,a] of assetMap){if(a.kind==='image')continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
  // Modal previews own their own view (CAD borrows the renderer). Keep
  // dirty set so dismissal restores the committed frame and live hit targets.
@@ -999,7 +1048,11 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
   drawBusy=true;dirty=false;lastPreviewAt=now;try{
    if(generatedRuntime?.contextLost){generatedRuntime.dispose();generatedRuntime=null;contextRecoveries++;autoScale=Math.min(autoScale,1/3);dimensions(screen)}
    if(previewBuffer.width!==screen.width||previewBuffer.height!==screen.height){previewBuffer.width=screen.width;previewBuffer.height=screen.height}
-   const start=performance.now(),stamp=currentPreviewStamp();await draw(previewBuffer,previewCtx,previewSampleTime(time));
+   const start=performance.now(),stamp=currentPreviewStamp();await draw(previewBuffer,previewCtx,sampleTime);
+   // An edit, selection or model transition can occur during media decode.
+   // Recheck the current sampled frame before publishing any of these pixels.
+   if(clearBlockedActorPreview(previewSampleTime(time)))return;
+   if(app.dataset.cloudActorState==='loading'){dirty=true;return;}
    if(!previewIsCurrent(stamp,currentPreviewStamp())){
     dirty=true;visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
     delete screen.dataset.handPose;delete screen.dataset.paintedTime;
@@ -1010,7 +1063,9 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
     if(previewScale===null&&(playing||takeSession)){qualityState=qualityStep({...qualityState,scale:autoScale},{fps,ms,target:mobilePreview?30:60,max:mobilePreview?1/3:2/3});if(Math.abs(qualityState.scale-autoScale)>.001){autoScale=qualityState.scale;qualityChanged=true}}}
    if(qualityChanged){qualityChanged=false;dimensions(screen);ctx.drawImage(previewBuffer,0,0,screen.width,screen.height)}previewError='';previewFailures=0;previewRetryAt=0;$('previewFailure').hidden=true;$('status').textContent='实时预览';screen.dataset.webglRecoveries=String(contextRecoveries);if(generatedRuntime){const stats=generatedRuntime.stats;screen.dataset.renderStats=JSON.stringify(stats);const gpu=$('gpuPerf');if(gpu)gpu.textContent='GPU '+(stats.gpuFrameMs==null?({'unsupported':'不支持计时','waiting':'采样中','disjoint':'计时失效','context-lost':'上下文丢失'}[stats.gpuTimerStatus]??stats.gpuTimerStatus):stats.gpuFrameMs.toFixed(2)+' ms（最近有效样本）')+' · '+stats.drawCalls+' Draw Calls · '+stats.triangles+' 三角形 · '+(stats.importedTextureBytes/1048576).toFixed(2)+' MiB 贴图基级 · LOD '+(stats.lodActive?'高/中/低 '+[stats.lodFull,stats.lodMedium,stats.lodLow].join('/')+' · 几何减少 '+stats.lodTrianglesSaved+' 三角形':'全精度');const sd=$('sectionDiagnostic');if(sd){const message={'off':'未开启或切面处于边界','box cap':'箱体封口','mesh cap':'闭合三角网格封口','empty':'无交线'}[stats.sectionDiagnostic];sd.textContent='剖切诊断 · '+(message??('未封口：'+stats.sectionDiagnostic))}}
    }
-  }catch(e){playing=false;previewFailures++;previewRetryAt=performance.now()+Math.min(5000,500*2**Math.min(previewFailures,3));if(previewError!==e.message){
+  }catch(e){
+   if(clearBlockedActorPreview(previewSampleTime(time)))return;
+   playing=false;previewFailures++;previewRetryAt=performance.now()+Math.min(5000,500*2**Math.min(previewFailures,3));if(previewError!==e.message){
    previewError=e.message;
    const graphicsUnavailable=/WebGL context/i.test(e.message)&&!generatedRuntime?.contextLost;
    $('previewFailureMessage').textContent=graphicsUnavailable
@@ -1553,6 +1608,7 @@ $('seek').oninput=e=>{playing=false;seek(+e.target.value);if(dirty)timelineFrame
  if(packagedEditor.example)playFromGesture({clips,assets:assetMap,muted,time,playing,onBlocked(){
   playing=false;say('声音未能播放，请允许浏览器播放声音后重试');
  }});
+ wakeBlockedPreview();
 };$('back').onclick=()=>stepHead(-1);$('forward').onclick=()=>stepHead(1);$('full').onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return}if(screen.requestFullscreen){await screen.requestFullscreen();return}app.classList.toggle('immersive-preview');$('full').textContent=app.classList.contains('immersive-preview')?'退出全屏':'全屏'}catch(e){say('全屏不可用：'+e.message)}};$('zoomIn').onclick=()=>setTimelineZoom(zoom*1.3);$('zoomOut').onclick=()=>setTimelineZoom(zoom/1.3);$('fitTimeline').onclick=()=>{if(clips.length)setTimelineZoom(zoom,true)};$('ratio').onchange=e=>change(()=>{ratio=e.target.value;dimensions(screen)});$('frameRate').onchange=e=>change(()=>{frameRate=Number(e.target.value)});$('theme').onclick=()=>document.body.classList.toggle('light');
 $('new').onclick=()=>{if(!exporting&&confirm('新建将清除当前本地工程，确定？')){load({clips:[],ratio:'16:9'});scheduleSave()}};
 $('save').onclick=async()=>{
@@ -2424,16 +2480,20 @@ if(!localRender&&workspaceRoute==='native'){
    if(drawBusy||productionBlocked()||characterRendererLease||!clips.includes(c))return null;
    const at=Number.isFinite(targetTime)&&active(c,targetTime)?targetTime:c.start+Math.min(c.duration*.35,.7);
    if(clips.some(x=>x.kind==='video'&&active(x,at)&&!muted.has(x.track)))return null;
+   const firstProject=projectSequence,firstRevision=editEpoch,firstModel=presenterAssetRevision();
+   requireBorrowedActor(at,clips);
    const portrait=ratio==='9:16',out=node('canvas'),hi=node('canvas');
    hi.width=portrait?360:640;hi.height=portrait?640:360;
    out.width=portrait?135:240;out.height=portrait?240:135;
    drawBusy=true;
    try{
     await draw(hi,hi.getContext('2d'),at,true);
+    if(firstProject!==projectSequence||firstRevision!==editEpoch||firstModel!==presenterAssetRevision())return null;
+    requireBorrowedActor(at,clips);
     out.getContext('2d').drawImage(hi,0,0,out.width,out.height);
     return out;
    }
-   finally{drawBusy=false;dirty=true}
+   finally{releasePreviewBorrow()}
   },
   app,production,authorizeExport:revision=>{oneExportConsent=revision},
   read:()=>({count:clips.length,ratio,fps:frameRate,playing,exporting,blocked:productionBlocked(),
