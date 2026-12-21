@@ -282,7 +282,10 @@ export function generatedOverlay(g,ir,t,w,h,labels=[]){
   g.font=f+'px sans-serif';
  }else{
  g.fillStyle='#071426d9';g.fillRect(w*.02,h*.02,w*.96,h*.12);g.fillStyle='#e8f5ff';g.font='bold '+Math.round(w*.028)+'px sans-serif';g.fillText(ir.title,w*.04,h*.075,w*.92);
- g.font=f+'px sans-serif';g.fillStyle='#a6d4f1';g.fillText('科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
+ // Use the same explicit CJK stack as cinematic callouts for the warning.
+ // Keep the original generic stack for subsequent labels.
+ g.font=f+'px "PingFang SC","Noto Sans CJK SC",sans-serif';g.fillStyle='#a6d4f1';g.fillText('科学示意 · 未经专家审核',w*.04,h*.115,w*.92);
+ g.font=f+'px sans-serif';
  const labelWidth=w*.23;labels.forEach((l,i)=>{const x=l.x*w,y=l.y*h,right=i%2===0,tx=right?w*.73:w*.04,ty=h*(l.labelY??(.22+Math.floor(i/2)*.10));g.strokeStyle='#93ddff';g.lineWidth=Math.max(1,w/1000);g.beginPath();g.moveTo(x,y);g.lineTo(right?tx:tx+labelWidth,ty);g.stroke();g.fillStyle='#93ddff';g.beginPath();g.arc(x,y,Math.max(2,w*.002),0,Math.PI*2);g.fill();g.fillStyle='#081626e8';g.fillRect(tx,ty-f,labelWidth,f*1.5);g.fillStyle='#d7f4ff';g.fillText(l.text,tx+4,ty,labelWidth-8)});
  }
  const caption=ir.captions.filter(c=>c.start<=t&&t<c.end).map(c=>c.text).join(' / ');
