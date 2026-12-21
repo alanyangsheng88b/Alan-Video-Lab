@@ -91,7 +91,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
   el('small',null,'仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
- const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$});
+ const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,trim:proEditing.trim});
+ const writingTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,writing:true,duplicateShot:proEditing.duplicateShot});
  const h=left.querySelector('h3');h.after(form,ex,editorTools.panel);
  const editingDesktop=matchMedia('(min-width:1025px) and (min-height:501px)');
  function proSideBySide(){
@@ -255,6 +256,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  let previous;
  function refresh(){
   if(!editorTools.panel.hidden)editorTools.refresh();
+  if(!modules.panel.hidden&&writingTools.panel.isConnected)writingTools.refresh();
   if(!modules.panel.hidden&&characterTools.panel.isConnected)characterTools.refresh();
   if(!modules.panel.hidden&&motionTools.panel.isConnected)motionTools.refresh();
   if(!modules.panel.hidden)modules.refreshAudio();
@@ -288,7 +290,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const characterTools=installOneProCharacter(proCharacter);
  const motionTools=installOneProMotion(proMotion);
  const threeTools=installThreeTools(proThree);
- const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,
+ const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools,
   openGuide(step,target){
    showStarter();
    if(form.hidden)throw Error('请先结束其他操作。');

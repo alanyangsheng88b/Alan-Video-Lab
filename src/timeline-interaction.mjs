@@ -27,8 +27,8 @@ export function fitTimelineZoom(width, duration) {
   return Math.max(1, Math.min(150, (width - 14) / Math.max(1, duration)));
 }
 
-export function trimDelta(clip, left, seconds, fps, sourceEnd = Infinity) {
-  const delta = Math.round(seconds * fps) / fps;
+export function trimDelta(clip, left, seconds, fps, sourceEnd = Infinity, {snap = true} = {}) {
+  const delta = snap ? Math.round(seconds * fps) / fps : seconds;
   const {start, duration, offset} = clip;
   const min = Math.min(.1, duration);
   if (left) return Math.max(-Math.min(start, offset), Math.min(duration - min, delta));

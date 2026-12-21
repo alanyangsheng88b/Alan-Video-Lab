@@ -17,3 +17,24 @@ export function nudgePresenterPlacement(ir,axis,step){
  }
  return raw;
 }
+
+// The renderer takes yaw from the sampled take when present. Rotate all
+// recorded headings, not just the fallback yaw; leave the actual path intact.
+export function adjustPresenterFraming(ir,kind,direction){
+ if(!ir?.presenter||!['yaw','height'].includes(kind)||![-1,1].includes(direction))
+  throw Error('请选择有效的人物构图操作。');
+ const raw=structuredClone(ir),p=raw.presenter;
+ if(kind==='height'){
+  const h=p.height*(direction===1?1.1:.9);
+  if(!Number.isFinite(h)||h<.2||h>8)throw Error('超出人物高度范围。');
+  p.height=h;
+ }else{
+  const angle=direction*Math.PI/12;
+  for(const pose of [p,...(p.take??[])]){
+   const yaw=pose.yaw+angle;
+   if(!Number.isFinite(yaw))throw Error('人物朝向无效。');
+   pose.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+  }
+ }
+ return raw;
+}

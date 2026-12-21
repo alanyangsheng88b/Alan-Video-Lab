@@ -41,7 +41,7 @@ const moduleIcon=()=>{
  p.setAttribute('d','M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z');s.append(p);
  return s;
 };
-export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio}){
+export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools}){
  const openRuntime=installRuntimePanel({openExport});
  const panel=el('section','oneModulesPanel');panel.hidden=true;panel.className='one-panel';
  const title=el('h3','oneModulesTitle','专业模块');title.tabIndex=-1;
@@ -145,6 +145,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     add('character-face','表情与口型',()=>pop('openFacePro'));
     add('character-motion','场景与动作库',()=>pop('openMotionLibrary'));break;
    case 'writing':
+    if(writingTools){tools.append(writingTools.panel);writingTools.refresh();}
     add('writing-guide','分镜与字幕',()=>openGuide(2));add('writing-start','创建分镜',showStarter);
     add('writing-label','添加中文标注',()=>pop('addText'),true);break;
    case 'motion':

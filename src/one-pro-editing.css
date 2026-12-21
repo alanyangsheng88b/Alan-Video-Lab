@@ -11,3 +11,13 @@
 #oneProEditing output:empty{display:none}
 #app[data-one-workspace=true] #studioLibrary:has(>#oneProEditing:not([hidden]))>:not(.drawer-toggle,#oneProEditing,.sheet-resize){display:none}
 @media(max-width:1024px),(max-height:500px){#oneProEditing button{min-height:44px}}
+
+#oneProWriting{display:grid;gap:7px;min-width:0;padding:8px 0;border-bottom:1px solid var(--line,#29384b)}
+#oneProWriting :is(h3,small){margin:0}
+#oneProWriting :is(.one-pro-tools,.one-pro-context,.one-pro-caption,label){display:grid;gap:5px;min-width:0}
+#oneProWriting .one-pro-caption[hidden],#oneProWriting output:empty{display:none}
+#oneProWriting textarea{width:100%;min-height:62px;resize:vertical;box-sizing:border-box}
+
+#oneProEditing .one-pro-trim{display:grid;gap:5px;padding-top:8px;border-top:1px solid var(--line,#29384b)}
+#oneProEditing .one-pro-trim[hidden]{display:none}
+#oneProEditing .one-pro-trim>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
