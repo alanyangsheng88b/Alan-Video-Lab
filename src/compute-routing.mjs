@@ -53,5 +53,7 @@ export function routeCompute({mode='local',task,local,cloud,allowCloud=false,pri
  if(mode==='cloud'&&current.cost!=='zero')return answer('unavailable','cloud_cost_unverified');
  const op=current.operations.find(o=>o.task===task);
  if(op?.available===true)return answer('ready','ready');
- return answer('unavailable',op?.reason??'unimplemented');
+ // Missing task evidence is not an observation that a capability is unimplemented.
+ // Keep the same fail-closed status and consent gates as the receipt view.
+ return answer('unavailable',op?.reason??'unreported');
 }
