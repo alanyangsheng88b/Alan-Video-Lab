@@ -68,8 +68,16 @@ test('preview graphics failure is visible and a genuine recovered frame clears i
   // renderer error handling, button and paint continue to run normally.
   await page.addInitScript(()=>{
     const native=HTMLCanvasElement.prototype.getContext;
-    Object.defineProperty(window,'allowFirstFrameWebGL',{value:()=>{ blocked=false; }});
     let blocked=true;
+    // The renderer also retries automatically. Keep the test fault active
+    // until the actual trusted Retry click, before its native handler runs.
+    // Otherwise an automatic recovery can hide the button between actions.
+    const releaseOnRetry=(event:MouseEvent)=>{
+      if(!event.isTrusted||!(event.target instanceof Element)||!event.target.closest('#retryPreview'))return;
+      blocked=false;
+      document.removeEventListener('click',releaseOnRetry,true);
+    };
+    document.addEventListener('click',releaseOnRetry,true);
     HTMLCanvasElement.prototype.getContext=function(kind,...options){
       if(blocked&&kind==='webgl2')return null;
       return Reflect.apply(native,this,[kind,...options]);
@@ -86,9 +94,9 @@ test('preview graphics failure is visible and a genuine recovered frame clears i
   await expect(retry).toBeInViewport();
   expect(await screen.getAttribute('data-painted-time')).toBeNull();
   expect(await previewPixels(screen)).toEqual({opaque:0,colors:0});
-  await page.evaluate(()=> Reflect.get(window,'allowFirstFrameWebGL')());
   await retry.click();
   await expect(screen).toHaveAttribute('data-painted-time',/^[\d.]+$/);
+  await expect(screen).toHaveAttribute('data-webgl-recoveries','1');
   expect((await previewPixels(screen)).colors).toBeGreaterThan(16);
   await expect(alert).toBeHidden();
   await expect(retry).toBeHidden();

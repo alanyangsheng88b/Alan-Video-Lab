@@ -49,3 +49,11 @@ test('a timely paint or modal disposal cancels its only wake-up, including queue
  assert.deepEqual(seen,[16]);
  assert.equal(host.timers.size,0);assert.equal(host.frames.size,0);
 });
+
+import {shouldScheduleInitialPreview} from '../src/preview-frame.mjs';
+test('headless local render never schedules idle welcome preview; interactive startup policy unchanged',()=>{
+ for(const packaged of [false,true])for(const opening of [false,true]){
+  assert.equal(shouldScheduleInitialPreview(true,packaged,opening),false);
+  assert.equal(shouldScheduleInitialPreview(false,packaged,opening),!packaged&&!opening);
+ }
+});

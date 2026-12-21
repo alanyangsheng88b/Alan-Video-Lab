@@ -3,6 +3,9 @@ import {execFile} from 'node:child_process';
 import {copyFile,lstat} from 'node:fs/promises';
 import {extname,join,resolve} from 'node:path';
 import {promisify} from 'node:util';
+import {createReadStream} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {readProjectEnvelope} from '../src/project-document.mjs';
 import {frameSamples,sampleRate as rate} from '../src/browser-export-plan.mjs';
 
 const run=promisify(execFile);
@@ -27,6 +30,21 @@ export function renderOptions(args){
   return {projectPath,outputPath,quality,format,fps,wav};
 }
 
+const maxWavBytes=64*1024*1024;
+
+// A portable project explicitly identifies its media. Supplying a local path
+// grants access to that file, not permission to substitute different bytes.
+// Legacy authoring inputs without a portable schema/manifest keep the original
+// explicit WAV contract, including a scene/text project with a zero-start WAV.
+export function narrationMediaPin(project,cue){
+  if(!cue||(project.projectSchema===undefined&&project.mediaRefs===undefined))return null;
+  const {mediaRefs}=readProjectEnvelope(project);
+  const ref=mediaRefs.find(row=>row.key===cue.asset);
+  if(!ref||!ref.type.toLowerCase().startsWith('audio/')||!ref.sha256||ref.bytes>maxWavBytes)
+    throw Error('Portable narration requires a verified audio media reference; reconnect the original WAV and export the project again');
+  return {bytes:ref.bytes,sha256:ref.sha256};
+}
+
 export function splitNarration(project){
   if(!Array.isArray(project.clips)||project.clips.length>100)
     throw Error('Expected a project with at most 100 clips');
@@ -39,17 +57,39 @@ export function splitNarration(project){
   if(cue&&(![cue.start,cue.offset,cue.duration,cue.gain??1].every(Number.isFinite)||
      cue.start<0||cue.offset<0||cue.duration<=0||(cue.gain??1)<0||(cue.gain??1)>1))
     throw Error('Invalid narration timing or gain');
-  return {picture:{...project,clips},cue};
+  const mediaPin=narrationMediaPin(project,cue);
+  return {picture:{...project,clips},cue,...(mediaPin?{mediaPin}:{})};
 }
 
-export async function prepareWav(path,dir,signal){
+function pinMismatch(){
+  const error=Error('Narration WAV fingerprint differs from the portable project; provide the original verified WAV');
+  error.code='NARRATION_FINGERPRINT_MISMATCH';return error;
+}
+
+// Verify the private copy that will actually be probed and encoded, not a
+// prior stat or hash of the source pathname.
+export async function verifyNarrationPin(file,pin,signal){
+  if(!Number.isSafeInteger(pin?.bytes)||pin.bytes<44||pin.bytes>maxWavBytes||!(/^[a-f0-9]{64}$/).test(pin.sha256??''))throw pinMismatch();
+  const meta=await lstat(file);
+  if(!meta.isFile()||meta.size!==pin.bytes)throw pinMismatch();
+  const digest=createHash('sha256');let bytes=0;
+  for await(const chunk of createReadStream(file,{signal})){
+    bytes+=chunk.length;
+    if(bytes>pin.bytes)throw pinMismatch();
+    digest.update(chunk);
+  }
+  if(bytes!==pin.bytes||digest.digest('hex')!==pin.sha256)throw pinMismatch();
+}
+
+export async function prepareWav(path,dir,signal,mediaPin){
   // Probe and encode the same private copy. Do not inherit recording tags or resolve URLs.
   const file=join(dir,'narration.wav');
   let stream;
   try{
     const info=await lstat(path);
-    if(!info.isFile()||info.size<44||info.size>64*1024*1024)throw Error();
+    if(!info.isFile()||info.size<44||info.size>maxWavBytes)throw Error();
     await copyFile(path,file);
+    if(mediaPin)await verifyNarrationPin(file,mediaPin,signal);
     const {stdout}=await run('ffprobe',['-v','error','-protocol_whitelist','file','-f','wav',
       '-i',file,'-show_entries','stream=codec_name,sample_rate,channels,duration','-of','json'],
       {timeout:10000,maxBuffer:65536,signal});
@@ -58,6 +98,7 @@ export async function prepareWav(path,dir,signal){
     stream=streams[0];
   }catch(error){
     if(signal.aborted)throw Error('Cancelled');
+    if(error.code==='NARRATION_FINGERPRINT_MISMATCH')throw error;
     if(error.path==='ffprobe'&&error.code==='ENOENT')throw Error('Install ffprobe with FFmpeg to inspect the WAV recording');
     throw Error('Cannot read WAV: supply a regular local PCM WAV file up to 64 MiB (no links)');
   }
