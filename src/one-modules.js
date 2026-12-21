@@ -1,6 +1,9 @@
 import './one-modules.css';
 import {EDITOR_MODULES} from './editor-contract.mjs';
 import {installRuntimePanel} from './one-runtime-panel.js';
+import {mountOneScienceTools} from './one-pro-science-tools.mjs';
+import {mountOneCharacterTools} from './one-pro-character-tools.mjs';
+import {mountOneEditingMenuTools} from './one-pro-editing-tools.mjs';
 
 // Navigation-only registry. All mutations, native dialogs and transport stay
 // with the existing workbench. It never owns a timeline, draft or replay state.
@@ -26,6 +29,9 @@ const groups=[
   ['project','工程管理','保存、重开或备份当前工程。JSON 工程不打包外部媒体。']
  ]]
 ];
+// Register a professional module's own tools against the existing stable
+// native module ID. Unmigrated modules keep their current switch cases.
+const moduleToolMounts=new Map([['character',mountOneCharacterTools],['electronics',mountOneScienceTools],['editing',mountOneEditingMenuTools]]);
 const by=id=>document.getElementById(id);
 function el(tag,id,label){
  const n=document.createElement(tag);if(id)n.id=id;if(label)n.textContent=label;return n;
@@ -41,7 +47,7 @@ const moduleIcon=()=>{
  p.setAttribute('d','M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z');s.append(p);
  return s;
 };
-export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools}){
+export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools,mountedTools}){
  const openRuntime=installRuntimePanel({openExport});
  const panel=el('section','oneModulesPanel');panel.hidden=true;panel.className='one-panel';
  const title=el('h3','oneModulesTitle','专业模块');title.tabIndex=-1;
@@ -61,11 +67,8 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  panel.append(title,el('small',null,'切换工具不会改动工程。始终使用当前画面和时间轴。'),nav,detail);
  const choices=new Map();
  const moduleIds=new Set(EDITOR_MODULES.map(module=>module.id));
- let active='character',restoreScienceControls=()=>{};
- function releaseScienceControls(){
-  restoreScienceControls();restoreScienceControls=()=>{};
- }
- new MutationObserver(()=>{if(panel.hidden)releaseScienceControls();}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+ let active='character';
+ new MutationObserver(()=>{if(panel.hidden)mountedTools.release('module-panel');}).observe(panel,{attributes:true,attributeFilter:['hidden']});
  for(const [label,rows] of groups){
   const group=el('div',null);group.className='one-module-group';
   group.append(el('small',null,label));
@@ -74,7 +77,7 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
    if(!moduleIds.has(id))throw Error('未知制作模块');
    const b=button(null,name,()=>{active=id;paint();focusInDrawer(heading,detail)});
    b.dataset.studioModule=id;b.setAttribute('aria-controls',detail.id);
-   choices.set(id,{row,b});group.append(b);
+   choices.set(id,{row,b,mount:moduleToolMounts.get(id)});group.append(b);
   }
   nav.append(group);
  }
@@ -133,17 +136,14 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   audioTrack=track;tools.append(audioControls);refreshAudio();
  }
  function paint(){
-  const {row}=choices.get(active);
+  const {row,mount}=choices.get(active);
   for(const [id,{b}] of choices)b.setAttribute('aria-pressed',String(id===active));
   heading.textContent=row[1];description.textContent=row[2];notice.textContent='';
-  releaseScienceControls();
+  mountedTools.release('module-panel');
   tools.replaceChildren();
+  if(mountedTools.mount(mount,{add,pop,showLeft,focusInDrawer,by,tools,characterTools,
+   leave,timeline,read,call,getScience:()=>window.alanSculta},'module-panel'))return;
   switch(active){
-   case 'character':
-    if(characterTools){tools.append(characterTools.panel);characterTools.refresh();}
-    add('character-studio','人物、换装与精度',()=>pop('openCharacterStudio'));
-    add('character-face','表情与口型',()=>pop('openFacePro'));
-    add('character-motion','场景与动作库',()=>pop('openMotionLibrary'));break;
    case 'writing':
     if(writingTools){tools.append(writingTools.panel);writingTools.refresh();}
     add('writing-guide','分镜与字幕',()=>openGuide(2));add('writing-start','创建分镜',showStarter);
@@ -157,27 +157,6 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
    case 'scene':
     add('scene-guide','选取或编辑场景',()=>openGuide(3));
     add('scene-library','场景库',()=>pop('openMotionLibrary'));break;
-   case 'electronics': {
-    const explode=add('electronics-esp32-explode','爆炸预览 ESP32',()=>{
-     const native=window.alanSculta;
-     if(!native?.previewEsp32Explosion)throw Error('原科学 CAD 正在加载，请稍后重试。');
-     return native.previewEsp32Explosion();
-    });
-    explode.setAttribute('aria-haspopup','dialog');
-    explode.setAttribute('aria-controls','scultaDialog');
-    explode.title='用原科学 CAD 的三维视口拆解 ESP32-S3-DevKitC-1 v1.1；不会加入时间轴。';
-    add('electronics-cad','科学 CAD',()=>pop('scultaLaunch'));
-    add('electronics-shelf','电子科普示例',()=>{showLeft(null);focusInDrawer(by('search'))});
-    // Dock the existing model form while Electronics owns the left drawer.
-    // Keep one native input state, handler and timeline, including on dismissal.
-    const modelForm=by('scienceModelControls');
-    if(modelForm?.parentNode){
-     const anchor=document.createComment('science-model-controls-return');
-     modelForm.before(anchor);tools.append(modelForm);
-     restoreScienceControls=()=>anchor.replaceWith(modelForm);
-    }
-    break;
-   }
    case 'three':
     add('three-inspector','对象与材质',()=>{
      if(!inspect({kind:'scene',generated:true,useObject:true}))throw Error('请先在时间轴添加一个三维场景。');
@@ -188,10 +167,6 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     add('voice-guide','导入或匹配配音',()=>openGuide(5));add('voice-gain','定位旁白片段',()=>track(5));mountAudio(5);break;
    case 'music':
     add('music-upload','导入配乐',()=>openGuide(5,'oneGuideMusic'));add('music-gain','定位配乐片段',()=>track(6));mountAudio(6);break;
-   case 'editing':
-    add('editing-timeline','返回多轨时间轴',()=>leave(timeline));
-    add('editing-fit','适应全片',()=>leave(()=>{timeline();if(read().count)call('fitTimeline')}));
-    add('editing-review','画面批注',()=>pop('oneMark'));break;
    case 'assets':
     add('assets-library','打开统一素材库',()=>{showLeft(null);focusInDrawer(by('import'))});
     add('assets-import','导入本地媒体',()=>call('import'));break;

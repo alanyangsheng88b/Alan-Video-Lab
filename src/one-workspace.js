@@ -3,6 +3,8 @@ import './one-workspace.css';
 import {installOneProEditing} from './one-pro-editing.js';
 import {installOneProCharacter} from './one-pro-character.js';
 import {installOneProMotion} from './one-pro-motion.js';
+import {createModuleToolLifecycle} from './one-module-tool-lifecycle.mjs';
+import {mountOneEditingWorkspace} from './one-pro-editing-tools.mjs';
 
 const svg={
  start:'M4 5h16v14H4zM12 8v8m-4-4h8',play:'M8 5l12 7-12 7z',folder:'M3 7h7l2 2h9v11H3z',
@@ -91,6 +93,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
   el('small',null,'仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
+ const mountedTools=createModuleToolLifecycle();
  const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,trim:proEditing.trim});
  const writingTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,writing:true,duplicateShot:proEditing.duplicateShot});
  const h=left.querySelector('h3');h.after(form,ex,editorTools.panel);
@@ -99,15 +102,14 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   return editingDesktop.matches&&!app.matches('.simple-workspace,.cine-focus,.immersive-preview');
  }
  function openProEditing(){
-  const timeline=$('timelineToggle');
-  if(timeline?.getAttribute('aria-expanded')==='false')timeline.click();
-  showLeft(editorTools.panel);
-  editorTools.refresh();focusInDrawer(editorTools.heading);
+  mountedTools.mount(mountOneEditingWorkspace,{lookup:$,showLeft,focusInDrawer,editorTools},'editing-panel');
  }
  // These are views of one drawer, not separate editing sessions. Hiding a
  // view never rejects a reviewed proposal or authorizes an export.
  function showLeft(section){
   if(!ex.hidden&&section!==ex)authorizeExport(null);
+  if(section!==modules.panel)mountedTools.release('module-panel');
+  if(section!==editorTools.panel)mountedTools.release('editing-panel');
   ex.hidden=section!==ex;form.hidden=section!==form;modules.panel.hidden=section!==modules.panel;
   editorTools.panel.hidden=section!==editorTools.panel;
   if(section!==editorTools.panel||!proSideBySide())right.classList.remove('drawer-open');
@@ -221,6 +223,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  new MutationObserver(()=>{
   if(left.classList.contains('drawer-open'))return;
   if(!ex.hidden)authorizeExport(null);
+  mountedTools.release();
   ex.hidden=modules.panel.hidden=editorTools.panel.hidden=true;
   if(!form.closest('#guideStudio[open]'))form.hidden=true;
  }).observe(left,{attributes:true,attributeFilter:['class']});
@@ -255,9 +258,9 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  });
  let previous;
  function refresh(){
-  if(!editorTools.panel.hidden)editorTools.refresh();
+  if(!editorTools.panel.hidden)mountedTools.refresh('editing-panel');
+  if(!modules.panel.hidden)mountedTools.refresh('module-panel');
   if(!modules.panel.hidden&&writingTools.panel.isConnected)writingTools.refresh();
-  if(!modules.panel.hidden&&characterTools.panel.isConnected)characterTools.refresh();
   if(!modules.panel.hidden&&motionTools.panel.isConnected)motionTools.refresh();
   if(!modules.panel.hidden)modules.refreshAudio();
   if(!modules.panel.hidden&&threeTools.panel.isConnected)threeTools.refresh();
@@ -290,7 +293,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const characterTools=installOneProCharacter(proCharacter);
  const motionTools=installOneProMotion(proMotion);
  const threeTools=installThreeTools(proThree);
- const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools,
+ const modules=installOneModules({showLeft,dismiss,focusInDrawer,read,production,showStarter,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio,writingTools,mountedTools,
   openGuide(step,target){
    showStarter();
    if(form.hidden)throw Error('请先结束其他操作。');

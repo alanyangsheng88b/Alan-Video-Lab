@@ -16,9 +16,9 @@ let browser,server,dir;
 try{
  const meta=await stat(projectPath);if(meta.size>8*1024*1024)throw Error('Project JSON too large');
  const project=JSON.parse(await readFile(projectPath,'utf8'));
- const {picture,cue}=wav?splitNarration(project):{picture:project};
+ const {picture,cue,mediaPin}=wav?splitNarration(project):{picture:project};
  dir=await mkdtemp(join(tmpdir(),'alan-frames-'));
- const narration=wav?await prepareWav(wav,dir,ctrl.signal):null;
+ const narration=wav?await prepareWav(wav,dir,ctrl.signal,mediaPin):null;
  server=await preview({configFile:false,preview:{host:'127.0.0.1',port:4175,strictPort:true,open:false}});
  browser=await chromium.launch({headless:true,executablePath:process.env.ALAN_RENDER_CHROMIUM||undefined,args:process.platform==='linux'?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});const page=await browser.newPage();
  if(process.env.ALAN_RENDER_DEBUG==='1'){

@@ -38,3 +38,9 @@ export function previewTicket(draw,host=globalThis){
  }
  return {request,expedite,cancel};
 }
+
+// Headless local render is driven explicitly by prepare/frame. It has no idle
+// welcome monitor; avoid loading a default actor while the requested actor arrives.
+export function shouldScheduleInitialPreview(localRender,packagedEditorEnabled,openingDefaultActor){
+ return !localRender&&!packagedEditorEnabled&&!openingDefaultActor;
+}

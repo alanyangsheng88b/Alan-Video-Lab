@@ -16,9 +16,9 @@ import {overlappingTimelineClips,overlapClipLabel} from './timeline-overlaps.mjs
 import {candidateTrackView,installCandidateTimeline} from './claude-timeline.js';
 import {installBuildVersionDialog} from './build-version-dialog.js';
 import {stagePerformance} from './performance-director.mjs';
-import {previewStamp,previewIsCurrent,previewTicket} from './preview-frame.mjs';
+import {previewStamp,previewIsCurrent,previewTicket,shouldScheduleInitialPreview} from './preview-frame.mjs';
 import {planFrameLayers} from './frame-layer-plan.mjs';
-import {PROJECT_SCHEMA,readProjectEnvelope,createProjectExport,matchMediaFile} from './project-document.mjs';
+import {PROJECT_SCHEMA,prepareEditableProject,createProjectExport,matchMediaFile} from './project-document.mjs';
 import nativeVoiceSource from './assets/native-motion-gan.mp3?inline';
 import {drawMotion} from './alan-motion.mjs';
 import {createMotionScene,readMotionExample,placementForMotionExample,featuredMotionLayout,motionPcm,nativeVoiceAsset} from './motion-studio-project.mjs';
@@ -76,7 +76,7 @@ import {clipPoint,clipPointerTime,fitTimelineZoom,stepTime,trimDelta,marksAfterM
 import {createTimelineFeedback,labelClip,cutPoint} from './timeline-ui.js';
 import {makeRuntime,names,overlay} from './scenes';
 import sceneSource from './scenes.js?raw';
-import {validateScene,sourceModule,sample,validateBezier} from './scene-ir.mjs';
+import {validateScene,sourceModule,sample} from './scene-ir.mjs';
 import {planNarration,directorTake,weightAt,extractTake} from './animation-director.mjs';
 import {makeGeneratedRuntime,generatedOverlay} from './generated-runtime.js';
 import sarDemo from './sar-demo.json';
@@ -1147,7 +1147,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  }syncNativeAudio();timelineFrame.request(dirty&&!playing&&!exporting&&!monitorCovered&&!drawBusy&&now>=previewRetryAt)}
 
 function download(blob,name){const u=URL.createObjectURL(blob),a=node('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function load(raw){const p=readProjectEnvelope(raw);if((p.motionProjectVersion!==undefined&&p.motionProjectVersion!==1)||!Array.isArray(p.clips)||!['16:9','4:3','9:16','1:1'].includes(p.ratio)||(p.fps!==undefined&&![30,60].includes(p.fps)))throw Error('工程格式无效');p.clips=p.clips.map(c=>c&&typeof c==='object'?{...c}:{});for(const c of p.clips){if(!c.id||!Number.isFinite(c.start)||!Number.isFinite(c.duration)||c.duration<=0||!Number.isFinite(c.offset)||!Number.isInteger(c.track)||c.track<0||c.track>7||(c.track===7&&(c.scene!=='generated'||!c.ir?.presenter))||!['scene','video','image','audio','text'].includes(c.kind)||(c.kind==='scene'&&c.scene!=='generated'&&!Object.hasOwn(names,c.scene)))throw Error('片段格式无效');if(c.kind==='scene'&&c.scene==='generated')c.ir=validateScene(c.ir);if(c.nla!==undefined){const n=c.nla;if(c.track!==7||!n||typeof n!=='object'||Object.keys(n).some(k=>!['mode','mask','weight','blendIn','blendOut','layer','boneWeights','weightKeys','transition','disabled'].includes(k))||(n.mode!==undefined&&!['replace','add'].includes(n.mode))||(n.mask!==undefined&&!['all','upper','lower','hands'].includes(n.mask))||['weight','blendIn','blendOut'].some(k=>n[k]!==undefined&&(!Number.isFinite(n[k])||n[k]<0||n[k]>(k==='weight'?1:5))))throw Error('NLA 参数无效');if(n.layer!==undefined&&(!Number.isInteger(n.layer)||n.layer<0||n.layer>7))throw Error('动作层级无效');if(n.disabled!==undefined&&typeof n.disabled!=='boolean')throw Error('动作启用状态无效');if(n.transition!==undefined)validateBezier(n.transition);if(n.boneWeights!==undefined&&(!n.boneWeights||typeof n.boneWeights!=='object'||Array.isArray(n.boneWeights)||Object.keys(n.boneWeights).length>100||Object.entries(n.boneWeights).some(([k,v])=>!(/^[A-Za-z0-9_:.-]+$/).test(k)||!Number.isFinite(v)||v<0||v>1)))throw Error('骨骼权重无效');if(n.weightKeys!==undefined&&(!Array.isArray(n.weightKeys)||n.weightKeys.length>50||n.weightKeys.some((k,i,a)=>!k||!Number.isFinite(k.time)||k.time<0||k.time>3600||i&&k.time<=a[i-1].time||!Number.isFinite(k.value)||k.value<0||k.value>1)))throw Error('混合权重关键帧无效')}}annotations=validateMarks(p.annotations);projectMediaRefs=p.mediaRefs;playing=false;releaseAssets();for(const a of p.assets??[])if(a.file instanceof Blob)assetMap.set(a.key,makeAsset(a.key,a.file));clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;muted=new Set(p.muted??[]);locked=new Set(p.locked??[]);history=[];future=[];selected=null;time=0;dimensions(screen);refresh();rememberHydratedRevision(raw)}
+function load(raw){const p=prepareEditableProject(raw,names);annotations=p.annotations;projectMediaRefs=p.mediaRefs;playing=false;releaseAssets();for(const a of p.assets??[])if(a.file instanceof Blob)assetMap.set(a.key,makeAsset(a.key,a.file));clips=p.clips;if(clips.some(c=>c.kind==='audio'&&c.asset===nativeVoiceAsset))ensureNativeVoice();ratio=p.ratio;frameRate=p.fps??30;$('frameRate').value=String(frameRate);$('ratio').value=ratio;muted=new Set(p.muted??[]);locked=new Set(p.locked??[]);history=[];future=[];selected=null;time=0;dimensions(screen);refresh();rememberHydratedRevision(raw)}
 $('search').oninput=renderLibrary;$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{for(const f of e.target.files){if(!/^(video|audio|image)\//.test(f.type))continue;const k=id();assetMap.set(k,makeAsset(k,f))}refresh();scheduleSave();e.target.value=''};
 $('sarDemo').onclick=()=>{try{if(exporting||locked.has(1))throw Error('Three.js 轨道不可修改');const ir=validateScene(sarDemo);addScene('generated',time,{name:ir.title,ir,duration:ir.duration});$('mode').textContent='内置原创 SAR 示例 · 非实时 AI';say('示例已插入，支持编辑与导出')}catch(e){say(e.message)}};
 const aiOrigin='http://localhost:8787';
@@ -1818,7 +1818,7 @@ $('cancel').onclick=()=>abort?.abort();
 dimensions(screen);refresh();
 // initialized before the first editor refresh
 // The default welcome model must not race a packaged actor on first paint.
-if(localRender||!packagedEditor.enabled&&!openingDefaultActor)timelineFrame.request();
+if(shouldScheduleInitialPreview(localRender,packagedEditor.enabled,openingDefaultActor))timelineFrame.request();
 if(localRender){window.__alanRender={async actor(base64){
   if(typeof base64!=='string'||base64.length>Math.ceil(20*1024*1024/3)*4)throw Error('Invalid local actor');
   const bytes=Uint8Array.from(atob(base64),v=>v.charCodeAt(0));
