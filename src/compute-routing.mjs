@@ -2,6 +2,7 @@
 export const COMPUTE_MODES=Object.freeze(['browser','local','cloud']);
 export const COMPUTE_TASKS=Object.freeze(['manual-edit','browser-render','media-smoke','motion-render','scene-render','cad-export','voice-render','image-reconstruct']);
 export const CAPABILITY_SCHEMA='alan.compute.capabilities.v1';
+export const CAPABILITY_MAX_AGE_MS=5*60_000;
 const BROWSER_ONLY=['manual-edit','browser-render'];
 const remoteTasks=COMPUTE_TASKS.filter(task=>!BROWSER_ONLY.includes(task));
 const reasons=['ready','dependency_missing','tool_check_failed','unimplemented','provider_unavailable'];
@@ -12,7 +13,7 @@ export function normalizeCapabilityReceipt(raw,{now=Date.now()}={}) {
  if(!item(raw)||raw.schema!==CAPABILITY_SCHEMA||!['local','cloud'].includes(raw.provider)||
     !['darwin','linux'].includes(raw.platform)||!['arm64','x64'].includes(raw.arch)||
     !Number.isSafeInteger(now)||!Number.isSafeInteger(raw.capturedAt)||
-    raw.capturedAt<now-5*60_000||raw.capturedAt>now+15_000||
+    raw.capturedAt<now-CAPABILITY_MAX_AGE_MS||raw.capturedAt>now+15_000||
     !Array.isArray(raw.operations)||raw.operations.length>remoteTasks.length||!item(raw.tools))return null;
  const seen=new Set();
  const operations=[];
@@ -37,6 +38,7 @@ export function parseCapabilityJSON(text,options) {
  try{return normalizeCapabilityReceipt(JSON.parse(text),options)}catch{return null}
 }
 
+/** @param {{mode?:string,task?:string,local?:unknown,cloud?:unknown,allowCloud?:boolean,privateInput?:boolean,allowPrivateUpload?:boolean,now?:number}} [request] */
 export function routeCompute({mode='local',task,local,cloud,allowCloud=false,privateInput=true,allowPrivateUpload=false,now=Date.now()}={}) {
  const answer=(status,reason)=>({mode,task,status,reason});
  if(!COMPUTE_MODES.includes(mode)||!COMPUTE_TASKS.includes(task))return answer('unavailable','unsupported');

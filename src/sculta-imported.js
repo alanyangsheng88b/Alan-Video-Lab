@@ -4,7 +4,7 @@ import {validateScene} from './scene-ir.mjs';
 const official='https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html';
 const evidence={'official-documented':'官方资料',measured:'已测量',typical:'典型参考',teaching:'教学示意',unknown:'未核实'};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const motions=[['lesson','完整拆装 · 30 秒'],['reveal','揭示与复装 · 10 秒'],['charge','充放电（定性） · 10 秒'],['still','组装态 · 10 秒'],['turn','旋转 · 10 秒'],['disassemble','拆解 · 10 秒'],['assemble','复装 · 10 秒']];
+const motions=[['lesson','完整拆装 · 30 秒'],['reveal','揭示与复装 · 10 秒'],['charge','充放电（定性） · 10 秒'],['conduction','竖直沟道（定性） · 10 秒'],['still','组装态 · 10 秒'],['turn','旋转 · 10 秒'],['disassemble','拆解 · 10 秒'],['assemble','复装 · 10 秒']];
 
 // A pinned GLB uses the native Sculta stage. The existing procedural state
 // remains intact and no review/size controls are claimed for imported geometry.
@@ -60,7 +60,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   buttons.get('explode').style.display=variant?'none':'';
   buttons.get('assemble').style.display=variant?'none':'';
   buttons.get('demo').style.display=variant&&!clip?'none':'';
-  buttons.get('demo').textContent=variant?(clip?.mode==='charge'?'充放电演示':'揭示与复装'):'演示';
+  buttons.get('demo').textContent=variant?(clip?.mode==='charge'?'充放电演示':clip?.mode==='conduction'?'演示电子漂移（定性）':'揭示与复装'):'演示';
   seek.hidden=value.hidden=!!(variant&&!clip);
   for(const [id,b] of buttons){b.setAttribute('aria-pressed',String(active===id));b.disabled=!ready||inserting}
   for(const b of [seek,out,ins,reset,motion,...list.querySelectorAll('button')])b.disabled=!ready||inserting;
@@ -71,7 +71,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  function metadata(r){
   selectedThumb.src=r.poster;
   summary.textContent=r.variant?r.version+' · '+r.label+' · '+r.declaration.note:r.version+' · GLB 原材质 · 几何版本锁定，可拆装与入轨；非参数化固体或电路仿真。';
-  const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.visualBoundsMm??r.dimensions?.visualMm;
+  const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.declaration?.visualBoundsMm??r.visualBoundsMm??r.dimensions?.visualMm;
   const isTuple=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>Number.isFinite(x)&&x>0);
   dimensions.textContent=[isTuple(boards,2)?'官方 PCB 外形：'+boards.map(x=>x.toFixed(2)).join(' × ')+' mm':'',
    Number.isFinite(pitch)&&pitch>0?'官方排针间距：'+pitch+' mm':'',
@@ -86,9 +86,13 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   const parent=asset?.parts.find(n=>n.id===p.parentId);
   if(parent)detail.append(node('small','上级部件：'+parent.label));
   for(const href of (Array.isArray(p.sources)?p.sources:asset?.sources??[]).slice(0,4)){
-   if(typeof href!=='string'||!/^https:\/\/(?:(?:docs|dl)\.espressif\.com|www\.infineon\.com|fscdn\.rohm\.com|www\.murata\.com|article\.murata\.com|www\.vishay\.com)\/[^\s]+$/.test(href))continue;
+   if(typeof href!=='string'||!/^https:\/\/(?:(?:docs|dl)\.espressif\.com|www\.infineon\.com|fscdn\.rohm\.com|www\.murata\.com|article\.murata\.com|www\.vishay\.com|www\.koaspeer\.com|toshiba\.semicon-storage\.com)\/[^\s]+$/.test(href))continue;
    const a=node('a',href.includes('/schematics/')?'官方电路图':'官方部件资料');
    a.href=href;a.target='_blank';a.rel='noopener noreferrer';detail.append(a);
+  }
+  if(asset?.declaration?.model?.source==='thickfilm'){
+   const port=asset.ports?.find(item=>item.partId===p.id);
+   if(port)detail.append(node('p','电气端子：'+port.label+'（无极性）'));
   }
   if(Array.isArray(p.pins)&&p.pins.length&&p.pins.every(n=>typeof n==='string'))
    detail.append(node('p','引脚：'+p.pins.map((n,i)=>(i+1)+': '+n).join(' · ')));
@@ -163,7 +167,7 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
    if(!live())return;
    if(expected&&(!isVariant||expected.variant===variant)&&rec.sha256!==expected.sha256)throw Error('资产目录已变化，请返回器件库重新选择');
    const initial=isVariant?(rec.clips?.[0]?.mode??'still'):'disassemble';
-   const options=isVariant?rec.declaration.modes:motions.filter(([mode])=>!['reveal','charge'].includes(mode)).map(([mode])=>mode);
+   const options=isVariant?rec.declaration.modes:motions.filter(([mode])=>!['reveal','charge','conduction'].includes(mode)).map(([mode])=>mode);
    motion.replaceChildren(...motions.filter(([mode])=>options.includes(mode)).map(([mode,label])=>new Option(label,mode)));
    motion.value=isVariant?initial:'lesson';
    const loaded=validateScene(createElectronicsScene(entry,rec,initial,10));

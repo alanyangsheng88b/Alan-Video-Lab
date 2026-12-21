@@ -1,4 +1,4 @@
-import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,findImportedVariantAssets,resolveElectronics} from './electronics-assets.mjs';
+import {canonicalElectronicsEntry,fetchCanonicalElectronicsManifest,fetchVariantElectronicsManifest,findImportedVariantAssets,importedVariantCatalogProblem,resolveElectronics} from './electronics-assets.mjs';
 
 // Fixed line icons, never provider-supplied SVG. All model data is rendered
 // as text. The cards open proposals, not timeline insertions.
@@ -100,7 +100,7 @@ export function installCatalog({catalog,api,by,node,run,home,openElectronics}){
   extraProblem='';
   extraJob=fetchVariantElectronicsManifest().then(m=>{
    reviewed=findImportedVariantAssets(m);
-   if(reviewed.length!==3)extraProblem='有器件未通过版本校验';
+   extraProblem=importedVariantCatalogProblem(reviewed);
   }).catch(e=>{
    reviewed=[];extraProblem=e?.message||'无法读取补充器件清单';
   }).finally(()=>{extraJob=null;paint()});
