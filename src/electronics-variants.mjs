@@ -5,6 +5,8 @@ const still=['still','turn'];
 const T='electronics.mosfet.si.n-channel.to220ab.wirebond';
 const C='electronics.capacitor.mlcc.0603.grm188r71e104ka01';
 const R='electronics.resistor.metal-film.axial.mrs25-example';
+const F='electronics.resistor.thick-film.0603.rk73-example';
+const H='electronics.mosfet.si.trench.n-channel.example';
 const version='0.1.0-review';
 const noteMos='TO-220AB 封装与键合示意；不能判断具体功率晶胞、布线工艺或器件额定值。';
 const noteMlcc='厂家标称外形；内部剖面是典型教学结构，层数、比例、颜色不代表实际工艺。';
@@ -16,6 +18,7 @@ const Mmeta=artifact('to220','part-catalog.json',2964,'6e07a3f526cf16d39e26d25c6
 const Cmeta=artifact('mlcc','parts.json',7629,'8270691091ad15c00e1b00400b0292a835b3079a0711d5df7c9e74a19c33fae3');
 const Rmeta=artifact('mrs25','parts.json',3062,'80fac110d12b3b077d9136b3e99798e923d1ef657bc945cc920f6edac39c8ce3');
 const Ccharge=artifact('charge','charge-contract.json',2981,'a1b442af927b9ff347a058e8c57f1521913bfa7388f00fa42d4c62db48e5bab2');
+const thickFilmNodes=["substrate", "resistive-film", "protective-layer", "left-inner", "left-end", "left-base", "left-top", "right-inner", "right-end", "right-base", "right-top"];
 const variants=[
  {id:T,stem:'silicon-power-nmos-to220ab',version,label:'硅功率 NMOS · TO‑220AB',labelEn:'Silicon power NMOS · TO-220AB',note:noteMos,
   defaultVariant:'package',metadata:Mmeta,sources:Mref,sourceBlendSHA256:'e6cd863d262b3bda4574cb24fffb12cb46c4b8fe091cdff9c0c5ad83c3a3d505',variants:{
@@ -45,6 +48,22 @@ const variants=[
    exposed:{label:'去涂层与真实几何刻槽',modes:still,clips:[],group:'exposed',fitPart:'film.helical-region',
     model:artifact('mrs25','exposed.glb',461388,'12ae1756c9d843745fad0b7c4ec8fde28b4ff472640066a27d36d2167643d6b5'),
     thumb:artifact('mrs25','exposed.png',664370,'571a67c466a3ad9414f5f6cf6d8c6f55ccbe279bab8c98a5dcf81e33059f223d')}}},
+ {id:F,stem:'thick-film-0603-rk73-example',version,label:'厚膜贴片电阻 · 0603 示例',labelEn:'Thick-film chip resistor · 0603 example',
+  note:'依据 KOA RK73 1J 系列代表性外形；内部结构及膜厚为教学示意，不对应具体料号、修调形状、阻值或实测样品。',
+  visualBoundsMm:[1.6,0.8,0.4545],defaultVariant:'exterior',metadata:artifact('thickfilm','parts.json',3305,'3f45e8bdfca2508572db42492bd60db2523763eef732a1b9e6723bc82b4339f0'),
+  sources:['https://www.koaspeer.com/products/resistors/general-purpose/rk73h/','https://www.koaspeer.com/pdfs/RK73-FT.pdf#page=1'],
+  sourceBlendSHA256:'749d7fe88f875e30d3c7171622fe06e07a029fcbabcfb01d3e92919385a2c8ca',variants:{
+   exterior:{label:'外观与可选部件',modes:still,clips:[],group:'exterior',
+    model:artifact('thickfilm','thickfilm-0603.glb',222048,'ef2b2929628f17737fe13b6a882edc1002d47d6ff6f058a10703758a0e16832c'),thumb:artifact('thickfilm','thickfilm-0603.png',564588,'3ed942b6942919cfbe7bd528a103bddfdaa26e15045cefc51b264cbec355d063')}}},
+ {id:H,stem:'silicon-trench-nmos-teaching',version,label:'沟槽型硅功率 NMOS · 教学剖面',labelEn:'Silicon trench-gate NMOS · teaching section',
+  note:'典型开启态教学剖面，非工艺比例、阈值或电流仿真；示意电子向背面漏极漂移，常规电流方向相反。',
+  defaultVariant:'section',metadata:artifact('trench','parts.json',6600,'37e7573a372f2f035fa9596e9c951d0932ac7658b650687e26c25e5e374c4434'),
+  sources:['https://toshiba.semicon-storage.com/us/semiconductor/knowledge/faq/mosfet/what-types-of-structures-are-there-in-mosfets.html'],
+  sourceBlendSHA256:'0c8cdfb768396190e91d39387912f0d27d083f56c723a2de4d48589f92ecb4fd',variants:{
+   section:{label:'竖直沟道 · 定性电子路径',modes:[...still,'conduction'],group:'section',
+    clips:[{name:'trench-silicon-qualitative-conduction',mode:'conduction',from:1/24,to:115/24,channels:[20,21,22,23].map(node=>({node,path:'translation'}))}],
+    model:artifact('trench','trench-silicon-conduction.glb',378804,'fa99fecbc34d1f52e3a2368161c52ca61d6ea657d6d39878594635c93b7369ca'),
+    thumb:artifact('trench','trench-silicon.png',364280,'7bab680c5ed7dd099a0dfc4511aea01a722027e9cba407a36aa52ac5a13d1bac')}}},
 ];
 export const VARIANT_ASSETS=deepFreeze(variants);
 export const variantCatalogSchema='electronics-asset-catalog/variant-review-v1';
@@ -122,10 +141,17 @@ export function inspectVariantGLTF(d,bytes){
    if(nodeIndices.some(i=>g.nodes[i]?.name!==tocNames[i]))throw Error('封装部件节点不匹配');
    return {id,selectionId:id,label,labelEn,parentId:null,nodeIndices:[...nodeIndices]};
   });
+ }else if(d.id===F){
+  if(g.nodes.length!==thickFilmNodes.length)throw Error('厚膜电阻部件数量不匹配');
+  parts=thickFilmNodes.map((id,i)=>{
+   if(g.nodes[i]?.name!==id||g.nodes[i].mesh===undefined||typeof g.nodes[i].extras?.label_zh!=='string')throw Error('厚膜电阻部件节点不匹配');
+   return {id,selectionId:id,parentId:null,nodeIndices:[i],nodeName:id};
+  });
  }else{
   g.nodes.forEach((n,i)=>{
    if(n.extras?.overlayId){
-    if(d.variant!=='charge'||!String(n.extras.overlayId).startsWith('overlay.charge.')||n.extras.partId)throw Error('教学叠层不属于此资产');
+    const label=String(n.extras.overlayId), expected=d.id===H?['overlay.channel.left','overlay.channel.right','overlay.electron.0','overlay.electron.1','overlay.electron.2','overlay.electron.3'][i-18]:null;
+    if(n.extras.partId||(d.id===H?(label!==expected||n.name!==expected):(d.variant!=='charge'||!label.startsWith('overlay.charge.'))))throw Error('教学叠层不属于此资产');
     ignoreNodes.push(i);return;
    }
    if(n.mesh===undefined)return;
@@ -133,8 +159,8 @@ export function inspectVariantGLTF(d,bytes){
    if(!physical.test(id??'')||seen.has(id))throw Error('电子资产缺少稳定部件 ID');
    seen.add(id);parts.push({id,selectionId:id,parentId:null,nodeIndices:[i],nodeName:n.name});
   });
-  const expected=d.id===C?(d.variant==='exterior'?3:30):(d.variant==='exterior'?3:6);
-  if(parts.length!==expected||ignoreNodes.length!==(d.variant==='charge'?5:0))throw Error('电子资产的物理部件数量不匹配');
+  const expected=d.id===H?18:d.id===C?(d.variant==='exterior'?3:30):(d.variant==='exterior'?3:6);
+  if(parts.length!==expected||ignoreNodes.length!==(d.id===H?6:d.variant==='charge'?5:0))throw Error('电子资产的物理部件数量不匹配');
  }
  return {parts,ignoreNodes,clips};
 }
