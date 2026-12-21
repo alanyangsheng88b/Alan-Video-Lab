@@ -1,3 +1,4 @@
+import {installOneNativeMotion} from './one-pro-character-motion.mjs';
 import {installOneProCharacterTiers} from './one-pro-character-tiers.mjs';
 import {facePresets} from './face-expressions.mjs';
 import './one-pro-character.css';
@@ -5,7 +6,7 @@ const el=(tag,t)=>{const n=document.createElement(tag);if(t)n.textContent=t;retu
 const text=(n,t)=>{if(n.textContent!==t)n.textContent=t};
 const disable=(n,v)=>{if(n.disabled!==v)n.disabled=v};
 
-export function installOneProCharacter({read,create,apply,move,reframe,tiers}){
+export function installOneProCharacter({read,create,apply,move,reframe,tiers,insertMotion}){
  const panel=el('section');panel.className='one-panel one-pro-character';panel.id='oneProCharacter';
  const heading=el('h3','人物操作台');heading.id='oneProCharacterTitle';heading.tabIndex=-1;
  panel.setAttribute('aria-labelledby',heading.id);
@@ -62,6 +63,7 @@ export function installOneProCharacter({read,create,apply,move,reframe,tiers}){
  framing.append(el('strong','人物朝向与大小'),values,framingTools);
  panel.append(heading,buttons,info);
  const tierTools=tiers?installOneProCharacterTiers(panel,tiers):null;
+ const motionTools=insertMotion?installOneNativeMotion(panel,insertMotion):null;
  panel.append(placement,framing,form,status);
  add.onclick=()=>{try{create();text(status,'已添加站立片段，可撤销。');refresh()}catch(e){text(status,e.message)}};
  put.onclick=()=>{
@@ -77,6 +79,7 @@ export function installOneProCharacter({read,create,apply,move,reframe,tiers}){
  function refresh(){
   tierTools?.refresh();
   const now=read();
+  motionTools?.refresh(now.motion);
   if(state&&state.id!==now.id)text(status,'');
   state=now;
   text(name,now.name||'尚未选择人物片段');

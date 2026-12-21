@@ -1,8 +1,9 @@
+import {installOneMotionFade} from './one-motion-fade.js';
 const el=(tag,label)=>{const node=document.createElement(tag);if(label)node.textContent=label;return node};
 const text=(node,label)=>{if(node.textContent!==label)node.textContent=label};
 const disabled=(node,value)=>{if(node.disabled!==value)node.disabled=value};
 
-export function installOneProMotion({read,selectLayer,write}) {
+export function installOneProMotion({read,selectLayer,write,fade}) {
  const panel=el('section');panel.id='oneProMotion';panel.setAttribute('aria-labelledby','oneProMotionTitle');
  const heading=el('h3','动效文字');heading.id='oneProMotionTitle';
  const target=el('strong'),hint=el('small'),group=el('div');
@@ -17,7 +18,9 @@ export function installOneProMotion({read,selectLayer,write}) {
  Object.assign(reset,{type:'button',id:'oneProMotionReset'});
  const status=el('output');status.id='oneProMotionStatus';status.setAttribute('role','status');
  actions.append(apply,reset);group.append(layerLabel,fieldLabel,actions);
+ const fadeTools=fade?installOneMotionFade(fade):null;
  panel.append(heading,target,hint,group,status);
+ if(fadeTools)panel.append(fadeTools.panel);
 
  let base=null,current=null,composing=false,options=null;
  const dirty=()=>!!base&&field.value!==base.title;
@@ -52,6 +55,7 @@ export function installOneProMotion({read,selectLayer,write}) {
   disabled(field,stale||!base||!readout.canWrite);
   disabled(apply,composing||stale||!dirty()||!readout.canWrite);
   reset.hidden=!dirty()&&!stale;
+  fadeTools?.refresh(readout,dirty()||composing||stale);
  }
  layers.onchange=()=>{
   const {clipId,revision}=read();

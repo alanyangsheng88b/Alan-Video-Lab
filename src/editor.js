@@ -1,3 +1,6 @@
+import {mediaInsertState,mediaStateMessage,watchMediaInsertState,bindMediaInsertCard} from './media-insert-readiness.mjs';
+import {planMotionLayerFade,canPlanMotionLayerFade} from './motion-layer-fade.mjs';
+import {nativeMotionAppendPlan} from './one-pro-character-motion.mjs';
 import {sceneTransformVector} from './one-three-transform.mjs';
 import {createCloudActorWriteGate,nativeTierReadback} from './one-pro-character-tiers.mjs';
 import {planPrecisionTrim} from './precision-trim.mjs';
@@ -7,6 +10,7 @@ import {mountElectronicsShelf} from './electronics-shelf.js';
 import {appendAssetPreview,claudeEditorEnabled,installClaudeMainEditor} from './claude-main-editor.js';
 import {mountClaudeMediaLibrary} from './claude-media-library.js';
 import {TRACK_VIEW,installTimelineMenu} from './semantic-timeline.js';
+import {overlappingTimelineClips,overlapClipLabel} from './timeline-overlaps.mjs';
 import {candidateTrackView,installCandidateTimeline} from './claude-timeline.js';
 import {installBuildVersionDialog} from './build-version-dialog.js';
 import {stagePerformance} from './performance-director.mjs';
@@ -236,7 +240,10 @@ function persist(){clearTimeout(saveTimer);saveTimer=null;
     clips:snapshot.clips.length,savedAt:Date.now(),thumbnail:photo})}catch{}
  });saveQueue=job;return job}
 function node(tag,label){const e=document.createElement(tag);if(label!=null)e.textContent=label;return e}
-function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}el.src=url;const asset={file,url,kind,el};if(kind==='audio')decodePeaks(asset).then(()=>mountDecodedWaves(key,asset)).catch(()=>{});return asset}
+function makeAsset(key,file){const url=URL.createObjectURL(file),kind=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';const el=document.createElement(kind==='image'?'img':kind);if(kind!=='image'){el.preload='auto';el.muted=true;el.playsInline=true}const asset={file,url,kind,el};
+ watchMediaInsertState(asset,()=>{if(assetMap.get(key)===asset)asset.refreshInsertCard?.()});
+ el.src=url;if(kind==='audio')decodePeaks(asset).then(()=>mountDecodedWaves(key,asset)).catch(()=>{});return asset
+}
 
 async function decodePeaks(asset){
  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!C||asset.file.size>64*1024*1024)return;
@@ -400,7 +407,20 @@ async function insertNativeMotion(kind,orientation,overlay,at=time){
  }catch(e){say(e.message)}
 }
 function addScene(scene,at=time,params={}){if(locked.has(params.track??1))return say('目标轨道已锁定');const c={id:id(),track:1,kind:'scene',name:names[scene],scene,start:Math.max(0,at),duration:10,offset:0,voltage:scene==='buck'?12:5,speed:1,opacity:1,resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0,...params};change(()=>{clips.push(c);selected=c.id})}
-function addAsset(key,at=time,track){const a=assetMap.get(key);if(!a)return;const k=a.kind;const target=k==='audio'?(track===6?6:5):0;if(locked.has(target))return say('目标轨道已锁定');const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration:k==='image'?5:(Number.isFinite(a.el.duration)?a.el.duration:5),offset:0,gain:1};change(()=>{clips.push(c);selected=c.id})}
+function addAsset(key,at=time,track,expected=null){
+ const a=assetMap.get(key);if(!a||(expected&&a!==expected)||timelineBusy())return;
+ const {state,duration}=mediaInsertState(a.kind,a.el);
+ if(state!=='ready')return say(mediaStateMessage[state]);
+ const k=a.kind,target=k==='audio'?(track===6?6:5):0;
+ if(locked.has(target))return say('目标轨道已锁定');
+ const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration,offset:0,gain:1};
+ change(()=>{clips.push(c);selected=c.id});
+}
+function retryShelfMedia(key,expected){
+ const a=assetMap.get(key);
+ if(!a||a!==expected||a.kind==='image'||timelineBusy()||playing)return say('请先暂停或结束当前操作再重试。');
+ a.el.load();a.refreshInsertCard?.();
+}
 let claudeMediaLibrary=null;
 function canAppendElectronic(){
  const c=selectedClip();
@@ -449,10 +469,15 @@ function renderLibrary(){const holder=$('templates');
  holder.replaceChildren();for(const [key,name] of Object.entries(names)){if(!name.toLowerCase().includes($('search').value.toLowerCase()))continue;const b=node('button',name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','scene:'+key);b.onclick=()=>addScene(key);holder.append(b)}
  const a=$('assets');
  if(alpha3&&claudeEditorEnabled()){
-  claudeMediaLibrary??=mountClaudeMediaLibrary({host:a,upload:$('file'),preview:appendAssetPreview,insert:key=>addAsset(key)});
+  claudeMediaLibrary??=mountClaudeMediaLibrary({host:a,upload:$('file'),preview:appendAssetPreview,insert:(key,x)=>addAsset(key,time,undefined,x),retry:retryShelfMedia});
   claudeMediaLibrary.sync(assetMap);return;
  }
- a.replaceChildren();for(const [key,x] of assetMap){const b=node('button',x.file.name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','asset:'+key);b.onclick=()=>addAsset(key);a.append(b)}
+ a.replaceChildren();for(const [key,x] of assetMap){
+  const b=node('button',x.file.name+'  ＋'),label=node('small');b.className='asset';b.append(label);
+  x.refreshInsertCard=bindMediaInsertCard(b,x,{stateLabel:label,insert:()=>addAsset(key,time,undefined,x),
+   retry:()=>retryShelfMedia(key,x),drag:e=>e.dataTransfer.setData('text/plain','asset:'+key)});
+  a.append(b)
+ }
 }
 function nlaLayers(actors,t,strict){
  const sorted=[...actors].sort((a,b)=>(a.nla?.layer??0)-(b.nla?.layer??0)||(a.nla?.mode==='add'?1:0)-(b.nla?.mode==='add'?1:0)||a.start-b.start);
@@ -655,6 +680,13 @@ function resolveTimelineContext(el,e){
  if(el.matches('.clip')){
   const c=clips.find(x=>x.id===el.dataset.clipId);if(!c)return null;
   const blocked=reason||(locked.has(c.track)?'轨道已锁定':'');
+  const overlaps=overlappingTimelineClips(clips,c);
+  const chooseOverlap=id=>{
+   const target=clips.find(x=>x.id===id);
+   if(timelineBusy()||!target||!clips.includes(c)||!overlappingTimelineClips(clips,c).includes(target))return;
+   select(target);
+   [...timelineLanes.querySelectorAll('.clip')].find(b=>b.dataset.clipId===id)?.focus({preventScroll:true});
+  };
   const invoke=(id)=>()=>{if(!locked.has(c.track)&&pickTimelineTarget(c))$(id).click()};
   const items=[
    ['在播放头处分割',invoke('split'),blocked||(!canSplit(c,cutPoint(time,frameRate))?'播放头须位于片段内部':'')],
@@ -666,6 +698,7 @@ function resolveTimelineContext(el,e){
   if(c.track===1&&c.scene==='generated')items.unshift(['打开场景与灯光',()=>timelineDestination(c,'scene'),reason]);
   if(c.track===2&&c.ir?.motion)items.unshift(['打开动效编辑',()=>timelineDestination(c,'motion'),reason]);
   if(c.track===4||c.track===5)items.unshift(['前往人声与表演',()=>timelineDestination(c,'voice'),reason]);
+  items.unshift(...overlaps.map((other,i)=>[overlapClipLabel(other,i,overlaps.length),()=>chooseOverlap(other.id),reason]));
   return {title:c.name,items};
  }
  const idx=Number(el.closest('.lane[data-track]')?.dataset.track);
@@ -715,7 +748,12 @@ function releasePreviewBorrow(){
 function refresh(){if(cadPending&&(cadPending.clip!==selectedClip()||cadPending.ir!==selectedClip()?.ir))cadPending=null;if(viewportMode==='measure'&&!selectedClip()?.ir?.cad)setViewMode('select');$('viewMeasure').hidden=!selectedClip()?.ir?.cad;dirty=true;lastInspector='';renderSceneObjects();time=clamp(time,0,duration());renderLibrary();renderProps();$('seek').max=duration();$('seek').step=String(1/frameRate);renderTimeline();wakeBlockedPreview()}
 function renderTimeline(){const lanes=timelineLanes;clipDrag=null;paintedHead=null;timelineMenu.close();lanes.replaceChildren();const total=Math.max(600,duration()*zoom+60);const summary='时间标尺 · '+duration().toFixed(1)+' s · '+Math.round(zoom)+' px/s';$('ruler').dataset.summary=summary;if(!$('cineScale'))$('ruler').textContent=summary;const candidate=candidateTrackView(app);if(!candidate)lanes.append(backgroundTimelineRow(total));(candidate??TRACK_VIEW).forEach(([index,group,name])=>{if(index===null){lanes.append(backgroundTimelineRow(total));return}const row=node('div');row.className='lane';const label=node('div');label.className='tracklabel';row.dataset.track=String(index);row.dataset.timelineGroup=group;row.toggleAttribute('data-track-locked',locked.has(index));if(index===7)row.title='Alan 与三维画面共用场景深度，可以被前景遮挡';const trackName=node('button',name);trackName.className='track-name';trackName.onclick=()=>{const list=clips.filter(c=>c.track===index);const c=list.find(c=>active(c,time))??list[0];if(c)select(c)};label.append(trackName);for(const [set,txt] of [[muted,'静音'],[locked,'锁定']]){const b=node('button',set.has(index)?'✓'+txt:txt);b.onclick=()=>setTimelineTrackFlag(index,set===locked?'lock':'mute');label.append(b)}const body=node('div');body.className='trackbody';body.tabIndex=0;body.setAttribute('aria-label',name+'轨道空白区');body.style.width=total+'px';body.style.backgroundSize=zoom+'px 100%';body.onclick=e=>seekLane(e,body);body.ondragover=e=>e.preventDefault();body.ondrop=e=>dropOnTrack(e,body,index);const ends=[];for(const c of clips.filter(c=>c.track===index).sort((a,b)=>a.start-b.start)){const b=node('button',c.name);if(index===7){let lane=ends.findIndex(end=>end<=c.start);if(lane<0)lane=ends.length;ends[lane]=c.start+c.duration;b.style.top=(3+lane*30)+'px';b.style.height='27px';b.dataset.nlaRow=String(lane);b.dataset.nlaLayer=String(c.nla?.layer??0);if(c.nla?.disabled)b.style.opacity='.4';b.title='NLA '+(c.nla?.mode??'replace')+' · 权重 '+(c.nla?.weight??1)}b.className='clip type-'+c.kind+(c.id===selected?' selected':'');b.style.left=c.start*zoom+'px';b.style.width=Math.max(12,c.duration*zoom)+'px';bindClipDrag(b,c,body);bindClipSelection(b,c,body);body.append(b);if(c.ir?.presenter?.take)renderMotionSubtrack(b,c);if(c.kind==='audio')drawAudioWave(c,b);if(!locked.has(index))touchMoveClip(b,c);if(c.id===selected&&c.ir){for(const tr of [...c.ir.tracks.filter(t=>t.object===objectId),...(viewportMode==='bone'?(c.ir.presenter?.boneTracks??[]).filter(t=>t.bone===selectedBone).map(t=>({...t,property:'骨骼 '+t.bone})):[])]){for(const key of tr.keys){const at=key.time-c.offset;if(at<0||at>c.duration)continue;const mark=node('span','◆');mark.className='timeline-key';mark.style.left=(at/c.duration*100)+'%';mark.title=tr.property+' · '+key.time.toFixed(2)+'s';mark.setAttribute('aria-label',mark.title);mark.onclick=e=>{e.stopPropagation();playing=false;seek(Math.min(c.start+c.duration-.001,c.start+at));renderSceneObjects()};b.append(mark)}}}if(!locked.has(index)){bindTrim(b,c,'left');bindTrim(b,c,'right')}}if(index===7){body.style.height=Math.max(34,ends.length*30+6)+'px';row.style.minHeight=body.style.height}const cursor=node('div');cursor.className='cursor';cursor.style.left='0px';body.append(cursor);row.append(label,body);lanes.append(row)});
  const target=selectedClip();
- $('timelineContextMore').disabled=!target;
+ const more=$('timelineContextMore'),overlaps=overlappingTimelineClips(clips,target).length;
+ more.disabled=!target;
+ more.textContent=overlaps?'片段更多 · '+overlaps+' 个重叠':'片段更多';
+ more.setAttribute('aria-label','片段更多');
+ if(overlaps)more.setAttribute('aria-description','同轨另有 '+overlaps+' 个重叠片段，可在菜单中选择');
+ else more.removeAttribute('aria-description');
  timelineFeedback.refresh(target,locked.has(target?.track),clips.length,frameRate,history.length,future.length);$('fitTimeline').disabled=!clips.length;
  updateClock()
 }
@@ -1116,6 +1154,10 @@ function motionTitleBlock(c,source,{allowPlayback=false}={}){
   return '请先暂停并结束导出、录制或草稿审阅。';
  if(locked.has(c.track)||muted.has(c.track)||c.nla?.disabled)return '请先解锁并启用动效所在轨道。';
  return '';
+}
+function motionFadeTarget(c){
+ return {visibleStart:c.offset,visibleEnd:c.offset+c.duration,fps:frameRate,
+  playhead:c.offset+cutPoint(time,frameRate)-c.start};
 }
 function writeMotionTitle(c,source,layerId,title,{allowPlayback=false}={}){
  const reason=motionTitleBlock(c,source,{allowPlayback});
@@ -2440,11 +2482,16 @@ if(!localRender&&workspaceRoute==='native'){
     !rangeOK?'片段末尾没有足够空间，请移动播放头。':'选预设和强度后，可从当前播放头写入表情。';
   const presenter=actor?.ir.presenter;
   const yaw=presenter?.take?sampleTake(presenter.take,localTime(actor,time)).yaw:presenter?.yaw;
+  const reviewedActor=['cloud-reviewed','local-reviewed'].includes(app.dataset.actorSource);
+  const motionReason=!reviewedActor?'请先核验并选择 Alan V11.3 原版。':
+   busy||openingDefaultActor||cloudBlocked||cloudActorWrites.busy()?'请等待原版人物就绪，并结束编辑预览或导出。':
+   locked.has(7)||muted.has(7)?'请先解锁并启用人物轨。':'';
   return {height:presenter?.height??null,yaw:yaw??null,id:actor?.id??null,name:actor?.name??'',frame,supports,canApply,reason,
    position:actor?.ir.presenter.position??null, canMove:!!(displayed&&caps&&placementReady&&!busy&&!locked.has(actor.track)),
    age:actor?.ir?.presenter?.face?.clips?.length??0,
    model:caps?(caps.reconstructedV113?'Alan V11.3':'当前人物')+' · '+caps.arkitCount+'/52 形变':'',
-   canCreate:!busy&&!cloudBlocked&&!locked.has(7)&&!muted.has(7)};
+   canCreate:!busy&&!cloudBlocked&&!locked.has(7)&&!muted.has(7),
+   motion:{stamp:productionKey()+':'+presenterAssetRevision(),enabled:!motionReason,reason:motionReason}};
  }
  // Reuse the selected timeline scene, object selection and SceneIR history.
  let threeRevision=0, threeClip, threeIR, threeChoices=[], threeObjectById=new Map();
@@ -2548,7 +2595,12 @@ if(!localRender&&workspaceRoute==='native'){
      return {clipId:null,name:'',revision:rev,layers:[],canWrite:false,reason:'在时间轴选中原生动效片段，或从下方打开素材。'};
     const layers=c.ir.motion.layers.filter(isMotionTextLayer);
     const layer=pickNativeMotionLayer(c),reason=motionTitleBlock(c,c.ir);
-    return {clipId:c.id,name:c.name,revision:rev,layers,
+    let fade=null;
+    if(['text','subtitle'].includes(layer?.kind)){
+     const target=motionFadeTarget(c);
+     fade={at:target.playhead,reason:reason||canPlanMotionLayerFade(c.ir,layer.id,target)};
+    }
+    return {clipId:c.id,name:c.name,revision:rev,layers,fade,
      layerId:isMotionTextLayer(layer)?layer.id:null,canWrite:!reason,
      reason:reason||(!layers.length?'该片段没有文字图层。可在原生动效图层工具中添加。':
       '编辑只作用于当前图层；点击应用后写入工程。')};
@@ -2560,6 +2612,15 @@ if(!localRender&&workspaceRoute==='native'){
     const reason=motionTitleBlock(c,c.ir);if(reason)throw Error(reason);
     selectNativeMotionLayer(c,layerId);
     renderSceneObjects();renderProps();
+   },
+   fade({clipId,revision,layerId,at}){
+    const c=selectedClip(),layer=pickNativeMotionLayer(c);
+    if(c?.id!==clipId||revision!==productionKey()||layer?.id!==layerId)
+     throw Error('片段或图层已变化，请重新选择。');
+    const reason=motionTitleBlock(c,c.ir);if(reason)throw Error(reason);
+    const target=motionFadeTarget(c);
+    if(at!==target.playhead)throw Error('播放头已移动，请重新定位。');
+    updateIR(c,planMotionLayerFade(c.ir,layerId,target),{preserveName:true});
    },
    write({clipId,revision,layerId,title}){
     const c=selectedClip(),layer=pickNativeMotionLayer(c);
@@ -2589,6 +2650,16 @@ if(!localRender&&workspaceRoute==='native'){
     if(!x.canMove||x.id!==target)throw Error('请在播放头选中可编辑的人物片段。');
     updateIR(c,adjustPresenterFraming(c.ir,kind,direction),{preserveName:true});
     say('人物构图已更新 · 可撤销');
+   },
+   insertMotion({stamp,action,speed,seconds}){
+    const current=readProCharacter().motion;
+    if(!current.enabled||stamp!==current.stamp)throw Error('工程、原版人物或轨道状态已变化；未插入动作。');
+    const plan=nativeMotionAppendPlan({action,speed,seconds},duration(),frameRate);
+    const ir=motionAssetIR(plan.action,plan.seconds,plan.speed,1);
+    addScene('generated',plan.at,{track:7,name:ir.title,ir,duration:ir.duration});
+    objectId='@presenter';seek(plan.at);
+    say('已将 '+ir.title+' 插入片尾 · 可撤销');
+    return {label:ir.title,speed:plan.speed};
    },
    create(){
     if(!readProCharacter().canCreate)throw Error('请先结束当前操作，并解锁、启用人物轨。');
