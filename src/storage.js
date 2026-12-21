@@ -77,6 +77,20 @@ export async function loadProject(key='current'){
 function cadDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('alan-video-lab-cad',1);q.onupgradeneeded=()=>q.result.createObjectStore('catalog',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
 export async function listCAD(){const d=await cadDB();return new Promise((res,rej)=>{const q=d.transaction('catalog').objectStore('catalog').getAll();q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();rej(q.error)}})}
 export async function putCAD(value){const d=await cadDB();return new Promise((res,rej)=>{const t=d.transaction('catalog','readwrite');t.objectStore('catalog').put(value);t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)};t.onabort=()=>{d.close();rej(t.error)}})}
+// Portable import must be non-overwriting and duplicate/capacity checks atomic
+// across independent tabs using the existing catalog transaction.
+export async function addPortableCAD(value){
+ const d=await cadDB();return new Promise((resolve,reject)=>{
+  const t=d.transaction('catalog','readwrite'),store=t.objectStore('catalog'),q=store.getAll();let reason;
+  q.onsuccess=()=>{
+   const rows=q.result,claim=JSON.stringify(value.scene);
+   if(rows.some(x=>JSON.stringify(x.scene)===claim)){reason=Error('相同便携收藏已存在，未重复写入');t.abort();return}
+   if(rows.length>=20){reason=Error('本机资产库最多20项，请先删除旧项');t.abort();return}
+   store.add(value);
+  };
+  t.oncomplete=()=>{d.close();resolve()};t.onabort=t.onerror=()=>{d.close();reject(reason??t.error??Error('便携收藏保存失败'))};
+ });
+}
 export async function deleteCAD(id){const d=await cadDB();return new Promise((res,rej)=>{const t=d.transaction('catalog','readwrite');t.objectStore('catalog').delete(id);t.oncomplete=()=>{d.close();res()};t.onerror=()=>{d.close();rej(t.error)}})}
 
 // Dedicated local material database; bounded writes are atomic across tabs.
