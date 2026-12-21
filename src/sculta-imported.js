@@ -71,11 +71,13 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
  function metadata(r){
   selectedThumb.src=r.poster;
   summary.textContent=r.variant?r.version+' · '+r.label+' · '+r.declaration.note:r.version+' · GLB 原材质 · 几何版本锁定，可拆装与入轨；非参数化固体或电路仿真。';
-  const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.declaration?.visualBoundsMm??r.visualBoundsMm??r.dimensions?.visualMm;
+  const boards=r.hardware?.pcbOutlineMm,pitch=r.hardware?.headerPitchMm,bounds=r.declaration?.visualBoundsMm??r.visualBoundsMm??r.dimensions?.visualMm,body=r.declaration?.nominalBodyMm,pinPitch=r.declaration?.nominalPinPitchMm;
   const isTuple=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(x=>Number.isFinite(x)&&x>0);
   dimensions.textContent=[isTuple(boards,2)?'官方 PCB 外形：'+boards.map(x=>x.toFixed(2)).join(' × ')+' mm':'',
    Number.isFinite(pitch)&&pitch>0?'官方排针间距：'+pitch+' mm':'',
-   isTuple(bounds,3)?'模型外包络：'+bounds.join(' × ')+' mm':''].filter(Boolean).join(' ｜ ');
+   isTuple(bounds,3)?'模型外包络：'+bounds.join(' × ')+' mm':'',
+   isTuple(body,3)?'厂家标称封装（长×宽×高，不含引线）：'+body.join(' × ')+' mm':'',
+   Number.isFinite(pinPitch)&&pinPitch>0?'标称引线间距：'+pinPitch+' mm':''].filter(Boolean).join(' ｜ ');
   dimensions.hidden=!dimensions.textContent;
  }
  function showPart(id){
@@ -86,13 +88,13 @@ export function installScultaImported({by,dialog,node,status,back,insert,lesson,
   const parent=asset?.parts.find(n=>n.id===p.parentId);
   if(parent)detail.append(node('small','上级部件：'+parent.label));
   for(const href of (Array.isArray(p.sources)?p.sources:asset?.sources??[]).slice(0,4)){
-   if(typeof href!=='string'||!/^https:\/\/(?:(?:docs|dl)\.espressif\.com|www\.infineon\.com|fscdn\.rohm\.com|www\.murata\.com|article\.murata\.com|www\.vishay\.com|www\.koaspeer\.com|toshiba\.semicon-storage\.com)\/[^\s]+$/.test(href))continue;
+   if(typeof href!=='string'||!/^https:\/\/(?:(?:docs|dl)\.espressif\.com|www\.infineon\.com|fscdn\.rohm\.com|www\.murata\.com|article\.murata\.com|www\.vishay\.com|www\.koaspeer\.com|toshiba\.semicon-storage\.com|(?:www\.)?wima\.de)\/[^\s]+$/.test(href))continue;
    const a=node('a',href.includes('/schematics/')?'官方电路图':'官方部件资料');
    a.href=href;a.target='_blank';a.rel='noopener noreferrer';detail.append(a);
   }
-  if(asset?.declaration?.model?.source==='thickfilm'){
+  if(['thickfilm','film'].includes(asset?.declaration?.model?.source)){
    const port=asset.ports?.find(item=>item.partId===p.id);
-   if(port)detail.append(node('p','电气端子：'+port.label+'（无极性）'));
+   if(port)detail.append(node('p','电气端子：'+port.label+(asset.declaration.model.source==='film'?'':'（无极性）')));
   }
   if(Array.isArray(p.pins)&&p.pins.length&&p.pins.every(n=>typeof n==='string'))
    detail.append(node('p','引脚：'+p.pins.map((n,i)=>(i+1)+': '+n).join(' · ')));

@@ -41,18 +41,19 @@ function labels(d,proof,meta){
     return {id:p.symbol,partId:target.id,label:p.label,labelEn:p.labelEn,number:p.pin};
    })};
  }
- need(meta.assetId===d.id,'元器件目录身份不匹配');
+ need(meta.assetId===d.id&&(d.model.source!=='film'||meta.version===d.version),'元器件目录身份不匹配');
  const index=new Map(meta.parts[d.group].map(p=>[p.id??p.partId,p]));
  need(index.size===proof.parts.length,'元器件目录部件集不匹配');
  const parts=proof.parts.map(p=>{
   const m=index.get(p.id),label=m?.zh??m?.nameZh,labelEn=m?.en??m?.nameEn;
   need(m?.node===p.nodeName&&typeof label==='string'&&label&&typeof labelEn==='string'&&labelEn,'元器件部件目录未能绑定');
-  const explanation=(['thickfilm','trench'].includes(d.model.source)?m.explanation:undefined)??notes[p.id]??(p.id.startsWith('section.electrode.')?('电极只接'+m.connectsTo?.split('.').at(-1)?.toUpperCase()+'端，另一端由陶瓷隔开。'):d.note);
+  const explanation=(['thickfilm','trench','film'].includes(d.model.source)?m.explanation:undefined)??notes[p.id]??(p.id.startsWith('section.electrode.')?('电极只接'+m.connectsTo?.split('.').at(-1)?.toUpperCase()+'端，另一端由陶瓷隔开。'):d.note);
   return {...p,label,labelEn,explanation,evidence:'typical',sources:d.sources};
  });
- const ports=type==='capacitor'?['a','b'].map(k=>({id:k.toUpperCase(),partId:'terminal.'+k,label:'端头 '+k.toUpperCase(),labelEn:'Terminal '+k.toUpperCase(),number:null}))
+ const ports=d.model.source==='film'?meta.ports.map(p=>({id:p.id,partId:p.partId,label:p.label,labelEn:p.labelEn,number:null})):type==='capacitor'?['a','b'].map(k=>({id:k.toUpperCase(),partId:'terminal.'+k,label:'端头 '+k.toUpperCase(),labelEn:'Terminal '+k.toUpperCase(),number:null}))
   :meta.ports.map(p=>({id:p.id,partId:p.partId,label:d.model.source==='trench'?p.label:(d.model.source==='thickfilm'?'端电极 ':'引线 ')+p.id.at(-1).toUpperCase(),labelEn:d.model.source==='trench'?p.labelEn:(d.model.source==='thickfilm'?'Termination ':'Lead ')+p.id.at(-1).toUpperCase(),number:null}));
  need(ports.every(p=>parts.some(q=>p.partId===q.id)),'元器件端子未绑定');
+ if(d.model.source==='film')need(ports.length===2&&['A','B'].every(k=>ports.some(p=>p.id===k&&p.partId==='terminal.'+k.toLowerCase()&&typeof p.label==='string'&&p.label.includes('无极性')&&typeof p.labelEn==='string'&&p.labelEn.includes('nonpolar'))),'薄膜电容非极性端子未绑定');
  return {parts,ports};
 }
 export async function stageVariants({outputDir,sources}){
@@ -100,7 +101,7 @@ export async function stageVariants({outputDir,sources}){
  return receipt;
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
- const [dir,to220,mlcc,charge,mrs25,thickfilm,trench]=process.argv.slice(2);
- if(!thickfilm||!trench)throw Error('Usage: node stage-variants.mjs OUTPUT_DIR TO220_SOURCE MLCC_SOURCE CHARGE_SOURCE MRS25_SOURCE THICKFILM_SOURCE TRENCH_SOURCE');
- process.stdout.write(encode(await stageVariants({outputDir:dir,sources:{to220,mlcc,charge,mrs25,thickfilm,trench}})));
+ const [dir,to220,mlcc,charge,mrs25,thickfilm,trench,film]=process.argv.slice(2);
+ if(!dir||!to220||!mlcc||!charge||!mrs25||!thickfilm||!trench||!film)throw Error('Usage: node stage-variants.mjs OUTPUT_DIR TO220_SOURCE MLCC_SOURCE CHARGE_SOURCE MRS25_SOURCE THICKFILM_SOURCE TRENCH_SOURCE FILM_SOURCE');
+ process.stdout.write(encode(await stageVariants({outputDir:dir,sources:{to220,mlcc,charge,mrs25,thickfilm,trench,film}})));
 }

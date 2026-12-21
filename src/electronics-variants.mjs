@@ -7,6 +7,7 @@ const C='electronics.capacitor.mlcc.0603.grm188r71e104ka01';
 const R='electronics.resistor.metal-film.axial.mrs25-example';
 const F='electronics.resistor.thick-film.0603.rk73-example';
 const H='electronics.mosfet.si.trench.n-channel.example';
+const P='electronics.capacitor.film.pet.metallized.wima-mks2-100nf250v-example';
 const version='0.1.0-review';
 const noteMos='TO-220AB 封装与键合示意；不能判断具体功率晶胞、布线工艺或器件额定值。';
 const noteMlcc='厂家标称外形；内部剖面是典型教学结构，层数、比例、颜色不代表实际工艺。';
@@ -19,6 +20,7 @@ const Cmeta=artifact('mlcc','parts.json',7629,'8270691091ad15c00e1b00400b0292a83
 const Rmeta=artifact('mrs25','parts.json',3062,'80fac110d12b3b077d9136b3e99798e923d1ef657bc945cc920f6edac39c8ce3');
 const Ccharge=artifact('charge','charge-contract.json',2981,'a1b442af927b9ff347a058e8c57f1521913bfa7388f00fa42d4c62db48e5bab2');
 const thickFilmNodes=["substrate", "resistive-film", "protective-layer", "left-inner", "left-end", "left-base", "left-top", "right-inner", "right-end", "right-base", "right-top"];
+const filmPartIds=deepFreeze({"exterior":["housing","seal","terminal.a","terminal.b","marking"],"section":["housing","seal","terminal.a","terminal.b","winding.core","film.a","electrode.a","film.b","electrode.b","contact.a","contact.b"]});
 const variants=[
  {id:T,stem:'silicon-power-nmos-to220ab',version,label:'硅功率 NMOS · TO‑220AB',labelEn:'Silicon power NMOS · TO-220AB',note:noteMos,
   defaultVariant:'package',metadata:Mmeta,sources:Mref,sourceBlendSHA256:'e6cd863d262b3bda4574cb24fffb12cb46c4b8fe091cdff9c0c5ad83c3a3d505',variants:{
@@ -64,6 +66,12 @@ const variants=[
     clips:[{name:'trench-silicon-qualitative-conduction',mode:'conduction',from:1/24,to:115/24,channels:[20,21,22,23].map(node=>({node,path:'translation'}))}],
     model:artifact('trench','trench-silicon-conduction.glb',378804,'fa99fecbc34d1f52e3a2368161c52ca61d6ea657d6d39878594635c93b7369ca'),
     thumb:artifact('trench','trench-silicon.png',364280,'7bab680c5ed7dd099a0dfc4511aea01a722027e9cba407a36aa52ac5a13d1bac')}}},
+ {id:P,stem:'wima-mks2-pet-film-100nf250v-example',version,label:'金属化 PET 薄膜电容 · WIMA MKS 2',labelEn:'Metallized PET film capacitor · WIMA MKS 2',
+  note:'WIMA MKS 2（100 nF / 250 VDC）厂家标称封装；内部卷绕、膜厚、层数、颜色与丝印位置均为教学示意，非特定批次实物或数值仿真。',
+  nominalBodyMm:[7.2,4.5,9.5],nominalPinPitchMm:5,defaultVariant:'exterior',metadata:artifact('film','parts.json',6710,'f9b5d82d77d7d9ed19fb78802bda9031538f1561bdd26886f165d0379ef5e275'),
+  sources:["https://wima.de/wp-content/uploads/media/e_WIMA_MKS_2.pdf#page=2","https://www.wima.de/en/our-product-range/metallized-capacitors/","https://www.wima.de/wp-content/uploads/media/WIMA-Filmcapacitors.pdf#page=4","https://www.wima.de/en/service/knowledge-base/special-technical-subjects/"],sourceBlendSHA256:'e79178e1e5f9f7087bcea3bc4538b14dd05a91b0c197056c8eefd252bd416e9b',variants:{
+   exterior:{label:'厂家标称封装与引线',modes:still,clips:[],group:'exterior',model:artifact('film','mks2-exterior.glb',218888,'7e444983bec6f7a99a21d87b823420a54521c532978cca4ceed16a81304f2718'),thumb:artifact('film','mks2-exterior.png',530592,'e6f5977af3a12f91edceeeb546516d7622e34cadf224751e7c2df09330cbd9ca')},
+   section:{label:'典型金属化薄膜卷绕剖面',modes:still,clips:[],group:'section',model:artifact('film','mks2-section.glb',594768,'9a3ca2ecc92bf63ca465f00077c24a3b2d30d581e40274501008278a401ad136'),thumb:artifact('film','mks2-section.png',553618,'88ab249511f9de47cd5c10eb74006fd53d0045a7abc0d3c161822ac27f6ac632')}}},
 ];
 export const VARIANT_ASSETS=deepFreeze(variants);
 export const variantCatalogSchema='electronics-asset-catalog/variant-review-v1';
@@ -146,6 +154,14 @@ export function inspectVariantGLTF(d,bytes){
   parts=thickFilmNodes.map((id,i)=>{
    if(g.nodes[i]?.name!==id||g.nodes[i].mesh===undefined||typeof g.nodes[i].extras?.label_zh!=='string')throw Error('厚膜电阻部件节点不匹配');
    return {id,selectionId:id,parentId:null,nodeIndices:[i],nodeName:id};
+  });
+ }else if(d.id===P){
+  const expected=filmPartIds[d.variant];
+  if(!expected||g.scenes?.length!==1||g.nodes.length!==expected.length)throw Error('薄膜电容必须仅包含当前视图的物理部件');
+  parts=expected.map(id=>{
+   const index=g.nodes.findIndex(n=>n.extras?.partId===id),n=g.nodes[index];
+   if(index<0||n.name!==d.variant+'.'+id||n.mesh===undefined||n.extras.overlayId||typeof n.extras?.label_zh!=='string'||typeof n.extras?.label_en!=='string')throw Error('薄膜电容部件节点不匹配');
+   return {id,selectionId:id,parentId:null,nodeIndices:[index],nodeName:n.name};
   });
  }else{
   g.nodes.forEach((n,i)=>{

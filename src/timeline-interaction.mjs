@@ -1,5 +1,6 @@
 // Pure interaction rules. Keep transient cursor/gesture state out of saved projects.
 import {limits, timecode} from './review-marks.mjs';
+import {snapTime} from './core.ts';
 
 export function stepTime(time, frames, fps, duration) {
   // Even after pausing between frames, a step must land on the encoded grid.
@@ -36,6 +37,34 @@ export function trimDelta(clip, left, seconds, fps, sourceEnd = Infinity, {snap 
   // A legacy overlong clip remains editable and is not shortened by a tap.
   const room = Number.isFinite(sourceEnd) ? Math.max(0, sourceEnd - offset - duration) : Infinity;
   return Math.min(room, Math.max(min - duration, delta));
+}
+
+// Shared drop/snap decision for a shelf insertion, a desktop move or a touch
+// move. References (not IDs) distinguish the in-flight clip from its neighbors.
+export function timelineDropStart(raw, clips, exclude, {snapping, time, zoom, fps}) {
+  if (!snapping) return Math.max(0, raw);
+  const edges = [time];
+  for (const c of clips) if (c !== exclude) edges.push(c.start, c.start + c.duration);
+  return snapTime(raw, edges, 8 / zoom, fps);
+}
+
+const liveUnlocked = (clips, clip, locked) => !locked.has(clip.track) && clips.includes(clip);
+
+// Resolve only the exact dragged clip after the editor's destination gate.
+// Audio and text may move between their paired rails; other kinds stay put.
+export function resolveClipDrop(clips, drag, key, index, locked) {
+  const c = drag?.clip;
+  if (!c || c.id !== key || !liveUnlocked(clips, c, locked)) return;
+  if (c.track !== index && !(c.kind === 'audio' && [5, 6].includes(index)) &&
+      !(c.kind === 'text' && [3, 4].includes(index))) return;
+  return c;
+}
+
+// Recheck the current project, locks and exact no-op threshold at commit.
+// History, mark updates, selection and mutation remain one editor transaction.
+export function canCommitClipMove(clips, c, at, index, locked, busy) {
+  if (busy || locked.has(index) || !liveUnlocked(clips, c, locked)) return false;
+  return !(c.track === index && Math.abs(at - c.start) < 1e-9);
 }
 
 export function duplicateStart(clips, original) {
