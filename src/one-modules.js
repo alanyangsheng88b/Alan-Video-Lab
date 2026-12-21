@@ -41,7 +41,7 @@ const moduleIcon=()=>{
  p.setAttribute('d','M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z');s.append(p);
  return s;
 };
-export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools}){
+export function installOneModules({showLeft,dismiss,focusInDrawer,read,production,inspect,showStarter,openGuide,showMotion,openExport,playFromStart,characterTools,motionTools,threeTools,proAudio}){
  const openRuntime=installRuntimePanel({openExport});
  const panel=el('section','oneModulesPanel');panel.hidden=true;panel.className='one-panel';
  const title=el('h3','oneModulesTitle','专业模块');title.tabIndex=-1;
@@ -105,6 +105,33 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
  function add(id,label,action,mutates=false){
   const b=button(null,label,()=>run(mutates,action));b.dataset.studioAction=id;tools.append(b);return b;
  }
+ const audioControls=el('section','oneModuleAudio');
+ const audioLabel=el('output','oneModuleAudioLevel');
+ audioLabel.setAttribute('aria-live','off');
+ let audioTarget=null,audioTrack=null;
+ const nudge=delta=>run(true,()=>{
+  if(!audioTarget)return;
+  proAudio.nudge(audioTrack,audioTarget.id,delta);
+  refreshAudio();
+ });
+ const down=button('oneModuleAudioDown','音量 −5%',()=>nudge(-.05));
+ const up=button('oneModuleAudioUp','音量 +5%',()=>nudge(.05));
+ const audioSteps=el('div','oneModuleAudioSteps');audioSteps.append(down,up);
+ audioControls.append(el('h4',null,'所选片段音量'),audioLabel,audioSteps);
+ function refreshAudio(){
+  if(!audioControls.isConnected)return;
+  audioTarget=proAudio.read(audioTrack);
+  const value=audioTarget?audioTarget.name+' · '+Math.round(audioTarget.gain*100)+'%':'请在时间轴选择'+(audioTrack===5?'旁白':'配乐')+'片段。';
+  if(audioLabel.textContent!==value)audioLabel.textContent=value;
+  const decDisabled=!audioTarget?.editable||audioTarget.gain<=0;
+  const incDisabled=!audioTarget?.editable||audioTarget.gain>=1;
+  if(down.disabled!==decDisabled)down.disabled=decDisabled;
+  if(up.disabled!==incDisabled)up.disabled=incDisabled;
+ }
+ function mountAudio(track){
+  if(!proAudio)return;
+  audioTrack=track;tools.append(audioControls);refreshAudio();
+ }
  function paint(){
   const {row}=choices.get(active);
   for(const [id,{b}] of choices)b.setAttribute('aria-pressed',String(id===active));
@@ -154,11 +181,12 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
     add('three-inspector','对象与材质',()=>{
      if(!inspect({kind:'scene',generated:true,useObject:true}))throw Error('请先在时间轴添加一个三维场景。');
     });
+    if(threeTools){tools.append(threeTools.panel);threeTools.refresh()}
     add('three-library','导入素材',()=>{showLeft(null);focusInDrawer(by('import'))});break;
    case 'voice':
-    add('voice-guide','导入或匹配配音',()=>openGuide(5));add('voice-gain','调节旁白音量',()=>track(5));break;
+    add('voice-guide','导入或匹配配音',()=>openGuide(5));add('voice-gain','定位旁白片段',()=>track(5));mountAudio(5);break;
    case 'music':
-    add('music-upload','导入配乐',()=>openGuide(5,'oneGuideMusic'));add('music-gain','调节配乐音量',()=>track(6));break;
+    add('music-upload','导入配乐',()=>openGuide(5,'oneGuideMusic'));add('music-gain','定位配乐片段',()=>track(6));mountAudio(6);break;
    case 'editing':
     add('editing-timeline','返回多轨时间轴',()=>leave(timeline));
     add('editing-fit','适应全片',()=>leave(()=>{timeline();if(read().count)call('fitTimeline')}));
@@ -185,5 +213,5 @@ export function installOneModules({showLeft,dismiss,focusInDrawer,read,productio
   title.textContent=focused?'当前工具':'专业模块';
   showLeft(panel);paint();focusInDrawer(focused?heading:title);
  }
- return {panel,launcher,openModule,openRuntime};
+ return {panel,launcher,openModule,openRuntime,refreshAudio};
 }

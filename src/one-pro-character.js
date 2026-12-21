@@ -4,7 +4,7 @@ const el=(tag,t)=>{const n=document.createElement(tag);if(t)n.textContent=t;retu
 const text=(n,t)=>{if(n.textContent!==t)n.textContent=t};
 const disable=(n,v)=>{if(n.disabled!==v)n.disabled=v};
 
-export function installOneProCharacter({read,create,apply}){
+export function installOneProCharacter({read,create,apply,move}){
  const panel=el('section');panel.className='one-panel one-pro-character';panel.id='oneProCharacter';
  const heading=el('h3','人物操作台');heading.id='oneProCharacterTitle';heading.tabIndex=-1;
  panel.setAttribute('aria-labelledby',heading.id);
@@ -32,7 +32,19 @@ export function installOneProCharacter({read,create,apply}){
  const score=()=>text(strengthValue,strength.valueAsNumber+'%');
  strength.oninput=score;
  buttons.append(add);form.append(grid,strengthLabel,durationLabel,put);
- panel.append(heading,buttons,info,form,status);
+ const placement=el('section');placement.setAttribute('aria-label','人物站位');
+ const position=el('small');const nudges=el('div');nudges.className='one-char-presets';
+ const moves=[];
+ for(const [axis,letter] of ['X','Y','Z'].entries()){
+  for(const step of [-.1,.1]){
+   const sign=step<0?'−':'+',b=el('button',letter+sign);
+   b.type='button';b.setAttribute('aria-label','人物站位 '+letter+' '+sign+'0.1 场景单位');
+   b.onclick=()=>{try{move({id:state.id,axis,step});text(status,'已移动人物及已有录制轨迹，可撤销。');refresh()}catch(e){text(status,e.message)}};
+   nudges.append(b);moves.push(b);
+  }
+ }
+ placement.append(el('strong','人物站位 · 每次 0.1 场景单位'),position,nudges);
+ panel.append(heading,buttons,info,placement,form,status);
  add.onclick=()=>{try{create();text(status,'已添加站立片段，可撤销。');refresh()}catch(e){text(status,e.message)}};
  put.onclick=()=>{
   if(put.disabled)return;
@@ -51,6 +63,8 @@ export function installOneProCharacter({read,create,apply}){
   text(name,now.name||'尚未选择人物片段');
   text(model,now.model+(now.model?' · 已加 '+now.age+' 段表情':''));
   text(reason,now.reason);
+  text(position,now.position?now.position.map((x,i)=>'XYZ'[i]+' '+x.toFixed(2)).join(' / '):'尚未选择人物片段');
+  for(const b of moves)disable(b,!now.canMove);
   for(const [id,b] of choices){
    const enabled=!!now.supports?.[id]?.enabled;
    disable(b,!enabled||!now.canApply);
