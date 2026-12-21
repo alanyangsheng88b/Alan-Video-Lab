@@ -47,3 +47,13 @@
 #oneProMotion .one-motion-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #oneProMotionApply{flex:1}
 #oneProMotion :is([hidden],output:empty){display:none}
+#oneThreeTools{grid-column:1/-1;display:grid;min-width:0;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px}
+#oneThreeTools form{display:grid;gap:6px;min-width:0}
+#oneThreeTools form[hidden],#oneThreeTools output:empty{display:none}
+#oneThreeTools label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.8rem}
+#oneThreeTools :is(select,input){min-width:0;max-width:67%;min-height:44px;font-size:16px}
+
+#oneModuleAudio{grid-column:1/-1;min-width:0;display:grid;gap:6px;margin:4px 0 2px}
+#oneModuleAudio h4{margin:0;font-size:.82rem}
+#oneModuleAudioLevel{display:block;min-width:0;overflow-wrap:anywhere}
+#oneModuleAudioSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

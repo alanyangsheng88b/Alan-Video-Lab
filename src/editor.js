@@ -1,3 +1,4 @@
+import {canNudgePaintedPresenter,nudgePresenterPlacement} from './presenter-placement.mjs';
 import {appendElectronicsSpecimen} from './electronics-compose.mjs';
 import {mountElectronicsShelf} from './electronics-shelf.js';
 import {appendAssetPreview,claudeEditorEnabled,installClaudeMainEditor} from './claude-main-editor.js';
@@ -495,7 +496,7 @@ function buildClipProps(){const p=$('properties');p.replaceChildren();const c=se
    }
   });
  }
- if(c.kind==='audio')prop('音量','gain','range',0,1,.05);
+ if(c.kind==='audio')prop('音量','gain','range',0,1,.01);
 }
 function renderMotionSubtrack(button,c){
  const take=c.ir.presenter.take,bar=node('span');bar.className='motion-subtrack';bar.title='角色动作段 · 拖动紫色过渡区调整混合时长';
@@ -1015,7 +1016,7 @@ function clearBlockedActorPreview(sampleTime){
  syncNativeAudio();
  $('status').textContent='原版 Alan 暂不可用';
  ctx.clearRect(0,0,screen.width,screen.height);
- visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
+ committedCharacter=null;visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
  for(const field of ['paintedTime','sceneClip','actorClip','nlaCount','nlaWeights','presenterPosition',
   'gizmoAxes','ikControls','handPose','facePose','boneCount','selectedObject','cadMeasurements','cameraState','collision','grasp'])
   delete screen.dataset[field];
@@ -1024,11 +1025,12 @@ function clearBlockedActorPreview(sampleTime){
 const previewBuffer=node('canvas'),previewCtx=previewBuffer.getContext('2d',{alpha:false});let last=performance.now(),lastPreviewAt=0;
 const historyPageReplace=url=>window.history.replaceState(null,'',url);
 const currentPreviewStamp=()=>previewStamp(projectSequence,editEpoch,presenterAssetRevision(),time,screen.width,screen.height);
+let committedCharacter=null;
 const timelineFrame=previewTicket(loop);
 async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now;
  // A staged original must win the first paint: never flash the older actor
  // or create its GPU resources while restoring the project's model choice.
- if(openingDefaultActor||app.dataset.cloudActorState==='loading')return;
+ if(openingDefaultActor||app.dataset.cloudActorState==='loading'){committedCharacter=null;return;}
  if(document.hidden||app.hidden||characterRendererLease||app.dataset.a3Special==='motion'){timelineFrame.request();return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  const advancing=playing&&!exporting;
@@ -1052,18 +1054,21 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
    // An edit, selection or model transition can occur during media decode.
    // Recheck the current sampled frame before publishing any of these pixels.
    if(clearBlockedActorPreview(previewSampleTime(time)))return;
-   if(app.dataset.cloudActorState==='loading'){dirty=true;return;}
+   if(app.dataset.cloudActorState==='loading'){committedCharacter=null;dirty=true;return;}
    if(!previewIsCurrent(stamp,currentPreviewStamp())){
-    dirty=true;visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
+    committedCharacter=null;dirty=true;visibleScene=null;gizmoHit=null;ikHit=null;boneHit=null;
     delete screen.dataset.handPose;delete screen.dataset.paintedTime;
    }else{
    ctx.globalAlpha=1;ctx.drawImage(previewBuffer,0,0);
+   const paintedActor=visibleScene?.actor;
+   committedCharacter=paintedActor&&{actor:paintedActor,ir:paintedActor.ir,stamp};
    screen.dataset.paintedTime=String(stamp.time);productionPaint?.();const frameMs=performance.now()-start;if(playing&&!takeSession&&document.visibilityState==='visible')cinematicQuality.observe?.(frameMs,performance.now());else if(!takeSession&&!localRender)document.dispatchEvent(new Event('alan:frame-painted'));renderMs+=frameMs;peakRenderMs=Math.max(peakRenderMs,frameMs);renderCount++;const elapsed=performance.now()-renderClock;
    if(elapsed>=1000){const fps=renderCount*1000/elapsed,ms=renderMs/renderCount,out=$('previewPerf');screen.dataset.previewPerf=JSON.stringify({fps:perfPlaying?fps:null,meanRenderMs:ms,peakRenderMs,sampleFrames:renderCount,playing:perfPlaying,width:screen.width,height:screen.height});if(out)out.textContent=(playing||takeSession?Math.round(fps)+' FPS':'静态')+' · '+ms.toFixed(1)+' ms · '+screen.width+'×'+screen.height;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;
     if(previewScale===null&&(playing||takeSession)){qualityState=qualityStep({...qualityState,scale:autoScale},{fps,ms,target:mobilePreview?30:60,max:mobilePreview?1/3:2/3});if(Math.abs(qualityState.scale-autoScale)>.001){autoScale=qualityState.scale;qualityChanged=true}}}
    if(qualityChanged){qualityChanged=false;dimensions(screen);ctx.drawImage(previewBuffer,0,0,screen.width,screen.height)}previewError='';previewFailures=0;previewRetryAt=0;$('previewFailure').hidden=true;$('status').textContent='实时预览';screen.dataset.webglRecoveries=String(contextRecoveries);if(generatedRuntime){const stats=generatedRuntime.stats;screen.dataset.renderStats=JSON.stringify(stats);const gpu=$('gpuPerf');if(gpu)gpu.textContent='GPU '+(stats.gpuFrameMs==null?({'unsupported':'不支持计时','waiting':'采样中','disjoint':'计时失效','context-lost':'上下文丢失'}[stats.gpuTimerStatus]??stats.gpuTimerStatus):stats.gpuFrameMs.toFixed(2)+' ms（最近有效样本）')+' · '+stats.drawCalls+' Draw Calls · '+stats.triangles+' 三角形 · '+(stats.importedTextureBytes/1048576).toFixed(2)+' MiB 贴图基级 · LOD '+(stats.lodActive?'高/中/低 '+[stats.lodFull,stats.lodMedium,stats.lodLow].join('/')+' · 几何减少 '+stats.lodTrianglesSaved+' 三角形':'全精度');const sd=$('sectionDiagnostic');if(sd){const message={'off':'未开启或切面处于边界','box cap':'箱体封口','mesh cap':'闭合三角网格封口','empty':'无交线'}[stats.sectionDiagnostic];sd.textContent='剖切诊断 · '+(message??('未封口：'+stats.sectionDiagnostic))}}
    }
   }catch(e){
+   committedCharacter=null;
    if(clearBlockedActorPreview(previewSampleTime(time)))return;
    playing=false;previewFailures++;previewRetryAt=performance.now()+Math.min(5000,500*2**Math.min(previewFailures,3));if(previewError!==e.message){
    previewError=e.message;
@@ -2389,18 +2394,56 @@ if(!localRender&&workspaceRoute==='native'){
    supports=quickFaceCache.supports;
   }
   const rangeOK=actor&&frame/frameRate>=actor.start-1e-7&&available>=1/60-1e-7;
+  // draw() exposes early diagnostic actor IDs. Placement requires proof that
+  // this exact actor, authored IR and timeline sample have actually painted.
+  const placementReady=canNudgePaintedPresenter(committedCharacter,actor,currentPreviewStamp(),screen.dataset.paintedTime);
   const canApply=!!(actor&&caps&&rangeOK&&!busy&&!locked.has(actor.track));
   const reason=!actor?'请在时间轴选中人物，或添加站立片段。':busy?'请暂停并结束导出、录制或草稿审阅。':
     cloudBlocked?'原版人物资产正在核验或无法加载。':!displayed?'请把播放头移到选中的人物片段内。':
     !caps?'等待当前人物画面完成，不能用未核实的形变。':locked.has(actor.track)?'人物轨已锁定。':
     !rangeOK?'片段末尾没有足够空间，请移动播放头。':'选预设和强度后，可从当前播放头写入表情。';
   return {id:actor?.id??null,name:actor?.name??'',frame,supports,canApply,reason,
+   position:actor?.ir.presenter.position??null, canMove:!!(displayed&&caps&&placementReady&&!busy&&!locked.has(actor.track)),
    age:actor?.ir?.presenter?.face?.clips?.length??0,
    model:caps?(caps.reconstructedV113?'Alan V11.3':'当前人物')+' · '+caps.arkitCount+'/52 形变':'',
    canCreate:!busy&&!cloudBlocked&&!locked.has(7)&&!muted.has(7)};
  }
+ // Reuse the selected timeline scene, object selection and SceneIR history.
+ let threeRevision=0, threeClip, threeIR, threeChoices=[], threeObjectById=new Map();
+ const threeState=()=>{
+  const c=selectedClip(),ir=c?.scene==='generated'&&c.track!==7?c.ir:null;
+  if(threeClip!==c||threeIR!==ir){
+   threeClip=c;threeIR=ir;threeRevision++;
+   const objects=ir?.objects??[];
+   threeObjectById=new Map(objects.map(o=>[o.id,o]));
+   if(objects.length!==threeChoices.length||objects.some((o,i)=>o.id!==threeChoices[i].id||o.name!==threeChoices[i].name))
+    threeChoices=objects.map(({id,name})=>({id,name}));
+  }
+  const current=threeObjectById.get(objectId);
+  return {id:c?.id,revision:threeRevision,selected:current?.id,position:current?.position,
+   objects:threeChoices,
+   blocked:productionBlocked()||!!production.pending()||!!(c&&locked.has(c.track))};
+ };
  const oneUI=oneWorkspace=installOneWorkspace({
   installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip:selectProductionClip,
+  proThree:{
+   read:threeState,
+   choose(id,object){
+    const state=threeState();
+    if(state.blocked||id!==state.id||!state.objects.some(o=>o.id===object))throw Error('当前对象不可编辑，请重新选择片段。');
+    objectId=object;contextInspector.request('object');refresh();
+   },
+   write(expected,position){
+    const state=threeState(),c=selectedClip();
+    if(state.blocked||!state.position||state.id!==expected.id||state.revision!==expected.revision||state.selected!==expected.selected)
+     throw Error('当前对象已变化，请重新选择。');
+    if(position.length!==3||position.some(v=>!Number.isFinite(v)||v< -30||v>30))throw Error('位置必须介于 -30 与 30。');
+    if(position.every((v,i)=>v===state.position[i]))return false;
+    const raw=structuredClone(c.ir);
+    raw.objects.find(o=>o.id===state.selected).position=position;
+    updateIR(c,raw,{preserveName:true});return true;
+   }
+  },
   openDedicated:alpha3?id=>alpha2Shell?.openModule(id):null,
   importAudio:importProductionAudio,
   hasAudio:track=>clips.some(c=>c.kind==='audio'&&c.track===track),
@@ -2452,6 +2495,13 @@ if(!localRender&&workspaceRoute==='native'){
   },
   proCharacter:{
    read:readProCharacter,
+   move({id:target,axis,step}){
+    const x=readProCharacter(),c=selectedClip();
+    if(!x.canMove||x.id!==target||![0,1,2].includes(axis)||![-.1,.1].includes(step))
+     throw Error('请在播放头选中可编辑的人物片段。');
+    updateIR(c,nudgePresenterPlacement(c.ir,axis,step),{preserveName:true});
+    say('人物站位已更新 · 可撤销');
+   },
    create(){
     if(!readProCharacter().canCreate)throw Error('请先结束当前操作，并解锁、启用人物轨。');
     const ir=motionAssetIR('idle',4,1,1);
@@ -2470,6 +2520,21 @@ if(!localRender&&workspaceRoute==='native'){
     const proposal=commands.plan({revision:now.revision,op:'insert',clipId:target,settings});
     const result=commands.apply(proposal.token);
     say('已在人物片段写入原生表情，可撤销。');return result;
+   }
+  },
+  proAudio:{
+   read(track){
+    const c=selectedClip();
+    if(c?.kind!=='audio'||c.track!==track)return null;
+    return {id:c.id,name:c.name,gain:c.gain??1,editable:!locked.has(track)&&!productionBlocked()&&!production.pending()};
+   },
+   nudge(track,id,delta){
+    const c=selectedClip();
+    if(![5,6].includes(track)||![-.05,.05].includes(delta)||c?.id!==id||c.kind!=='audio'||c.track!==track||
+     locked.has(track)||productionBlocked()||production.pending())throw Error('片段已变化、音轨锁定或工程忙碌。');
+    const gain=clamp(Math.round(((c.gain??1)+delta)*100)/100,0,1);
+    if(gain===(c.gain??1))return;
+    change(()=>{c.gain=gain});
    }
   },
   renderThumbnail:async (clipId,targetTime)=>{
