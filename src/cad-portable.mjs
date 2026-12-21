@@ -11,6 +11,7 @@ const sha=async b=>{
 function normalized(raw){
  const s=validateScene(raw);
  const ancestry=s.cad?.lineage??s.cad?.favoriteSnapshot;
+ need(ancestry?.schema!=='alan.cad.favorite-snapshot-lineage/v3','v3 回流快照仅可保存于本机工程，不支持进一步便携交接');
  need(s.cad?.format==='glb'&&s.cad.classification==='unverified'&&ancestry?.status==='unverified-self-asserted','仅支持含未验证来源自述的 GLB 收藏');
  need(s.objects.every(o=>o.shape==='mesh')&&s.objects.length===ancestry.parts.length,'部件覆盖不一致');
  need(!s.presenter&&!s.ik&&!s.physics&&!s.motion&&!s.electronics&&!s.electronicsInstances&&!s.electrical,'本版仅支持独立 CAD 网格收藏');
