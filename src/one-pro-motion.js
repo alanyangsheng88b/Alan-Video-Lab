@@ -7,10 +7,12 @@ export function installOneProMotion({read,selectLayer,write,fade}) {
  const panel=el('section');panel.id='oneProMotion';panel.setAttribute('aria-labelledby','oneProMotionTitle');
  const heading=el('h3','动效文字');heading.id='oneProMotionTitle';
  const target=el('strong'),hint=el('small'),group=el('div');
+ hint.id='oneProMotionTitleHint';
  const layers=el('select'),layerLabel=el('label','文字图层');
  layers.id='oneProMotionLayer';layerLabel.htmlFor=layers.id;layerLabel.append(layers);
  const field=el('input'),fieldLabel=el('label','显示文字');
  field.type='text';field.id='oneProMotionText';field.maxLength=100;field.autocomplete='off';
+ field.setAttribute('aria-describedby',hint.id);
  fieldLabel.htmlFor=field.id;fieldLabel.append(field);
  const actions=el('div');actions.className='one-motion-actions';
  const apply=el('button','应用文字'),reset=el('button','取消试调');

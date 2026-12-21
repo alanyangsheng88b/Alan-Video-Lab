@@ -108,14 +108,16 @@ test('changing targets or locking a track cannot apply an old title draft',async
  await page.locator(field).fill('不要把此草稿写入另一个片段');
  await choose(page,first);
  await expect(page.locator(apply)).toBeDisabled();
- await expect(page.locator('#oneProMotion small')).toContainText('目标或工程已变化');
+ await expect(page.locator('#oneProMotionTitleHint')).toContainText('目标或工程已变化');
+ await expect(page.locator('.one-motion-fade')).toBeHidden(); // Kinetic type layer is not plain text/subtitle.
  await expect(page.locator(field)).toHaveValue('不要把此草稿写入另一个片段');
  await page.locator(reset).click();
  await expect(page.locator(field)).toHaveValue('信号正在成形');
  await page.locator('#lanes .lane[data-track="2"]').getByRole('button',{name:'锁定',exact:true}).click();
  await expect(page.locator(field)).toBeDisabled();
  await expect(page.locator(apply)).toBeDisabled();
- await expect(page.locator('#oneProMotion small')).toContainText('请先解锁');
+ await expect(page.locator('#oneProMotionTitleHint')).toContainText('请先解锁');
+ await expect(page.locator('.one-motion-fade')).toBeHidden();
  const after=await snapshot(page);
  expect(after.clips.map((c:{ir:{motion:{layers:{title:string}[]}}})=>c.ir.motion.layers.map(l=>l.title)))
   .toEqual([['信号正在成形'],['信号正在成形','保留这行图层']]);

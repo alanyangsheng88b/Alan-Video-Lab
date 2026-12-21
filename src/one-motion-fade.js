@@ -2,6 +2,7 @@ export function installOneMotionFade(apply){
  const panel=document.createElement('section'),button=document.createElement('button'),note=document.createElement('small'),status=document.createElement('output');
  panel.className='one-motion-fade';panel.setAttribute('aria-label','文字图层淡出');
  button.type='button';button.textContent='从播放头淡出';status.setAttribute('role','status');
+ note.id='oneMotionFadeHint';button.setAttribute('aria-describedby',note.id);
  panel.append(button,note,status);
  let latest=null;
  function refresh(state,hasDraft){
