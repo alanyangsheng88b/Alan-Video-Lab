@@ -21,7 +21,11 @@ export async function selectProfile(format,withAudio,{video,audio}){
 
 export const sampleRate=48000;
 const samples=seconds=>Math.round(seconds*sampleRate);
-export const frameSamples=(duration,fps)=>Math.ceil(duration*fps)*(sampleRate/fps);
+// Shared encoded-frame clock. Do not change the existing ceil boundary or
+// add rounding epsilon here: every executor uses the same authored duration.
+export const renderFrameCount=(duration,fps)=>Math.ceil(duration*fps);
+export const lastRenderFrameTime=(duration,fps)=>Math.max(0,renderFrameCount(duration,fps)-1)/fps;
+export const frameSamples=(duration,fps)=>renderFrameCount(duration,fps)*(sampleRate/fps);
 
 export function mixSpan(clip,available,total){
   const start=samples(clip.start),offset=samples(clip.offset),gain=clip.gain??1;

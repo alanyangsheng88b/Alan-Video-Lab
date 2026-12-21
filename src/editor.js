@@ -1,6 +1,8 @@
 import {mediaInsertState,mediaStateMessage,watchMediaInsertState,bindMediaInsertCard} from './media-insert-readiness.mjs';
 import {planMotionLayerFade,canPlanMotionLayerFade} from './motion-layer-fade.mjs';
 import {nativeMotionAppendPlan} from './one-pro-character-motion.mjs';
+import {readOneNativeCap,planOneNativeCap} from './one-pro-character-cap.mjs';
+import {lastRenderFrameTime} from './browser-export-plan.mjs';
 import {sceneTransformVector} from './one-three-transform.mjs';
 import {createCloudActorWriteGate,nativeTierReadback} from './one-pro-character-tiers.mjs';
 import {planPrecisionTrim} from './precision-trim.mjs';
@@ -921,7 +923,10 @@ function dragDirect(d,e){
  d.draft=raw;dirty=true;
 }
 function finishDirect(d){
- if(!d.draft)return;dirty=true;
+ // A selection can paint while the pointer is held, leaving its editing
+ // affordances disabled by viewGesture. Repaint after release even when
+ // the user only selected an object and created no draft/history edit.
+ dirty=true;if(!d.draft)return;
  try{
   if(d.clip){updateIR(d.clip,d.draft);say((d.actor?'ALAN 位置':d.record?'位置关键帧':'对象位置')+'已保存 · 可撤销')}
   else{const raw=structuredClone(d.draft);raw.title='大A · 自定义场景';raw.presenter.take=[{...rehearsalFrame,position:raw.presenter.position.slice(),time:0}];const ir=validateScene(raw);addScene('generated',0,{name:ir.title,ir,duration:ir.duration});rehearsalPose=null;say('ALAN 已加入工程 · 可撤销')}
@@ -1038,7 +1043,7 @@ welcomeScene.tracks=[];welcomeScene.captions=[];welcomeScene.objects.find(o=>o.i
 function previewSampleTime(t){
  if(playing||!clips.length)return t;
  const end=duration();
- return t<end?t:Math.max(0,Math.ceil(end*frameRate)-1)/frameRate;
+ return t<end?t:lastRenderFrameTime(end,frameRate);
 }
 function needsOriginalActor(source,sampleTime){
  return source.some(c=>c.ir?.presenter&&active(c,sampleTime)&&!muted.has(c.track)&&!c.nla?.disabled);
@@ -2493,6 +2498,17 @@ if(!localRender&&workspaceRoute==='native'){
    canCreate:!busy&&!cloudBlocked&&!locked.has(7)&&!muted.has(7),
    motion:{stamp:productionKey()+':'+presenterAssetRevision(),enabled:!motionReason,reason:motionReason}};
  }
+ function readProCharacterCap(state=readProCharacter()){
+  const c=selectedClip(),actor=c?.id===state.id&&c?.ir?.presenter?c:null;
+  const available=generatedRuntime?.presenterDiagnostics?.wardrobeParts;
+  return {...readOneNativeCap({
+   id:actor?.id??null,frame:state.frame,revision:productionKey(),modelRevision:presenterAssetRevision(),
+   source:actor?.ir,painted:state.canMove,
+   reviewed:['cloud-reviewed','local-reviewed'].includes(app.dataset.actorSource),
+   capAvailable:Array.isArray(available)&&available.includes('cap'),
+   modelBusy:openingDefaultActor||cloudActorWrites.busy()||app.dataset.cloudActorState==='loading'
+  }),scope:JSON.stringify([projectSequence,actor?.id??null])};
+ }
  // Reuse the selected timeline scene, object selection and SceneIR history.
  let threeRevision=0, threeClip, threeIR, threeChoices=[], threeObjectById=new Map();
  const threeState=()=>{
@@ -2631,6 +2647,16 @@ if(!localRender&&workspaceRoute==='native'){
   },
   proCharacter:{
    read:readProCharacter,
+   cap:{
+    read:readProCharacterCap,
+    write({stamp,style}){
+     const current=readProCharacterCap(),c=selectedClip();
+     if(!c||c.id!==current.id)throw Error('选中的人物片段已变化。');
+     const next=planOneNativeCap({source:c.ir,current,stamp,style});
+     if(!next)return false;
+     updateIR(c,next,{preserveName:true});return true;
+    }
+   },
    tiers:cloudReview&&{
     availability:cloudReview.availability,current:cloudReview.current,blocked:cloudReview.blocked,
     canSwitch:()=>!cloudActorWrites.busy()&&!openingDefaultActor&&app.dataset.cloudActorState!=='loading'&&

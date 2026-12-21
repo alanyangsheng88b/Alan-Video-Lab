@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process';
 import {preview} from 'vite';
 import {chromium} from '@playwright/test';
 import {renderOptions,splitNarration,prepareWav,narrationFilter} from './local-narration.mjs';
+import {renderFrameCount} from '../src/browser-export-plan.mjs';
 let options;
 try{options=renderOptions(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
 const {projectPath,outputPath,quality,format,fps:requestedFps,wav}=options;
@@ -38,7 +39,7 @@ try{
  const info=await page.evaluate(p=>window.__alanRender.prepare(p),picture);
  const fps=requestedFps===undefined?(info.fps??30):Number(requestedFps);if(![30,60].includes(fps))throw Error('Invalid fps');
  const h=Number(quality),long=Math.round(h*16/9/2)*2,[width,height]=info.ratio==='9:16'?[h,long]:info.ratio==='1:1'?[h,h]:info.ratio==='4:3'?[Math.round(h*4/3/2)*2,h]:[long,h];
- const count=Math.ceil(info.duration*fps);
+ const count=renderFrameCount(info.duration,fps);
  const audio=narration?narrationFilter(cue,narration.duration,info.duration,fps):null;
  for(let i=0;i<count;i++){if(ctrl.signal.aborted)throw Error('Cancelled');const data=await page.evaluate(({t,w,h})=>window.__alanRender.frame(t,w,h),{t:i/fps,w:width,h:height});await writeFile(join(dir,'frame-'+String(i).padStart(6,'0')+'.png'),Buffer.from(data,'base64'));if(i===count-1||i%30===0)console.log('Frames '+(i+1)+'/'+count)}
  if(format==='png'){const target=resolve(outputPath);await mkdir(target);try{for(let i=0;i<count;i++){const n='frame-'+String(i).padStart(6,'0')+'.png';await writeFile(join(target,n),await readFile(join(dir,n)),{flag:'wx'})}}catch(e){await rm(target,{recursive:true,force:true});throw e}}

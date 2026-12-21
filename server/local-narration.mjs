@@ -3,9 +3,9 @@ import {execFile} from 'node:child_process';
 import {copyFile,lstat} from 'node:fs/promises';
 import {extname,join,resolve} from 'node:path';
 import {promisify} from 'node:util';
+import {frameSamples,sampleRate as rate} from '../src/browser-export-plan.mjs';
 
 const run=promisify(execFile);
-const rate=48000;
 const samples=seconds=>Math.round(seconds*rate);
 
 export function renderOptions(args){
@@ -74,7 +74,7 @@ export function narrationFilter(cue,wavDuration,duration,fps){
   if(length<1||offset+length>samples(wavDuration)+1)throw Error('Narration region exceeds the supplied WAV');
   if(start+length>samples(duration)+1)throw Error('Narration exceeds the visual timeline; shorten the recording or extend the scene');
   // Align after resampling. Never shorten the video to the audio stream.
-  const total=Math.ceil(duration*fps)*(rate/fps);
+  const total=frameSamples(duration,fps);
   return ['aresample='+rate,'atrim=start_sample='+offset+':end_sample='+(offset+length),
     'asetpts=PTS-STARTPTS','volume='+(cue?.gain??1).toFixed(6),'adelay='+start+'S:all=1',
     'apad=whole_len='+total,'atrim=end_sample='+total].join(',');
