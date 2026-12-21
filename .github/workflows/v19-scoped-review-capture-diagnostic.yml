@@ -1,0 +1,104 @@
+name: V19 scoped review capture diagnostic
+
+# One isolated diagnostic, never a release gate or a feature/main push job.
+on:
+  push:
+    branches: ['diagnostic/v3-review-capture-stage-v19']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-lab-v19-scoped-review-capture-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  capture-stage:
+    if: github.repository == 'alanyangsheng88b/Alan-Video-Lab' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/v3-review-capture-stage-v19' && github.run_attempt == 1 && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      REVIEW_APP_SHA: 3362c57343d3318870c5177e96df8299df6bad60
+      REVIEW_PROBE_BLOB: bd00a6928b34523e73f48a1a07e6f2ddfb60b312
+    steps:
+      - name: Read only the diagnostic preload from its named branch
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Stage the payload-filtering preload outside source
+        run: |
+          umask 077
+          install -m 0600 tests/v19-review-capture-stage-only.cjs "$RUNNER_TEMP/v19-review-capture-stage-only.cjs"
+          mkdir -p "$RUNNER_TEMP/v19-review-capture-proof"
+
+      - name: Check out the real v19 application and unchanged probe
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.REVIEW_APP_SHA }}
+          persist-credentials: false
+      - name: Prove source identity and clean checkout
+        env:
+          DIAGNOSTIC_WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEW_APP_SHA"
+          test "$(git hash-object tests/collaboration-release.probe.mjs)" = "$REVIEW_PROBE_BLOB"
+          test -z "$(git status --porcelain)"
+          {
+            printf 'diagnostic-workflow=%s\napplication=%s\n' "$DIAGNOSTIC_WORKFLOW_SHA" "$REVIEW_APP_SHA"
+            printf 'application-tree=%s\nprobe-blob=%s\n' "$(git rev-parse HEAD^{tree})" "$REVIEW_PROBE_BLOB"
+          } | tee "$RUNNER_TEMP/v19-review-capture-proof/provenance.txt"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the unchanged v19 application
+        env:
+          CF_PAGES_COMMIT_SHA: ${{ env.REVIEW_APP_SHA }}
+        run: npm run build
+      - name: Verify build provenance
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const b=JSON.parse(fs.readFileSync('dist/build-info.json')); const p=JSON.parse(fs.readFileSync('package.json')); assert.equal(b.name,p.name); assert.equal(b.version,p.version); assert.equal(b.commit,process.env.REVIEW_APP_SHA);"
+          cat dist/build-info.json >> "$RUNNER_TEMP/v19-review-capture-proof/provenance.txt"
+      - run: npx playwright install --with-deps chromium
+      - name: Verify the same Chromium build used by the two red runs
+        run: |
+          browser="$HOME/.cache/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
+          version=$("$browser" --version)
+          case "$version" in
+            *'160.0.8195.19'*) ;;
+            *) printf 'Unexpected Chromium: %s\n' "$version" >&2; exit 1 ;;
+          esac
+          printf 'browser=%s\nnode=%s\n' "$version" "$(node -v)" | tee -a "$RUNNER_TEMP/v19-review-capture-proof/provenance.txt"
+
+      - name: Real 30-second GaN browser export (exclusive software renderer)
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-exclusive-render/browser-report.json
+        run: >-
+          npm run e2e -- --project=chromium --workers=1
+          --grep '30 second GaN real H264 export and decoded playback'
+          --output test-results-exclusive-render --reporter=list,json
+
+      - name: Replay unchanged same-session scoped review with timings only
+        env:
+          DEBUG: 'pw:protocol'
+          DEBUG_COLORS: '0'
+        run: |
+          set -o pipefail
+          node -r "$RUNNER_TEMP/v19-review-capture-stage-only.cjs" tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay 2>&1             | tee "$RUNNER_TEMP/v19-review-capture-proof/replay.log"
+
+      - name: Retain allowlisted synthetic evidence even when the gate is red
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: v19-scoped-review-capture-diagnostic
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/v19-review-capture-proof/*.txt
+            ${{ runner.temp }}/v19-review-capture-proof/replay.log
+            ${{ runner.temp }}/alan-alpha17-review/*.png
+            ${{ runner.temp }}/alan-alpha17-review/report.json
+            test-results-exclusive-render/browser-report.json
