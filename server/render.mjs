@@ -8,6 +8,15 @@ import {preview} from 'vite';
 import {chromium} from '@playwright/test';
 import {renderOptions,splitNarration,prepareWav,narrationFilter} from './local-narration.mjs';
 import {renderFrameCount} from '../src/browser-export-plan.mjs';
+// New portable path requires its own explicit manifest and never changes old commands.
+if(process.argv.slice(2).includes('--portable-manifest')){
+ const ctrl=new AbortController();const cancel=()=>ctrl.abort(Error('Cancelled'));
+ const signal=AbortSignal.any([ctrl.signal,AbortSignal.timeout(240000)]);
+ process.once('SIGINT',cancel);process.once('SIGTERM',cancel);
+ try{const {runPortableRender}=await import('./local-portable-render.mjs');const r=await runPortableRender(process.argv.slice(2),{signal});console.log('PORTABLE_RENDER_RECEIPT='+JSON.stringify(r))}
+ catch(e){console.error(signal.aborted?(ctrl.signal.aborted?'Cancelled':'Portable render timed out'):e.message);process.exitCode=1}
+ finally{process.removeListener('SIGINT',cancel);process.removeListener('SIGTERM',cancel)}
+}else{
 let options;
 try{options=renderOptions(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
 const {projectPath,outputPath,quality,format,fps:requestedFps,wav}=options;
@@ -55,3 +64,4 @@ try{
   (audio?' (H.264 + AAC, explicit local WAV)':' (scene/text only, no audio)'));
 }catch(e){console.error(e.message);process.exitCode=1}
 finally{await browser?.close();if(server?.httpServer)await new Promise(r=>server.httpServer.close(r));if(dir)await rm(dir,{recursive:true,force:true})}
+}
