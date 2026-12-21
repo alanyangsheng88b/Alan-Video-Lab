@@ -137,7 +137,7 @@ export function createElectronicsScene(entry,record,motion='lesson',duration=30)
    objects:[part],tracks:[...(keys.length?[{object:part.id,property:'rotation',keys}]:[]),...(motion==='lesson'?[
      {object:'@camera',property:'position',keys:[v(0,[3.35,3.2,4.65],'smooth'),v(duration*8/30,[3.35,3.2,4.65],'smooth'),v(duration*11/30,[2.85,3.85,2.9],'smooth'),v(duration*17.8/30,[2.9,3.95,3.1],'smooth'),v(duration*24/30,[3.7,3,4.6],'smooth'),v(duration,[3.35,3.2,4.65])]},
    ]:[])],captions:[],signals:[],labels:[],
-   review:[['thickfilm','trench'].includes(record.declaration?.model?.source)?record.declaration.note:'精细外观与原网页拆装演示；教学可视化，不代表真实电路仿真。','以资产版本和 SHA-256 锁定模型；原始源码与派生件分开保管。'],
+   review:[['thickfilm','trench','film'].includes(record.declaration?.model?.source)?record.declaration.note:'精细外观与原网页拆装演示；教学可视化，不代表真实电路仿真。','以资产版本和 SHA-256 锁定模型；原始源码与派生件分开保管。'],
    cinema:{studio:true,environment:.86,shadow:true,exposure:1.05},
    electronics:validateElectronics({id:entry.id,version:record.version,sha256:record.sha256,anchor:part.id,motion,...(record.variant?{variant:record.variant}:{})})};
 }

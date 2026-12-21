@@ -2,6 +2,7 @@ import {mediaInsertState,mediaStateMessage,watchMediaInsertState,bindMediaInsert
 import {planMotionLayerFade,canPlanMotionLayerFade} from './motion-layer-fade.mjs';
 import {nativeMotionAppendPlan} from './one-pro-character-motion.mjs';
 import {readOneNativeCap,planOneNativeCap} from './one-pro-character-cap.mjs';
+import {readOneNativeFootwear,planOneNativeFootwear} from './one-pro-character-footwear.mjs';
 import {lastRenderFrameTime} from './browser-export-plan.mjs';
 import {sceneTransformVector} from './one-three-transform.mjs';
 import {createCloudActorWriteGate,nativeTierReadback} from './one-pro-character-tiers.mjs';
@@ -71,8 +72,8 @@ import {installFaceStudio} from './face-studio.js';
 let faceStudio,motionLibraryPro,faceProStudio,faceAudition=false,faceAudioKey=null,reviewFaceCamera=false;
 import {installMobileStudio} from './mobile-studio.js';
 import {version as studioVersion} from '../package.json';
-import {tracks,active,localTime,endTime,split,canSplit,clamp,template,recipe,snapTime,fadeAt} from './core';
-import {clipPoint,clipPointerTime,fitTimelineZoom,stepTime,trimDelta,marksAfterMove,marksAfterSplit,duplicateStart,shortcut} from './timeline-interaction.mjs';
+import {tracks,active,localTime,endTime,split,canSplit,clamp,template,recipe,fadeAt} from './core';
+import {clipPoint,clipPointerTime,fitTimelineZoom,stepTime,trimDelta,marksAfterMove,marksAfterSplit,duplicateStart,timelineDropStart,resolveClipDrop,canCommitClipMove,shortcut} from './timeline-interaction.mjs';
 import {createTimelineFeedback,labelClip,cutPoint} from './timeline-ui.js';
 import {makeRuntime,names,overlay} from './scenes';
 import sceneSource from './scenes.js?raw';
@@ -301,10 +302,7 @@ function drawAudioWave(c,button,offset=c.offset,duration=c.duration){
 // Keep native drag-and-drop for library assets. Only existing clips have a grab point.
 let clipDrag=null;
 function dropTime(raw,exclude){
- if(!snapping)return Math.max(0,raw);
- const edges=[time];
- for(const c of clips)if(c!==exclude)edges.push(c.start,c.start+c.duration);
- return snapTime(raw,edges,8/zoom,frameRate);
+ return timelineDropStart(raw,clips,exclude,{snapping,time,zoom,fps:frameRate});
 }
 function bindClipDrag(b,c,body){
  b.draggable=!locked.has(c.track);
@@ -316,8 +314,7 @@ function bindClipDrag(b,c,body){
  b.ondragend=()=>{clipDrag=null};
 }
 function moveClip(c,at,index){
- if(exporting||takeSession||locked.has(index)||locked.has(c.track)||!clips.includes(c))return;
- if(c.track===index&&Math.abs(at-c.start)<1e-9)return;
+ if(!canCommitClipMove(clips,c,at,index,locked,exporting||takeSession))return;
  playing=false;
  change(()=>{
   annotations=marksAfterMove(annotations,c,at,index);
@@ -333,9 +330,7 @@ function dropOnTrack(e,body,index){
  const kind=payload.slice(0,colon),key=payload.slice(colon+1);
  const raw=(e.clientX-body.getBoundingClientRect().left)/zoom;
  if(kind==='clip'){
-  const c=drag?.clip;
-  if(!c||c.id!==key||locked.has(c.track)||!clips.includes(c))return;
-  if(c.track!==index&&!(c.kind==='audio'&&[5,6].includes(index))&&!(c.kind==='text'&&[3,4].includes(index)))return;
+  const c=resolveClipDrop(clips,drag,key,index,locked);if(!c)return;
   const at=dropTime(raw-drag.offset,c);
   moveClip(c,at,index);
   return;
@@ -2509,6 +2504,16 @@ if(!localRender&&workspaceRoute==='native'){
    modelBusy:openingDefaultActor||cloudActorWrites.busy()||app.dataset.cloudActorState==='loading'
   }),scope:JSON.stringify([projectSequence,actor?.id??null])};
  }
+ function readProCharacterFootwear(state=readProCharacter()){
+  const c=selectedClip(),actor=c?.id===state.id&&c?.ir?.presenter?c:null;
+  return readOneNativeFootwear({
+   id:actor?.id??null,source:actor?.ir,project:projectSequence,revision:productionKey(),
+   frame:state.frame,modelRevision:presenterAssetRevision(),painted:state.canMove,locked:!!actor&&locked.has(actor.track),
+   reviewed:['cloud-reviewed','local-reviewed'].includes(app.dataset.actorSource),
+   parts:generatedRuntime?.presenterDiagnostics?.wardrobeParts,
+   modelBusy:openingDefaultActor||cloudActorWrites.busy()||app.dataset.cloudActorState==='loading'
+  });
+ }
  // Reuse the selected timeline scene, object selection and SceneIR history.
  let threeRevision=0, threeClip, threeIR, threeChoices=[], threeObjectById=new Map();
  const threeState=()=>{
@@ -2647,6 +2652,16 @@ if(!localRender&&workspaceRoute==='native'){
   },
   proCharacter:{
    read:readProCharacter,
+   footwear:{
+    read:readProCharacterFootwear,
+    write({part,style,stamp}){
+     const current=readProCharacterFootwear(),c=selectedClip();
+     if(!c||c.id!==current.id)throw Error('选中的人物片段已变化。');
+     const next=planOneNativeFootwear({source:c.ir,current,part,style,stamp});
+     if(!next)return false;
+     updateIR(c,next,{preserveName:true});return true;
+    }
+   },
    cap:{
     read:readProCharacterCap,
     write({stamp,style}){
