@@ -22,8 +22,8 @@ jobs:
           python3 - <<'PY'
           import base64,datetime,hashlib,json,os,pathlib,platform,re,signal,subprocess,time
           PIN="2022c4aa302aaaf9b4944661f85f40694eccb796"
-          BUDGET={"project-identity-unit":120,"openspec-strict":360}
-          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm"}
+          BUDGET={"project-identity-unit":120,"openspec-strict":360,"timeline-docker-x64":300,"timeline-docker-arm64":300}
+          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm","timeline-docker-x64":"ubuntu-24.04","timeline-docker-arm64":"ubuntu-24.04-arm"}
           KEYS={"schema","task_id","task_type","source_commit","budget_seconds","depends_on"}
           def pairs(items):
               d={}
@@ -99,9 +99,9 @@ jobs:
           python3 - <<'PY'
           import base64,datetime,hashlib,json,os,pathlib,platform,re,signal,subprocess,time
           PIN="2022c4aa302aaaf9b4944661f85f40694eccb796"
-          BUDGET={"project-identity-unit":120,"openspec-strict":360}
-          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm"}
-          ARCH={"project-identity-unit":"x86_64","openspec-strict":"aarch64"}
+          BUDGET={"project-identity-unit":120,"openspec-strict":360,"timeline-docker-x64":300,"timeline-docker-arm64":300}
+          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm","timeline-docker-x64":"ubuntu-24.04","timeline-docker-arm64":"ubuntu-24.04-arm"}
+          ARCH={"project-identity-unit":"x86_64","openspec-strict":"aarch64","timeline-docker-x64":"x86_64","timeline-docker-arm64":"aarch64"}
           KEYS={"schema","task_id","task_type","source_commit","budget_seconds","depends_on"}
           digest=lambda raw:hashlib.sha256(raw).hexdigest()
           def pairs(items):
@@ -132,18 +132,85 @@ jobs:
           started=datetime.datetime.now(datetime.timezone.utc).isoformat()
           print("QUEUE_LEASE="+json.dumps({"lease":row["lease"],"task_id":m["task_id"],"worker_boot_sha256":boot,"state":"running","started_at":started}),flush=True)
           start=time.monotonic()
-          if m["task_type"]=="project-identity-unit":
-              argv=["node","--test","tests/one-project-identity.test.mjs"]
+          docker_receipt=None
+          if m["task_type"].startswith("timeline-docker-"):
+              # Official Node multi-architecture index: node:22.24.0-bookworm-slim.
+              # https://hub.docker.com/layers/library/node/22.24-bookworm-slim/images/sha256-7d44e1134e45410e9d513b5b0ca605e0d5b2140eee40fcf77e85f3dded87e4ce
+              image="docker.io/library/node@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e"
+              expected_arch="arm64" if m["task_type"]=="timeline-docker-arm64" else "amd64"
+              def remaining():
+                  seconds=m["budget_seconds"]-(time.monotonic()-start)
+                  assert seconds>0,"task budget exhausted"
+                  return seconds
+              def docker(*args):
+                  return subprocess.run(["docker",*args],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,check=True,timeout=remaining()).stdout
+              assert subprocess.check_output(["git","hash-object","src/timeline-overlaps.mjs"],text=True).strip()=="695f610f6e282b838f8e8d8d59e2faa671e37a44"
+              assert subprocess.check_output(["git","hash-object","tests/timeline-overlaps.test.mjs"],text=True).strip()=="a96bb3591905e639b63f94a645da001cda34617a"
+              phase=time.monotonic()
+              pulled=docker("pull","--platform","linux/"+expected_arch,image)
+              print(pulled.decode("utf-8","replace"),flush=True)
+              pull_ms=round((time.monotonic()-phase)*1000)
+              info=json.loads(docker("image","inspect",image))[0]
+              assert info["Os"]=="linux" and info["Architecture"]==expected_arch
+              assert any(s.endswith("@"+image.split("@",1)[1]) for s in info["RepoDigests"]),"image index digest mismatch"
+              proof_js="""const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),cp=require('node:child_process');
+              assert.equal(process.getuid(),1000);assert.equal(process.getgid(),1000);assert.equal(process.version,'v22.24.0');
+              assert.ok(['x64','arm64'].includes(process.arch));
+              assert.ok(Object.values(os.networkInterfaces()).flat().every(n=>n.internal));
+              const status=fs.readFileSync('/proc/self/status','utf8');
+              assert.match(status,/^CapEff:\\s+0+$/m);assert.match(status,/^NoNewPrivs:\\s+1$/m);
+              assert.throws(()=>fs.accessSync('/work/src/timeline-overlaps.mjs',fs.constants.W_OK));
+              assert.equal(fs.existsSync('/var/run/docker.sock'),false);assert.equal(process.env.GITHUB_TOKEN,undefined);assert.equal(process.env.GH_TOKEN,undefined);
+              console.log('CONTAINER_RUNTIME='+JSON.stringify({version:process.version,architecture:process.arch,uid:process.getuid(),gid:process.getgid(),network:'loopback-only',capabilities:'none',no_new_privileges:true,readonly_source:true}));
+              const r=cp.spawnSync(process.execPath,['--test','tests/timeline-overlaps.test.mjs'],{stdio:'inherit'});process.exit(r.status===null?1:r.status);"""
+              root=pathlib.Path.cwd()
+              name="product-verify-"+row["run_id"]+"-"+m["task_id"]
+              cid=None
+              try:
+                  phase=time.monotonic()
+                  cid=docker("create","--name",name,"--pull","never","--user","1000:1000","--network","none","--read-only",
+                             "--cap-drop","ALL","--security-opt","no-new-privileges=true","--pids-limit","64","--memory","512m","--cpus","1",
+                             "--mount","type=bind,source="+str(root/"src")+",destination=/work/src,readonly",
+                             "--mount","type=bind,source="+str(root/"tests")+",destination=/work/tests,readonly",
+                             "--workdir","/work","--entrypoint","node",image,"-e",proof_js).decode().strip()
+                  assert re.fullmatch(r"[a-f0-9]{64}",cid)
+                  create_ms=round((time.monotonic()-phase)*1000)
+                  cfg=json.loads(docker("inspect",cid))[0]
+                  host=cfg["HostConfig"]; assert cfg["Config"]["User"]=="1000:1000"
+                  assert host["NetworkMode"]=="none" and host["ReadonlyRootfs"] and not host["Privileged"] and "ALL" in host["CapDrop"]
+                  assert any(x.startswith("no-new-privileges") for x in host["SecurityOpt"]) and host["PidsLimit"]==64 and host["Memory"]==512*1024*1024 and host["NanoCpus"]==1000000000
+                  assert {(x["Destination"],x["RW"],x["Type"]) for x in cfg["Mounts"]}=={("/work/src",False,"bind"),("/work/tests",False,"bind")}
+                  phase=time.monotonic()
+                  attached=subprocess.run(["docker","start","-a",cid],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=remaining(),check=False)
+                  output=attached.stdout
+                  state=json.loads(docker("inspect",cid))[0]["State"]
+                  assert state["Status"]=="exited" and not state["Running"]
+                  code=state["ExitCode"]
+                  run_ms=round((time.monotonic()-phase)*1000)
+              finally:
+                  # Only this uniquely named, short-lived, selected test container is cleaned up.
+                  if cid is not None:
+                      phase=time.monotonic()
+                      subprocess.run(["docker","rm","-f",cid],check=True,timeout=15,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+                      probe=subprocess.run(["docker","inspect",cid],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
+                      assert probe.returncode!=0,"container release not verified"
+                      release_ms=round((time.monotonic()-phase)*1000)
+              docker_receipt={"image":image,"image_id":info["Id"],"image_architecture":info["Architecture"],"image_bytes":info["Size"],
+                              "pull_ms":pull_ms,"create_ms":create_ms,"run_ms":run_ms,"release_ms":release_ms,"container_removed":True,
+                              "network":"none","uid":1000,"read_only":True,"memory_limit_bytes":512*1024*1024,"cpu_limit":1}
           else:
-              argv=["npx","--yes","--package=@fission-ai/openspec@2.4.0","openspec","validate","--all","--strict","--json"]
-          proc=subprocess.Popen(argv,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
-          try:
-              output,_=proc.communicate(timeout=m["budget_seconds"])
-              code=proc.returncode
-          except subprocess.TimeoutExpired:
-              os.killpg(proc.pid,signal.SIGKILL)
-              output,_=proc.communicate()
-              code=124
+              if m["task_type"]=="project-identity-unit":
+                  argv=["node","--test","tests/one-project-identity.test.mjs"]
+              else:
+                  argv=["npx","--yes","--package=@fission-ai/openspec@2.4.0","openspec","validate","--all","--strict","--json"]
+              proc=subprocess.Popen(argv,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
+              try:
+                  output,_=proc.communicate(timeout=m["budget_seconds"])
+                  code=proc.returncode
+              except subprocess.TimeoutExpired:
+                  os.killpg(proc.pid,signal.SIGKILL)
+                  output,_=proc.communicate()
+                  code=124
           after=checkpoint.stat()
           assert (before.st_ino,before.st_mtime_ns,digest(checkpoint.read_bytes()))==(after.st_ino,after.st_mtime_ns,digest(raw))
           text=output.decode("utf-8","replace")
@@ -151,12 +218,19 @@ jobs:
           passed=code==0
           if m["task_type"]=="project-identity-unit":
               passed=passed and bool(re.search(r"(?m)^# pass 10$",text)) and bool(re.search(r"(?m)^# fail 0$",text))
+          if docker_receipt is not None:
+              proofs=[json.loads(line.removeprefix("CONTAINER_RUNTIME=")) for line in text.splitlines() if line.startswith("CONTAINER_RUNTIME=")]
+              expected_node_arch="arm64" if expected_arch=="arm64" else "x64"
+              passed=passed and len(proofs)==1 and proofs[0]["architecture"]==expected_node_arch and bool(re.search(r"(?m)^# pass 2$",text)) and bool(re.search(r"(?m)^# fail 0$",text))
+              docker_receipt["runtime"]=proofs[0] if proofs else None
           result={"schema":"product-verification-receipt.v1","task_id":m["task_id"],"task_type":m["task_type"],"run_id":row["run_id"],
                   "intake_commit":row["intake_commit"],"source_commit":PIN,"manifest_sha256":digest(raw),"lease":row["lease"],"lease_released":True,
                   "discovery_boot_sha256":row["discovery_boot_sha256"],"worker_boot_sha256":boot,"checkpoint_unchanged":True,"exit_code":code,
                   "elapsed_ms":round((time.monotonic()-start)*1000),"runner":row["runner"],"architecture":platform.machine(),"node_version":subprocess.check_output(["node","--version"],text=True).strip(),
                   "budget_seconds":m["budget_seconds"],"stdout_sha256":digest(output),"passed":passed,
                   "state":"completed" if passed else "failed","started_at":started,"completed_at":datetime.datetime.now(datetime.timezone.utc).isoformat()}
+          if docker_receipt is not None:
+              result["docker"]=docker_receipt
           print("QUEUE_RECEIPT="+json.dumps(result,sort_keys=True),flush=True)
           assert passed,"product verification failed; no success receipt"
           PY
