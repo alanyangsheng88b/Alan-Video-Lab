@@ -1,0 +1,11 @@
+{
+  "schema": "product-persistent-task.v1",
+  "event_id": "fade-claim-a",
+  "task_id": "fade-verification-01",
+  "task_type": "video-fade",
+  "source_commit": "2022c4aa302aaaf9b4944661f85f40694eccb796",
+  "budget_seconds": 120,
+  "depends_on": [],
+  "mode": "submit",
+  "expected_generation": 0
+}
