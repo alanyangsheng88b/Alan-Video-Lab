@@ -1,0 +1,231 @@
+name: Persistent product verification queue
+on:
+  push:
+    branches: ['test/portable-verification-recovery']
+    paths: ['persistent-queue/*.json']
+permissions:
+  contents: read
+jobs:
+  claim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      execute: ${{ steps.claim.outputs.execute }}
+      claim: ${{ steps.claim.outputs.claim }}
+    steps:
+      - name: Validate task event and claim or reconcile durable state
+        id: claim
+        env:
+          STATE_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,datetime,hashlib,json,os,pathlib,re,time,urllib.request,urllib.error,urllib.parse
+          API="https://api.github.com/repos/alanyangsheng88b/Alan-Video-Lab"
+          BRANCH="test/persistent-verification-state"; PATH="persistent-state/queue.json"
+          REF="refs/heads/test/portable-verification-recovery"; run=os.environ["GITHUB_RUN_ID"]
+          SOURCES={"video-layout":"2022c4aa302aaaf9b4944661f85f40694eccb796","airharp-piano":"dd97d77973f89ad127c9f48337a639ec86d1205c"}
+          CONTRACT={"video-layout":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","airharp-piano":"e6703b77d1a108bbcc396f5928e1d3742e23b814"}
+          def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          def req(path,body=None,auth=True):
+              headers={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"public-verification-pilot"}
+              if auth:headers["Authorization"]="Bearer "+os.environ["STATE_TOKEN"]
+              q=urllib.request.Request(API+path,headers=headers,data=canon(body) if body is not None else None,method="PUT" if body is not None else "GET")
+              try:
+                  with urllib.request.urlopen(q,timeout=20) as r:return r.status,json.load(r)
+              except urllib.error.HTTPError as e:return e.code,None
+          def get(path,auth=True):
+              code,data=req(path,auth=auth);assert code==200,"GET status "+str(code);return data
+          def read(ref=BRANCH):
+              d=get("/contents/"+PATH+"?ref="+urllib.parse.quote(ref,safe=""))
+              x=json.loads(base64.b64decode(d["content"]));assert x["schema"]=="product-persistent-queue.v1"
+              return d["sha"],x
+          def write(old,x):
+              return req("/contents/"+PATH,{"message":"Advance bounded public verification state","branch":BRANCH,"sha":old,"content":base64.b64encode(canon(x)+b"\n").decode()})
+          def emit(execute,claim=None):
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+                  f.write("execute="+("true" if execute else "false")+"\n")
+                  if claim is not None:f.write("claim="+canon(claim).decode()+"\n")
+          def now():return int(time.time())
+          def pairs(items):
+              d={}
+              for k,v in items:
+                  assert k not in d,"duplicate JSON key";d[k]=v
+              return d
+          assert os.environ["GITHUB_REPOSITORY"].lower()=="alanyangsheng88b/alan-video-lab"
+          assert os.environ["GITHUB_REF"]==REF and os.environ["GITHUB_EVENT_NAME"]=="push" and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
+          event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+          before,after=event["before"],event["after"]
+          assert re.fullmatch(r"[a-f0-9]{40}",before) and before!="0"*40 and after==os.environ["GITHUB_SHA"] and not event.get("forced")
+          comparison=get("/compare/"+before+"..."+after)
+          assert comparison["status"]=="ahead" and comparison["ahead_by"]==1
+          files=comparison["files"]
+          assert len(files)==1 and files[0]["status"]=="added","event must add one immutable manifest"
+          path=files[0]["filename"];assert re.fullmatch(r"persistent-queue/[a-z0-9][a-z0-9-]{0,63}\.json",path)
+          data=get("/contents/"+path+"?ref="+after)
+          raw=base64.b64decode(data["content"]);assert len(raw)<=4096
+          m=json.loads(raw,object_pairs_hook=pairs)
+          assert set(m)=={"schema","event_id","task_id","task_type","source_commit","budget_seconds","depends_on","mode","expected_generation"}
+          assert m["schema"]=="product-persistent-task.v1" and path=="persistent-queue/"+m["event_id"]+".json"
+          assert re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",m["task_id"]) and m["task_type"] in SOURCES
+          assert m["source_commit"]==SOURCES[m["task_type"]] and type(m["budget_seconds"]) is int and m["budget_seconds"]==120 and m["depends_on"]==[]
+          assert m["mode"] in ("submit","resume") and type(m["expected_generation"]) is int and m["expected_generation"]==(0 if m["mode"]=="submit" else 2)
+          op=sha(canon({"task_id":m["task_id"],"type":m["task_type"],"source":m["source_commit"],"contract":CONTRACT[m["task_type"]]}))
+          boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
+          for attempt in range(4):
+              blob,state=read(); task=state["tasks"].get(m["task_id"])
+              if task is not None:assert task["operation_id"]==op,"task identity conflict"
+              if m["mode"]=="submit" and task is not None:
+                  print("PERSISTENT_DUPLICATE="+json.dumps({"run":run,"task_id":m["task_id"],"status":task["status"],"state_blob":blob,"effect_count":task.get("effect_count",0),"generation":task["generation"]}))
+                  emit(False);break
+              if m["mode"]=="resume":
+                  if task is None or task["generation"]!=m["expected_generation"] or task["status"]!="EFFECT_COMMITTED":
+                      print("PERSISTENT_STALE_REFUSED="+json.dumps({"run":run,"task_id":m["task_id"],"state_blob":blob,"actual_generation":task["generation"] if task else None,"expected_generation":m["expected_generation"]}))
+                      emit(False);break
+                  lease=task["lease"];fx=task["effect"]
+                  assert sha(canon(fx))==task["effect_sha256"] and fx["operation_id"]==op and fx["run_id"]==lease["run_id"] and fx["generation"]==1 and fx["passed"] is True and task["effect_count"]==1
+                  prior=get("/actions/runs/"+lease["run_id"],auth=False)
+                  assert str(prior["id"])==lease["run_id"] and prior["run_attempt"]==1 and prior["head_sha"]==lease["event_commit"] and prior["head_branch"]=="test/portable-verification-recovery" and prior["name"]=="Persistent product verification queue"
+                  if now()<lease["expires_at"] or prior["status"]!="completed" or prior["conclusion"]!="failure":
+                      print("PERSISTENT_HOLD="+json.dumps({"run":run,"task_id":m["task_id"],"prior_run":lease["run_id"],"prior_status":prior["status"],"prior_conclusion":prior["conclusion"],"expires_at":lease["expires_at"],"now":now()}))
+                      emit(False);break
+                  task["status"]="COMPLETED";task["generation"]=3;task["lease"]=None
+                  task["receipt"]={"recovery_run":run,"prior_run":lease["run_id"],"effect_sha256":task["effect_sha256"],"prior_conclusion":prior["conclusion"],"lease_expired":True,"replayed":False,"finalized_at":now(),"boot_sha256":boot}
+                  stage="RECOVERED"
+              else:
+                  # A bounded delay gives competing, real event runs an opportunity to read the same CAS version.
+                  if attempt==0:time.sleep(8)
+                  task={"operation_id":op,"task_id":m["task_id"],"task_type":m["task_type"],"source_commit":m["source_commit"],"contract_sha":CONTRACT[m["task_type"]],
+                        "generation":1,"status":"LEASED","effect_count":0,"manifest_sha256":sha(raw),"lease":{"run_id":run,"expires_at":now()+90,"event_commit":after,"boot_sha256":boot}}
+                  state["tasks"][m["task_id"]]=task;stage="CLAIMED"
+              state["generation"]+=1
+              code,result=write(blob,state)
+              if code==409:
+                  print("PERSISTENT_CAS_CONFLICT="+json.dumps({"run":run,"old_blob":blob,"attempt":attempt+1}));continue
+              assert code==200,"state CAS status "+str(code)
+              assert len(result["commit"]["parents"])==1
+              saved,new=read(result["commit"]["sha"]);assert new==state and saved==result["content"]["sha"]
+              print("PERSISTENT_"+stage+"="+json.dumps({"run":run,"commit":result["commit"]["sha"],"state_blob":saved,"task":task,"state_generation":state["generation"]}))
+              if stage=="CLAIMED":
+                  stale,_=write(blob,state)
+                  assert stale==409,"stale CAS not refused: "+str(stale)
+                  print("PERSISTENT_STALE_CAS_REFUSED="+json.dumps({"run":run,"old_blob":blob,"http_status":stale}))
+              emit(stage=="CLAIMED",task if stage=="CLAIMED" else None);break
+          else:raise RuntimeError("CAS retry budget exhausted")
+          PY
+  work:
+    needs: claim
+    if: needs.claim.outputs.execute == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      effect: ${{ steps.work.outputs.effect }}
+      digest: ${{ steps.work.outputs.digest }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Execute pinned public product verification without state write token
+        id: work
+        env:
+          CLAIM: ${{ needs.claim.outputs.claim }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,math,os,pathlib,re,signal,subprocess,time
+          def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          c=json.loads(os.environ["CLAIM"])
+          assert c["status"]=="LEASED" and c["generation"]==1 and c["lease"]["run_id"]==os.environ["GITHUB_RUN_ID"] and c["lease"]["event_commit"]==os.environ["GITHUB_SHA"]
+          assert "STATE_TOKEN" not in os.environ and "GITHUB_TOKEN" not in os.environ and "GH_TOKEN" not in os.environ
+          boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes());assert boot!=c["lease"]["boot_sha256"]
+          if c["task_type"]=="video-layout":
+              repo="Alan-Video-Lab";pin="2022c4aa302aaaf9b4944661f85f40694eccb796";test="tests/workspace-layout-profiles.test.mjs";contract="ab11395ac0d6e92d495d4d7c433a2b69782c9d6e";argv=["node","--test",test]
+          elif c["task_type"]=="airharp-piano":
+              repo="Alan-AirHarp";pin="dd97d77973f89ad127c9f48337a639ec86d1205c";test="scripts/bench-piano-synthesis.mjs";contract="e6703b77d1a108bbcc396f5928e1d3742e23b814";argv=["node","--experimental-strip-types",test]
+          else:raise AssertionError("unknown task")
+          assert c["source_commit"]==pin and c["contract_sha"]==contract
+          assert c["operation_id"]==sha(canon({"task_id":c["task_id"],"type":c["task_type"],"source":pin,"contract":contract}))
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"public-product";p.mkdir(exist_ok=False)
+          subprocess.run(["git","init",str(p)],check=True,stdout=subprocess.DEVNULL)
+          subprocess.run(["git","-C",str(p),"fetch","--depth=1","https://github.com/alanyangsheng88b/"+repo+".git",pin],check=True,timeout=60)
+          subprocess.run(["git","-C",str(p),"checkout","--detach","FETCH_HEAD"],check=True)
+          assert subprocess.check_output(["git","-C",str(p),"rev-parse","HEAD"],text=True).strip()==pin
+          assert subprocess.check_output(["git","-C",str(p),"hash-object",test],text=True).strip()==contract
+          if repo=="Alan-AirHarp":assert subprocess.check_output(["git","-C",str(p),"hash-object","src/piano-samples.ts"],text=True).strip()=="6a236821804f304ba3bbf0329973747f3ce14e2e"
+          start=time.monotonic()
+          proc=subprocess.Popen(argv,cwd=p,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+          try:out,err=proc.communicate(timeout=120)
+          except subprocess.TimeoutExpired:
+              os.killpg(proc.pid,signal.SIGKILL);proc.communicate();raise
+          print(out.decode("utf8","replace"));print(err.decode("utf8","replace"));assert proc.returncode==0
+          if c["task_type"]=="video-layout":
+              assert re.search(rb"(?m)^# pass 3$",out) and re.search(rb"(?m)^# fail 0$",out);summary={"tests_passed":3,"tests_failed":0}
+          else:
+              d=json.loads(out);assert d["trials"]==5 and len(d["pitches"])==10 and d["rate"]==48000 and 0<=d["maxDelta"]<1e-6
+              summary={"trials":5,"pitches":10,"sample_rate":48000,"max_delta":d["maxDelta"],"original_cpu_ms":d["original"]["cpuMs"],"recurrence_cpu_ms":d["recurrence"]["cpuMs"]}
+              assert all(math.isfinite(v) and v>=0 for v in summary.values())
+          fx={"task_id":c["task_id"],"operation_id":c["operation_id"],"run_id":c["lease"]["run_id"],"generation":1,"source_commit":pin,"contract_sha":contract,
+              "worker_boot_sha256":boot,"stdout_sha256":sha(out),"passed":True,"summary":summary,"elapsed_ms":round((time.monotonic()-start)*1000)}
+          print("PERSISTENT_PRODUCT_EFFECT="+canon(fx).decode())
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("effect="+canon(fx).decode()+"\ndigest="+sha(canon(fx))+"\n")
+          PY
+  publish-effect:
+    needs: [claim,work]
+    if: needs.work.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Atomically commit product effect, then interrupt before final receipt
+        env:
+          STATE_TOKEN: ${{ github.token }}
+          CLAIM: ${{ needs.claim.outputs.claim }}
+          EFFECT: ${{ needs.work.outputs.effect }}
+          EFFECT_SHA: ${{ needs.work.outputs.digest }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,math,os,pathlib,re,time,urllib.request,urllib.error,urllib.parse
+          API="https://api.github.com/repos/alanyangsheng88b/Alan-Video-Lab";BRANCH="test/persistent-verification-state";PATH="persistent-state/queue.json"
+          def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          def req(path,body=None):
+              q=urllib.request.Request(API+path,headers={"Authorization":"Bearer "+os.environ["STATE_TOKEN"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"public-verification-pilot"},data=canon(body) if body is not None else None,method="PUT" if body is not None else "GET")
+              try:
+                  with urllib.request.urlopen(q,timeout=20) as r:return r.status,json.load(r)
+              except urllib.error.HTTPError as e:return e.code,None
+          def read(ref=BRANCH):
+              code,d=req("/contents/"+PATH+"?ref="+urllib.parse.quote(ref,safe=""));assert code==200,"state GET status "+str(code)
+              return d["sha"],json.loads(base64.b64decode(d["content"]))
+          assert os.environ["GITHUB_REPOSITORY"].lower()=="alanyangsheng88b/alan-video-lab" and os.environ["GITHUB_REF"]=="refs/heads/test/portable-verification-recovery" and os.environ["GITHUB_EVENT_NAME"]=="push" and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
+          c=json.loads(os.environ["CLAIM"]);fx=json.loads(os.environ["EFFECT"]);assert sha(canon(fx))==os.environ["EFFECT_SHA"]
+          assert set(fx)=={"task_id","operation_id","run_id","generation","source_commit","contract_sha","worker_boot_sha256","stdout_sha256","passed","summary","elapsed_ms"}
+          assert c["generation"]==fx["generation"]==1 and c["lease"]["run_id"]==fx["run_id"]==os.environ["GITHUB_RUN_ID"]
+          assert all(c[k]==fx[k] for k in ("task_id","operation_id","source_commit","contract_sha")) and fx["passed"] is True
+          assert re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"]) and re.fullmatch("[a-f0-9]{64}",fx["worker_boot_sha256"]) and type(fx["elapsed_ms"]) is int and 0<=fx["elapsed_ms"]<=120000
+          if c["task_type"]=="video-layout":assert fx["summary"]=={"tests_passed":3,"tests_failed":0}
+          else:
+              assert c["task_type"]=="airharp-piano" and set(fx["summary"])=={"trials","pitches","sample_rate","max_delta","original_cpu_ms","recurrence_cpu_ms"}
+              assert fx["summary"]["trials"]==5 and fx["summary"]["pitches"]==10 and fx["summary"]["sample_rate"]==48000 and 0<=fx["summary"]["max_delta"]<1e-6
+              assert all(type(v) in (float,int) and math.isfinite(v) and v>=0 for v in fx["summary"].values())
+          for i in range(4):
+              old,state=read();assert state["schema"]=="product-persistent-queue.v1"
+              task=state["tasks"][c["task_id"]]
+              assert task==c and task["effect_count"]==0,"stale or duplicate effect refused"
+              assert int(time.time())<task["lease"]["expires_at"],"expired worker receipt refused"
+              assert fx["worker_boot_sha256"]!=task["lease"]["boot_sha256"]
+              task["effect"]=fx;task["effect_sha256"]=sha(canon(fx));task["effect_count"]=1;task["status"]="EFFECT_COMMITTED";task["generation"]=2
+              state["generation"]+=1
+              code,d=req("/contents/"+PATH,{"message":"Commit verified public product effect before receipt","branch":BRANCH,"sha":old,"content":base64.b64encode(canon(state)+b"\n").decode()})
+              if code==409:print("PERSISTENT_EFFECT_CAS_CONFLICT",i+1);continue
+              assert code==200,"effect CAS status "+str(code)
+              assert len(d["commit"]["parents"])==1
+              saved,actual=read(d["commit"]["sha"]);assert actual==state and saved==d["content"]["sha"]
+              print("PERSISTENT_EFFECT_COMMITTED="+json.dumps({"commit":d["commit"]["sha"],"state_blob":saved,"task":task}),flush=True)
+              raise SystemExit(31)
+          raise RuntimeError("effect CAS retry budget exhausted")
+          PY
