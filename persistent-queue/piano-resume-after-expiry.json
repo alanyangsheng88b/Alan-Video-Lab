@@ -1,0 +1,11 @@
+{
+  "schema": "product-persistent-task.v1",
+  "event_id": "piano-resume-after-expiry",
+  "task_id": "piano-benchmark-01",
+  "task_type": "airharp-piano",
+  "source_commit": "dd97d77973f89ad127c9f48337a639ec86d1205c",
+  "budget_seconds": 120,
+  "depends_on": [],
+  "mode": "resume",
+  "expected_generation": 2
+}
