@@ -1,0 +1,21 @@
+{
+  "schema": "product-persistent-task.v1",
+  "event_id": "recipe-arm64-constrained-claim",
+  "task_id": "recipe-arm64-constrained-01",
+  "task_type": "video-recipe",
+  "source_commit": "dfef645643fe7906430a0e4e37127761b08245f0",
+  "budget_seconds": 120,
+  "depends_on": [],
+  "mode": "submit",
+  "expected_generation": 0,
+  "resource": {
+    "architecture": "arm64",
+    "cpu_millis": 500,
+    "memory_bytes": 134217728,
+    "dependency_mode": "builtin-only",
+    "image_index_sha256": "sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e",
+    "image_budget_bytes": 300000000,
+    "max_cost_micros": 0,
+    "ai_required": false
+  }
+}
