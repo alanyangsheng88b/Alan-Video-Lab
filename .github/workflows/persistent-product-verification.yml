@@ -25,8 +25,8 @@ jobs:
           API="https://api.github.com/repos/alanyangsheng88b/Alan-Video-Lab"
           BRANCH="test/persistent-verification-state"; PATH="persistent-state/queue.json"
           REF="refs/heads/test/portable-verification-recovery"; run=os.environ["GITHUB_RUN_ID"]
-          SOURCES={"video-layout":"2022c4aa302aaaf9b4944661f85f40694eccb796","airharp-piano":"dd97d77973f89ad127c9f48337a639ec86d1205c"}
-          CONTRACT={"video-layout":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","airharp-piano":"e6703b77d1a108bbcc396f5928e1d3742e23b814"}
+          SOURCES={"video-layout":"2022c4aa302aaaf9b4944661f85f40694eccb796","video-fade":"2022c4aa302aaaf9b4944661f85f40694eccb796","airharp-piano":"dd97d77973f89ad127c9f48337a639ec86d1205c"}
+          CONTRACT={"video-layout":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","video-fade":"57100f7930b185243b6aacf17901db0d7ba90929","airharp-piano":"e6703b77d1a108bbcc396f5928e1d3742e23b814"}
           def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
           def sha(x):return hashlib.sha256(x).hexdigest()
           def req(path,body=None,auth=True):
@@ -67,11 +67,14 @@ jobs:
           data=get("/contents/"+path+"?ref="+after)
           raw=base64.b64decode(data["content"]);assert len(raw)<=4096
           m=json.loads(raw,object_pairs_hook=pairs)
-          assert set(m)=={"schema","event_id","task_id","task_type","source_commit","budget_seconds","depends_on","mode","expected_generation"}
+          keys={"schema","event_id","task_id","task_type","source_commit","budget_seconds","depends_on","mode","expected_generation"}
+          assert set(m)==(keys|{"receipt"} if m.get("mode")=="stale-receipt" else keys)
           assert m["schema"]=="product-persistent-task.v1" and path=="persistent-queue/"+m["event_id"]+".json"
           assert re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",m["task_id"]) and m["task_type"] in SOURCES
           assert m["source_commit"]==SOURCES[m["task_type"]] and type(m["budget_seconds"]) is int and m["budget_seconds"]==120 and m["depends_on"]==[]
-          assert m["mode"] in ("submit","resume") and type(m["expected_generation"]) is int and m["expected_generation"]==(0 if m["mode"]=="submit" else 2)
+          assert m["mode"] in ("submit","resume","reclaim","stale-receipt") and type(m["expected_generation"]) is int
+          assert m["expected_generation"] in {"submit":(0,),"resume":(2,3),"reclaim":(1,),"stale-receipt":(1,)}[m["mode"]]
+          if m["mode"] in ("reclaim","stale-receipt"):assert m["task_type"]=="video-fade"
           op=sha(canon({"task_id":m["task_id"],"type":m["task_type"],"source":m["source_commit"],"contract":CONTRACT[m["task_type"]]}))
           boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
           for attempt in range(4):
@@ -80,20 +83,51 @@ jobs:
               if m["mode"]=="submit" and task is not None:
                   print("PERSISTENT_DUPLICATE="+json.dumps({"run":run,"task_id":m["task_id"],"status":task["status"],"state_blob":blob,"effect_count":task.get("effect_count",0),"generation":task["generation"]}))
                   emit(False);break
-              if m["mode"]=="resume":
-                  if task is None or task["generation"]!=m["expected_generation"] or task["status"]!="EFFECT_COMMITTED":
+              if m["mode"]=="stale-receipt":
+                  assert task and task["generation"]>m["expected_generation"] and task["attempts"],"old attempt not yet fenced"
+                  fx=m["receipt"];old=task["attempts"][0]
+                  assert set(fx)=={"task_id","operation_id","run_id","generation","source_commit","contract_sha","worker_boot_sha256","stdout_sha256","passed","summary","elapsed_ms"}
+                  assert all(fx[k]==task[k] for k in ("task_id","operation_id","source_commit","contract_sha"))
+                  assert fx["run_id"]==old["lease"]["run_id"] and fx["generation"]==old["generation"]==1 and fx["passed"] is True
+                  assert fx["summary"]=={"tests_passed":2,"tests_failed":0} and re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"])
+                  # The actual old generation/lease fails the same current-owner fence as the writer.
+                  assert (fx["generation"],fx["run_id"])!=(task["generation"],(task["lease"] or {}).get("run_id"))
+                  print("PERSISTENT_STALE_RECEIPT_REFUSED="+json.dumps({"run":run,"task_id":m["task_id"],"old_run":fx["run_id"],"old_generation":fx["generation"],"actual_generation":task["generation"],"effect_sha256":sha(canon(fx)),"state_blob":blob}))
+                  emit(False);break
+              if m["mode"] in ("resume","reclaim"):
+                  required="EFFECT_COMMITTED" if m["mode"]=="resume" else "LEASED"
+                  if task is None or task["generation"]!=m["expected_generation"] or task["status"]!=required:
                       print("PERSISTENT_STALE_REFUSED="+json.dumps({"run":run,"task_id":m["task_id"],"state_blob":blob,"actual_generation":task["generation"] if task else None,"expected_generation":m["expected_generation"]}))
                       emit(False);break
-                  lease=task["lease"];fx=task["effect"]
-                  assert sha(canon(fx))==task["effect_sha256"] and fx["operation_id"]==op and fx["run_id"]==lease["run_id"] and fx["generation"]==1 and fx["passed"] is True and task["effect_count"]==1
+                  lease=task["lease"]
+                  if m["mode"]=="resume":
+                      fx=task["effect"]
+                      assert sha(canon(fx))==task["effect_sha256"] and task["effect_count"]==1
+                      assert set(fx)=={"task_id","operation_id","run_id","generation","source_commit","contract_sha","worker_boot_sha256","stdout_sha256","passed","summary","elapsed_ms"}
+                      assert all(fx[k]==task[k] for k in ("task_id","operation_id","source_commit","contract_sha"))
+                      assert fx["run_id"]==lease["run_id"] and fx["generation"]==task["generation"]-1 and fx["passed"] is True
+                      assert re.fullmatch("[a-f0-9]{64}",fx["worker_boot_sha256"]) and fx["worker_boot_sha256"]!=lease["boot_sha256"] and re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"])
+                      assert type(fx["elapsed_ms"]) is int and 0<=fx["elapsed_ms"]<=120000
+                      if task["task_type"]=="video-layout":assert fx["summary"]=={"tests_passed":3,"tests_failed":0}
+                      elif task["task_type"]=="video-fade":assert fx["summary"]=={"tests_passed":2,"tests_failed":0}
+                      else:
+                          assert task["task_type"]=="airharp-piano" and set(fx["summary"])=={"trials","pitches","sample_rate","max_delta","original_cpu_ms","recurrence_cpu_ms"}
+                          assert fx["summary"]["trials"]==5 and fx["summary"]["pitches"]==10 and fx["summary"]["sample_rate"]==48000 and 0<=fx["summary"]["max_delta"]<1e-6
+                  else:
+                      # Only this allowlisted pure verification operation may replay if no durable effect exists.
+                      assert task["task_type"]=="video-fade" and task["effect_count"]==0 and "effect" not in task and "effect_sha256" not in task and "receipt" not in task
                   prior=get("/actions/runs/"+lease["run_id"],auth=False)
                   assert str(prior["id"])==lease["run_id"] and prior["run_attempt"]==1 and prior["head_sha"]==lease["event_commit"] and prior["head_branch"]=="test/portable-verification-recovery" and prior["name"]=="Persistent product verification queue"
                   if now()<lease["expires_at"] or prior["status"]!="completed" or prior["conclusion"]!="failure":
                       print("PERSISTENT_HOLD="+json.dumps({"run":run,"task_id":m["task_id"],"prior_run":lease["run_id"],"prior_status":prior["status"],"prior_conclusion":prior["conclusion"],"expires_at":lease["expires_at"],"now":now()}))
                       emit(False);break
-                  task["status"]="COMPLETED";task["generation"]=3;task["lease"]=None
-                  task["receipt"]={"recovery_run":run,"prior_run":lease["run_id"],"effect_sha256":task["effect_sha256"],"prior_conclusion":prior["conclusion"],"lease_expired":True,"replayed":False,"finalized_at":now(),"boot_sha256":boot}
-                  stage="RECOVERED"
+                  if m["mode"]=="resume":
+                      task["status"]="COMPLETED";task["generation"]+=1;task["lease"]=None
+                      task["receipt"]={"recovery_run":run,"prior_run":lease["run_id"],"effect_sha256":task["effect_sha256"],"prior_conclusion":prior["conclusion"],"lease_expired":True,"replayed":False,"finalized_at":now(),"boot_sha256":boot}
+                      stage="RECOVERED"
+                  else:
+                      task["attempts"]=[{"generation":task["generation"],"lease":lease,"terminal_status":prior["status"],"terminal_conclusion":prior["conclusion"],"effect_committed":False}]
+                      task["generation"]+=1;task["lease"]={"run_id":run,"expires_at":now()+90,"event_commit":after,"boot_sha256":boot};stage="RECLAIMED"
               else:
                   # A bounded delay gives competing, real event runs an opportunity to read the same CAS version.
                   if attempt==0:time.sleep(8)
@@ -108,11 +142,11 @@ jobs:
               assert len(result["commit"]["parents"])==1
               saved,new=read(result["commit"]["sha"]);assert new==state and saved==result["content"]["sha"]
               print("PERSISTENT_"+stage+"="+json.dumps({"run":run,"commit":result["commit"]["sha"],"state_blob":saved,"task":task,"state_generation":state["generation"]}))
-              if stage=="CLAIMED":
+              if stage in ("CLAIMED","RECLAIMED"):
                   stale,_=write(blob,state)
                   assert stale==409,"stale CAS not refused: "+str(stale)
                   print("PERSISTENT_STALE_CAS_REFUSED="+json.dumps({"run":run,"old_blob":blob,"http_status":stale}))
-              emit(stage=="CLAIMED",task if stage=="CLAIMED" else None);break
+              emit(stage in ("CLAIMED","RECLAIMED"),task if stage in ("CLAIMED","RECLAIMED") else None);break
           else:raise RuntimeError("CAS retry budget exhausted")
           PY
   work:
@@ -139,11 +173,13 @@ jobs:
           def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
           def sha(x):return hashlib.sha256(x).hexdigest()
           c=json.loads(os.environ["CLAIM"])
-          assert c["status"]=="LEASED" and c["generation"]==1 and c["lease"]["run_id"]==os.environ["GITHUB_RUN_ID"] and c["lease"]["event_commit"]==os.environ["GITHUB_SHA"]
+          assert c["status"]=="LEASED" and c["generation"] in (1,2) and c["lease"]["run_id"]==os.environ["GITHUB_RUN_ID"] and c["lease"]["event_commit"]==os.environ["GITHUB_SHA"]
           assert "STATE_TOKEN" not in os.environ and "GITHUB_TOKEN" not in os.environ and "GH_TOKEN" not in os.environ
           boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes());assert boot!=c["lease"]["boot_sha256"]
           if c["task_type"]=="video-layout":
               repo="Alan-Video-Lab";pin="2022c4aa302aaaf9b4944661f85f40694eccb796";test="tests/workspace-layout-profiles.test.mjs";contract="ab11395ac0d6e92d495d4d7c433a2b69782c9d6e";argv=["node","--test",test]
+          elif c["task_type"]=="video-fade":
+              repo="Alan-Video-Lab";pin="2022c4aa302aaaf9b4944661f85f40694eccb796";test="tests/one-motion-layer-fade.test.mjs";contract="57100f7930b185243b6aacf17901db0d7ba90929";argv=["node","--test",test]
           elif c["task_type"]=="airharp-piano":
               repo="Alan-AirHarp";pin="dd97d77973f89ad127c9f48337a639ec86d1205c";test="scripts/bench-piano-synthesis.mjs";contract="e6703b77d1a108bbcc396f5928e1d3742e23b814";argv=["node","--experimental-strip-types",test]
           else:raise AssertionError("unknown task")
@@ -164,14 +200,19 @@ jobs:
           print(out.decode("utf8","replace"));print(err.decode("utf8","replace"));assert proc.returncode==0
           if c["task_type"]=="video-layout":
               assert re.search(rb"(?m)^# pass 3$",out) and re.search(rb"(?m)^# fail 0$",out);summary={"tests_passed":3,"tests_failed":0}
+          elif c["task_type"]=="video-fade":
+              assert re.search(rb"(?m)^# pass 2$",out) and re.search(rb"(?m)^# fail 0$",out);summary={"tests_passed":2,"tests_failed":0}
           else:
               d=json.loads(out);assert d["trials"]==5 and len(d["pitches"])==10 and d["rate"]==48000 and 0<=d["maxDelta"]<1e-6
               summary={"trials":5,"pitches":10,"sample_rate":48000,"max_delta":d["maxDelta"],"original_cpu_ms":d["original"]["cpuMs"],"recurrence_cpu_ms":d["recurrence"]["cpuMs"]}
               assert all(math.isfinite(v) and v>=0 for v in summary.values())
-          fx={"task_id":c["task_id"],"operation_id":c["operation_id"],"run_id":c["lease"]["run_id"],"generation":1,"source_commit":pin,"contract_sha":contract,
+          fx={"task_id":c["task_id"],"operation_id":c["operation_id"],"run_id":c["lease"]["run_id"],"generation":c["generation"],"source_commit":pin,"contract_sha":contract,
               "worker_boot_sha256":boot,"stdout_sha256":sha(out),"passed":True,"summary":summary,"elapsed_ms":round((time.monotonic()-start)*1000)}
           print("PERSISTENT_PRODUCT_EFFECT="+canon(fx).decode())
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("effect="+canon(fx).decode()+"\ndigest="+sha(canon(fx))+"\n")
+          if c["task_type"]=="video-fade" and c["generation"]==1:
+              print("PERSISTENT_PRE_EFFECT_INTERRUPT="+sha(canon(fx)),flush=True)
+              raise SystemExit(31)
           PY
   publish-effect:
     needs: [claim,work]
@@ -204,10 +245,11 @@ jobs:
           assert os.environ["GITHUB_REPOSITORY"].lower()=="alanyangsheng88b/alan-video-lab" and os.environ["GITHUB_REF"]=="refs/heads/test/portable-verification-recovery" and os.environ["GITHUB_EVENT_NAME"]=="push" and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
           c=json.loads(os.environ["CLAIM"]);fx=json.loads(os.environ["EFFECT"]);assert sha(canon(fx))==os.environ["EFFECT_SHA"]
           assert set(fx)=={"task_id","operation_id","run_id","generation","source_commit","contract_sha","worker_boot_sha256","stdout_sha256","passed","summary","elapsed_ms"}
-          assert c["generation"]==fx["generation"]==1 and c["lease"]["run_id"]==fx["run_id"]==os.environ["GITHUB_RUN_ID"]
+          assert c["generation"]==fx["generation"] and c["generation"] in (1,2) and c["lease"]["run_id"]==fx["run_id"]==os.environ["GITHUB_RUN_ID"]
           assert all(c[k]==fx[k] for k in ("task_id","operation_id","source_commit","contract_sha")) and fx["passed"] is True
           assert re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"]) and re.fullmatch("[a-f0-9]{64}",fx["worker_boot_sha256"]) and type(fx["elapsed_ms"]) is int and 0<=fx["elapsed_ms"]<=120000
           if c["task_type"]=="video-layout":assert fx["summary"]=={"tests_passed":3,"tests_failed":0}
+          elif c["task_type"]=="video-fade":assert c["generation"]==2 and fx["summary"]=={"tests_passed":2,"tests_failed":0}
           else:
               assert c["task_type"]=="airharp-piano" and set(fx["summary"])=={"trials","pitches","sample_rate","max_delta","original_cpu_ms","recurrence_cpu_ms"}
               assert fx["summary"]["trials"]==5 and fx["summary"]["pitches"]==10 and fx["summary"]["sample_rate"]==48000 and 0<=fx["summary"]["max_delta"]<1e-6
@@ -218,7 +260,7 @@ jobs:
               assert task==c and task["effect_count"]==0,"stale or duplicate effect refused"
               assert int(time.time())<task["lease"]["expires_at"],"expired worker receipt refused"
               assert fx["worker_boot_sha256"]!=task["lease"]["boot_sha256"]
-              task["effect"]=fx;task["effect_sha256"]=sha(canon(fx));task["effect_count"]=1;task["status"]="EFFECT_COMMITTED";task["generation"]=2
+              task["effect"]=fx;task["effect_sha256"]=sha(canon(fx));task["effect_count"]=1;task["status"]="EFFECT_COMMITTED";task["generation"]+=1
               state["generation"]+=1
               code,d=req("/contents/"+PATH,{"message":"Commit verified public product effect before receipt","branch":BRANCH,"sha":old,"content":base64.b64encode(canon(state)+b"\n").decode()})
               if code==409:print("PERSISTENT_EFFECT_CAS_CONFLICT",i+1);continue
