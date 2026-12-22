@@ -1,0 +1,21 @@
+{
+  "budget_seconds": 120,
+  "depends_on": [],
+  "event_id": "recipe-auto-budget-02-claim",
+  "expected_generation": 0,
+  "mode": "submit",
+  "resource": {
+    "ai_required": false,
+    "architecture": "any",
+    "cpu_millis": 250,
+    "dependency_mode": "builtin-only",
+    "image_budget_bytes": 230000000,
+    "image_index_sha256": "sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e",
+    "max_cost_micros": 0,
+    "memory_bytes": 134217728
+  },
+  "schema": "product-persistent-task.v1",
+  "source_commit": "dfef645643fe7906430a0e4e37127761b08245f0",
+  "task_id": "recipe-auto-budget-02",
+  "task_type": "video-recipe"
+}
