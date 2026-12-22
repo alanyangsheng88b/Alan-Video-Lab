@@ -49,3 +49,27 @@ test('same-workspace JSON migration, strict asset re-link and truthful Local / C
  await expect(page.locator('#oneRuntimeStatus')).toContainText('不需要 AI');
  expect(requests).toEqual([]);
 });
+
+test('duplicate clip identities reject before replacing the open project', async ({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/?studio=editor');
+ const clip=(id:string|number,name:string,start:number,track=4)=>({id,name,start,duration:2,offset:0,kind:'text',track,text:name});
+ const project=(clips:ReturnType<typeof clip>[],versioned=true)=>({...(versioned?{projectSchema:'alan.video-project.v2'}:{}),ratio:'16:9',fps:30,clips});
+ const upload=async(data:object)=>{await page.locator('#jsonFile').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});await expect(page.locator('#jsonFile')).toHaveValue('');};
+ const clips=page.locator('#lanes .clip');
+ await upload(project([clip('original','原始片段',0)]));
+ await expect(clips).toHaveCount(1);await expect(clips.first()).toHaveAttribute('data-clip-id','original');
+ for(const schema of [true,false])for(const track of [4,3]){
+  await upload(project([clip('duplicate','第一句',0),clip('duplicate','第二句',2,track)],schema));
+  await expect(page.locator('#notice')).toContainText('ID 重复');
+  await expect(clips).toHaveCount(1);await expect(clips.first()).toHaveAttribute('data-clip-id','original');
+ }
+ await upload(project([clip(1,'数字 ID',0),clip('1','相同 DOM ID',2)]));
+ await expect(page.locator('#notice')).toContainText('ID 重复');
+ await expect(clips).toHaveCount(1);await expect(clips.first()).toHaveAttribute('data-clip-id','original');
+ await upload(project([clip('first','第一句',0),clip('second','第二句',2)]));
+ await expect(clips).toHaveCount(2);await clips.nth(1).click();
+ await expect(clips.first()).toHaveAttribute('aria-pressed','false');await expect(clips.nth(1)).toHaveAttribute('aria-pressed','true');
+ await page.locator('#delete').click();await expect(clips).toHaveCount(1);await expect(clips.first()).toHaveAttribute('data-clip-id','first');
+ await page.locator('#undo').click();await expect(clips).toHaveCount(2);await expect(clips.nth(1)).toHaveAttribute('data-clip-id','second');
+});

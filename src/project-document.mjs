@@ -61,6 +61,16 @@ export function prepareEditableProject(raw,legacySceneNames){
   }
  }
  p.annotations=validateMarks(p.annotations);
+ // Clip identities are project-wide, including across tracks. Validate after
+ // existing preflight checks so malformed projects retain their error ordering.
+ const clipIds=new Set();
+ for(const c of p.clips){
+  // The DOM data-clip-id is a string even for older imported numeric IDs.
+  // Reject collisions without normalizing or replacing any stored identity.
+  let renderedId;try{renderedId=String(c.id)}catch{throw Error('片段格式无效')};
+  if(clipIds.has(renderedId))throw Error('工程片段 ID 重复；当前工程未修改');
+  clipIds.add(renderedId);
+ }
  return p;
 }
 export async function createProjectExport(timeline,assets,retained=[]){
