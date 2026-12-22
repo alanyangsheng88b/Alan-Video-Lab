@@ -76,3 +76,19 @@ test('a tap on an Alan blend marker selects; a real drag changes blend exactly o
   await page.locator('#undo').click();
   await expect(page.locator('.lane[data-track="4"] .clip')).toHaveCount(0);
 });
+
+test('focused subtitle and undo tools retain native keyboard Space activation', async ({page}) => {
+  await page.goto('/?studio=editor');
+  const clips = page.locator('#lanes .clip');
+  await expect(clips).toHaveCount(0);
+  const play = page.locator('#play');
+  const before = await play.textContent();
+  await page.locator('#addSubtitle').focus();
+  await page.keyboard.press('Space');
+  await expect(clips).toHaveCount(1);
+  await expect(play).toHaveText(before!);
+  await page.locator('#undo').focus();
+  await page.keyboard.press('Space');
+  await expect(clips).toHaveCount(0);
+  await expect(play).toHaveText(before!);
+});

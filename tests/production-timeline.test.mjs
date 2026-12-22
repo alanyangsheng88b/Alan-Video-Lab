@@ -142,3 +142,13 @@ test('2,000 seeded drag, track and lock inputs match exact prior editor rules wi
  }
  for(const n of Object.values(coverage))assert.ok(n>0,JSON.stringify(coverage));
 });
+
+test('Space activates focused professional tools without toggling playback; timeline clip shortcuts remain native',()=>{
+  const target=(kind)=>({closest:selector=>selector==='button,summary,[role="button"]'&&kind!=='timeline'?{matches:query=>query==='.clip'&&kind==='clip'}:null});
+  const space={key:' ',code:'Space'};
+  for(const kind of ['button','summary','role-button'])assert.equal(shortcut({...space,target:target(kind)}),undefined,kind);
+  assert.equal(shortcut({...space,target:target('clip')}),'play');
+  assert.equal(shortcut({...space,target:target('timeline')}),'play');
+  assert.equal(shortcut({key:'ArrowRight',target:target('clip')}),'forward');
+  assert.equal(shortcut({key:'z',ctrlKey:true,target:target('button')}),'undo');
+});

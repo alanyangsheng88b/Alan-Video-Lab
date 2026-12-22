@@ -116,7 +116,13 @@ export function shortcut(e) {
     return e.key === 'ArrowRight' ? 'forward' : 'back';
   }
   if (e.repeat || e.shiftKey) return;
-  if (e.code === 'Space') return 'play';
+  if (e.code === 'Space') {
+    // Native buttons and disclosures own their Space activation. Timeline
+    // clip focus deliberately keeps the established transport shortcut.
+    const focusedControl = e.target?.closest?.('button,summary,[role="button"]');
+    if (focusedControl && !focusedControl.matches?.('.clip')) return;
+    return 'play';
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') return 'delete';
   if (key === 's') return 'split';
 }
