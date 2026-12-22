@@ -97,11 +97,12 @@ jobs:
           assert m["source_commit"]==SOURCES[m["task_type"]] and type(m["budget_seconds"]) is int and m["budget_seconds"]==120 and m["depends_on"]==[]
           assert m["mode"] in ("submit","resume","reclaim","stale-receipt") and type(m["expected_generation"]) is int
           assert m["expected_generation"] in {"submit":(0,),"resume":(2,3),"reclaim":(1,),"stale-receipt":(1,)}[m["mode"]]
-          if m["mode"] in ("reclaim","stale-receipt"):assert m["task_type"]=="video-fade"
+          if m["mode"]=="reclaim":assert m["task_type"]=="video-fade" or (m["task_type"]=="video-recipe" and m["task_id"]=="recipe-auto-budget-02")
+          if m["mode"]=="stale-receipt":assert m["task_type"]=="video-fade"
           operation={"task_id":m["task_id"],"type":m["task_type"],"source":m["source_commit"],"contract":CONTRACT[m["task_type"]]}
           resources=None
           if m["task_type"]=="video-recipe":
-              assert m["mode"]=="submit","resource pilot normal submission only"
+              assert m["mode"] in ("submit","reclaim"),"resource pilot submit or one bounded no-effect reclaim only"
               resources=select_resource(m["resource"]);operation["resource"]=m["resource"]
               print("RESOURCE_SELECTED="+json.dumps(resources,sort_keys=True))
           op=sha(canon(operation))
@@ -144,7 +145,8 @@ jobs:
                           assert fx["summary"]["trials"]==5 and fx["summary"]["pitches"]==10 and fx["summary"]["sample_rate"]==48000 and 0<=fx["summary"]["max_delta"]<1e-6
                   else:
                       # Only this allowlisted pure verification operation may replay if no durable effect exists.
-                      assert task["task_type"]=="video-fade" and task["effect_count"]==0 and "effect" not in task and "effect_sha256" not in task and "receipt" not in task
+                      assert task["task_type"] in ("video-fade","video-recipe") and task["effect_count"]==0 and "effect" not in task and "effect_sha256" not in task and "receipt" not in task and "attempts" not in task
+                      if task["task_type"]=="video-recipe":assert task["resources"]==resources,"reclaim resource request/selection changed"
                   prior=get("/actions/runs/"+lease["run_id"],auth=False)
                   assert str(prior["id"])==lease["run_id"] and prior["run_attempt"]==1 and prior["head_sha"]==lease["event_commit"] and prior["head_branch"]=="test/portable-verification-recovery" and prior["name"]=="Persistent product verification queue"
                   if now()<lease["expires_at"] or prior["status"]!="completed" or prior["conclusion"]!="failure":
@@ -156,7 +158,7 @@ jobs:
                       stage="RECOVERED"
                   else:
                       task["attempts"]=[{"generation":task["generation"],"lease":lease,"terminal_status":prior["status"],"terminal_conclusion":prior["conclusion"],"effect_committed":False}]
-                      task["generation"]+=1;task["lease"]={"run_id":run,"expires_at":now()+90,"event_commit":after,"boot_sha256":boot};stage="RECLAIMED"
+                      task["generation"]+=1;task["lease"]={"run_id":run,"expires_at":now()+(240 if task["task_type"]=="video-recipe" else 90),"event_commit":after,"boot_sha256":boot};stage="RECLAIMED"
               else:
                   # A bounded delay gives competing, real event runs an opportunity to read the same CAS version.
                   if attempt==0:time.sleep(8)
@@ -246,8 +248,11 @@ jobs:
               phase=time.monotonic();pull=docker("pull","--platform","linux/"+sel["architecture"],image);pull_ms=round((time.monotonic()-phase)*1000)
               print(pull.decode("utf8","replace"),flush=True)
               info=json.loads(docker("image","inspect",image))[0]
-              assert info["Os"]=="linux" and info["Architecture"]==sel["architecture"] and info["Size"]==sel["image_bytes"] and info["Size"]<=rq["image_budget_bytes"]
-              assert any(x.endswith("@"+rq["image_index_sha256"]) for x in info["RepoDigests"])
+              assert type(info) is dict
+              observed={"os":info.get("Os"),"architecture":info.get("Architecture"),"local_image_bytes":info.get("Size"),"image_id":info.get("Id")}
+              checks={"os_ok":observed["os"]=="linux","architecture_ok":observed["architecture"]==sel["architecture"],"historical_size_equal":type(observed["local_image_bytes"]) is int and observed["local_image_bytes"]==sel["image_bytes"],"requested_byte_cap_ok":type(observed["local_image_bytes"]) is int and 0<observed["local_image_bytes"]<=rq["image_budget_bytes"],"digest_ok":type(info.get("RepoDigests")) is list and any(type(x) is str and x.endswith("@"+rq["image_index_sha256"]) for x in info["RepoDigests"])}
+              print("RESOURCE_IMAGE_INSPECT="+json.dumps({"observed":observed,"expected":{"os":"linux","architecture":sel["architecture"],"historical_image_bytes":sel["image_bytes"],"image_budget_bytes":rq["image_budget_bytes"],"index_digest":rq["image_index_sha256"]},"checks":checks},sort_keys=True),flush=True)
+              assert all(checks.values()),"resource inspect gate failed: "+",".join(k for k,v in checks.items() if not v)
               proof_js="""const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),cp=require('node:child_process');
               assert.equal(process.getuid(),1000);assert.equal(process.getgid(),1000);assert.equal(process.version,'v22.24.0');
               assert.ok(Object.values(os.networkInterfaces()).flat().every(n=>n.internal));
@@ -355,7 +360,10 @@ jobs:
           if c["task_type"]=="video-layout":assert fx["summary"]=={"tests_passed":3,"tests_failed":0}
           elif c["task_type"]=="video-fade":assert c["generation"]==2 and fx["summary"]=={"tests_passed":2,"tests_failed":0}
           elif c["task_type"]=="video-recipe":
-              assert c["generation"]==1 and fx["summary"]=={"tests_passed":9,"tests_failed":0}
+              assert c["generation"] in (1,2) and fx["summary"]=={"tests_passed":9,"tests_failed":0}
+              if c["generation"]==2:
+                  assert len(c["attempts"])==1 and c["attempts"][0]["generation"]==1 and c["attempts"][0]["terminal_status"]=="completed" and c["attempts"][0]["terminal_conclusion"]=="failure" and c["attempts"][0]["effect_committed"] is False
+                  assert c["attempts"][0]["lease"]["run_id"]!=c["lease"]["run_id"]
               r=fx["resource"];rq=c["resources"]["requested"];sel=c["resources"]["selected"]
               assert r["selection"]==c["resources"] and r["image"]=="docker.io/library/node@"+rq["image_index_sha256"] and r["image_local_bytes"]==sel["image_bytes"] and r["image_transfer_bytes"] is None
               assert r["container_removed"] is True and r["provider_billing_observed"] is False and r["memory_limit_bytes"]==rq["memory_bytes"] and r["cpu_limit_millis"]==rq["cpu_millis"]
@@ -376,7 +384,7 @@ jobs:
               normal=c["task_type"]=="video-recipe"
               if normal:
                   task["status"]="COMPLETED";task["generation"]+=1;task["lease"]=None
-                  task["receipt"]={"completion_run":fx["run_id"],"effect_sha256":task["effect_sha256"],"mode":"normal-atomic","lease_released":True,"replayed":False,"finalized_at":int(time.time())}
+                  task["receipt"]={"completion_run":fx["run_id"],"effect_sha256":task["effect_sha256"],"mode":"normal-atomic" if c["generation"]==1 else "no-effect-reclaim-atomic","lease_released":True,"replayed":c["generation"]==2,"finalized_at":int(time.time())}
               state["generation"]+=1
               code,d=req("/contents/"+PATH,{"message":"Commit verified public product effect before receipt","branch":BRANCH,"sha":old,"content":base64.b64encode(canon(state)+b"\n").decode()})
               if code==409:print("PERSISTENT_EFFECT_CAS_CONFLICT",i+1);continue
