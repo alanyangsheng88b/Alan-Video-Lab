@@ -1,0 +1,8 @@
+{
+  "schema": "product-verification.v1",
+  "task_id": "openspec-contract-01",
+  "task_type": "openspec-strict",
+  "source_commit": "2022c4aa302aaaf9b4944661f85f40694eccb796",
+  "budget_seconds": 360,
+  "depends_on": []
+}
