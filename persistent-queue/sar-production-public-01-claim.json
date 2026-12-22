@@ -1,0 +1,22 @@
+{
+  "schema": "product-persistent-task.v1",
+  "event_id": "sar-production-public-01-claim",
+  "task_id": "sar-production-public-01",
+  "task_type": "video-sar-production",
+  "source_commit": "dfef645643fe7906430a0e4e37127761b08245f0",
+  "budget_seconds": 900,
+  "depends_on": [],
+  "mode": "submit",
+  "expected_generation": 0,
+  "resource": {
+    "architecture": "amd64",
+    "runner": "ubuntu-24.04",
+    "budget_seconds": 900,
+    "dependency_mode": "locked-public",
+    "worker_commit": "316ef59d5c9791fed91701f29f2e6c50a6c60730",
+    "output_budget_bytes": 20971520,
+    "ai_required": false,
+    "max_cost_micros": 0,
+    "artifact_upload": false
+  }
+}
