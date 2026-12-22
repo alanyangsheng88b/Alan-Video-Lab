@@ -1,0 +1,27 @@
+{
+  "schema": "product-persistent-task.v1",
+  "event_id": "fade-stale-old-receipt",
+  "task_id": "fade-verification-01",
+  "task_type": "video-fade",
+  "source_commit": "2022c4aa302aaaf9b4944661f85f40694eccb796",
+  "budget_seconds": 120,
+  "depends_on": [],
+  "mode": "stale-receipt",
+  "expected_generation": 1,
+  "receipt": {
+    "contract_sha": "57100f7930b185243b6aacf17901db0d7ba90929",
+    "elapsed_ms": 92,
+    "generation": 1,
+    "operation_id": "064a9b685710ce01aa06df414c62089443b94cc64baf821126841742e3c418c6",
+    "passed": true,
+    "run_id": "51060458054",
+    "source_commit": "2022c4aa302aaaf9b4944661f85f40694eccb796",
+    "stdout_sha256": "e20fa089c8812c76c6990de7eab9e2be69c70903c29f07e303860b7c65577d9d",
+    "summary": {
+      "tests_failed": 0,
+      "tests_passed": 2
+    },
+    "task_id": "fade-verification-01",
+    "worker_boot_sha256": "63c83234da1e17060274a8539bdd8b0ca4c8a7037c872f78852fccec176dfc80"
+  }
+}
