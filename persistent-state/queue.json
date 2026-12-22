@@ -1,5 +1,1 @@
-{
-  "schema": "product-persistent-queue.v1",
-  "generation": 0,
-  "tasks": {}
-}
+{"generation":1,"schema":"product-persistent-queue.v1","tasks":{"layout-verification-01":{"contract_sha":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","effect_count":0,"generation":1,"lease":{"boot_sha256":"b11e2080f91535c1b6fdcdb7424e50a8f542e2c318a6a6018273d6142bd68803","event_commit":"7ccdb0f7f065b6d60d8b8fdc39500269938f0af6","expires_at":1797943288,"run_id":"51059725372"},"manifest_sha256":"36a1a2e0e5193b378fb72c5f6ff97f28837df6967d49d40aa2dd5cccf3fc84d5","operation_id":"adccd854ed02bb0d9de760893639d760749b43507e14ee12b0f19988860833b9","source_commit":"2022c4aa302aaaf9b4944661f85f40694eccb796","status":"LEASED","task_id":"layout-verification-01","task_type":"video-layout"}}}
