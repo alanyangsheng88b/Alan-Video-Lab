@@ -1,0 +1,123 @@
+name: Portable project verification recovery
+on:
+  push:
+    branches: ['test/portable-verification-recovery']
+    paths: ['.github/workflows/portable-verification-recovery.yml']
+permissions:
+  contents: read
+concurrency:
+  group: portable-verification-recovery
+  cancel-in-progress: false
+jobs:
+  identity-checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      checkpoint: ${{ steps.checkpoint.outputs.checkpoint }}
+      checksum: ${{ steps.checkpoint.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Record completed identity verification before process interruption
+        id: checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object tests/one-project-identity.test.mjs)" = 5cd53cbd41b17859a7b3645e012a22c6443482c5
+          test "$(git hash-object src/project-document.mjs)" = f2a35891389271d72b59dda26352a03cf0df2b63
+          checkpoint="$RUNNER_TEMP/portable-project-checkpoint.json"
+          export CHECKPOINT_PATH="$checkpoint"
+          set +e
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys,time,datetime
+          start=time.monotonic()
+          t=subprocess.run(["node","--test","tests/one-project-identity.test.mjs"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,check=False)
+          text=t.stdout.decode("utf-8")
+          print(text, flush=True)
+          if t.returncode != 0 or not re.search(r"(?m)^# pass 10$",text) or not re.search(r"(?m)^# fail 0$",text):
+              sys.exit(1)
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          receipt={"version":1,"operation":"portable-project-identity","state":"checkpointed","generation":1,
+                   "run_id":os.environ["GITHUB_RUN_ID"],"run_attempt":os.environ["GITHUB_RUN_ATTEMPT"],"commit":os.environ["GITHUB_SHA"],
+                   "boot_sha256":h(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes()),
+                   "node_version":subprocess.check_output(["node","--version"],text=True).strip(),
+                   "completed":["identity"],"next":"document","test_pass":10,"test_fail":0,"log_sha256":h(t.stdout),
+                   "elapsed_ms":round((time.monotonic()-start)*1000),
+                   "checkpointed_at":datetime.datetime.now(datetime.timezone.utc).isoformat()}
+          path=pathlib.Path(os.environ["CHECKPOINT_PATH"])
+          with path.open("x") as f:
+              json.dump(receipt,f,sort_keys=True,separators=(",",":"))
+              f.flush();os.fsync(f.fileno())
+          sys.exit(31)
+          PY
+          code=$?
+          set -e
+          test $code -eq 31
+          test -s "$checkpoint"
+          printf 'recorded_child_exit=%s\n' "$code"
+          sha256sum "$checkpoint"
+          cat "$checkpoint"; echo
+          {
+            printf 'checkpoint='
+            base64 -w0 "$checkpoint"
+            echo
+            printf 'checksum=%s\n' "$(sha256sum "$checkpoint" | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+  recover-document:
+    needs: identity-checkpoint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Cold restore identity receipt; continue distinct document verification
+        env:
+          CHECKPOINT_B64: ${{ needs.identity-checkpoint.outputs.checkpoint }}
+          CHECKPOINT_SHA256: ${{ needs.identity-checkpoint.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object src/project-document.mjs)" = f2a35891389271d72b59dda26352a03cf0df2b63
+          test "$(git hash-object tests/one-project-document.test.mjs)" = be4e11e792666d9eb756cca2cc3c3e8dd8434df6
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,re,subprocess,datetime,time
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          path=pathlib.Path(os.environ["RUNNER_TEMP"])/"portable-project-checkpoint.json"
+          assert not path.exists(), "expected fresh local workspace"
+          raw=base64.b64decode(os.environ["CHECKPOINT_B64"],validate=True)
+          assert h(raw)==os.environ["CHECKPOINT_SHA256"],"checkpoint integrity mismatch"
+          r=json.loads(raw)
+          assert (r["version"],r["operation"],r["state"],r["generation"],r["completed"],r["next"],r["test_pass"],r["test_fail"]) == (1,"portable-project-identity","checkpointed",1,["identity"],"document",10,0)
+          assert all(r[k]==os.environ[v] for k,v in (("run_id","GITHUB_RUN_ID"),("run_attempt","GITHUB_RUN_ATTEMPT"),("commit","GITHUB_SHA")))
+          boot=h(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
+          assert boot!=r["boot_sha256"],"requires independent VM"
+          assert r["node_version"]==subprocess.check_output(["node","--version"],text=True).strip(),"runtime mismatch"
+          with path.open("xb") as f:
+              f.write(raw); f.flush();os.fsync(f.fileno())
+          before=path.stat()
+          start=time.monotonic()
+          t=subprocess.run(["node","--test","tests/one-project-document.test.mjs"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,check=False)
+          text=t.stdout.decode("utf-8")
+          print(text,flush=True)
+          assert t.returncode==0 and re.search(r"(?m)^# pass 6$",text) and re.search(r"(?m)^# fail 0$",text)
+          after=path.stat()
+          assert (before.st_ino,before.st_mtime_ns,h(path.read_bytes()))==(after.st_ino,after.st_mtime_ns,h(raw)), "checkpoint changed during recovery"
+          result={"version":1,"state":"completed","generation":2,"run_id":r["run_id"],"run_attempt":r["run_attempt"],"commit":r["commit"],
+                  "completed":["identity","document"],"inherited_test_pass":10,"new_test_pass":6,"new_test_fail":0,
+                  "first_boot_sha256":r["boot_sha256"],"second_boot_sha256":boot,"checkpoint_sha256":h(raw),
+                  "new_log_sha256":h(t.stdout),"replayed_identity":False,"restored_checkpoint_unchanged":True,
+                  "elapsed_ms":round((time.monotonic()-start)*1000),"completed_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "node_version":r["node_version"]}
+          print("PORTABLE_VERIFICATION_RECOVERY="+json.dumps(result,sort_keys=True,separators=(",",":")))
+          PY
