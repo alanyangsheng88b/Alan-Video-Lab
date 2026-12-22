@@ -26,8 +26,8 @@ jobs:
           API="https://api.github.com/repos/alanyangsheng88b/Alan-Video-Lab"
           BRANCH="test/persistent-verification-state"; PATH="persistent-state/queue.json"
           REF="refs/heads/test/portable-verification-recovery"; run=os.environ["GITHUB_RUN_ID"]
-          SOURCES={"video-layout":"2022c4aa302aaaf9b4944661f85f40694eccb796","video-fade":"2022c4aa302aaaf9b4944661f85f40694eccb796","video-recipe":"dfef645643fe7906430a0e4e37127761b08245f0","airharp-piano":"dd97d77973f89ad127c9f48337a639ec86d1205c"}
-          CONTRACT={"video-layout":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","video-fade":"57100f7930b185243b6aacf17901db0d7ba90929","video-recipe":"df6eba7dcc799bb7c232c0bdf500dc8230c6577d","airharp-piano":"e6703b77d1a108bbcc396f5928e1d3742e23b814"}
+          SOURCES={"video-layout":"2022c4aa302aaaf9b4944661f85f40694eccb796","video-fade":"2022c4aa302aaaf9b4944661f85f40694eccb796","video-recipe":"dfef645643fe7906430a0e4e37127761b08245f0","airharp-piano":"dd97d77973f89ad127c9f48337a639ec86d1205c","video-sar-production":"dfef645643fe7906430a0e4e37127761b08245f0"}
+          CONTRACT={"video-layout":"ab11395ac0d6e92d495d4d7c433a2b69782c9d6e","video-fade":"57100f7930b185243b6aacf17901db0d7ba90929","video-recipe":"df6eba7dcc799bb7c232c0bdf500dc8230c6577d","airharp-piano":"e6703b77d1a108bbcc396f5928e1d3742e23b814","video-sar-production":"24bf0f39c4ff12d0999c87b6d4ca5196d1b3386d"}
           def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
           def sha(x):return hashlib.sha256(x).hexdigest()
           def req(path,body=None,auth=True):
@@ -90,11 +90,11 @@ jobs:
           raw=base64.b64decode(data["content"]);assert len(raw)<=4096
           m=json.loads(raw,object_pairs_hook=pairs)
           keys={"schema","event_id","task_id","task_type","source_commit","budget_seconds","depends_on","mode","expected_generation"}
-          extra={"receipt"} if m.get("mode")=="stale-receipt" else ({"resource"} if m.get("task_type")=="video-recipe" else set())
+          extra={"receipt"} if m.get("mode")=="stale-receipt" else ({"resource"} if m.get("task_type") in ("video-recipe","video-sar-production") else set())
           assert set(m)==keys|extra
           assert m["schema"]=="product-persistent-task.v1" and path=="persistent-queue/"+m["event_id"]+".json"
           assert re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",m["task_id"]) and m["task_type"] in SOURCES
-          assert m["source_commit"]==SOURCES[m["task_type"]] and type(m["budget_seconds"]) is int and m["budget_seconds"]==120 and m["depends_on"]==[]
+          assert m["source_commit"]==SOURCES[m["task_type"]] and type(m["budget_seconds"]) is int and m["budget_seconds"]==(900 if m["task_type"]=="video-sar-production" else 120) and m["depends_on"]==[]
           assert m["mode"] in ("submit","resume","reclaim","stale-receipt") and type(m["expected_generation"]) is int
           assert m["expected_generation"] in {"submit":(0,),"resume":(2,3),"reclaim":(1,),"stale-receipt":(1,)}[m["mode"]]
           if m["mode"]=="reclaim":assert m["task_type"]=="video-fade" or (m["task_type"]=="video-recipe" and m["task_id"]=="recipe-auto-budget-02")
@@ -104,6 +104,13 @@ jobs:
           if m["task_type"]=="video-recipe":
               assert m["mode"] in ("submit","reclaim"),"resource pilot submit or one bounded no-effect reclaim only"
               resources=select_resource(m["resource"]);operation["resource"]=m["resource"]
+              print("RESOURCE_SELECTED="+json.dumps(resources,sort_keys=True))
+          if m["task_type"]=="video-sar-production":
+              assert m["mode"]=="submit" and m["task_id"]=="sar-production-public-01","fixed production task only"
+              fixed={"architecture":"amd64","runner":"ubuntu-24.04","budget_seconds":900,"dependency_mode":"locked-public","worker_commit":"316ef59d5c9791fed91701f29f2e6c50a6c60730","output_budget_bytes":20971520,"ai_required":False,"max_cost_micros":0,"artifact_upload":False}
+              assert sha(canon(m["resource"]))==sha(canon(fixed)),"production scope/budget mismatch"
+              resources={"requested":fixed,"selected":{"runner":"ubuntu-24.04","architecture":"amd64","host_arch":"x86_64","kind":"github-hosted-standard-host"},"eligible":["ubuntu-24.04"],"provider":"github-standard-public","expected_incremental_cost_micros":0,"policy":"fixed public source host production; no artifact upload; no paid fallback","transfer_bytes":"unknown"}
+              operation["resource"]=fixed
               print("RESOURCE_SELECTED="+json.dumps(resources,sort_keys=True))
           op=sha(canon(operation))
           boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
@@ -165,7 +172,7 @@ jobs:
                   task={"operation_id":op,"task_id":m["task_id"],"task_type":m["task_type"],"source_commit":m["source_commit"],"contract_sha":CONTRACT[m["task_type"]],
                         "generation":1,"status":"LEASED","effect_count":0,"manifest_sha256":sha(raw),"lease":{"run_id":run,"expires_at":now()+90,"event_commit":after,"boot_sha256":boot}}
                   if resources is not None:
-                      task["resources"]=resources;task["lease"]["expires_at"]=now()+240
+                      task["resources"]=resources;task["lease"]["expires_at"]=now()+(1200 if m["task_type"]=="video-sar-production" else 240)
                   state["tasks"][m["task_id"]]=task;stage="CLAIMED"
               state["generation"]+=1
               code,result=write(blob,state)
@@ -184,7 +191,7 @@ jobs:
           PY
   work:
     needs: claim
-    if: needs.claim.outputs.execute == 'true'
+    if: needs.claim.outputs.execute == 'true' && fromJSON(needs.claim.outputs.claim).task_type != 'video-sar-production'
     runs-on: ${{ needs.claim.outputs.runner }}
     timeout-minutes: 5
     permissions:
@@ -322,9 +329,78 @@ jobs:
               print("PERSISTENT_PRE_EFFECT_INTERRUPT="+sha(canon(fx)),flush=True)
               raise SystemExit(31)
           PY
+  production-work:
+    needs: claim
+    if: needs.claim.outputs.execute == 'true' && fromJSON(needs.claim.outputs.claim).task_type == 'video-sar-production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    outputs:
+      effect: ${{ steps.production.outputs.effect }}
+      digest: ${{ steps.production.outputs.digest }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Produce and verify fixed public science film
+        id: production
+        env:
+          CLAIM: ${{ needs.claim.outputs.claim }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,platform,re,shutil,subprocess,time
+          def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          c=json.loads(os.environ["CLAIM"]);rq=c["resources"]["requested"];sel=c["resources"]["selected"]
+          assert c["task_type"]=="video-sar-production" and c["task_id"]=="sar-production-public-01" and c["status"]=="LEASED" and c["generation"]==1 and c["effect_count"]==0
+          assert c["lease"]["run_id"]==os.environ["GITHUB_RUN_ID"] and c["lease"]["event_commit"]==os.environ["GITHUB_SHA"]
+          assert c["source_commit"]=="dfef645643fe7906430a0e4e37127761b08245f0" and c["contract_sha"]=="24bf0f39c4ff12d0999c87b6d4ca5196d1b3386d"
+          assert sel=={"runner":"ubuntu-24.04","architecture":"amd64","host_arch":"x86_64","kind":"github-hosted-standard-host"} and platform.machine()=="x86_64"
+          assert rq=={"architecture":"amd64","runner":"ubuntu-24.04","budget_seconds":900,"dependency_mode":"locked-public","worker_commit":"316ef59d5c9791fed91701f29f2e6c50a6c60730","output_budget_bytes":20971520,"ai_required":False,"max_cost_micros":0,"artifact_upload":False}
+          assert c["operation_id"]==sha(canon({"task_id":c["task_id"],"type":c["task_type"],"source":c["source_commit"],"contract":c["contract_sha"],"resource":rq}))
+          assert all(k not in os.environ for k in ("STATE_TOKEN","GITHUB_TOKEN","GH_TOKEN","MINIMAX_API_KEY"))
+          boot=sha(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes());assert boot!=c["lease"]["boot_sha256"]
+          base=pathlib.Path(os.environ["RUNNER_TEMP"]);src=base/"sar-public-source";worker=base/"sar-public-worker";out=base/"sar-production"
+          assert not any(p.exists() for p in (src,worker,out))
+          def checkout(target,ref):
+              target.mkdir()
+              subprocess.run(["git","init",str(target)],check=True,stdout=subprocess.DEVNULL)
+              subprocess.run(["git","-C",str(target),"fetch","--depth=1","https://github.com/alanyangsheng88b/Alan-Video-Lab.git",ref],check=True,timeout=90)
+              subprocess.run(["git","-C",str(target),"checkout","--detach","FETCH_HEAD"],check=True,stdout=subprocess.DEVNULL)
+              assert subprocess.check_output(["git","-C",str(target),"rev-parse","HEAD"],text=True).strip()==ref
+          start=time.monotonic();proof=None
+          try:
+              checkout(src,c["source_commit"]);checkout(worker,rq["worker_commit"])
+              folder=worker/"production-tasks"
+              for name,gitblob in [("sar-6s.json","24bf0f39c4ff12d0999c87b6d4ca5196d1b3386d"),("render-sar-worker.sh","2fe9695134cc2ef8a612637a7d3471b213c217bf"),("verify-sar-output.py","455ee928f45174ee3fc9c0a94766e6b6f85f2d28")]:
+                  assert subprocess.check_output(["git","-C",str(worker),"hash-object",str(folder/name)],text=True).strip()==gitblob
+              assert int(time.time())<c["lease"]["expires_at"]-900
+              proc=subprocess.run(["bash",str(folder/"render-sar-worker.sh"),str(src),str(folder/"sar-6s.json"),str(out)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=945)
+              log=proc.stdout;print(log.decode("utf-8","replace"),flush=True);assert proc.returncode==0
+              assert (out/"result.json").is_file() and (out/"result.json").stat().st_size<=16384
+              result=json.loads((out/"result.json").read_text())
+              assert result["schema"]=="alan.public-sar-production.v1" and result["source_commit"]==c["source_commit"] and result["input_sha256"]=="b3b1838681e5c3b04d245bb25ba388f69e5497df351b5b5dcceaf30fa3b47e02"
+              assert result["cleanup"]["production_files_removed"] is True and result["cleanup"]["metrics_directory_removed"] is True
+              assert {x.name for x in out.iterdir()}=={"result.json"}
+              assert sum(x["bytes"] for x in result["outputs"])<=rq["output_budget_bytes"]
+              proof=result
+          finally:
+              for target in (out,worker,src):
+                  if target.exists():shutil.rmtree(target)
+          assert proof is not None and not any(p.exists() for p in (src,worker,out))
+          proof["cleanup"]["worker_workspace_removed"]=True;proof["cleanup"]["source_workspace_removed"]=True
+          assert int(time.time())<c["lease"]["expires_at"]
+          fx={"task_id":c["task_id"],"operation_id":c["operation_id"],"run_id":c["lease"]["run_id"],"generation":1,"source_commit":c["source_commit"],"contract_sha":c["contract_sha"],"worker_boot_sha256":boot,"stdout_sha256":sha(log),"passed":True,"summary":{"frames":180,"video_width":1280,"video_height":720,"audio_sample_rate":48000,"outputs_verified":5},"elapsed_ms":round((time.monotonic()-start)*1000),"resource":proof}
+          assert fx["elapsed_ms"]<=1080000
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("effect="+canon(fx).decode()+"\n"+"digest="+sha(canon(fx))+"\n")
+          print("PERSISTENT_PRODUCTION_EFFECT="+json.dumps(fx,sort_keys=True),flush=True)
+          PY
+
   publish-effect:
-    needs: [claim,work]
-    if: needs.work.result == 'success'
+    needs: [claim,work,production-work]
+    if: always() && (needs.work.result == 'success' || needs.production-work.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -334,8 +410,8 @@ jobs:
         env:
           STATE_TOKEN: ${{ github.token }}
           CLAIM: ${{ needs.claim.outputs.claim }}
-          EFFECT: ${{ needs.work.outputs.effect }}
-          EFFECT_SHA: ${{ needs.work.outputs.digest }}
+          EFFECT: ${{ needs.work.outputs.effect || needs.production-work.outputs.effect }}
+          EFFECT_SHA: ${{ needs.work.outputs.digest || needs.production-work.outputs.digest }}
         run: |
           python3 - <<'PY'
           import base64,hashlib,json,math,os,pathlib,re,time,urllib.request,urllib.error,urllib.parse
@@ -353,10 +429,10 @@ jobs:
           assert os.environ["GITHUB_REPOSITORY"].lower()=="alanyangsheng88b/alan-video-lab" and os.environ["GITHUB_REF"]=="refs/heads/test/portable-verification-recovery" and os.environ["GITHUB_EVENT_NAME"]=="push" and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
           c=json.loads(os.environ["CLAIM"]);fx=json.loads(os.environ["EFFECT"]);assert sha(canon(fx))==os.environ["EFFECT_SHA"]
           keys={"task_id","operation_id","run_id","generation","source_commit","contract_sha","worker_boot_sha256","stdout_sha256","passed","summary","elapsed_ms"}
-          assert set(fx)==(keys|{"resource"} if c["task_type"]=="video-recipe" else keys)
+          assert set(fx)==(keys|{"resource"} if c["task_type"] in ("video-recipe","video-sar-production") else keys)
           assert c["generation"]==fx["generation"] and c["generation"] in (1,2) and c["lease"]["run_id"]==fx["run_id"]==os.environ["GITHUB_RUN_ID"]
           assert all(c[k]==fx[k] for k in ("task_id","operation_id","source_commit","contract_sha")) and fx["passed"] is True
-          assert re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"]) and re.fullmatch("[a-f0-9]{64}",fx["worker_boot_sha256"]) and type(fx["elapsed_ms"]) is int and 0<=fx["elapsed_ms"]<=120000
+          assert re.fullmatch("[a-f0-9]{64}",fx["stdout_sha256"]) and re.fullmatch("[a-f0-9]{64}",fx["worker_boot_sha256"]) and type(fx["elapsed_ms"]) is int and 0<=fx["elapsed_ms"]<=(1080000 if c["task_type"]=="video-sar-production" else 120000)
           if c["task_type"]=="video-layout":assert fx["summary"]=={"tests_passed":3,"tests_failed":0}
           elif c["task_type"]=="video-fade":assert c["generation"]==2 and fx["summary"]=={"tests_passed":2,"tests_failed":0}
           elif c["task_type"]=="video-recipe":
@@ -370,6 +446,18 @@ jobs:
               assert r["runtime"]["uid"]==r["runtime"]["gid"]==1000 and r["runtime"]["network"]=="loopback-only" and r["runtime"]["readOnly"] is True and r["runtime"]["noNewPrivileges"] is True
               for k in ("pull_ms","create_ms","run_ms","release_ms"):assert type(r[k]) is int and 0<=r[k]<=120000
               for k in ("cgroup_cpu_usage_usec","cgroup_memory_peak_bytes"):assert r["runtime"][k] is None or (type(r["runtime"][k]) is int and r["runtime"][k]>=0)
+          elif c["task_type"]=="video-sar-production":
+              assert c["task_id"]=="sar-production-public-01" and c["generation"]==1 and fx["summary"]=={"frames":180,"video_width":1280,"video_height":720,"audio_sample_rate":48000,"outputs_verified":5}
+              r=fx["resource"];q=r["verification"];h=r["host"];cl=r["cleanup"];rq=c["resources"]["requested"]
+              assert r["schema"]=="alan.public-sar-production.v1" and r["source_commit"]==c["source_commit"] and r["input_sha256"]=="b3b1838681e5c3b04d245bb25ba388f69e5497df351b5b5dcceaf30fa3b47e02"
+              assert h["kind"]=="github-hosted-standard-host" and h["docker_used"] is False and h["arch"]=="x86_64" and str(h["run_id"])==fx["run_id"] and str(h["run_attempt"])=="1"
+              assert q["full_decode"] is True and q["editable_project_contract"] is True and q["frames"]==180 and q["audio_sample_rate"]==48000
+              assert len(q["cue_pcm"])==2 and all(x["source_wav_correlation"]>.94 and x["decoded_pcm_rms"]>100 and x["tail_rms"]<50 for x in q["cue_pcm"])
+              assert len(q["visual_motion"])==2 and all(x["mean_absolute_rgb_delta"]>.15 and x["channel_fraction_delta_ge_8"]>.001 for x in q["visual_motion"])
+              assert {x["name"] for x in r["outputs"]}=={"science60.mp4","science60.json","science60-narration.wav","science60.srt","README.txt"} and len(r["outputs"])==5
+              assert all(type(x["bytes"]) is int and 0<x["bytes"]<=rq["output_budget_bytes"] and re.fullmatch("[a-f0-9]{64}",x["sha256"]) for x in r["outputs"])
+              assert sum(x["bytes"] for x in r["outputs"])<=rq["output_budget_bytes"]
+              assert all(cl[k] is True for k in ("production_files_removed","metrics_directory_removed","source_workspace_removed","worker_workspace_removed","runner_workspace_ephemeral")) and rq["artifact_upload"] is False
           else:
               assert c["task_type"]=="airharp-piano" and set(fx["summary"])=={"trials","pitches","sample_rate","max_delta","original_cpu_ms","recurrence_cpu_ms"}
               assert fx["summary"]["trials"]==5 and fx["summary"]["pitches"]==10 and fx["summary"]["sample_rate"]==48000 and 0<=fx["summary"]["max_delta"]<1e-6
@@ -381,7 +469,7 @@ jobs:
               assert int(time.time())<task["lease"]["expires_at"],"expired worker receipt refused"
               assert fx["worker_boot_sha256"]!=task["lease"]["boot_sha256"]
               task["effect"]=fx;task["effect_sha256"]=sha(canon(fx));task["effect_count"]=1;task["status"]="EFFECT_COMMITTED";task["generation"]+=1
-              normal=c["task_type"]=="video-recipe"
+              normal=c["task_type"] in ("video-recipe","video-sar-production")
               if normal:
                   task["status"]="COMPLETED";task["generation"]+=1;task["lease"]=None
                   task["receipt"]={"completion_run":fx["run_id"],"effect_sha256":task["effect_sha256"],"mode":"normal-atomic" if c["generation"]==1 else "no-effect-reclaim-atomic","lease_released":True,"replayed":c["generation"]==2,"finalized_at":int(time.time())}
