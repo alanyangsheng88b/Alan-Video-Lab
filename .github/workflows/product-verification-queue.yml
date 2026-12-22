@@ -1,0 +1,162 @@
+name: Product verification queue
+on:
+  push:
+    branches: ['test/portable-verification-recovery']
+    paths: ['verification-queue/*.json']
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tasks: ${{ steps.discover.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Discover immutable task manifests from actual push event
+        id: discover
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64,datetime,hashlib,json,os,pathlib,platform,re,signal,subprocess,time
+          PIN="2022c4aa302aaaf9b4944661f85f40694eccb796"
+          BUDGET={"project-identity-unit":120,"openspec-strict":360}
+          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm"}
+          KEYS={"schema","task_id","task_type","source_commit","budget_seconds","depends_on"}
+          def pairs(items):
+              d={}
+              for key,value in items:
+                  assert key not in d,"duplicate JSON key"
+                  d[key]=value
+              return d
+          def cmd(*args):
+              return subprocess.check_output(args,text=True).strip()
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+          assert os.environ["GITHUB_REPOSITORY"].lower()=="alanyangsheng88b/alan-video-lab"
+          assert os.environ["GITHUB_REF"]=="refs/heads/test/portable-verification-recovery"
+          assert os.environ["GITHUB_EVENT_NAME"]=="push"
+          assert os.environ["GITHUB_RUN_ATTEMPT"]=="1","rerun denied; submit a new immutable task"
+          event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+          before,after=event["before"],event["after"]
+          assert re.fullmatch(r"[a-f0-9]{40}",before) and before!="0"*40
+          assert after==os.environ["GITHUB_SHA"]==cmd("git","rev-parse","HEAD")
+          assert not event.get("forced",False) and not event.get("deleted",False),"non-linear or deleted branch not accepted"
+          subprocess.run(["git","fetch","--no-tags","--depth=1","origin",before],check=True)
+          # A task push may only append manifests; it cannot modify the dispatcher or previous tasks.
+          changes=cmd("git","diff","--name-status","--no-renames",before,after).splitlines()
+          assert 1<=len(changes)<=4,"bounded intake"
+          rows=[]
+          boot=digest(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
+          run=os.environ["GITHUB_RUN_ID"]
+          for change in changes:
+              action,path=change.split("\t",1)
+              assert action=="A" and re.fullmatch(r"verification-queue/[a-z0-9][a-z0-9-]{0,63}\.json",path),"only immutable task additions"
+              file=pathlib.Path(path)
+              assert file.is_file() and not file.is_symlink() and file.stat().st_size<=4096
+              raw=file.read_bytes()
+              m=json.loads(raw,object_pairs_hook=pairs)
+              assert type(m) is dict and set(m)==KEYS and m["schema"]=="product-verification.v1"
+              assert m["task_id"]==file.stem
+              assert m["task_type"] in BUDGET and type(m["budget_seconds"]) is int and m["budget_seconds"]==BUDGET[m["task_type"]]
+              assert m["source_commit"]==PIN,"source not authorized"
+              assert m["depends_on"]==[],"dependencies must already have a verified receipt; not enabled in this bounded pilot"
+              row={"task_id":m["task_id"],"runner":RUNNER[m["task_type"]],"manifest_b64":base64.b64encode(raw).decode(),"manifest_sha256":digest(raw),
+                   "intake_commit":after,"run_id":run,"discovery_boot_sha256":boot,"lease":run+":"+m["task_id"],
+                   "discovered_at":datetime.datetime.now(datetime.timezone.utc).isoformat()}
+              rows.append(row)
+              print("QUEUE_DISCOVERY="+json.dumps({k:v for k,v in row.items() if k!="manifest_b64"},sort_keys=True))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("tasks="+json.dumps({"include":rows},separators=(",",":"))+"\n")
+          PY
+  execute:
+    needs: discover
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    name: Verify ${{ matrix.task_id }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.discover.outputs.tasks) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: '2022c4aa302aaaf9b4944661f85f40694eccb796'
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Validate discovery checkpoint and execute allowlisted product command
+        env:
+          TASK_CHECKPOINT: ${{ toJSON(matrix) }}
+          CI: 'true'
+          OPENSPEC_TELEMETRY: '0'
+          OPENSPEC_NO_UPDATE_CHECK: '1'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64,datetime,hashlib,json,os,pathlib,platform,re,signal,subprocess,time
+          PIN="2022c4aa302aaaf9b4944661f85f40694eccb796"
+          BUDGET={"project-identity-unit":120,"openspec-strict":360}
+          RUNNER={"project-identity-unit":"ubuntu-24.04","openspec-strict":"ubuntu-24.04-arm"}
+          ARCH={"project-identity-unit":"x86_64","openspec-strict":"aarch64"}
+          KEYS={"schema","task_id","task_type","source_commit","budget_seconds","depends_on"}
+          digest=lambda raw:hashlib.sha256(raw).hexdigest()
+          def pairs(items):
+              d={}
+              for key,value in items:
+                  assert key not in d
+                  d[key]=value
+              return d
+          row=json.loads(os.environ["TASK_CHECKPOINT"])
+          raw=base64.b64decode(row["manifest_b64"],validate=True)
+          assert len(raw)<=4096 and digest(raw)==row["manifest_sha256"]
+          m=json.loads(raw,object_pairs_hook=pairs)
+          assert set(m)==KEYS and m["schema"]=="product-verification.v1"
+          assert re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",m["task_id"]) and m["task_id"]==row["task_id"]
+          assert m["source_commit"]==PIN and m["depends_on"]==[]
+          assert m["task_type"] in BUDGET and type(m["budget_seconds"]) is int and m["budget_seconds"]==BUDGET[m["task_type"]]
+          assert row["runner"]==RUNNER[m["task_type"]] and platform.machine()==ARCH[m["task_type"]],"incorrect worker architecture"
+          assert row["run_id"]==os.environ["GITHUB_RUN_ID"] and row["intake_commit"]==os.environ["GITHUB_SHA"]
+          assert row["lease"]==row["run_id"]+":"+m["task_id"] and os.environ["GITHUB_RUN_ATTEMPT"]=="1"
+          assert subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()==PIN
+          boot=digest(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes())
+          assert boot!=row["discovery_boot_sha256"],"worker must be a different fresh runner"
+          # Lease and manifest checkpoint scoped to this one job; no shared write or external action.
+          checkpoint=pathlib.Path(os.environ["RUNNER_TEMP"])/(m["task_id"]+".json")
+          with checkpoint.open("xb") as f:
+              f.write(raw); f.flush(); os.fsync(f.fileno())
+          before=checkpoint.stat()
+          started=datetime.datetime.now(datetime.timezone.utc).isoformat()
+          print("QUEUE_LEASE="+json.dumps({"lease":row["lease"],"task_id":m["task_id"],"worker_boot_sha256":boot,"state":"running","started_at":started}),flush=True)
+          start=time.monotonic()
+          if m["task_type"]=="project-identity-unit":
+              argv=["node","--test","tests/one-project-identity.test.mjs"]
+          else:
+              argv=["npx","--yes","--package=@fission-ai/openspec@2.4.0","openspec","validate","--all","--strict","--json"]
+          proc=subprocess.Popen(argv,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
+          try:
+              output,_=proc.communicate(timeout=m["budget_seconds"])
+              code=proc.returncode
+          except subprocess.TimeoutExpired:
+              os.killpg(proc.pid,signal.SIGKILL)
+              output,_=proc.communicate()
+              code=124
+          after=checkpoint.stat()
+          assert (before.st_ino,before.st_mtime_ns,digest(checkpoint.read_bytes()))==(after.st_ino,after.st_mtime_ns,digest(raw))
+          text=output.decode("utf-8","replace")
+          print(text[:65536],flush=True)
+          passed=code==0
+          if m["task_type"]=="project-identity-unit":
+              passed=passed and bool(re.search(r"(?m)^# pass 10$",text)) and bool(re.search(r"(?m)^# fail 0$",text))
+          result={"schema":"product-verification-receipt.v1","task_id":m["task_id"],"task_type":m["task_type"],"run_id":row["run_id"],
+                  "intake_commit":row["intake_commit"],"source_commit":PIN,"manifest_sha256":digest(raw),"lease":row["lease"],"lease_released":True,
+                  "discovery_boot_sha256":row["discovery_boot_sha256"],"worker_boot_sha256":boot,"checkpoint_unchanged":True,"exit_code":code,
+                  "elapsed_ms":round((time.monotonic()-start)*1000),"runner":row["runner"],"architecture":platform.machine(),"node_version":subprocess.check_output(["node","--version"],text=True).strip(),
+                  "budget_seconds":m["budget_seconds"],"stdout_sha256":digest(output),"passed":passed,
+                  "state":"completed" if passed else "failed","started_at":started,"completed_at":datetime.datetime.now(datetime.timezone.utc).isoformat()}
+          print("QUEUE_RECEIPT="+json.dumps(result,sort_keys=True),flush=True)
+          assert passed,"product verification failed; no success receipt"
+          PY
