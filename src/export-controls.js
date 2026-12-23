@@ -15,7 +15,7 @@ export function installExportControls(run){
     <strong id="exportFallbackTitle">改为导出 WebM？</strong>
     <p id="exportReason"></p>
     <p id="exportChoice"></p>
-    <p>WebM 不是 MP4，部分设备和剪辑软件无法打开。导入视频的内嵌原声不参与混音。</p>
+    <p>WebM 不是 MP4，部分设备和剪辑软件无法打开。启用原声的视频片段将参与浏览器混音。</p>
     <div><button id="declineWebM" autofocus>取消</button>
       <button class="primary" id="acceptWebM">改用 WebM 导出</button></div>`;
   document.body.append(dialog);

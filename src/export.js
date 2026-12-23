@@ -1,3 +1,4 @@
+import {prepareVideoAudio,disposeVideoAudio,scheduleVideoAudio} from './video-source-audio.mjs';
 import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
 import {selectProfile,sampleRate,renderFrameCount,frameSamples,mixSpan} from './browser-export-plan.mjs';
@@ -6,8 +7,9 @@ function check(signal){
   if(signal?.aborted)throw Error('已取消导出');
 }
 
-async function mixAudio(clips,assets,total,signal){
+async function mixAudio(clips,assets,total,signal,videoAudio){
   const offline=new OfflineAudioContext(2,total,sampleRate);
+  const decoded=new Map();
   for(const clip of clips){
     check(signal);
     let buffer;
@@ -18,7 +20,8 @@ async function mixAudio(clips,assets,total,signal){
     }else{
       const file=assets.get(clip.asset)?.file;
       if(!file)throw Error('音频素材缺失，请重新导入原录音');
-      buffer=await offline.decodeAudioData(await file.arrayBuffer());
+      if(!decoded.has(file))decoded.set(file,await offline.decodeAudioData(await file.arrayBuffer()));
+      buffer=decoded.get(file);
     }
     const span=mixSpan(clip,buffer.length,total);
     const source=offline.createBufferSource(),gain=offline.createGain();
@@ -26,6 +29,7 @@ async function mixAudio(clips,assets,total,signal){
     source.connect(gain);gain.connect(offline.destination);
     source.start(span.start/sampleRate,span.offset/sampleRate,span.length/sampleRate);
   }
+  await scheduleVideoAudio(offline,videoAudio,total,sampleRate,()=>check(signal));
   check(signal);
   return offline.startRendering();
 }
@@ -35,13 +39,18 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
   if(duration>60)throw Error('首版本地导出限制 60 秒');
   const audioClips=clips.filter(c=>c.kind==='audio'||c.ir?.motion&&motionPcm(c.ir)?.length);
-  const profile=await selectProfile(format,audioClips.length>0,{
-    video:codec=>canEncodeVideo(codec,{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:fps}),
-    audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})
-  });
-  check(signal);
-  const mix=profile.audio?await mixAudio(audioClips,assets,frameSamples(duration,fps),signal):null;
-  check(signal);
+  const videoAudio=await prepareVideoAudio(clips,assets,()=>check(signal));
+  let profile,mix;
+  try{
+    const withAudio=audioClips.length>0||[...videoAudio.values()].some(g=>g.clips.length);
+    profile=await selectProfile(format,withAudio,{
+      video:codec=>canEncodeVideo(codec,{width:canvas.width,height:canvas.height,bitrate:6000000,frameRate:fps}),
+      audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})
+    });
+    check(signal);
+    mix=profile.audio?await mixAudio(audioClips,assets,frameSamples(duration,fps),signal,videoAudio):null;
+    check(signal);
+  }finally{disposeVideoAudio(videoAudio);}
   const container=format==='mp4'?new Mp4OutputFormat():new WebMOutputFormat();
   const output=new Output({format:container,target:new BufferTarget()});
   const video=new CanvasSource(canvas,{codec:profile.video,bitrate:6000000});
