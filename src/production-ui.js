@@ -147,7 +147,7 @@ function markup(){
       <label>输出帧率<select id="productionExportFPS">${frameOptions}</select></label>
       <label>预览画质<select id="productionRender"><option value="auto">自动</option><option value="edit">性能</option><option value="preview">均衡</option><option value="hd">高清</option><option value="final">电影级</option></select></label>
      </div>
-     <small>导出使用最终画质，最长 60 秒。仅混入未静音的独立音轨。</small>
+     <small>导出使用最终画质，最长 60 秒。混入未静音的独立音轨与启用的视频原声。</small>
     </div>
     <div id="productionReviewPlan" hidden>
      <strong id="productionSummary"></strong><p id="productionDifference"></p>

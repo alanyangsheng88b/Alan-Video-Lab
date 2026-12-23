@@ -49,6 +49,8 @@ export function prepareEditableProject(raw,legacySceneNames){
  p.clips=p.clips.map(c=>c&&typeof c==='object'?{...c}:{});
  for(const c of p.clips){
   if(!c.id||!Number.isFinite(c.start)||!Number.isFinite(c.duration)||c.duration<=0||!Number.isFinite(c.offset)||!Number.isInteger(c.track)||c.track<0||c.track>7||(c.track===7&&(c.scene!=='generated'||!c.ir?.presenter))||!['scene','video','image','audio','text'].includes(c.kind)||(c.kind==='scene'&&c.scene!=='generated'&&!Object.hasOwn(legacySceneNames,c.scene)))throw Error('片段格式无效');
+  if(c.sourceAudio!==undefined&&(c.kind!=='video'||typeof c.sourceAudio!=='boolean'))throw Error('视频原声开关无效');
+  if(c.sourceAudio===true&&c.gain!==undefined&&(!Number.isFinite(c.gain)||c.gain<0||c.gain>1))throw Error('视频原声音量无效');
   if(c.kind==='scene'&&c.scene==='generated')c.ir=validateScene(c.ir);
   if(c.nla!==undefined){
    const n=c.nla;

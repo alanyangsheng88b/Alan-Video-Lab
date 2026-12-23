@@ -92,7 +92,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const exWarning=el('p','oneExportWarning');exWarning.setAttribute('role','status');
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
-  el('small',null,'仅混入已启用的独立音轨。'),exWarning,staleChoice,exRun,exClose,exState);
+  el('small',null,'混入已启用的独立音轨与视频原声。'),exWarning,staleChoice,exRun,exClose,exState);
  const mountedTools=createModuleToolLifecycle();
  const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,trim:proEditing.trim});
  const writingTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,writing:true,duplicateShot:proEditing.duplicateShot});

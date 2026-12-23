@@ -1,6 +1,6 @@
 export const tracks = ['实拍视频','Three.js 三维动画','原生动效 / HyperFrames','科普标注','字幕与文字','解说音轨','背景音乐','ALAN 角色动画'] as const;
 export type SceneKind = 'mosfet'|'capacitor'|'inductor'|'buck';
-export type Clip = {id:string;track:number;name:string;kind:'scene'|'video'|'image'|'text'|'audio';start:number;duration:number;offset:number;asset?:string;scene?:SceneKind;text?:string;voltage?:number;speed?:number;opacity?:number;gain?:number;resistance?:number;capacitance?:number;inductance?:number;current?:number;duty?:number;threshold?:number;drainVoltage?:number;cameraZoom?:number;fadeIn?:number;fadeOut?:number;style?:'blue'|'white'|'metal'};
+export type Clip = {id:string;track:number;name:string;kind:'scene'|'video'|'image'|'text'|'audio';start:number;duration:number;offset:number;asset?:string;scene?:SceneKind;text?:string;voltage?:number;speed?:number;opacity?:number;gain?:number;sourceAudio?:boolean;resistance?:number;capacitance?:number;inductance?:number;current?:number;duty?:number;threshold?:number;drainVoltage?:number;cameraZoom?:number;fadeIn?:number;fadeOut?:number;style?:'blue'|'white'|'metal'};
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 export const active=(c:Clip,t:number)=>t>=c.start && t<c.start+c.duration;
 export const localTime=(c:Clip,t:number)=>clamp(t-c.start,0,c.duration)+c.offset;

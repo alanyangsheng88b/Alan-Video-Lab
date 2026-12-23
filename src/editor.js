@@ -109,6 +109,7 @@ import './inspector.css';
 import {createContextInspector} from './production-context-ui.js';
 import {saveProject as writeStore,loadProject as readStore} from './storage';
 import {sampleWorkspace,playFromGesture,audioClock} from './private-sample.mjs';
+import {sourceAudioEnabled,sourceGain,normalizedVideoSourceGain} from './clip-audio.mjs';
 import {createSinglePreviewAudio,singlePreviewAudio} from './ordinary-preview-audio.mjs';
 import './private-sample.css';
 import {installAlpha2Shell} from './alpha2-shell.js';
@@ -413,7 +414,7 @@ function addAsset(key,at=time,track,expected=null){
  if(state!=='ready')return say(mediaStateMessage[state]);
  const k=a.kind,target=k==='audio'?(track===6?6:5):0;
  if(locked.has(target))return say('目标轨道已锁定');
- const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration,offset:0,gain:1};
+ const c={id:id(),kind:k,track:target,name:a.file.name,asset:key,start:Math.max(0,at),duration,offset:0,gain:1,...(k==='video'?{sourceAudio:true}:{})};
  change(()=>{clips.push(c);selected=c.id});
 }
 function retryShelfMedia(key,expected){
@@ -508,9 +509,9 @@ const contextInspector=createContextInspector({
  }
 });
 function renderProps(){buildClipProps();const m=$('motionInspector');if(m)$('properties').prepend(m);contextInspector.refresh()}
-function buildClipProps(){const p=$('properties');p.replaceChildren();const c=selectedClip();if(!c){p.textContent='选择时间轴片段';return}p.append(node('strong',c.name));renderNlaPanel(p,c);const prop=(title,key,type,min,max,step)=>{const label=node('label',title);const inp=node('input');inp.type=type;inp.dataset.param=key;if(min!=null)inp.min=min;if(max!=null)inp.max=max;if(step!=null)inp.step=step;inp.value=c[key]??({resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0}[key]??'');inp.disabled=locked.has(c.track);inp.onchange=()=>change(()=>{if(type==='text')c[key]=inp.value;else {const n=Number(inp.value);if(Number.isFinite(n))c[key]=clamp(n,min??0,max??3600)}});if(type==='range'){const value=node('output',inp.value);label.append(value);inp.oninput=()=>{value.textContent=inp.value;dirty=true};}label.append(inp);p.append(label)};
+function buildClipProps(){const p=$('properties');p.replaceChildren();const c=selectedClip();if(!c){p.textContent='选择时间轴片段';return}p.append(node('strong',c.name));renderNlaPanel(p,c);const prop=(title,key,type,min,max,step)=>{const label=node('label',title);const inp=node('input');inp.type=type;inp.dataset.param=key;if(min!=null)inp.min=min;if(max!=null)inp.max=max;if(step!=null)inp.step=step;inp.value=c[key]??({resistance:1000,capacitance:2000,inductance:10,current:2,duty:50,threshold:2.5,drainVoltage:5,cameraZoom:1,fadeIn:0,fadeOut:0,gain:1}[key]??'');inp.disabled=locked.has(c.track);inp.onchange=()=>change(()=>{if(type==='text')c[key]=inp.value;else {const n=Number(inp.value);if(Number.isFinite(n))c[key]=clamp(n,min??0,max??3600)}});if(type==='range'){const value=node('output',inp.value);label.append(value);inp.oninput=()=>{value.textContent=inp.value;dirty=true};}label.append(inp);p.append(label)};
  prop('开始时间 / s','start','number',0,3600,.1);prop('持续时间 / s','duration','number',.1,3600,.1);prop('源片段偏移 / s','offset','number',0,3600,.1);
- if(c.kind==='scene'&&c.scene==='generated'&&!c.ir.motion){const style=node('select');style.id='generatedStyle';style.append(new Option('科技彩色','beauty'),new Option('黑白工程上墨','ink'),new Option('法线','normal'),new Option('线性深度','depth'),new Option('对象 ID','id'),new Option('白模光照','lighting'),new Option('线框','wire'));style.value=c.style??'beauty';style.disabled=locked.has(c.track);style.onchange=()=>change(()=>c.style=style.value);p.append(style)}if(c.kind==='scene'&&c.scene!=='generated'){prop('驱动电压 / V','voltage','range',0,20,.1);prop('动画速度','speed','range',.1,4,.1);prop('镜头缩放','cameraZoom','range',.65,1.4,.05);if(c.scene==='mosfet'){prop('阈值电压 / V','threshold','range',.5,5,.1);prop('漏源电压 / V','drainVoltage','range',0,20,.1);prop('栅极透明度','opacity','range',.1,1,.05)}if(c.scene==='capacitor'){prop('电阻 / Ω','resistance','number',10,100000,10);prop('电容 / μF','capacitance','number',1,100000,1)}if(c.scene==='inductor'){prop('电感 / mH','inductance','number',.01,1000,.01);prop('峰值电流 / A','current','range',0,10,.1)}if(c.scene==='buck')prop('PWM 占空比 / %','duty','range',5,95,1);const style=node('select');for(const [val,name] of [['blue','科技蓝'],['white','实验室白'],['metal','工业金属']]){const op=node('option',name);op.value=val;style.append(op)}style.value=c.style??'blue';style.disabled=locked.has(c.track);style.onchange=()=>change(()=>c.style=style.value);p.append(style)}if(c.kind!=='audio'){prop('淡入 / s','fadeIn','number',0,c.duration,.1);prop('淡出 / s','fadeOut','number',0,c.duration,.1)}
+ if(c.kind==='scene'&&c.scene==='generated'&&!c.ir.motion){const style=node('select');style.id='generatedStyle';style.append(new Option('科技彩色','beauty'),new Option('黑白工程上墨','ink'),new Option('法线','normal'),new Option('线性深度','depth'),new Option('对象 ID','id'),new Option('白模光照','lighting'),new Option('线框','wire'));style.value=c.style??'beauty';style.disabled=locked.has(c.track);style.onchange=()=>change(()=>c.style=style.value);p.append(style)}if(c.kind==='scene'&&c.scene!=='generated'){prop('驱动电压 / V','voltage','range',0,20,.1);prop('动画速度','speed','range',.1,4,.1);prop('镜头缩放','cameraZoom','range',.65,1.4,.05);if(c.scene==='mosfet'){prop('阈值电压 / V','threshold','range',.5,5,.1);prop('漏源电压 / V','drainVoltage','range',0,20,.1);prop('栅极透明度','opacity','range',.1,1,.05)}if(c.scene==='capacitor'){prop('电阻 / Ω','resistance','number',10,100000,10);prop('电容 / μF','capacitance','number',1,100000,1)}if(c.scene==='inductor'){prop('电感 / mH','inductance','number',.01,1000,.01);prop('峰值电流 / A','current','range',0,10,.1)}if(c.scene==='buck')prop('PWM 占空比 / %','duty','range',5,95,1);const style=node('select');for(const [val,name] of [['blue','科技蓝'],['white','实验室白'],['metal','工业金属']]){const op=node('option',name);op.value=val;style.append(op)}style.value=c.style??'blue';style.disabled=locked.has(c.track);style.onchange=()=>change(()=>c.style=style.value);p.append(style)}if(c.kind!=='audio'){prop(c.kind==='video'?'画面淡入 / s':'淡入 / s','fadeIn','number',0,c.duration,.1);prop(c.kind==='video'?'画面淡出 / s':'淡出 / s','fadeOut','number',0,c.duration,.1)}
  if(c.kind==='text'){
   prop('中文内容','text','text');
   if(c.track===4)mountCueVoice(p,c,{
@@ -522,7 +523,13 @@ function buildClipProps(){const p=$('properties');p.replaceChildren();const c=se
    }
   });
  }
- if(c.kind==='audio')prop('音量','gain','range',0,1,.01);
+ if(c.kind==='audio'||c.kind==='video')prop('音量','gain','range',0,1,.01);
+ if(c.kind==='video'){
+  const label=node('label','保留视频原声（预览与浏览器导出）');const toggle=node('input');
+  toggle.type='checkbox';toggle.dataset.param='sourceAudio';toggle.checked=sourceAudioEnabled(c);
+  toggle.disabled=locked.has(c.track);toggle.onchange=()=>change(()=>{c.sourceAudio=toggle.checked;if(toggle.checked)c.gain=normalizedVideoSourceGain(c.gain)});
+  label.append(toggle);p.append(label);
+ }
 }
 function renderMotionSubtrack(button,c){
  const take=c.ir.presenter.take,bar=node('span');bar.className='motion-subtrack';bar.title='角色动作段 · 拖动紫色过渡区调整混合时长';
@@ -1101,7 +1108,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  }
  const sampleTime=previewSampleTime(time);
  if(clearBlockedActorPreview(sampleTime))return;
- if(advancing){for(const [key,a] of assetMap){if(a.kind==='image'||a.kind==='audio'&&singleAudio)continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video';a.el.volume=c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(()=>{})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
+ if(advancing){for(const [key,a] of assetMap){if(a.kind==='image'||a.kind==='audio'&&singleAudio)continue;const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));if(c){a.el.muted=c.kind==='video'&&sourceGain(c)===0;a.el.volume=c.kind==='video'?sourceGain(c):c.gain??1;if(Math.abs(a.el.currentTime-localTime(c,time))>.25)a.el.currentTime=localTime(c,time);if(a.el.paused)a.el.play().catch(error=>{if(c.kind==='video'&&sourceAudioEnabled(c)&&error.name==='NotAllowedError'&&playing&&assetMap.get(key)===a&&clips.includes(c)&&active(c,time)&&sourceAudioEnabled(c)&&!muted.has(c.track)){playing=false;say('视频原声未能播放，请检查浏览器声音权限后重试。')}})}else if(!a.el.paused)a.el.pause()}}else if(!faceAudition)for(const a of assetMap.values())if(a.el.paused===false)a.el.pause?.();
  const playLabel=playing?'Ⅱ 暂停':'▶ 播放';if($('play').textContent!==playLabel)$('play').textContent=playLabel;
  // Modal previews own their own view (CAD borrows the renderer). Keep
  // dirty set so dismissal restores the committed frame and live hit targets.
@@ -1676,6 +1683,17 @@ $('seek').oninput=e=>{playing=false;ordinaryPreviewAudio.finish(!faceAudition);s
  if(playing&&clips.some(c=>c.ir?.motion)&&globalThis.AudioContext){
   try{nativeAudio??=new AudioContext();nativeAudio.resume().catch(()=>{})}catch{}
  }
+ // Start enabled footage from this user gesture (rather than relying on a
+ // later animation frame to unlock unmuted HTMLVideoElement playback).
+ if(playing&&!['loading','blocked'].includes(app.dataset.cloudActorState))for(const [key,a] of assetMap){
+  if(a.kind!=='video')continue;
+  const c=clips.find(c=>c.asset===key&&active(c,time)&&!muted.has(c.track));
+  if(!sourceAudioEnabled(c))continue;
+  a.el.muted=sourceGain(c)===0;a.el.volume=sourceGain(c);
+  if(Math.abs(a.el.currentTime-localTime(c,time))>.05)a.el.currentTime=localTime(c,time);
+  const audioProject=projectSequence;
+  a.el.play().catch(error=>{if(error.name==='NotAllowedError'&&playing&&projectSequence===audioProject&&assetMap.get(key)===a&&clips.includes(c)&&active(c,time)&&!muted.has(c.track)&&sourceAudioEnabled(c)){playing=false;say('视频原声未能播放，请检查浏览器声音权限后重试。')}});
+ }
  if(packagedEditor.example)playFromGesture({clips,assets:assetMap,muted,time,playing,onBlocked(){
   playing=false;say('声音未能播放，请允许浏览器播放声音后重试');
  }});
@@ -1800,7 +1818,7 @@ async function runNativeExport(format,structured=false){
   exportControls.result(profile,blob.size);
   const codecs=profile.video==='avc'?'H.264':profile.video.toUpperCase();
   const sound=profile.audio==='opus'?' + Opus':profile.audio?' + AAC':' · 无独立音轨';
-  say((format==='mp4'?'MP4':'WebM')+' 已生成（'+codecs+sound+'；实拍原声暂不混合）');
+  say((format==='mp4'?'MP4':'WebM')+' 已生成（'+codecs+sound+'；视频原声按片段开关混合）');
  }catch(e){
   exportControls.fail(e,abort.signal.aborted);
   if(structured){say(abort.signal.aborted?'已取消导出':'导出失败：'+e.message);throw e}

@@ -2,7 +2,7 @@
 
 ## Creator flow continuation (2026-12-24)
 
-Use the independent `fix/creator-flow-playhead-v31` candidate from exact main `dfef645`. The existing [creator-flow-long-form proposal](../openspec/changes/creator-flow-long-form/proposal.md) is the recovered design, not evidence that all requirements are implemented. First bounded fix is EDIT-02 playhead visibility: baseline Chromium failed; Mac Chromium and WebKit passed after implementation. Existing project state and undo history are unchanged. Exact CI, final preview and other long-form/editor work remain pending.
+Use the independent `fix/creator-flow-playhead-v31` candidate from exact main `dfef645`. The existing [creator-flow-long-form proposal](../openspec/changes/creator-flow-long-form/proposal.md) is the recovered design, not evidence that all requirements are implemented. First bounded fix is EDIT-02 playhead visibility: baseline Chromium failed; Mac Chromium and WebKit passed after implementation. Existing project state and undo history are unchanged. Independent source-video audio work adds a persisted original-sound switch, shared source gain and browser-only media decode/mix. Legacy absent flags stay silent. Actual Mac Chromium independent export gave 2.040s VP9+Opus, decoded PCM peak 1678, disabled export VP9 only; integrated final-head regression remains pending. Mac WebKit existing motion fade pixel test failed identically on main and initial follow candidate at t=3; same SHA of canvas, existing assertion retained. Other long-form/editor work, exact formal CI and preview remain pending.
 
 ## V2 完整性治理（2026-12-19）
 
