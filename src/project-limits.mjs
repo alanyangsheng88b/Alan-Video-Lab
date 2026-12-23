@@ -6,5 +6,5 @@ export function canBrowserExportDuration(duration){
  return Number.isFinite(duration)&&duration>0&&duration<=BROWSER_EXPORT_MAX_SECONDS;
 }
 export function assertBrowserExportDuration(duration){
- if(!canBrowserExportDuration(duration))throw Error('浏览器直接导出限 0 至 '+BROWSER_EXPORT_MAX_SECONDS+' 秒内的有效工程');
+ if(!canBrowserExportDuration(duration))throw Error('请选择有效工程：浏览器直接导出时长须大于 0 且不超过 '+BROWSER_EXPORT_MAX_SECONDS+' 秒');
 }

@@ -25,7 +25,9 @@ test('structured browser export is independent of the unchanged narration, gener
  const revision=studio.describe().revision;
  assert.equal((await studio.render({revision,format:'webm',quality:720})).bytes,9000);assert.equal(renders,1);
  await assert.rejects(studio.narrate({revision}),/60 秒/);assert.equal(narrations,0);
- assert.throws(()=>studio.plan({revision,op:'film',topic:'MOSFET',duration:15,ratio:'16:9',fps:30,placement:'append'}),/60 秒/);
+ assert.throws(()=>studio.plan({revision,op:'film',topic:'MOSFET',duration:15,ratio:'16:9',fps:30,placement:'append'}),/自动分镜.*60 秒/);
+ assert.throws(()=>studio.plan({revision,op:'graphic',preset:'type',at:58}),/自动动效.*60 秒/);
+ assert.throws(()=>planGuidedFilm('MOSFET',15,{at:60}),/自动分镜.*60 秒/);
  assert.throws(()=>planGuidedFilm('MOSFET',61),/60 的整数秒/);
  assert.throws(()=>planPortableLocalMedia({projectSchema:'alan.video-project.v2',ratio:'16:9',fps:30,clips:[clip]}),/60 seconds/);
  state.clips=[{...clip,duration:121}];state.epoch++;state.exported=false;

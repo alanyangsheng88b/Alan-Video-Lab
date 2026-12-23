@@ -20,7 +20,7 @@ export function guideSeconds(prompt){
 export function planGuidedFilm(prompt,seconds,{at=0,ratio='16:9',fps=30}={}){
   const duration=Number(seconds);
   if(!Number.isInteger(duration)||duration<6||duration>60)throw Error('时长请填 6 到 60 的整数秒。');
-  if(at+duration>60)throw Error('浏览器导出上限 60 秒。当前工程还可加 '+Math.max(0,Math.floor(60-at))+' 秒，请缩短时长或另建工程。');
+  if(at+duration>60)throw Error('自动分镜向导追加暂限总工程 60 秒。当前向导还可加 '+Math.max(0,Math.floor(60-at))+' 秒，请缩短时长或另建工程。');
   return createScienceFilm(prompt,{duration,ratio,fps});
 }
 

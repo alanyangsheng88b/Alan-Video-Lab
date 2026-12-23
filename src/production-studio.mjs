@@ -145,13 +145,13 @@ function filmPlan(s,p){
  const replace=p.placement==='replace',at=replace?0:span(s.clips);
  assert(['16:9','4:3','1:1','9:16'].includes(p.ratio)&&[30,60].includes(p.fps),'画幅或帧率不支持');
  assert(replace||!s.clips.length||p.ratio===s.ratio&&p.fps===s.fps,'追加请沿用原工程画幅和帧率');
- assert(finite(p.duration,local?6:1,60)&&at+p.duration<=60,'请检查时长，浏览器导出总时长最多 60 秒');
+ assert(finite(p.duration,local?6:1,60)&&at+p.duration<=60,'请检查时长，自动分镜生成与追加暂限总时长 60 秒');
  for(const track of [1,4,7])editable(s,{track});
  if(replace)for(const clip of s.clips)assert(!includes(s.locked,clip.track),'替换工程前请先解锁原有轨道');
  if(local)assert(typeof p.topic==='string'&&p.topic.trim()&&p.topic.length<=500,'请填写科普主题');
  let film=local?planGuidedFilm(p.topic,p.duration,{at,ratio:p.ratio,fps:p.fps}):storyboard(p);
  if(Object.hasOwn(p,'lines'))film=reviseGuidedFilm(film,list(p.lines).map(line));
- assert(at+film.duration<=60,'浏览器导出总时长最多 60 秒');
+ assert(at+film.duration<=60,'自动分镜生成与追加暂限总时长 60 秒');
  const added=film.clips.map(c=>({...c,id:uid(),start:at+c.start}));
  const actors=added.filter(isActor);
  const shots=film.narration.map(({start,end,text},i)=>{
@@ -262,7 +262,7 @@ function graphicPlan(s,p){
   assert(typeof p.title==='string'&&p.title.trim()&&p.title.length<=100&&p.preset!=='particles','请检查动效文字');
   ir.motion.layers[0].title=p.title.trim();
  }
- assert(start+ir.duration<=60,'请将插入位置提前，浏览器导出最多 60 秒');
+ assert(start+ir.duration<=60,'自动动效插入暂限 60 秒内，请将插入位置提前');
  const clip={id:uid(),kind:'scene',scene:'generated',track:2,start,offset:0,duration:ir.duration,name:ir.title,ir:validateScene(ir)};
  const overlaps=s.clips.some(c=>enabled(s,c)&&[0,1,2].includes(c.track)&&c.start<end(clip)&&end(c)>start);
  const summary=ir.title+' · '+start.toFixed(2)+'–'+end(clip).toFixed(2)+' 秒'+(overlaps&&!ir.motion.transparent?' · 全屏动效会覆盖下层画面':'');
@@ -313,7 +313,7 @@ function boardPlan(s,p){
   summary='新增镜头：沿用镜头 '+(original+1)+' 的画面和解说，可单独编辑';
  }
  const total=groups.reduce((n,g)=>n+g.duration,0);
- assert(total<=60+1e-8,'总时长超过 60 秒，请先缩短镜头');
+ assert(total<=60+1e-8,'自动分镜调整暂限总时长 60 秒，请先缩短镜头');
  const clips=[];let at=0;
  for(const group of groups){
   const {caption:cue,duration:length,copy}=group;

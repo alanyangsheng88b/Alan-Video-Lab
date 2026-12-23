@@ -83,7 +83,7 @@ export function installGuidedScience(host,{context,insert,notice}){
     seconds.value=String(Math.max(6,Math.min(15,remaining)));
     prompt.value='';
     id('Info').textContent=current.ratio+' · '+current.fps+' fps · '+(current.at?
-      '从片尾 '+current.at.toFixed(2)+' 秒开始追加，还可添加 '+remaining+' 秒。':'可制作 6 至 60 秒的短片。');
+      '从片尾 '+current.at.toFixed(2)+' 秒开始追加，向导还可添加 '+remaining+' 秒。':'可制作 6 至 60 秒的短片。');
     clearAudio();show(0);dialog.showModal();prompt.focus();
   };
   prompt.oninput=()=>{
