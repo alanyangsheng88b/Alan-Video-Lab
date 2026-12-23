@@ -1,3 +1,4 @@
+import {BROWSER_EXPORT_MAX_SECONDS,canBrowserExportDuration} from './project-limits.mjs';
 import {installThreeTools} from './one-three-tools.js';
 import './one-workspace.css';
 import {installOneProEditing} from './one-pro-editing.js';
@@ -92,7 +93,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const exWarning=el('p','oneExportWarning');exWarning.setAttribute('role','status');
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
-  el('small',null,'混入已启用的独立音轨与视频原声。'),exWarning,staleChoice,exRun,exClose,exState);
+  el('small',null,'浏览器直接导出最长 '+BROWSER_EXPORT_MAX_SECONDS+' 秒。混入已启用的独立音轨与视频原声。'),exWarning,staleChoice,exRun,exClose,exState);
  const mountedTools=createModuleToolLifecycle();
  const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,trim:proEditing.trim});
  const writingTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,writing:true,duplicateShot:proEditing.duplicateShot});
@@ -241,8 +242,8 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   if(exportRevision!==snapshot.revision){exportRevision=snapshot.revision;permission.checked=false}
   staleChoice.hidden=!stale;
   setText(outputInfo,snapshot.duration.toFixed(1)+' 秒 · '+snapshot.ratio+' · '+snapshot.fps+' fps');
-  const viable=snapshot.steps[2].done&&snapshot.duration<=60;
-  setText(exWarning,!snapshot.steps[2].done?'先在时间轴加入画面。':snapshot.duration>60?'先将工程缩短到 60 秒内。':
+  const viable=snapshot.steps[2].done&&canBrowserExportDuration(snapshot.duration);
+  setText(exWarning,!snapshot.steps[2].done?'先在时间轴加入画面。':snapshot.duration>BROWSER_EXPORT_MAX_SECONDS?'先将工程缩短到 '+BROWSER_EXPORT_MAX_SECONDS+' 秒内。':
    stale?stale+' 句字幕已修改，旁白仍是原版本。可先更新旁白，或明确保留原音。':'');
   const ready=viable&&(!stale||permission.checked)&&!read().exporting;
   exRun.disabled=!ready;return ready;

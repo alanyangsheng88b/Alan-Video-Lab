@@ -1,3 +1,4 @@
+import {BROWSER_EXPORT_MAX_SECONDS} from './project-limits.mjs';
 import {observeNativeExports} from './ux-native-tasks.mjs';
 import {mountVoiceScript} from './voice-script-studio.js';
 
@@ -476,7 +477,7 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    restore.push(()=>app.querySelector('.library')?.classList.remove('drawer-open'));
    draw=state=>{
     target.replaceChildren(...state.steps.slice(2,6).map(row=>hint(row.title+' · '+row.detail)),
-     hint('本机浏览器编码，最长 60 秒。实拍视频原声可在片段属性中开关。'));
+     hint('本机浏览器编码，最长 '+BROWSER_EXPORT_MAX_SECONDS+' 秒。实拍视频原声可在片段属性中开关。'));
     const pending=state.script.find(c=>c.voiceStale);
     if(pending&&sentenceDirector)target.append(btn('核对第一句待更新旁白',()=>{
      check();selectClip(pending.id,pending.start);navigate('voice');

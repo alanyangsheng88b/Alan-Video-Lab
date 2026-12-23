@@ -1,3 +1,4 @@
+import {BROWSER_EXPORT_MAX_SECONDS} from './project-limits.mjs';
 import './production-ui.css';
 import {MOTION_SCENES} from './motion-library-scenes.mjs';
 
@@ -147,7 +148,7 @@ function markup(){
       <label>输出帧率<select id="productionExportFPS">${frameOptions}</select></label>
       <label>预览画质<select id="productionRender"><option value="auto">自动</option><option value="edit">性能</option><option value="preview">均衡</option><option value="hd">高清</option><option value="final">电影级</option></select></label>
      </div>
-     <small>导出使用最终画质，最长 60 秒。混入未静音的独立音轨与启用的视频原声。</small>
+     <small>导出使用最终画质，最长 ${BROWSER_EXPORT_MAX_SECONDS} 秒。混入未静音的独立音轨与启用的视频原声。</small>
     </div>
     <div id="productionReviewPlan" hidden>
      <strong id="productionSummary"></strong><p id="productionDifference"></p>
@@ -292,7 +293,7 @@ export function installProductionWorkspace({api,screen,read,tracks:clips,pause,s
   list.append(el('strong',`${summary.ratio} · ${Number(summary.duration.toFixed(2))} 秒 · ${summary.script.length} 段字幕`));
   list.append(el('span',[audible(5)?'有旁白':'无可听旁白',audible(6)?'有配乐':'无可听配乐'].join(' · ')));
   if(result)list.append(el('span',`已生成 ${result.format.toUpperCase()} · ${(result.bytes/1048576).toFixed(2)} MB`));
-  if(summary.duration>60)list.append(el('span','请在专业剪辑台将影片裁至 60 秒内。'));
+  if(summary.duration>BROWSER_EXPORT_MAX_SECONDS)list.append(el('span','请在专业剪辑台将影片裁至 '+BROWSER_EXPORT_MAX_SECONDS+' 秒内。'));
   const quality=window.alanCinematic;
   $('productionExportFPS').value=String(summary.fps);$('productionQuality').value=$('quality').value;
   $('productionRender').value=quality.auto()?'auto':quality.quality();
@@ -326,7 +327,7 @@ export function installProductionWorkspace({api,screen,read,tracks:clips,pause,s
    const show=busy?action==='cancel':proposal?['reject','commit'].includes(action):
     (action==='back'&&step>1)||(action==='next'&&step<7)||(action==='export'&&step===7);
    act(action).hidden=!show;
-   act(action).disabled=working||(action==='export'&&(!rows.length||summary.duration>60));
+   act(action).disabled=working||(action==='export'&&(!rows.length||summary.duration>BROWSER_EXPORT_MAX_SECONDS));
   }
   if(step<7)act('next').querySelector('span').textContent='下一步 · '+stages[step][1];
  }

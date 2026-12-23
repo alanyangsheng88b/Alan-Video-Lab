@@ -15,3 +15,9 @@
 
 ## Risks and rollback
 Revert the feature commits; no migration. An older build ignores `sourceAudio` and plays that footage silently.
+
+
+## Controlled browser delivery increment (2026-12-24)
+The 10-minute shared project target remains unfinished. First expand **only native direct browser export** to a 120-second conservative candidate cap, not 600 seconds. Preserve 60 seconds for generated scenes, whole generation requests, guided/storyboard/automatic-insertion budgets, voice generation/import, motion recording, and independent local/offline rendering. Longer manually composed/loaded projects remain editable, but direct export refuses over 120 seconds before encoding. The structured render route uses the same browser cap; structured narration keeps its own 60-second gate.
+
+Memory assumptions (not measured peak): at the configured 6 Mbit/s, 120 seconds of encoded video is about 90 MB; one complete stereo 48 kHz float PCM mix is 46.08 MB, not including input decoding and per-occurrence buffers. At 600 seconds these terms alone become 450 MB and 230.4 MB. The mux library's BufferTarget can double capacity while growing and final Blob construction can copy bytes. Real heavy/multi-source audio, high-resolution, physical mobile and 600-second acceptance remain deferred; a streaming mux target and bounded/chunked audio mix must be investigated before promising that limit. The interim test uses one synthetic still and two authored captions, 75 seconds at 720p30; no private media and no providers.

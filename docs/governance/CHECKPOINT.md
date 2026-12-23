@@ -51,3 +51,8 @@
 - Resume from [V11 delivery/evidence matrix](../assets/electronics-v1/V11-DELIVERY.md) and [in-place OpenSpec](../../openspec/changes/standardize-electronics-library/in-place.md). Canonical metadata and historic resolution use different manifest routes; exclusive discovery does not imply old project rewrites.
 - The ESP32 asset is an in-place derivation of an accepted historical exhibit, not a newly surveyed manufacturing model; source materials and released immutable archives remain separate. Standard fixture is not a release receipt.
 - Before release, check native-browser project journeys, high-quality visuals, same-frame independent animations, decoded audible high-definition output and hash-bound cold playback. No private file bytes or storage identifiers in public Git.
+
+
+## 2026-12-24 · Controlled browser delivery continuation
+- Base candidate `d91098a65a7210086fcc501ca07b3608bfe56979`, scope M02/EDIT-02, T03-EDIT-02 direct browser export. [Receipt](../qa/creator-flow-longform-browser.md) records actual 75s VP9 2250 frames / 720p30 Chromium, 121s no-encode refusal, sample memory, 28 targeted tests, typecheck/build. No new owner media, providers, offline-render behavior or main/production changes.
+- Keep 600-second requirement incomplete; 120s is only the interim direct-browser cap, not tested physically at its maximum. Next exact research task is 120s mixed audio and 1080p stress, then streaming/chunked memory before any increase. Automatic storyboard/insertion, capture, narration and offline 60-second constraints stay unchanged. Existing product acceptance and exact-head release gates remain open.

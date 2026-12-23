@@ -1,3 +1,4 @@
+import {assertBrowserExportDuration} from './project-limits.mjs';
 import {prepareVideoAudio,disposeVideoAudio,scheduleVideoAudio} from './video-source-audio.mjs';
 import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
@@ -36,8 +37,8 @@ async function mixAudio(clips,assets,total,signal,videoAudio){
 
 export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress}){
   if(![30,60].includes(fps))throw Error('Invalid fps');
+  assertBrowserExportDuration(duration);
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
-  if(duration>60)throw Error('首版本地导出限制 60 秒');
   const audioClips=clips.filter(c=>c.kind==='audio'||c.ir?.motion&&motionPcm(c.ir)?.length);
   const videoAudio=await prepareVideoAudio(clips,assets,()=>check(signal));
   let profile,mix;

@@ -2,7 +2,8 @@
 
 ## Unreleased · Creator flow
 - Keep the real playhead visible during playback; horizontal user scrolling temporarily releases follow, and restarting playback restores it. The authored timeline, selection and undo history are unchanged.
-- Newly inserted video retains source sound in browser preview and export; explicit per-clip original-sound switch and gain are saved. Legacy clips without that switch remain silent. Silent footage needs no audio encoder; audible same-asset overlap is refused rather than falsely promising parity. Offline local-render audio restrictions, 60-second export cap and all existing render gates remain unchanged.
+- Newly inserted video retains source sound in browser preview and export; explicit per-clip original-sound switch and gain are saved. Legacy clips without that switch remain silent. Silent footage needs no audio encoder; audible same-asset overlap is refused rather than falsely promising parity. Offline local-render audio restrictions and existing render gates remain unchanged.
+- Subsequent bounded direct-browser export candidate: 120-second maximum, with consistent native export UI and pre-encoding refusal. Retain 60-second generation, storyboard, automatic insertion, voice, capture and local offline limits; ten-minute delivery is not yet supported.
 
 ## ESP32 electronics candidate
 - Register separate Claude and Dot assemblies in an owner-only catalog; use the existing material/CAD and 3D timeline surfaces.

@@ -1,3 +1,4 @@
+import {BROWSER_EXPORT_MAX_SECONDS} from './project-limits.mjs';
 // Project-wide actions sit beside the frame- and annotation-scoped editor.
 // No second project store: all seven stages are derived from the actual clips,
 // and every accepted proposal is a single native change / undo transaction.
@@ -101,7 +102,7 @@ function describeState(s,revision){
   ['配音与字幕',!!script.length&&voicedCaptions===script.length&&!staleCaptions,
    staleCaptions?staleCaptions+' 句旁白需更新':!script.length?'待添加字幕':counts.voice?'旁白覆盖 '+voicedCaptions+' / '+counts.captions+' 条字幕':'待添加旁白'],
   ['视频剪辑',!!visible&&counts.tracks>1,counts.tracks+' 条启用轨道 · '+counts.clips+' 个片段'],
-  ['预览与导出',exported,exported?'已导出':duration>60?'请将时长缩短至 60 秒内':visible?'待预览导出':'先添加画面']
+  ['预览与导出',exported,exported?'已导出':duration>BROWSER_EXPORT_MAX_SECONDS?'请将时长缩短至 '+BROWSER_EXPORT_MAX_SECONDS+' 秒内':visible?'待预览导出':'先添加画面']
  ].map(([title,done,detail],i)=>({id:i+1,title,done,detail}));
  return {revision,duration,ratio:s.ratio,fps:s.fps,exported,steps,counts,script,scenes,actors};
 }
@@ -453,11 +454,11 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  }
  // Media commands are explicit, local-only host calls. No endpoint, upload,
  // provider, file path or unreviewed draft can be supplied by the caller.
- function mediaState(packet){
+ function mediaState(packet, maxDuration=60){
   const s=current();check(s);
   assert(!proposal,'请先确认或放弃待审修改');
   assert(packet.revision===revision,'工程版本已变更，请重新预览');
-  assert(span(s.clips)>0&&span(s.clips)<=60,'请选择 60 秒以内的有效工程');
+  assert(span(s.clips)>0&&span(s.clips)<=maxDuration,'请选择 '+maxDuration+' 秒以内的有效工程');
   return s;
  }
  async function narrate(packet){
@@ -490,7 +491,7 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  }
  async function render(packet){
   exact(packet,['revision','format','quality']);
-  const s=mediaState(packet),{format,quality}=packet;
+  const s=mediaState(packet,BROWSER_EXPORT_MAX_SECONDS),{format,quality}=packet;
   assert(typeof localExport==='function','当前工作台没有连接本地导出');
   assert(['mp4','webm'].includes(format)&&[720,1080].includes(quality),'请选择 MP4 或 WebM，以及 720 或 1080 分辨率');
   assert(s.clips.some(c=>enabled(s,c)&&['scene','image','video'].includes(c.kind)),'请先添加可见画面');
