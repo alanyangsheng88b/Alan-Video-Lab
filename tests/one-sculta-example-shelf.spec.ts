@@ -55,3 +55,28 @@ test('professional electronics shelf searches registered real CAD thumbnails and
  expect(project.clips.filter((c:any)=>c.id==='早先镜头'||c.id==='后续镜头')).toEqual(doc.clips);
  expect(requests.some(u=>u.endsWith('/sculta-examples/resistor.json'))).toBeTruthy();
 });
+
+// Mobile viewport simulation: native controls remain reachable when the actual user rotates.
+test.describe('touch shelf',()=>{
+ test.use({hasTouch:true,isMobile:true});
+ test('scientific CAD search and insert survive phone rotation without a second project',async({page:p})=>{
+  test.setTimeout(90000);
+  await p.setViewportSize({width:390,height:844});await p.goto('/?studio=editor');
+  const launch=p.locator('#oneModules');if(!await launch.isVisible())await p.locator('#studioMenu').tap();
+  await launch.scrollIntoViewIfNeeded();await launch.tap();
+  await p.locator('[data-studio-module=electronics]').tap();
+  const shelf=p.locator('#oneModuleActions #scultaExampleShelf');
+  await expect(shelf).toBeVisible();await shelf.locator('summary').scrollIntoViewIfNeeded();await shelf.locator('summary').tap();
+  await shelf.getByRole('searchbox').fill('SMD resistor');
+  const row=shelf.locator('article[data-sculta-example=resistor]');
+  await expect(row).toHaveAttribute('data-verified','true',{timeout:30000});
+  await p.setViewportSize({width:844,height:390});
+  await expect(shelf).toBeVisible();await expect(shelf.getByRole('searchbox')).toHaveValue('SMD resistor');
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  const button=row.getByRole('button',{name:'插入时间轴'});await button.scrollIntoViewIfNeeded();
+  const box=await button.boundingBox();expect(box).toBeTruthy();expect(box!.height).toBeGreaterThanOrEqual(44);
+  await button.tap();await expect(shelf.locator('#scultaExampleStatus')).toContainText('可撤销');
+  await expect(p.locator('.lane[data-track="1"] .clip')).toHaveCount(1);
+  expect(await p.locator('#scultaExampleShelf').count()).toBe(1);
+ });
+});
