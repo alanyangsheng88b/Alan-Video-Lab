@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased · Creator flow
+- Keep the real playhead visible during playback; horizontal user scrolling temporarily releases follow, and restarting playback restores it. The authored timeline, selection and undo history are unchanged.
+
 ## ESP32 electronics candidate
 - Register separate Claude and Dot assemblies in an owner-only catalog; use the existing material/CAD and 3D timeline surfaces.
 - Keep unmodified source archives private; use metre-based, hash-verified animation derivatives and native Video Lab subtitles, audio and compositor.

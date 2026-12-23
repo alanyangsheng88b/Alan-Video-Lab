@@ -1,5 +1,9 @@
 # Project state — 2026-12-13
 
+## Creator flow continuation (2026-12-24)
+
+Use the independent `fix/creator-flow-playhead-v31` candidate from exact main `dfef645`. The existing [creator-flow-long-form proposal](../openspec/changes/creator-flow-long-form/proposal.md) is the recovered design, not evidence that all requirements are implemented. First bounded fix is EDIT-02 playhead visibility: baseline Chromium failed; Mac Chromium and WebKit passed after implementation. Existing project state and undo history are unchanged. Exact CI, final preview and other long-form/editor work remain pending.
+
 ## V2 完整性治理（2026-12-19）
 
 独立分支 feature/video-lab-spec-integrity 基于 PR #23。先读 [CHECKPOINT](governance/CHECKPOINT.md)、[产品规格](governance/PRODUCT_SPEC.md)、[总任务](governance/MASTER_TASKS.md)。全部发布门禁关闭；私有高精度模型和 12 表情端到端尚未验收。

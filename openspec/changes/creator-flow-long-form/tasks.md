@@ -1,0 +1,13 @@
+## 1. RED
+- [x] 1.1 Reproduce on main dfef645: 60 s refusal, muted footage, head outside view, inert shortcuts, no library.
+- [ ] 1.2 Record failing unit and browser tests.
+  - [x] 1.2a Playhead regression RED on dfef645: scrollLeft remained 0 after crossing viewport (Chromium).
+  - [x] 1.2b Playhead GREEN: Mac Chromium and WebKit, edge crossing, manual scroll release, resume; four controller tests.
+  - Remaining RED/GREEN for other proposal items not yet complete.
+## 2. Implementation
+- [ ] 2.1 Shared limit. 2.2 Sound and fades. 2.3 Timeline editing. 2.4 Electronics library. 2.5 Legacy entry link.
+  - [x] 2.3a Playback follow only (EDIT-02, T03-EDIT-02); other keyboard features remain pending.
+## 3. Verification
+- [ ] 3.1 Units, types, build, OpenSpec, affected browser suites.
+- [ ] 3.2 Produce a real film over 60 s and inspect it with ffprobe.
+- [ ] 3.3 Exact-head CI. - [ ] 3.4 Alan's visual review and release approval.

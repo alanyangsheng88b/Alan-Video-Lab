@@ -1,3 +1,4 @@
+import {createTimelinePlayheadFollow} from './timeline-playhead-follow.mjs';
 import {mediaInsertState,mediaStateMessage,watchMediaInsertState,bindMediaInsertCard} from './media-insert-readiness.mjs';
 import {planMotionLayerFade,canPlanMotionLayerFade} from './motion-layer-fade.mjs';
 import {nativeMotionAppendPlan} from './one-pro-character-motion.mjs';
@@ -644,6 +645,7 @@ function seekLane(e,body){
  playing=false;seek(Math.round((e.clientX-body.getBoundingClientRect().left)*frameRate/zoom)/frameRate);
 }
 const timelineLanes=$('lanes');
+const playheadFollow=createTimelinePlayheadFollow(timelineLanes,()=>timelineLanes.clientWidth-(timelineLanes.querySelector('.tracklabel')?.getBoundingClientRect().width??timelineLanes.clientWidth));
 const timelineBusy=()=>app.inert||exporting||!!takeSession||!!viewGesture||generationBusy;
 function setTimelineTrackFlag(index,which){
  if(timelineBusy())return;
@@ -1077,6 +1079,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
  if(document.hidden||app.hidden||characterRendererLease||app.dataset.a3Special==='motion'){timelineFrame.request();return}
  const measuredPlaying=!!(playing||takeSession);if(measuredPlaying!==perfPlaying){perfPlaying=measuredPlaying;renderClock=performance.now();renderCount=0;renderMs=0;peakRenderMs=0;qualityState={scale:autoScale,bad:0,good:0}}
  let advancing=playing&&!exporting;
+ if(!advancing)playheadFollow.end();
  const singleAudio=advancing&&!packagedEditor.example&&app.dataset.cloudActorState!=='blocked'&&
   ordinaryPreviewAudio.hasIntent()&&ordinaryPreviewAudio.matches(currentSingleAudio());
  // More than one eligible occurrence transfers the run back to the
@@ -1086,6 +1089,7 @@ async function loop(now){const dt=Math.max(0,Math.min(.25,(now-last)/1000));last
   const next=singleAudio?ordinaryPreviewAudio.sample(time,dt):
    {time:packagedEditor.example?audioClock(time,dt,clips,assetMap,muted):time+dt};
   seek(next.time,{duringFrame:true});
+  playheadFollow.advance(time*zoom);
   if(next.error){
    ordinaryPreviewAudio.finish();playing=false;advancing=false;
    say('声音未能开始或继续播放，请检查素材或浏览器声音权限后重试。');
@@ -1668,6 +1672,7 @@ $('seek').oninput=e=>{playing=false;ordinaryPreviewAudio.finish(!faceAudition);s
  if(exporting||app.inert)return;
  if(time>=duration())seek(0);
  playing=!playing;
+ if(playing)playheadFollow.begin();else playheadFollow.end();
  if(playing&&clips.some(c=>c.ir?.motion)&&globalThis.AudioContext){
   try{nativeAudio??=new AudioContext();nativeAudio.resume().catch(()=>{})}catch{}
  }
