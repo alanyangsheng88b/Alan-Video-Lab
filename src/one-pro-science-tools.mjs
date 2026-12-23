@@ -16,9 +16,12 @@ export function mountOneScienceTools({add,pop,showLeft,focusInDrawer,by,tools,ge
  // Move the single existing native form, without remounting a handler,
  // replacing inputs or transferring state to a second model. Restore its
  // exact prior position before another module takes ownership of the host.
- const modelForm=by('scienceModelControls');
- if(!modelForm?.parentNode)return;
- const anchor=modelForm.ownerDocument.createComment('science-model-controls-return');
- modelForm.before(anchor);tools.append(modelForm);
- return ()=>anchor.replaceWith(modelForm);
+ const restore=[];
+ for(const [id,anchorText] of [['scienceModelControls','science-model-controls-return'],
+  ['scultaExampleShelf','sculta-example-shelf-return'],['electronicsShelf','electronics-shelf-return']]){
+  const panel=by(id);if(!panel?.parentNode)continue;
+  const anchor=panel.ownerDocument.createComment(anchorText);
+  panel.before(anchor);tools.append(panel);restore.push(()=>anchor.replaceWith(panel));
+ }
+ return ()=>{for(const back of restore.reverse())back()};
 }

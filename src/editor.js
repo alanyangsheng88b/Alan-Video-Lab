@@ -11,6 +11,8 @@ import {planPrecisionTrim} from './precision-trim.mjs';
 import {canNudgePaintedPresenter,nudgePresenterPlacement,adjustPresenterFraming} from './presenter-placement.mjs';
 import {appendElectronicsSpecimen} from './electronics-compose.mjs';
 import {mountElectronicsShelf} from './electronics-shelf.js';
+import {mountScultaExampleShelf} from './sculta-example-shelf.js';
+import {firstFreeSceneStart} from './sculta-example-shelf.mjs';
 import {appendAssetPreview,claudeEditorEnabled,installClaudeMainEditor} from './claude-main-editor.js';
 import {mountClaudeMediaLibrary} from './claude-media-library.js';
 import {TRACK_VIEW,installTimelineMenu} from './semantic-timeline.js';
@@ -465,6 +467,11 @@ const mountElectronicAssets=host=>mountElectronicsShelf(host,{insert:insertElect
 }});
 function renderLibrary(){const holder=$('templates');
  if(!localRender&&!$('electronicsShelf'))mountElectronicAssets(holder.parentElement);
+ if(!localRender&&!$('scultaExampleShelf'))mountScultaExampleShelf(holder.parentElement,{notice:say,insert:bundle=>{
+  if(productionBlocked()||production.pending())throw Error('请先完成当前操作与草稿审阅。');
+  if(!window.alanScultaScene?.insert)throw Error('原科学 CAD 正在加载，请稍后重试。');
+  return window.alanScultaScene.insert(bundle,{mode:'demo',placement:'next-free'});
+ }});
 
  if(!localRender&&!$('motionShelf'))installNativeMotionShelf(holder,{insert:insertNativeMotion,notice:say});
  holder.replaceChildren();for(const [key,name] of Object.entries(names)){if(!name.toLowerCase().includes($('search').value.toLowerCase()))continue;const b=node('button',name+'  ＋');b.className='asset';b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain','scene:'+key);b.onclick=()=>addScene(key);holder.append(b)}
@@ -2091,7 +2098,7 @@ if(!localRender){
  const scultaState=()=>({
   revision:[projectSequence,editEpoch,frameRate,ratio].join(':'),aspect:screen.width/screen.height,
   busy:app.inert||playing||exporting||generationBusy||!!takeSession||!!viewGesture,
-  clips,selected,fps:frameRate,notes:annotations,project:projectSequence,
+  clips,selected,fps:frameRate,playhead:time,notes:annotations,project:projectSequence,
   disabled:locked.has(1)||muted.has(1)
  });
  window.alanScultaScene=createScultaSceneAdapter({
@@ -2119,8 +2126,10 @@ if(!localRender){
     return out;
    }finally{drawBusy=false;dirty=true}
   },
-  append:ir=>{
-   const start=clips.length?Math.ceil(duration()*frameRate-1e-8)/frameRate:0;
+  append:(ir,placement)=>{
+   if(placement?.kind==='next-free'&&(productionBlocked()||production.pending()||locked.has(1)||muted.has(1)))throw Error('请先结束审阅并解锁、启用 Three.js 轨道。');
+   const start=placement?.kind==='next-free'?firstFreeSceneStart(clips,placement.at,ir.duration,frameRate):
+    clips.length?Math.ceil(duration()*frameRate-1e-8)/frameRate:0;
    time=start;objectId=ir.objects[0].id;
    addScene('generated',start,{name:ir.title,ir,duration:ir.duration});
    return {clipId:selected,objectIds:ir.objects.map(o=>o.id),duration:ir.duration,start};
@@ -2847,7 +2856,7 @@ if(!localRender&&workspaceRoute==='native'){
     makeCatalog:navigate=>installAlpha3Catalog({app,ui:oneUI,navigate,production,selectClip:selectProductionClip,inspectModule,
      importAudio:importProductionAudio,sentenceDirector:{capture:captureSentenceDirector,edit:applySentenceText,keep:confirmKeepSentence,prepare:prepareSentenceDirector,apply:applySentenceDirector},capturePerformance:capturePerformanceDraft,commitPerformance:commitPerformanceDraft,openProjectFile(){openAsNew=true;$('jsonFile').click()},pause(){if(playing)$('play').click()},readTime:()=>time,getSelectedId:()=>selected,
      readTracks:()=>clips.map(c=>({id:c.id,name:c.name,kind:c.kind,track:c.track,start:c.start,duration:c.duration,gain:c.gain,
-      asset:c.asset,text:c.kind==='text'?c.text:undefined,scene:c.scene,locked:locked.has(c.track),muted:muted.has(c.track)}))})
+      asset:c.asset,text:c.kind==='text'?c.text:undefined,scene:c.scene,scientific:!!(c.ir?.cad||c.ir?.electronics),locked:locked.has(c.track),muted:muted.has(c.track)}))})
    }:null,
    read:()=>({count:clips.length,duration:duration(),title:projectTitle(clips),busy:!!(app.inert||exporting||generationBusy||takeSession||viewGesture)}),
    pause(){if(playing)$('play').click()},persist});
