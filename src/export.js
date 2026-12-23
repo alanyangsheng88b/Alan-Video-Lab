@@ -34,7 +34,7 @@ async function mixAudio(clips,assets,total,signal,videoAudio){
   return offline.startRendering();
 }
 
-export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress}){
+export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress,destinationFactory}){
   if(![30,60].includes(fps))throw Error('Invalid fps');
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
   if(duration>60)throw Error('首版本地导出限制 60 秒');
@@ -52,13 +52,16 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
     check(signal);
   }finally{disposeVideoAudio(videoAudio);}
   const container=format==='mp4'?new Mp4OutputFormat():new WebMOutputFormat();
-  const output=new Output({format:container,target:new BufferTarget()});
+  // Explicit destination only: no silent fallback on permission or write failure.
+  const destination=destinationFactory?await destinationFactory({format,profile}):null;
+  let output;
+  try{
+  output=new Output({format:container,target:destination?.target??new BufferTarget()});
   const video=new CanvasSource(canvas,{codec:profile.video,bitrate:6000000});
   output.addVideoTrack(video,{frameRate:fps});
   const audio=mix?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
   if(audio)output.addAudioTrack(audio);
   await output.start();
-  try{
     let audioError;
     const audioTask=audio?.add(mix).then(()=>audio.close()).catch(error=>{audioError=error});
     const frames=renderFrameCount(duration,fps);
@@ -72,9 +75,11 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
     if(audioError)throw audioError;
     check(signal);
     await output.finalize();check(signal);
+    if(destination){const blob=await destination.finish();check(signal);return {profile,blob,disposeOutput:destination.dispose,outputStats:destination.stats};}
     return {profile,blob:new Blob([output.target.buffer],{type:container.mimeType})};
   }catch(error){
-    await output.cancel().catch(()=>{});
+    await output?.cancel().catch(()=>{});
+    if(destination)await destination.dispose();
     throw error;
   }
 }

@@ -1,0 +1,99 @@
+{
+  "capabilities": {
+    "opfs": true,
+    "picker": true,
+    "videoEncoder": true,
+    "testOrigin": "http://127.0.0.1:4259"
+  },
+  "buffer": {
+    "mode": "buffer",
+    "bytes": 49553,
+    "profile": {
+      "format": "webm",
+      "video": "vp9",
+      "audio": null
+    },
+    "outputStats": null,
+    "actualFile": false,
+    "elapsedMs": 26252,
+    "encodedFrames": 300,
+    "ffprobe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "nb_read_frames": "300"
+        }
+      ],
+      "format": {
+        "duration": "10.000000",
+        "size": "49553"
+      }
+    },
+    "sha256": "4a90ed33d6175f3f262c1e6565c4ae08d25e7e1a6dc0a1a077a4be6ea0bcaa8d",
+    "cleared": [],
+    "frameMD5ListSHA256": "08127e1e74e9360f435613773824237c2490387aaa9494d319326b9d67dd4ed5",
+    "frameMD5Count": 300,
+    "stagedFileCount": 0
+  },
+  "opfs": {
+    "mode": "opfs",
+    "bytes": 49553,
+    "profile": {
+      "format": "webm",
+      "video": "vp9",
+      "audio": null
+    },
+    "outputStats": {
+      "writes": 9,
+      "bytesWritten": 49629,
+      "maxWrite": 11586,
+      "maxEnd": 49553
+    },
+    "actualFile": true,
+    "elapsedMs": 22687,
+    "encodedFrames": 300,
+    "ffprobe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "nb_read_frames": "300"
+        }
+      ],
+      "format": {
+        "duration": "10.000000",
+        "size": "49553"
+      }
+    },
+    "sha256": "3523e61fa04b220dc8c9a952910d249aedb35ef3d0c2c60e86a972a5a11bb4b6",
+    "cleared": [],
+    "frameMD5ListSHA256": "08127e1e74e9360f435613773824237c2490387aaa9494d319326b9d67dd4ed5",
+    "frameMD5Count": 300,
+    "stagedFileCount": 1
+  },
+  "decodedFramesIdentical": true,
+  "cancelled": {
+    "mode": "opfs",
+    "error": "已取消导出",
+    "encodedFrames": 15,
+    "stagedFileCount": 0
+  },
+  "denied": {
+    "mode": "denied",
+    "error": "pilot destination denied",
+    "encodedFrames": 0,
+    "stagedFileCount": 0
+  },
+  "browserErrors": []
+}
