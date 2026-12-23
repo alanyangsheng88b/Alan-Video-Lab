@@ -216,13 +216,14 @@ export function createScultaSceneAdapter({read,pause,render,append,replace}){
    accessible(read());
    return render(ir,at,signal);
   },
-  async insert(result,{mode='demo',view,signal}={}){
+  async insert(result,{mode='demo',view,signal,placement='append'}={}){
    const start=read();accessible(start,true);
+   ensure(placement==='append'||placement==='next-free'&&Number.isFinite(start.playhead)&&start.playhead>=0,'器件放置方式无效');
    const ir=await buildScultaScene(result,{mode,view,aspect:start.aspect,signal});
    const end=read();accessible(end,true);
    ensure(start.revision===end.revision,'工程已变化，请重新确认追加');
    signal?.throwIfAborted();
-   return append(ir);
+   return placement==='next-free'?append(ir,{kind:placement,at:start.playhead}):append(ir);
   }
  });
 }

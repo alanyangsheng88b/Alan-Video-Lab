@@ -1,0 +1,11 @@
+# Opus scientific CAD shelf candidate V32 — isolated acceptance
+
+Baseline: `d91098a65a7210086fcc501ca07b3608bfe56979`. Tested implementation diff SHA-256 `6214904d9c9829ad8dcbc60301a4d1ffe39b7e42178f5d823733516ee4ac4e6f` (21,213 bytes). Only existing registered public teaching models were used. No new assets, dependencies, third-party downloads, private media or paid calls.
+
+The candidate adds a searchable/category-filterable shelf of 11 existing native Sculta teaching-model entries; approved thumbnails and model bundle hashes are verified before insertion. Existing electronics and Sculta native flows are preserved. The shelf uses the native insert adapter with a first frame-aligned free interval rather than overwriting an existing scene; native lock/draft/revision checks and undo/redo remain intact.
+
+Real isolated Mac Chromium (Playwright, SwiftShader) final focused acceptance: 1/1 passed (9.0 s), confirming SMD resistor keyword/category filtering, real decoded thumbnail, 12 s scene insertion at t=3 s from obstructed playhead t=1 s, existing scenes at t=0 and t=20 unchanged, undo/redo, single shelf across workspace switching, exact exported GLB SHA-256 and four named editable meshes. Resistor fixture is educational geometry, not measured manufacturer data: PNG 384×384, 14,396 B, SHA-256 `d539838d2c749544394572b1d4dfb5ebcd6dab9733b963319d7fa9bd060abdb9`; GLB 6,948 B, SHA-256 `c173349078871b1a86d2e6b87039635ed1038a883507bfd2f2abc302708a3c9e`; parts body, film, left, right.
+
+Targeted contract/regression units: 19/19 passed. TypeScript check passed. Final Vite build: 3.39 s. Existing native Chromium CAD/NMOS browser regressions: 5/5 passed (50.3 s), before final fail-closed hardening of thumbnail/bundle error handling; final focused test and build passed after hardening. First browser attempt exposed a lazy-image decode queue stall when the first card was filtered out; eager decoding for selected images and a bounded six-second decode corrected it without weakening acceptance.
+
+Not claimed: all 11 thumbnails individually browser-verified, owner-only private asset access, other browsers, full CI, production deployment or release. This is a local candidate for independent integration/review.
