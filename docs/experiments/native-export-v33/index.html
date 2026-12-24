@@ -1,0 +1,15 @@
+<!doctype html><canvas width="320" height="180"></canvas><script type="module">
+import {exportVideo} from './src/export.js';
+import {createOpfsExportDestination} from './src/opfs-export-target.mjs';
+window.inventory=async()=>{const root=await navigator.storage.getDirectory();try{const d=await root.getDirectoryHandle('alan-opfs-export-pilot');const keys=[];for await(const k of d.keys())keys.push(k);return keys}catch(e){if(e.name==='NotFoundError')return [];throw e}};
+window.test=async(mode)=>{
+ const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),asset=new File([await (await fetch('./source.wav')).arrayBuffer()],'source.wav',{type:'audio/wav'}),videoAsset=new File([await (await fetch('./source.webm')).arrayBuffer()],'source.webm',{type:'video/webm'});
+ const clips=[0,.65,1.3].map((start,i)=>({id:'a'+i,kind:'audio',asset:'audio',start,offset:0,duration:.8,gain:.4}));if(mode==='unsupported')clips.push({id:'v',kind:'video',asset:'video',name:'test',sourceAudio:true,start:0,offset:0,duration:.5,gain:1});
+ const assets=new Map([['audio',{file:asset}],['video',{file:videoAsset}]]),controller=new AbortController(),start=performance.now();let drawn=0,frames=0;
+ const draw=t=>{drawn++;ctx.fillStyle='#234';ctx.fillRect(0,0,320,180);ctx.fillStyle='#eee';ctx.fillRect(Math.round(t*60),10,25,60);ctx.font='20px sans-serif';ctx.fillText('F '+Math.round(t*30),8,150)};
+ try{const r=await exportVideo({format:'webm',canvas,draw,duration:2.1,fps:30,clips,assets,signal:controller.signal,progress:()=>{frames++;if(mode==='cancel'&&frames===2)controller.abort()},...(mode==='buffer'?{}:{boundedAudio:true,destinationFactory:createOpfsExportDestination})});
+ const url=URL.createObjectURL(r.blob),a=document.createElement('a');a.href=url;a.download=mode+'.webm';document.body.append(a);a.click();a.remove();window.cleanup=async()=>{URL.revokeObjectURL(url);await r.disposeOutput?.();return window.inventory()};
+ return {mode,drawn,frames,bytes:r.blob.size,actualFile:r.blob instanceof File,stats:r.outputStats??null,elapsedMs:performance.now()-start,staged:await window.inventory()};
+ }catch(e){return {mode,drawn,frames,error:e.message,staged:await window.inventory(),elapsedMs:performance.now()-start}}
+};
+</script>
