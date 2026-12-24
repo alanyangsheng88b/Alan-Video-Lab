@@ -1,0 +1,24 @@
+<!doctype html><script type="module">
+import {mixPcmWindow} from './audio-window.mjs';
+import {Output,WebMOutputFormat,BufferTarget,AudioBufferSource,canEncodeAudio} from 'mediabunny';
+const sr=48000,total=60*sr,chunk=2*sr;
+window.runMux=async(mode)=>{
+ const raw=await (await fetch('./existing-test-source.webm')).arrayBuffer();
+ const buf=await new OfflineAudioContext(1,1,sr).decodeAudioData(raw);
+ if(buf.sampleRate!==sr||buf.length<sr/2)throw Error('fixture decode fail');
+ const spans=[];for(let i=0;i<75;i++){const start=i*38400;spans.push({start,offset:500,length:Math.min(45000,buf.length-500,total-start),gain:.38,buffer:buf});if(i%3===0)spans.push({start:start+12000,offset:3000,length:Math.min(40000,buf.length-3000,total-start-12000),gain:.19,buffer:buf})}
+ if(!await canEncodeAudio('opus',{numberOfChannels:2,sampleRate:sr,bitrate:128000}))throw Error('opus unsupported');
+ const begin=performance.now(),target=new BufferTarget(),out=new Output({format:new WebMOutputFormat(),target});
+ const audio=new AudioBufferSource({codec:'opus',bitrate:128000});out.addAudioTrack(audio);await out.start();
+ let blocks=0,bytes=0;try{
+ for(let i=0;i<total;){
+   const n=Math.min(mode==='whole'?total:chunk,total-i),pcm=mixPcmWindow(spans,i,n,sr);
+   const b=new AudioBuffer({numberOfChannels:2,length:n,sampleRate:sr});b.copyToChannel(pcm[0],0);b.copyToChannel(pcm[1],1);
+   bytes=Math.max(bytes,2*n*4);await audio.add(b);blocks++;i+=n;
+ }
+ audio.close();await out.finalize();
+ const blob=new Blob([target.buffer],{type:'audio/webm'});const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download=mode+'.webm';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),5000);
+ return {mode,blocks,logicalMaxBlockBytes:bytes,encodedBytes:blob.size,elapsedMs:performance.now()-begin};
+ }catch(e){await out.cancel().catch(()=>{});throw e}
+}
+</script>

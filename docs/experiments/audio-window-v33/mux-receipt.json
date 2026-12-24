@@ -1,0 +1,34 @@
+{
+  "whole": {
+    "mode": "whole",
+    "blocks": 1,
+    "logicalMaxBlockBytes": 23040000,
+    "encodedBytes": 987189,
+    "elapsedMs": 1662.3999999910593,
+    "duration": "60.020000",
+    "stream": {
+      "codec_name": "opus",
+      "sample_rate": "48000",
+      "channels": 2
+    },
+    "decodedFrames": 2880648,
+    "pcmSHA": "a798c280f753c2f77cd0988b6df7437239241d724385de4513f12b1987391007"
+  },
+  "chunks": {
+    "mode": "chunks",
+    "blocks": 30,
+    "logicalMaxBlockBytes": 768000,
+    "encodedBytes": 987189,
+    "elapsedMs": 1895.7999999970198,
+    "duration": "60.020000",
+    "stream": {
+      "codec_name": "opus",
+      "sample_rate": "48000",
+      "channels": 2
+    },
+    "decodedFrames": 2880648,
+    "pcmSHA": "a798c280f753c2f77cd0988b6df7437239241d724385de4513f12b1987391007"
+  },
+  "decodedEqual": true,
+  "pageErrors": []
+}
