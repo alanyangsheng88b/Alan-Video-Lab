@@ -1,0 +1,32 @@
+<!doctype html><script type="module">
+import {windowSpans} from './audio-window.mjs';
+const sr=48000, total=60*sr, chunk=2*sr;
+async function render(spans, count, buf) {
+ const ctx=new OfflineAudioContext(2,count,sr);
+ for(const s of spans){
+  const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=buf;g.gain.value=s.gain;
+  source.connect(g);g.connect(ctx.destination);source.start(s.start/sr,s.offset/sr,s.length/sr);
+ }
+ return ctx.startRendering();
+}
+window.test=async()=>{
+ const raw=await (await fetch('./existing-test-source.webm')).arrayBuffer();
+ const buf=await new OfflineAudioContext(1,1,sr).decodeAudioData(raw);
+ if(buf.sampleRate!==sr||buf.length<sr/2)throw Error('fixture cannot decode same rate');
+ const spans=[]; for(let i=0;i<75;i++){const start=i*38400;spans.push({start,offset:500,length:Math.min(45000,buf.length-500,total-start),gain:.38});if(i%3===0)spans.push({start:start+12000,offset:3000,length:Math.min(40000,buf.length-3000,total-start-12000),gain:.19})}
+ let startTime=performance.now();const full=await render(spans,total,buf);const wholeMs=performance.now()-startTime;
+ const full2=await render(spans,total,buf);let repeatDifferent=0,repeatMax=0;for(let ch=0;ch<2;ch++){const a=full.getChannelData(ch),b=full2.getChannelData(ch);for(let k=0;k<total;k++){if(a[k]!==b[k])repeatDifferent++;repeatMax=Math.max(repeatMax,Math.abs(a[k]-b[k]));}}
+ let mathMax=0,mathDifferent=0;let maxDelta=0,different=0,peak=0,windows=0,windowBytes=0;const differenceWindows=[];
+ startTime=performance.now();
+ for(let i=0;i<total;i+=chunk){
+   const count=Math.min(chunk,total-i);const win=await render(windowSpans(spans,i,count),count,buf);
+   windowBytes=Math.max(windowBytes,win.length*win.numberOfChannels*4);windows++;
+   const math=new Float32Array(count),pcm=buf.getChannelData(0);
+   for(const s of windowSpans(spans,i,count))for(let k=0;k<s.length;k++)math[s.start+k]+=Math.fround(pcm[s.offset+k]*Math.fround(s.gain));
+   for(let k=0;k<count;k++){const diff=Math.abs(math[k]-full.getChannelData(0)[i+k]);mathMax=Math.max(mathMax,diff);if(diff!==0)mathDifferent++;}
+
+   let first=-1,last=-1,n=0;for(let ch=0;ch<2;ch++){const ref=full.getChannelData(ch),v=win.getChannelData(ch);for(let k=0;k<count;k++){const delta=Math.abs(ref[i+k]-v[k]);if(delta>maxDelta)maxDelta=delta;if(delta!==0){different++;n++;if(first<0||k<first)first=k;last=Math.max(last,k)}peak=Math.max(peak,Math.abs(ref[i+k]));}} if(n)differenceWindows.push({i,first,last,n});
+ }
+ return {fixtureChannels:buf.numberOfChannels,fixtureSamples:buf.length,sampleRate:sr,spans:spans.length,duration:60,windows,fullSamples:total,fullOutputBytes:full.length*full.numberOfChannels*4,maxWindowOutputBytes:windowBytes,different,maxDelta,peak,repeatDifferent,repeatMax,mathMax,mathDifferent,differenceWindows,wholeMs,windowMs:performance.now()-startTime};
+}
+</script>

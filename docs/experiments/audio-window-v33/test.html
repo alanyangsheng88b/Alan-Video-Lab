@@ -1,0 +1,33 @@
+<!doctype html><script type="module">
+import {mixPcmWindow} from './audio-window.mjs';
+const sr=48000,total=60*sr,chunk=2*sr;
+async function render(spans) {
+ const ctx=new OfflineAudioContext(2,total,sr);
+ for(const s of spans){
+  const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=s.buffer;g.gain.value=s.gain;
+  source.connect(g);g.connect(ctx.destination);source.start(s.start/sr,s.offset/sr,s.length/sr);
+ }
+ return ctx.startRendering();
+}
+window.test=async()=>{
+ const raw=await (await fetch('./existing-test-source.webm')).arrayBuffer();
+ const buf=await new OfflineAudioContext(1,1,sr).decodeAudioData(raw);
+ if(buf.sampleRate!==sr||buf.length<sr/2)throw Error('fixture cannot decode same rate');
+ // Second source is an existing diagnostic fixture with its right channel scaled.
+ const stereo=new AudioBuffer({numberOfChannels:2,length:buf.length,sampleRate:sr});
+ stereo.copyToChannel(buf.getChannelData(0),0);
+ stereo.getChannelData(1).set(buf.getChannelData(0).map(v=>v*.5));
+ const spans=[];for(let i=0;i<75;i++){const start=i*38400;spans.push({start,offset:500,length:Math.min(45000,buf.length-500,total-start),gain:.38,buffer:buf});if(i%3===0)spans.push({start:start+12000,offset:3000,length:Math.min(40000,buf.length-3000,total-start-12000),gain:.19,buffer:stereo})}
+ let begin=performance.now();const full=await render(spans);const fullMs=performance.now()-begin;
+ begin=performance.now();const directFull=mixPcmWindow(spans,0,total,sr);const directWholeMs=performance.now()-begin;
+ let maxDelta=0,deterministicDifferent=0,peak=0,windows=0,windowBytes=0;
+ begin=performance.now();
+ for(let i=0;i<total;i+=chunk){
+   const count=Math.min(chunk,total-i), win=mixPcmWindow(spans,i,count,sr);
+   windowBytes=Math.max(windowBytes,win.reduce((sum,c)=>sum+c.byteLength,0));windows++;
+   for(let ch=0;ch<2;ch++){const ref=full.getChannelData(ch),v=win[ch];for(let k=0;k<count;k++){maxDelta=Math.max(maxDelta,Math.abs(ref[i+k]-v[k]));if(directFull[ch][i+k]!==v[k])deterministicDifferent++;peak=Math.max(peak,Math.abs(ref[i+k]));}}
+ }
+ let reject=0;for(const invalid of [()=>mixPcmWindow(spans,0,chunk,44100),()=>mixPcmWindow([{...spans[0],gain:2}],0,chunk),()=>mixPcmWindow([{...spans[0],offset:buf.length}],0,chunk)])try{invalid()}catch{reject++}
+ return {fixtureChannels:buf.numberOfChannels,fixtureSamples:buf.length,sampleRate:sr,spans:spans.length,duration:60,windows,fullSamples:total,fullOutputBytes:full.length*full.numberOfChannels*4,maxWindowOutputBytes:windowBytes,maxDelta,deterministicDifferent,peak,fullMs,directWholeMs,windowMs:performance.now()-begin,rejected:reject};
+}
+</script>

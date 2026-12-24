@@ -1,0 +1,19 @@
+{
+  "fixtureChannels": 1,
+  "fixtureSamples": 47976,
+  "sampleRate": 48000,
+  "spans": 100,
+  "duration": 60,
+  "windows": 30,
+  "fullSamples": 2880000,
+  "fullOutputBytes": 23040000,
+  "maxWindowOutputBytes": 768000,
+  "maxDelta": 1.4901161193847656e-8,
+  "deterministicDifferent": 0,
+  "peak": 0.14156067371368408,
+  "fullMs": 723.3000000119209,
+  "directWholeMs": 167.29999999701977,
+  "windowMs": 187.79999999701977,
+  "rejected": 3,
+  "errors": []
+}
