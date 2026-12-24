@@ -32,8 +32,8 @@ export function installExportControls(run){
   return {
     get outcome(){return outcome},
     busy(active){mp4.disabled=webm.disabled=active;cancel.hidden=!active;if(active)notify({stage:'encoding'})},
-    result(profile,blobBytes){notify(exportReceipt(profile,blobBytes))},
-    fail(error,cancelled){notify(cancelled?{stage:'cancelled'}:{stage:'failed',message:String(error?.message??'导出失败').slice(0,220)})},
+    result(profile,blobBytes,saved=false){const receipt=exportReceipt(profile,blobBytes);notify(saved?{...receipt,saved:true}:receipt)},
+    fail(error,cancelled,saving=false){notify(cancelled?{stage:'cancelled',...(saving?{saving:true}:{})}:{stage:'failed',message:String(error?.message??'导出失败').slice(0,220)})},
     offer(error){
       const {video,audio}=error.alternative;
       document.getElementById('exportReason').textContent=error.message+'。本次未生成文件。';

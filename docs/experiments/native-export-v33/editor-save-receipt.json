@@ -1,0 +1,33 @@
+{
+  "ui": true,
+  "picker": "injected test callback returns real OPFS FileSystemFileHandle; not OS dialog",
+  "cancelSelectionNoExport": true,
+  "stalePickerNoWrite": true,
+  "actualFileBytes": 21609,
+  "meta": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "vp9",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "nb_read_frames": "31"
+      },
+      {
+        "codec_name": "opus",
+        "codec_type": "audio",
+        "nb_read_frames": "52"
+      }
+    ],
+    "format": {
+      "duration": "1.040000"
+    }
+  },
+  "nonZeroAudio": true,
+  "stageClean": true,
+  "elapsedMs": 15573,
+  "errors": [],
+  "scope": "Actual editor Chromium158 loopback, existing source video diagnostic, test picker callback returns real OPFS handle not OS file dialog; no production publish. Independent read-only reviewer identified stale picker/reopen, handle preflight, prior receipt, cancel semantics and cleanup wording; addressed. 5 logic assertions, unsupported fallback static browser passed. Original output 1.04s 31 frames 720p. Setup dependency omitted fixed; reopened panel default1080p produced actual valid file but harness expected720; selected720 explicitly in final. No long prior replay. UI stream saving uses existing full audio mix, candidate bounded audio option not enabled by UI."
+}

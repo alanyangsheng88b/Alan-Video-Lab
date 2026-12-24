@@ -1790,7 +1790,7 @@ $('jsonFile').onchange=async e=>{
   say(projectMediaRefs.some(row=>row.sha256)?'工程 JSON 已打开。选择「重连工程素材」按指纹找回原素材。':'工程 JSON 已打开；如有外部媒体，请保留原始素材。');
  }catch(err){say(err.message)}finally{e.target.value=''}
 };
-async function runNativeExport(format,structured=false){
+async function runNativeExport(format,structured=false,saveHandle=null){
  if(['loading','blocked'].includes(app.dataset.cloudActorState)&&clips.some(c=>c.ir?.presenter&&!muted.has(c.track))){
   const error=Error('工程锁定的人物尚未加载，请前往「人物 → 模型」重试或主动选择备用模型。');
   if(structured)throw error;
@@ -1811,27 +1811,35 @@ async function runNativeExport(format,structured=false){
  if(takeSession)return say('请先停止录制再导出');
  playing=false;exporting=true;lastProductionExport=null;abort=new AbortController();exportControls.busy(true);
  app.classList.add('exporting');say('正在检查导出格式…');
+ let disposeOutput;
  try{
   while(drawBusy)await new Promise(r=>setTimeout(r,20));
   for(const a of assetMap.values())a.el.pause?.();
   const out=node('canvas');dimensions(out,true);const g=out.getContext('2d');
   const {exportVideo}=await import('./export.js');
-  const {blob,profile}=await exportVideo({format,canvas:out,draw:t=>draw(out,g,t,true),
+  const destinationFactory=saveHandle?(await import('./opfs-export-target.mjs')).createOpfsExportDestination:undefined;
+  const result=await exportVideo({format,canvas:out,draw:t=>draw(out,g,t,true),destinationFactory,
    duration:duration(),fps:frameRate,clips:clips.filter(c=>!muted.has(c.track)),assets:assetMap,
    signal:abort.signal,progress:p=>say('正在编码 '+Math.round(p*100)+'%')});
+  const {blob,profile}=result;disposeOutput=result.disposeOutput;
   if(abort.signal.aborted)throw Error('已取消导出');
-  download(blob,'alan-video.'+profile.format);
-  lastProductionExport={key:productionKey(),format:profile.format,bytes:blob.size};
-  exportControls.result(profile,blob.size);
+  if(saveHandle){
+   say('正在写入所选本地文件…');
+   const {saveFinalizedFile}=await import('./stream-save.mjs');
+   await saveFinalizedFile(blob,saveHandle,abort.signal);
+  }else download(blob,'alan-video.'+profile.format);
+  lastProductionExport={key:productionKey(),format:profile.format,bytes:blob.size,...(saveHandle?{saved:true}:{})};
+  exportControls.result(profile,blob.size,!!saveHandle);
   const codecs=profile.video==='avc'?'H.264':profile.video.toUpperCase();
   const sound=profile.audio==='opus'?' + Opus':profile.audio?' + AAC':' · 无独立音轨';
-  say((format==='mp4'?'MP4':'WebM')+' 已生成（'+codecs+sound+'；视频原声按片段开关混合）');
+  say((format==='mp4'?'MP4':'WebM')+(saveHandle?' 已保存至所选文件（':' 已生成（')+codecs+sound+'；视频原声按片段开关混合）');
  }catch(e){
-  exportControls.fail(e,abort.signal.aborted);
+  exportControls.fail(e,abort.signal.aborted,!!saveHandle);
   if(structured){say(abort.signal.aborted?'已取消导出':'导出失败：'+e.message);throw e}
   if(abort.signal.aborted)say('已取消导出');
-  else {say('导出失败：'+e.message);if(e.alternative)exportControls.offer(e)}
+  else {say('导出失败：'+e.message);if(e.alternative&&!saveHandle)exportControls.offer(e)}
  }finally{
+  try{await disposeOutput?.()}catch{say('导出暂存文件未能清除，请保留工程，暂存清理待处理。')}
   dirty=true;exporting=false;exportControls.busy(false);app.classList.remove('exporting');
  }
  return lastProductionExport;
@@ -2804,6 +2812,11 @@ if(!localRender&&workspaceRoute==='native'){
    finally{releasePreviewBorrow()}
   },
   app,production,authorizeExport:revision=>{oneExportConsent=revision},
+  saveExport:({format,quality,handle,revision})=>{
+   if(production.describe().revision!==revision||productionBlocked()||production.pending()||typeof handle?.createWritable!=='function')throw Error('工程或保存条件已变化，请重新选择保存');
+   $('quality').value=String(quality);
+   return runNativeExport(format,false,handle);
+  },
   read:()=>({count:clips.length,ratio,fps:frameRate,playing,exporting,blocked:productionBlocked(),
    sample:app.dataset.sampleState==='ready',selection:selectedClip()?.name??''}),
   pause(){if(playing)$('play').click()},
