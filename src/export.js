@@ -1,3 +1,4 @@
+import {mixPcmWindow} from './audio-window.mjs';
 import {prepareVideoAudio,disposeVideoAudio,scheduleVideoAudio} from './video-source-audio.mjs';
 import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
@@ -34,13 +35,15 @@ async function mixAudio(clips,assets,total,signal,videoAudio){
   return offline.startRendering();
 }
 
-export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress}){
+// Explicit candidate options. Legacy exports retain the whole mix and BufferTarget.
+// Consumers requesting a destination must own disposal after successful use.
+export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress,destinationFactory,boundedAudio=false}){
   if(![30,60].includes(fps))throw Error('Invalid fps');
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
   if(duration>60)throw Error('首版本地导出限制 60 秒');
   const audioClips=clips.filter(c=>c.kind==='audio'||c.ir?.motion&&motionPcm(c.ir)?.length);
   const videoAudio=await prepareVideoAudio(clips,assets,()=>check(signal));
-  let profile,mix;
+  let profile,mix,pcmSpans;const total=frameSamples(duration,fps);
   try{
     const withAudio=audioClips.length>0||[...videoAudio.values()].some(g=>g.clips.length);
     profile=await selectProfile(format,withAudio,{
@@ -48,38 +51,63 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
       audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})
     });
     check(signal);
-    mix=profile.audio?await mixAudio(audioClips,assets,frameSamples(duration,fps),signal,videoAudio):null;
+    if(boundedAudio&&profile.audio){
+      if([...videoAudio.values()].some(g=>g.clips.length)||audioClips.some(c=>c.ir?.motion))throw Error('分块混音暂不支持视频原声或动作音轨，请选择常规导出');
+      const decoder=new OfflineAudioContext(2,1,sampleRate),decoded=new Map();
+      pcmSpans=[];
+      for(const clip of audioClips){
+        check(signal);const file=assets.get(clip.asset)?.file;if(!file)throw Error('音频素材缺失，请重新导入原录音');
+        if(!decoded.has(file))decoded.set(file,await decoder.decodeAudioData(await file.arrayBuffer()));
+        const buffer=decoded.get(file);if(buffer.sampleRate!==sampleRate||![1,2].includes(buffer.numberOfChannels))throw Error('分块混音暂不支持此音轨，请选择常规导出');
+        pcmSpans.push({...mixSpan(clip,buffer.length,total),buffer});
+      }
+    }else mix=profile.audio?await mixAudio(audioClips,assets,total,signal,videoAudio):null;
     check(signal);
   }finally{disposeVideoAudio(videoAudio);}
   const container=format==='mp4'?new Mp4OutputFormat():new WebMOutputFormat();
-  const output=new Output({format:container,target:new BufferTarget()});
+  const dest=destinationFactory?await destinationFactory({format,profile}):null;
+  let output,audioTask,stopped=false,wake,videoFrames=0;const progressAudio=()=>{wake?.();wake=undefined};
+  try{
+  check(signal);
+  output=new Output({format:container,target:dest?.target??new BufferTarget()});
   const video=new CanvasSource(canvas,{codec:profile.video,bitrate:6000000});
   output.addVideoTrack(video,{frameRate:fps});
-  const audio=mix?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
+  const audio=(mix||pcmSpans)?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
   if(audio)output.addAudioTrack(audio);
   await output.start();
-  try{
     let audioError;
-    const audioTask=audio?.add(mix).then(()=>audio.close()).catch(error=>{audioError=error});
+    if(pcmSpans)audioTask=(async()=>{
+      for(let offset=0;offset<total;){
+        while(!stopped&&offset>0&&videoFrames<offset*fps/sampleRate)await new Promise(resolve=>wake=resolve);
+        if(stopped)return;check(signal);const n=Math.min(2*sampleRate,total-offset);
+        const data=mixPcmWindow(pcmSpans,offset,n,sampleRate);
+        const b=new AudioBuffer({numberOfChannels:2,length:n,sampleRate});b.copyToChannel(data[0],0);b.copyToChannel(data[1],1);
+        await audio.add(b);offset+=n;
+      }
+      if(!stopped)audio.close();
+    })().catch(error=>{audioError=error});
+    else audioTask=audio?.add(mix).then(()=>audio.close()).catch(error=>{audioError=error});
     const frames=renderFrameCount(duration,fps);
     for(let i=0;i<frames;i++){
       check(signal);
       if(audioError)throw audioError;
       await draw(i/fps);check(signal);
-      await video.add(i/fps,1/fps);progress((i+1)/frames);
+      await video.add(i/fps,1/fps);videoFrames=i+1;progressAudio();progress((i+1)/frames);
     }
     video.close();await audioTask;
     if(audioError)throw audioError;
     check(signal);
     await output.finalize();check(signal);
+    if(dest){const blob=await dest.finish();check(signal);return {profile,blob,disposeOutput:dest.dispose,outputStats:dest.stats};}
     return {profile,blob:new Blob([output.target.buffer],{type:container.mimeType})};
   }catch(error){
-    await output.cancel().catch(()=>{});
+    stopped=true;progressAudio();await output?.cancel().catch(()=>{});await audioTask;await dest?.dispose();
     throw error;
   }
 }
 
 // Retain the original programmatic MP4 API for existing integrations.
 export async function exportMp4(options){
+  if(options.destinationFactory)throw Error('请使用 exportVideo 并在读取完成后释放输出');
   return (await exportVideo({...options,format:'mp4'})).blob;
 }

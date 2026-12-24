@@ -1,3 +1,4 @@
+import {canStreamSave} from './stream-save.mjs';
 import {installThreeTools} from './one-three-tools.js';
 import './one-workspace.css';
 import {installOneProEditing} from './one-pro-editing.js';
@@ -37,7 +38,7 @@ function select(id,items){
 }
 function setText(n,t){if(n.textContent!==t)n.textContent=t}
 
-export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,renderThumbnail,openDedicated,proEditing,proCharacter,proMotion,proThree,proAudio}){
+export function installOneWorkspace({installCreationModes,installOneGuide,installOneModules,inspectModule,selectClip,importAudio,hasAudio,app,production,read,pause,playFromStart,emptyProject,authorizeExport,saveExport,renderThumbnail,openDedicated,proEditing,proCharacter,proMotion,proThree,proAudio}){
  const $=id=>document.getElementById(id),left=app.querySelector('.library'),right=app.querySelector('.assistant');
  const s=el('section','oneQuick');s.className='one-quick';s.setAttribute('aria-label','常用剪辑操作');
  const phrase=el('span','oneHint'),focus=el('strong','oneCurrent');phrase.className='one-hint';
@@ -58,7 +59,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  s.append(focus,phrase,start,example,folder,properties,mark,download,tools);
  app.querySelector('.center .bar').after(s);
 
- let draft=null,formRevision=null,exportRevision=null;
+ let draft=null,formRevision=null,exportRevision=null,picking=false,pickerGeneration=0;
  const form=el('section','oneStartForm');form.className='one-panel';form.hidden=true;form.setAttribute('aria-labelledby','oneStartHeading');
  const title=el('h3','oneStartHeading','创建分镜');
  const topic=el('input','oneTopic');topic.maxLength=400;topic.placeholder='例如：MOSFET 为什么能控制电流？';
@@ -87,12 +88,15 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  const quality=select('oneExportQuality',[['1080','1080p'],['720','720p']]);
  const exState=el('p','oneExportState','只有文件实际生成后才算导出完成。');exState.setAttribute('role','status');
  const exRun=button('oneExportRun','生成视频文件'),exClose=button('oneExportClose','关闭');
+ const exSave=button('oneExportSave','流式保存到本地文件');
+ const streamHint=el('small','oneExportStreamHint','文件先在浏览器暂存，再写入所选位置；音轨仍采用原有完整混音。');
+ const streamSupported=typeof saveExport==='function'&&canStreamSave();exSave.hidden=streamHint.hidden=!streamSupported;
  const permission=el('input','oneExportKeepVoice');permission.type='checkbox';
  const staleChoice=field(permission,'仅本次继续用原旁白导出');staleChoice.hidden=true;
  const exWarning=el('p','oneExportWarning');exWarning.setAttribute('role','status');
  const outputInfo=el('small','oneExportSummary');
  ex.append(el('h3','oneExportHeading','导出当前工程'),outputInfo,field(format,'格式'),field(quality,'分辨率'),
-  el('small',null,'混入已启用的独立音轨与视频原声。'),exWarning,staleChoice,exRun,exClose,exState);
+  el('small',null,'混入已启用的独立音轨与视频原声。'),exWarning,staleChoice,exRun,exSave,streamHint,exClose,exState);
  const mountedTools=createModuleToolLifecycle();
  const editorTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,trim:proEditing.trim});
  const writingTools=installOneProEditing({read:proEditing.read,write:proEditing.write,lookup:$,writing:true,duplicateShot:proEditing.duplicateShot});
@@ -107,6 +111,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  // These are views of one drawer, not separate editing sessions. Hiding a
  // view never rejects a reviewed proposal or authorizes an export.
  function showLeft(section){
+  if(section===ex||!ex.hidden)pickerGeneration++;
   if(!ex.hidden&&section!==ex)authorizeExport(null);
   if(section!==modules.panel)mountedTools.release('module-panel');
   if(section!==editorTools.panel)mountedTools.release('editing-panel');
@@ -126,6 +131,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   field.focus({preventScroll:true});
  }
  function dismiss(button){
+  if(!ex.hidden)pickerGeneration++;
   left.classList.remove('drawer-open');
   button.focus({preventScroll:true});
  }
@@ -222,7 +228,7 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
  exClose.onclick=()=>dismiss(download);
  new MutationObserver(()=>{
   if(left.classList.contains('drawer-open'))return;
-  if(!ex.hidden)authorizeExport(null);
+  if(!ex.hidden){pickerGeneration++;authorizeExport(null)}
   mountedTools.release();
   ex.hidden=modules.panel.hidden=editorTools.panel.hidden=true;
   if(!form.closest('#guideStudio[open]'))form.hidden=true;
@@ -235,6 +241,19 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   permission.checked=false;
   try{$('quality').value=quality.value;b.click()}finally{authorizeExport(null);refreshExport()}
  };
+ exSave.onclick=async()=>{
+  if(!streamSupported||!refreshExport())return;
+  const revision=exportRevision,chosenFormat=format.value,chosenQuality=quality.value,keepVoice=permission.checked,generation=pickerGeneration;
+  picking=true;setText(exState,'请选择保存位置，尚未开始编码。');refreshExport();
+  try{
+   const handle=await globalThis.showSaveFilePicker({suggestedName:'alan-video.'+chosenFormat,types:[{description:chosenFormat.toUpperCase(),accept:{['video/'+chosenFormat]:['.'+chosenFormat]}}]});
+   if(ex.hidden||!left.classList.contains('drawer-open')||pickerGeneration!==generation||production.describe().revision!==revision||read().exporting||format.value!==chosenFormat||quality.value!==chosenQuality||permission.checked!==keepVoice){setText(exState,'工程或导出设置已变化，未开始写入。请重新选择。');return}
+   if(typeof handle?.createWritable!=='function')throw Error('此浏览器无法写入所选文件，请使用常规导出');
+   authorizeExport(keepVoice?revision:null);permission.checked=false;
+   try{const result=await saveExport({format:chosenFormat,quality:chosenQuality,handle,revision});if(!result?.saved&&exState.textContent==='请选择保存位置，尚未开始编码。')setText(exState,'未确认保存完成，请检查工程再试。')}finally{authorizeExport(null)}
+  }catch(e){setText(exState,e?.name==='AbortError'?'已取消文件选择，未开始导出或写入。':'保存未开始或未完成：'+String(e?.message??e).slice(0,180))}
+  finally{picking=false;refreshExport()}
+ };
  function refreshExport(){
   if(ex.hidden)return false;
   const snapshot=production.describe(),stale=snapshot.counts.staleCaptions??0;
@@ -244,16 +263,16 @@ export function installOneWorkspace({installCreationModes,installOneGuide,instal
   const viable=snapshot.steps[2].done&&snapshot.duration<=60;
   setText(exWarning,!snapshot.steps[2].done?'先在时间轴加入画面。':snapshot.duration>60?'先将工程缩短到 60 秒内。':
    stale?stale+' 句字幕已修改，旁白仍是原版本。可先更新旁白，或明确保留原音。':'');
-  const ready=viable&&(!stale||permission.checked)&&!read().exporting;
-  exRun.disabled=!ready;return ready;
+  const ready=viable&&(!stale||permission.checked)&&!read().exporting&&!picking;
+  exRun.disabled=exSave.disabled=!ready;return ready;
  }
  permission.onchange=refreshExport;
  document.addEventListener('alan:export-outcome',e=>{
   const v=e.detail;
-  const text=v.stage==='complete'?v.format.toUpperCase()+' 文件已生成。':v.stage==='encoding'?'正在编码。可使用底部的取消按钮。':
-   v.stage==='cancelled'?'已取消，没有生成文件。':v.stage==='failed'?'导出未完成：'+v.message:'等待导出。';
+  const text=v.stage==='complete'?v.format.toUpperCase()+(v.saved?' 文件已保存至所选位置。':' 文件已生成。'):v.stage==='encoding'?'正在编码。可使用底部的取消按钮。':
+   v.stage==='cancelled'?(v.saving?'已取消，未确认保存完成。':'已取消，没有生成文件。'):v.stage==='failed'?'导出未完成：'+v.message:'等待导出。';
   setText(exState,text);
-  if(v.stage==='encoding')exRun.disabled=true;
+  if(v.stage==='encoding')exRun.disabled=exSave.disabled=true;
   else queueMicrotask(refreshExport);
  });
  let previous;
