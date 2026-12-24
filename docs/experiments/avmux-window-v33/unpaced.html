@@ -1,0 +1,24 @@
+<!doctype html><canvas id="stage" width="1280" height="720"></canvas><script type="module">
+import {Output,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeAudio,canEncodeVideo} from 'mediabunny';
+import {mixPcmWindow} from './audio-window.mjs';
+import {createOpfsExportDestination} from './opfs-export-target.mjs';
+const sr=48000,fps=30,duration=10,total=duration*sr,frames=duration*fps,chunk=2*sr;
+const canvas=document.querySelector('#stage'),ctx=canvas.getContext('2d');
+window.inventory=async()=>{const root=await navigator.storage.getDirectory();try{const d=await root.getDirectoryHandle('alan-opfs-export-pilot');const keys=[];for await(const k of d.keys())keys.push(k);return keys}catch(e){if(e.name==='NotFoundError')return [];throw e}};
+function draw(i){ctx.fillStyle='#183955';ctx.fillRect(0,0,1280,720);ctx.fillStyle='#ffae63';ctx.fillRect(50+(i*3)%1080,105,150,110);ctx.fillStyle='#fff';ctx.font='bold 54px sans-serif';ctx.fillText('FRAME '+i,60,650);ctx.fillText('SECTION '+Math.floor(i/60),60,80)}
+window.run=async(mode)=>{
+ const raw=await (await fetch('./existing-test-source.webm')).arrayBuffer();const buf=await new OfflineAudioContext(1,1,sr).decodeAudioData(raw);
+ const spans=[];for(let i=0;i<12;i++){const start=i*38400;spans.push({start,offset:500,length:Math.min(45000,buf.length-500,total-start),gain:.38,buffer:buf});if(i%3===0)spans.push({start:start+12000,offset:3000,length:Math.min(40000,buf.length-3000,total-start-12000),gain:.19,buffer:buf})}
+ if(!await canEncodeVideo('vp9',{width:1280,height:720,bitrate:6000000,frameRate:fps})||!await canEncodeAudio('opus',{numberOfChannels:2,sampleRate:sr,bitrate:128000}))throw Error('unsupported codec');
+ const streaming=mode!=='buffer',abort=mode==='cancel';const dest=streaming?await createOpfsExportDestination({format:'webm'}):null;
+ const target=dest?.target??new BufferTarget();const output=new Output({format:new WebMOutputFormat(),target}),video=new CanvasSource(canvas,{codec:'vp9',bitrate:6000000}),audio=new AudioBufferSource({codec:'opus',bitrate:128000});output.addVideoTrack(video,{frameRate:fps});output.addAudioTrack(audio);
+ let cancelled=false,videoFrames=0,audioBlocks=0,maxBlockBytes=0,audioError,started=performance.now(),audioTask;
+ try{await output.start();
+ audioTask=(async()=>{for(let offset=0;offset<total;){if(cancelled)return;const n=Math.min(streaming?chunk:total,total-offset),pcm=mixPcmWindow(spans,offset,n,sr),buffer=new AudioBuffer({numberOfChannels:2,length:n,sampleRate:sr});buffer.copyToChannel(pcm[0],0);buffer.copyToChannel(pcm[1],1);maxBlockBytes=Math.max(maxBlockBytes,n*8);await audio.add(buffer);audioBlocks++;offset+=n}if(!cancelled)audio.close()})().catch(e=>audioError=e);
+ for(let i=0;i<frames;i++){if(audioError)throw audioError;draw(i);await video.add(i/fps,1/fps);videoFrames++;if(abort&&videoFrames===15){cancelled=true;throw Error('controlled cancellation')}}
+ video.close();await audioTask;if(audioError)throw audioError;await output.finalize();
+ const blob=dest?await dest.finish():new Blob([target.buffer],{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=mode+'.webm';document.body.append(a);a.click();a.remove();window.cleanup=async()=>{URL.revokeObjectURL(url);await dest?.dispose();return window.inventory()};
+ return {mode,videoFrames,audioBlocks,maxBlockBytes,bytes:blob.size,elapsedMs:performance.now()-started,outputStats:dest?.stats??null,actualFile:blob instanceof File,staged:await window.inventory()};
+ }catch(e){cancelled=true;await output.cancel().catch(()=>{});await audioTask;await dest?.dispose();return {mode,error:e.message,videoFrames,audioBlocks,staged:await window.inventory()}}
+}
+</script>

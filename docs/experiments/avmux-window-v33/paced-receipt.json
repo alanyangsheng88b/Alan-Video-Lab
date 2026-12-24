@@ -1,0 +1,190 @@
+{
+  "buffer": {
+    "mode": "buffer",
+    "videoFrames": 300,
+    "audioBlocks": 1,
+    "maxBlockBytes": 3840000,
+    "bytes": 549528,
+    "elapsedMs": 26789.30000001192,
+    "outputStats": null,
+    "actualFile": false,
+    "staged": [],
+    "sampleCount": 108,
+    "baselineRSSKiB": 513008,
+    "peakTreeRSSKiB": 705412,
+    "meta": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "start_time": "0.000000",
+          "nb_read_frames": "300"
+        },
+        {
+          "codec_name": "opus",
+          "codec_type": "audio",
+          "sample_rate": "48000",
+          "channels": 2,
+          "r_frame_rate": "0/0",
+          "start_time": "-0.007000",
+          "nb_read_frames": "501"
+        }
+      ],
+      "format": {
+        "duration": "10.020000",
+        "size": "549528"
+      }
+    },
+    "decodedAudioFrames": 480648,
+    "audioSHA": "bb3307c887be34a7dae454dce9fed69d8962332b3bfb64dc291233c5193d7e9d",
+    "frameSha": "9a3d0006134fd348d3b5167780254f20c8775ee7927f53f16479911bf87b66cb",
+    "boundaries": {
+      "0": {
+        "count": 300,
+        "first": {
+          "stream_index": 0,
+          "pts_time": "0.000000",
+          "duration_time": "0.033000",
+          "flags": "K__"
+        },
+        "last": {
+          "stream_index": 0,
+          "pts_time": "9.967000",
+          "duration_time": "0.033000",
+          "flags": "___"
+        },
+        "monotonic": true,
+        "ptsSha": "d964cddb65f203270d09f81e3af821a407a54dbf11bcfab7a07781a098194610"
+      },
+      "1": {
+        "count": 501,
+        "first": {
+          "stream_index": 1,
+          "pts_time": "-0.007000",
+          "duration_time": "0.020000",
+          "flags": "K__"
+        },
+        "last": {
+          "stream_index": 1,
+          "pts_time": "9.993000",
+          "duration_time": "0.020000",
+          "flags": "K__"
+        },
+        "monotonic": true,
+        "ptsSha": "886c9ef659b3b2541b9cd798c8b567ec39c34d88f3d0fafcbc4d41f43f244df8"
+      }
+    },
+    "cleared": []
+  },
+  "opfs": {
+    "mode": "opfs",
+    "videoFrames": 300,
+    "audioBlocks": 5,
+    "maxBlockBytes": 768000,
+    "maxLeadFrames": 60,
+    "bytes": 549528,
+    "elapsedMs": 31216.29999999702,
+    "outputStats": {
+      "writes": 9,
+      "bytesWritten": 549604,
+      "maxWrite": 111499,
+      "maxEnd": 549528
+    },
+    "actualFile": true,
+    "staged": [
+      "job-e697e070-d469-49d4-82c2-acac93bfcdc1.webm"
+    ],
+    "sampleCount": 127,
+    "baselineRSSKiB": 506812,
+    "peakTreeRSSKiB": 698716,
+    "meta": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "start_time": "0.000000",
+          "nb_read_frames": "300"
+        },
+        {
+          "codec_name": "opus",
+          "codec_type": "audio",
+          "sample_rate": "48000",
+          "channels": 2,
+          "r_frame_rate": "0/0",
+          "start_time": "-0.007000",
+          "nb_read_frames": "501"
+        }
+      ],
+      "format": {
+        "duration": "10.020000",
+        "size": "549528"
+      }
+    },
+    "decodedAudioFrames": 480648,
+    "audioSHA": "bb3307c887be34a7dae454dce9fed69d8962332b3bfb64dc291233c5193d7e9d",
+    "frameSha": "9a3d0006134fd348d3b5167780254f20c8775ee7927f53f16479911bf87b66cb",
+    "boundaries": {
+      "0": {
+        "count": 300,
+        "first": {
+          "stream_index": 0,
+          "pts_time": "0.000000",
+          "duration_time": "0.033000",
+          "flags": "K__"
+        },
+        "last": {
+          "stream_index": 0,
+          "pts_time": "9.967000",
+          "duration_time": "0.033000",
+          "flags": "___"
+        },
+        "monotonic": true,
+        "ptsSha": "d964cddb65f203270d09f81e3af821a407a54dbf11bcfab7a07781a098194610"
+      },
+      "1": {
+        "count": 501,
+        "first": {
+          "stream_index": 1,
+          "pts_time": "-0.007000",
+          "duration_time": "0.020000",
+          "flags": "K__"
+        },
+        "last": {
+          "stream_index": 1,
+          "pts_time": "9.993000",
+          "duration_time": "0.020000",
+          "flags": "K__"
+        },
+        "monotonic": true,
+        "ptsSha": "886c9ef659b3b2541b9cd798c8b567ec39c34d88f3d0fafcbc4d41f43f244df8"
+      }
+    },
+    "cleared": []
+  },
+  "cancel": {
+    "mode": "cancel",
+    "error": "controlled cancellation",
+    "videoFrames": 15,
+    "audioBlocks": 1,
+    "maxLeadFrames": 57,
+    "staged": [],
+    "sampleCount": 10,
+    "baselineRSSKiB": 496204,
+    "peakTreeRSSKiB": 678996
+  },
+  "equivalence": {
+    "video": true,
+    "audio": true,
+    "pts": true
+  }
+}
