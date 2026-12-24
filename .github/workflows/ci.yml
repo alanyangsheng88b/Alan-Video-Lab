@@ -59,6 +59,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-exclusive-browser-evidence
+          retention-days: 14
           path: test-results-exclusive-render
           if-no-files-found: ignore
       - name: Retain separate scoped review screenshots
@@ -66,6 +67,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-scoped-review-evidence
+          retention-days: 14
           path: ${{ runner.temp }}/alan-alpha17-review/*.png
           if-no-files-found: ignore
       - name: Verify local H.264 + AAC narration timing and decoded signal
@@ -82,12 +84,14 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: alan-production-4x3-60fps-smoke
+          retention-days: 7
           path: |
             /tmp/alan-production-smoke.mp4
             /tmp/alan-production-probe.json
       - uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-dist
+          retention-days: 7
           path: dist
 
   browsers:
@@ -141,6 +145,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-browser-evidence-webkit-layout
+          retention-days: 14
           path: test-results
           if-no-files-found: ignore
       - name: Mark Chromium evidence scope even after test failure
@@ -229,6 +234,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-browser-evidence-chromium
+          retention-days: 14
           path: test-results
           if-no-files-found: ignore
 
@@ -259,6 +265,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: alan-video-lab-motion-library-evidence
+          retention-days: 14
           path: test-results-motion-library
           if-no-files-found: ignore
 
