@@ -284,10 +284,12 @@ export function installAlpha3Catalog({app,ui,production,navigate,selectClip,impo
    left.prepend(subtitle('电路与器件'),hint('点击实验，将它插到当前播放位置。'));
    borrow(by('search'),left);borrow(by('templates'),left);
    left.append(insert('打开科学 CAD','scultaLaunch'));
+   // Borrow the same verified native libraries; no second project or catalogue state.
+   borrow(by('scultaExampleShelf'),left);borrow(by('electronicsShelf'),left);
    const show=clipProps();
    draw=(state,tracks,c)=>{
-    const list=tracks.filter(t=>t.kind==='scene'&&t.track===1&&t.scene&&t.scene!=='generated');
-    target.replaceChildren(clips(list,'尚未插入电路示意。'));
+    const list=tracks.filter(t=>t.kind==='scene'&&t.track===1&&t.scene&&(t.scene!=='generated'||t.scientific));
+    target.replaceChildren(clips(list,'尚未插入电路示意或 CAD 模型。'));
     params.replaceChildren(subtitle('实验参数'),hint('理想化科学示意，非 SPICE 求解。'));
     show(list.some(t=>t.id===c?.id),'选择已有实验或添加电路后可改电压、电阻等参数。');
    };

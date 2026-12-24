@@ -1,0 +1,9 @@
+#scultaExampleShelf{grid-column:1/-1;min-width:0;max-width:100%;overflow-wrap:anywhere}
+#scultaExampleShelf[open]{display:grid;gap:6px}
+#scultaExampleShelf :is(input,select){box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;font-size:16px}
+#scultaExampleShelf .sculta-example-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#scultaExampleShelf article{display:grid;gap:3px;padding:6px;min-width:0;border:1px solid var(--line);border-radius:4px}
+#scultaExampleShelf article img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--panel)}
+#scultaExampleShelf article button{min-height:44px}
+#scultaExampleShelf :is(article,img,button)[hidden],#scultaExampleStatus:empty{display:none}
+#oneModuleActions #electronicsShelf{grid-column:1/-1;min-width:0}
