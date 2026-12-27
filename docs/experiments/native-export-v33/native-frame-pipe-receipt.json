@@ -1,0 +1,65 @@
+{
+  "schema": "alan.video.native-frame-pipe.v33.v1",
+  "status": "ACTUAL_SHORT_ENCODER_HELPER_PASS_CANDIDATE",
+  "base": "0be646c4bf4e209df1f8ca4c79b31bc402e90465",
+  "originalRendererBlob": "eb718705c4e928bd47fd74bc3c80cbe2b0e3ea82",
+  "source": {
+    "entry": "server/render.mjs",
+    "helper": "server/frame-pipe.mjs",
+    "explicitOptIn": "ALAN_RENDER_STREAM_PNG=1",
+    "format": "MP4 only",
+    "legacyDefaultUnchanged": true
+  },
+  "actual": {
+    "node": "22.23.2",
+    "ffmpeg": "8.1.2",
+    "ffprobe": "8.1.2",
+    "nodeMac": true,
+    "helperFixture": {
+      "pass": 7,
+      "pts": [
+        0,
+        0.033333,
+        0.066667,
+        0.1,
+        0.133333,
+        0.166667
+      ],
+      "decodedRedLevels": [
+        1,
+        35,
+        71,
+        105,
+        141,
+        175
+      ],
+      "videoOnlyNoAudio": true,
+      "videoFrames": "6",
+      "videoDuration": "0.200000",
+      "audioDuration": "0.200000",
+      "codec": "h264",
+      "audioCodec": "aac",
+      "bytes": 2566,
+      "cleanup": true,
+      "noPartial": true,
+      "fixture": "original flat color PNG sequence + silent PCM WAV"
+    },
+    "syntaxOnlyRenderer": true,
+    "actualBrowser": false,
+    "actualH255": false,
+    "actualGpu": false,
+    "actualTenMinute": false
+  },
+  "boundaries": {
+    "privateAssets": false,
+    "originalSyntheticSilentOnly": true,
+    "noMusic": true,
+    "productionChanged": false,
+    "browserDurationCapUnchanged": true,
+    "atomicFinalOutput": true,
+    "partialFailureNotPublished": true,
+    "stageCleanupVerified": true,
+    "feesAdded": false
+  },
+  "notes": "OPFS/browser V33 unchanged. Native MP4 candidate streams deterministic source PNG buffers into existing libx264 and optional explicit narration filter, does not create full frame directory. PNG sequence and default legacy MP4 path unchanged. No segment checkpoint architecture or recovery job added. Actual 6 frame helper tests not full browser-render or 10min. Optional source review before rollout. Atomic publish requires same filesystem hardlink; fails closed if unsupported."
+}
