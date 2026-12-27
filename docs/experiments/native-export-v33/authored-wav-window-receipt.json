@@ -1,0 +1,82 @@
+{
+  "schema": "alan.video.authored-pcm-window.v1",
+  "base": "b0950ad4b720415f77861f832eb63f98292c7c0e",
+  "existingMixer": {
+    "path": "src/audio-window.mjs",
+    "blob": "02d8442d9061dcbcbd6a5801576255d7192a9881"
+  },
+  "scope": {
+    "candidate": true,
+    "integration": false,
+    "source": "48kHz PCM16 mono/stereo authored RIFF WAV Blob",
+    "unsupported": [
+      "video-original",
+      "motion-audio",
+      "compressed",
+      "resampling"
+    ],
+    "explicitSilence": "returns null audio track, no read",
+    "maxFramesPerWindow": 48000,
+    "maxActiveSpans": 64,
+    "maxHeaderChunks": 256,
+    "noPrivate": true,
+    "noMusic": true,
+    "feesAdded": false,
+    "productionChanged": false,
+    "legacyDefaultChanged": false,
+    "noDurationCapChange": true
+  },
+  "actual": {
+    "platform": "Mac existing Node22.23.2 and FFmpeg8.1.2",
+    "mainFixture": {
+      "pass": 9,
+      "actualFFmpegSampleAgreement": true,
+      "rangeReads": [
+        [
+          0,
+          12
+        ],
+        [
+          12,
+          20
+        ],
+        [
+          20,
+          36
+        ],
+        [
+          36,
+          44
+        ],
+        [
+          96042,
+          96046
+        ],
+        [
+          96046,
+          96048
+        ]
+      ],
+      "headerBytes": 44,
+      "sourceBytes": 96052,
+      "readDataBytes": 6,
+      "exactDuplicateReadOnce": true,
+      "monoStereo": true,
+      "explicitSilenceNoTrack": true,
+      "unsupportedReject": true,
+      "windowBound": true,
+      "cancelled": true
+    },
+    "deltaFixture": {
+      "pass": 1,
+      "cancellationDuringRead": true,
+      "pcmReturned": false
+    },
+    "actualEditor": false,
+    "actualRenderPlan": false,
+    "actualFullExport": false,
+    "actualH255": false,
+    "actualTenMinute": false
+  },
+  "reproduce": "node --test tests/native-wav-window.integration.mjs"
+}
