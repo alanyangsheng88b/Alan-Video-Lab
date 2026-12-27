@@ -1,0 +1,114 @@
+{
+  "schema": "alan.video.h255.browserfree.native-stream-segment.actual.v1",
+  "status": "ACTUAL_ORDINARY_CPU_SEGMENTED_STREAM_MUX_AND_CHECKPOINT_PASS",
+  "observedAt": "2026-12-27 UTC+08 (archive time, exact start/end not retained)",
+  "scope": "One bounded self-authored synthetic 2s 320x180/30fps video and two nonmusical sync clicks; no private media, browser, GPU, cost, production or formal Gateway dispatch",
+  "baseVideoLab": "0be646c4bf4e209df1f8ca4c79b31bc402e90465",
+  "source": {
+    "asRun": "as-run.py.txt",
+    "asRunBytes": 14293,
+    "asRunSha256": "f2cc033b457686fadd0c579a98b85de95560a0acd84bcb577f6c8d6dde282e1d",
+    "innerBytes": 6866,
+    "innerSha256": "2ca3b6ee136286c2e13b9dcbb2860674ec1defca3884000e7bd98f8cf2bf952d"
+  },
+  "actual": {
+    "node": "H255",
+    "arch": "x86_64",
+    "uid": 1001,
+    "ffmpeg": "8.0.1-3ubuntu2",
+    "bwrap": "0.11.1",
+    "workerStrictSSH": true,
+    "unit": {
+      "runtimeMs": 373,
+      "consumedCpuMs": 439,
+      "memoryPeakHuman": "77.6M",
+      "swap": "0B",
+      "exit": 0,
+      "cleanup": {
+        "LoadState": "not-found",
+        "ActiveState": "inactive",
+        "MainPID": 0,
+        "ControlGroup": ""
+      }
+    },
+    "sandbox": {
+      "noNewPrivsVerified": true,
+      "capEffZeroVerified": true,
+      "noIPv4RouteVerified": true,
+      "noGPUDev": true,
+      "tmpfs": true,
+      "nativeCpuNoQuota": true,
+      "taskWallLimitSec": 75,
+      "coreLimit": 0,
+      "swapMax": 0
+    },
+    "rows": [
+      {
+        "phase": "CHECKPOINT",
+        "name": "segment-0.mp4",
+        "sha256": "db5ef97c0f61c27f619f21419fee9dc90244f6abf7c4d0d12e174e00f3377e5f",
+        "bytes": 2821,
+        "renderMs": 2.329,
+        "streamEncodeWallMs": 38.122,
+        "frames": 30
+      },
+      {
+        "phase": "COMPLETE",
+        "second": {
+          "name": "segment-30.mp4",
+          "sha256": "92f60595cf623030a957f1eaf2c32f316de6d7a5b85f716b43e83a8acfd69239",
+          "bytes": 2748,
+          "renderMs": 2.417,
+          "streamEncodeWallMs": 35.228,
+          "frames": 30
+        },
+        "firstReused": true,
+        "firstUnchanged": true,
+        "wrongDigestRejected": true,
+        "videoFrames": 60,
+        "vPtsExact": true,
+        "decodedSceneMarkers": 60,
+        "keyframesAtSegments": true,
+        "audioCodec": "aac",
+        "codec": "h264",
+        "videoDuration": 2,
+        "audioDuration": 2,
+        "decodedAudioSamples": 96256,
+        "clickOffsetMs": [
+          0,
+          0
+        ],
+        "muxMs": 49.964,
+        "videoDecodeMs": 54.128,
+        "audioDecodeMs": 30.946,
+        "outputBytes": 8995,
+        "outputSha256": "a684412e28b61ce319e16c8a33543d2015c874b98289029b014070d504eef451",
+        "browser": false,
+        "gpu": false,
+        "privateData": false
+      },
+      {
+        "phase": "CLEANUP",
+        "removed": true,
+        "wallMs": 330.638,
+        "physicalNode": "x86_64",
+        "uid": 1001,
+        "browser": false,
+        "gpu": false,
+        "networkNamespace": true
+      }
+    ]
+  },
+  "interpretation": {
+    "source": "Custom procedural raster frames generated one by one into stdin, not V33 project renderer or Scene IR. Two independent Python phase processes share isolated tmpfs; exact segment checkpoint SHA was read, first segment same mtime/hash and not re-encoded; wrong digest mismatch checked but no actual corrupted checkpoint/relaunch after crash or power loss. This is process-phase reuse, not durable NAS or formal lease.",
+    "mux": "Two 30-frame segments libx264 yuv420p, 30fps, both segment first frames keyframe, concat video copy and AAC mono 48k. 60 frames decoded, all 60 expected sprite and background markers, all video frame PTS exact1000 tick increments at timebase1/30000. Not pixel-exact frame equality or complex production scene quality.",
+    "sync": "Container duration video+audio2.0s; decoder yielded96256 samples (AAC padding beyond 96000 nominal). Two nonmusical pulse threshold detections at expected samples, 0.0ms offsets. This is digital fixture timing, not acoustic or general A/V synchronization performance.",
+    "lifecycle": "Scratch tmpfs removed; systemd unit gone and PID0 independently. No retained output file. Rebuild recipe/source retained, output hash as witness not an assertion of reproducible byte-exact across implementations. Output local receipt not formal asset admission.",
+    "scope": "Ordinary CPU path only. Existing fixed public GPU service unchanged; arbitrary Video Lab frames to GPU not authorized. Mac orchestrated launch, H255 process itself has no browser or dependency on Mac; not physical Mac-off or independent remote task claim."
+  },
+  "historical": {
+    "v4": "https://github.com/alanyangsheng88b/Alan-agent-core/blob/3f50fafbb0ef3046a9918bb857669f25655da417/knowledge-hub/integration/h255-gpu-fixed-ffmpeg-service-20261227/v4/actual-fixed-1080p-observation.json",
+    "v5": "https://github.com/alanyangsheng88b/Alan-agent-core/blob/64f5a3fa4f957369562e05abcf14b7bdef6b9ff1/knowledge-hub/integration/h255-gpu-fixed-ffmpeg-service-20261227/unified-final/actual-public-capability-batch.json",
+    "v6": "https://github.com/alanyangsheng88b/Alan-agent-core/blob/e21dec190f8f10e14bcaa33a441332c021f66f1e/knowledge-hub/integration/h255-gpu-fixed-ffmpeg-service-20261227/v6-minor-final/actual-public-v6-resident-llm-render-batch.json"
+  }
+}
