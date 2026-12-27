@@ -8,6 +8,7 @@ import {preview} from 'vite';
 import {chromium} from '@playwright/test';
 import {renderOptions,splitNarration,prepareWav,narrationFilter} from './local-narration.mjs';
 import {renderFrameCount} from '../src/browser-export-plan.mjs';
+import {encodePngStream} from './frame-pipe.mjs';
 let options;
 try{options=renderOptions(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
 const {projectPath,outputPath,quality,format,fps:requestedFps,wav}=options;
@@ -41,6 +42,19 @@ try{
  const h=Number(quality),long=Math.round(h*16/9/2)*2,[width,height]=info.ratio==='9:16'?[h,long]:info.ratio==='1:1'?[h,h]:info.ratio==='4:3'?[Math.round(h*4/3/2)*2,h]:[long,h];
  const count=renderFrameCount(info.duration,fps);
  const audio=narration?narrationFilter(cue,narration.duration,info.duration,fps):null;
+ const streamNative=process.env.ALAN_RENDER_STREAM_PNG==='1'&&format==='mp4';
+ if(streamNative){
+  async function* frames(){
+   for(let i=0;i<count;i++){
+    if(ctrl.signal.aborted)throw Error('Cancelled');
+    const data=await page.evaluate(({t,w,h})=>window.__alanRender.frame(t,w,h),{t:i/fps,w:width,h:height});
+    yield Buffer.from(data,'base64');
+    if(i===count-1||i%30===0)console.log('Frames produced '+(i+1)+'/'+count);
+   }
+  }
+  const receipt=await encodePngStream({outputPath,fps,frameCount:count,frames:frames(),narrationFile:narration?.file,audioFilter:audio,signal:ctrl.signal});
+  if(receipt.cleanupWarning)console.warn('Finalized output saved; encoder staging cleanup requires attention');
+ }else{
  for(let i=0;i<count;i++){if(ctrl.signal.aborted)throw Error('Cancelled');const data=await page.evaluate(({t,w,h})=>window.__alanRender.frame(t,w,h),{t:i/fps,w:width,h:height});await writeFile(join(dir,'frame-'+String(i).padStart(6,'0')+'.png'),Buffer.from(data,'base64'));if(i===count-1||i%30===0)console.log('Frames '+(i+1)+'/'+count)}
  if(format==='png'){const target=resolve(outputPath);await mkdir(target);try{for(let i=0;i<count;i++){const n='frame-'+String(i).padStart(6,'0')+'.png';await writeFile(join(target,n),await readFile(join(dir,n)),{flag:'wx'})}}catch(e){await rm(target,{recursive:true,force:true});throw e}}
  else await new Promise((ok,bad)=>{
@@ -51,6 +65,8 @@ try{
   const p=spawn('ffmpeg',args,{stdio:'inherit',signal:ctrl.signal});
   p.on('error',bad);p.on('exit',code=>code===0?ok():bad(Error('FFmpeg exit '+code)));
  });
+
+ }
  console.log('Rendered '+width+'x'+height+' at '+fps+' fps; '+outputPath+
   (audio?' (H.264 + AAC, explicit local WAV)':' (scene/text only, no audio)'));
 }catch(e){console.error(e.message);process.exitCode=1}

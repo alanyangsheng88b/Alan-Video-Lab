@@ -1,0 +1,32 @@
+{
+  "schema": "alan.video.native-frame-pipe.review.delta.v1",
+  "previousHead": "486f872bbc871c0333cf14c8513dfd3d26fe0bb2",
+  "previousSevenChecks": "Historical exact prior helper fixture pass 7/7, not rerun",
+  "changes": [
+    "FFmpeg global -xerror",
+    "check signal after staged lstat before atomic link; link submission is commit boundary"
+  ],
+  "actual": {
+    "platform": "Mac",
+    "node": "22.23.2",
+    "ffmpeg": "8.1.2",
+    "onlyDelta": true,
+    "pass": 2,
+    "strictCorruptPNGRejected": true,
+    "lateCancelBeforeLinkRejected": true,
+    "stageCleanup": true,
+    "noOutput": true,
+    "corruptFixture": "valid PNG signature, dimensions, chunk structure; broken IDAT zlib bytes; actual FFmpeg decoder error -542398533",
+    "cancelFixture": "real encoding with controlled async lstat abort before link; exact original production source transformed only to inject abort in test"
+  },
+  "scope": {
+    "noPrivate": true,
+    "noMusic": true,
+    "actualBrowser": false,
+    "actualH255": false,
+    "actualTenMinute": false,
+    "legacyDefaultChanged": false,
+    "productionChanged": false
+  },
+  "reproduce": "node --test tests/native-frame-pipe-review.integration.mjs"
+}
