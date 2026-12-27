@@ -4,7 +4,7 @@ description: >-
   Apply Alan AI Software Development Framework (ASDF) to software planning, product design, UI/UX, architecture, implementation, refactoring, review, asset management, and release. Use for multi-agent collaboration, contract-driven development, SVG/HTML prototypes, historical feature preservation, reproducible acceptance, or when asked to follow Alan AI 软件开发规范.
 metadata:
   author: Alan
-  version: "3.0.1"
+  version: "3.1.0"
 ---
 
 # Alan AI 软件开发规范 · Agent Skill
@@ -13,7 +13,14 @@ metadata:
 
 ## 加载与权限
 
-先阅读 [完整规范 V3.0](references/FRAMEWORK.md)；规范是项目方法论，不替代平台安全约束、用户授权或项目已批准的契约。读取项目 AGENTS.md、当前分支与精确 Commit、已有规格、功能注册表、资产注册表、总任务和检查点。记录本次使用的 Skill 版本和来源 Commit（如可获得）。既有项目优先兼容其规范，不重复创建治理文件。
+先阅读 [完整规范 V3.1](references/FRAMEWORK.md)；规范是项目方法论，不替代平台安全约束、用户授权或项目已批准的契约。读取项目 AGENTS.md、当前分支与精确 Commit、已有规格、功能注册表、资产注册表、总任务和检查点。记录本次使用的 Skill 版本和来源 Commit（如可获得）。既有项目优先兼容其规范，不重复创建治理文件。
+
+## 规则作用域与资源使用
+
+- 规则、预算、实验限制和审核要求默认仅适用于其明确的项目、设备、任务、环境和阶段。复用经验或证据不等于继承限制。明确全局规则须有相应权威与授权；平台、法定、原生保护及既定权限边界始终有效。
+- 复用项目已有规则索引；记录稳定 ID、来源与版本、依据、作用域、状态、执行位置、生效时段与退出条件。历史记录可保留，但不得作为新任务的现行依据；失效、撤销及冲突须可追溯。实际生效须有执行端证据，文档、批准或候选不等于生效。
+- 已授权普通研发按实际任务需求、资源能力、当前负载及系统调度选用资源。一次实验的人工限额不默认进入其他任务。实际平台限制、有明确效力的资源预留及安全条件仍应遵守；未知容量不是无限，拥有资源不是操作授权。
+- 按风险及变更范围选择最小充分验收，复用确实仍适用的证据；涉及权限、安全、费用、隐私、数据或发布范围的新风险按既有门禁处理。规则冲突只阻塞确实受影响的操作，不无故停止独立任务。
 
 ## 分工
 
