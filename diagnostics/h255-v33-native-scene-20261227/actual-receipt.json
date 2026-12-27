@@ -1,0 +1,142 @@
+{
+  "schema": "alan.video.v33.native-flat-scene-actual.v1",
+  "status": "ACTUAL_H255_CPU_V33_VALIDATOR_POSE_SUBSET_FRAME_RENDER_PASS",
+  "source": {
+    "repository": "alanyangsheng88b/Alan-Video-Lab",
+    "authoritativeCommit": "144badaa0fe0cba519684665f8618282dfb52804",
+    "sceneIrBlob": "e4bd8772e020869f4c424e69c89c510d42ec627e",
+    "dependenciesClosure": {
+      "src/scene-ir.mjs": "e4bd8772e020869f4c424e69c89c510d42ec627e",
+      "src/electronics-assets.mjs": "db03e5b88fd6906f8ee03a8753dfe509f5deacdb",
+      "src/performance-beats.mjs": "cfd865916e9ece4d1ccf49d2d0d0f1343015dbc8",
+      "src/alan-motion.mjs": "bd4f8a546789b790e8dda2eda371d2f033de9d1f",
+      "src/alan-wardrobe-state.mjs": "3a1674892094f72050e2409eeb4f9927c94d069e",
+      "src/face-pro-segments.mjs": "e84595712d09ca1f30cffbbe20dd97f9b88cbd54",
+      "src/cinematic-grades.mjs": "3fad216cd0db4ae4ede22461057769cab7a2e2ce",
+      "src/sculta-record.mjs": "d5bd7abb2a1b479044f2f75c81609147673ccefb",
+      "src/texture-budget.mjs": "c6c81293d83cd4e2a326190203bc162c406a26f7",
+      "src/face-channels.mjs": "d06a98db3aa08cd892569389c3c3024ea5a9ccb8",
+      "src/natural-motion.mjs": "cf194b8e601c987e40e8fb6cc2c0573678ac8089",
+      "src/render-profiles.mjs": "98ad00fa04183979f88d4c3d2e3f4c835c20dc54",
+      "src/component-grasp.mjs": "212c5f8209e370b307ac41617dc27da0acf996e5",
+      "src/dynamics.mjs": "cdedfcf4b7b08b441dba5936c33bf7fc36ff7d69",
+      "src/object-code.mjs": "5af60d9516d7ddc923ea2cb6c9999264f105886d",
+      "src/motion-controller.mjs": "725f414a261917b40dbbf88c734440c59c351cfc",
+      "src/electrical-state.mjs": "fd512aaf95033926fbe968cbfe12113ea8505d81",
+      "src/electronics-variants.mjs": "4a513f74591cb9401229a2efd2cf6ecff182ac5f",
+      "src/motion-plates.mjs": "6dfdeeb0abf2478fe7aaf025efd04b068795ae57",
+      "src/sculta-model.mjs": "ae5f155a1c2b9fcb0ff8d7947a0f512ba25df174",
+      "src/sculta-mosfet.mjs": "61fad5a1a2e142b4015c3ac5f9b73008da79928f",
+      "src/sculta-electronics.mjs": "54e446cbd86c7bb6ed3a8df3002071e62e9d287b",
+      "src/sculta-recipe.mjs": "16fd875384aca53025ffe15cda58802e4a8ff089"
+    },
+    "adapterSha256": "383e624409ce8911f6d72cb142922e0ae4fd0c7fc64fdb878bee63ba4059b1a2",
+    "adapterBytes": 6909,
+    "fixtureSha256": "4840c1df86aeeadfda348a200987c9d75a5d251bf58f25cdb19f5bbd2be286ef",
+    "fixtureBytes": 1113,
+    "stageSha256": "9cdbd9bf815b603ebeed5902df6dcc47773848813351b024700c8e7675f5f1a1",
+    "stageBytes": 3231,
+    "gitSource23Exact": true,
+    "mainAfterNativePipeMerge": "f8767ea70f67f4ba5f061fb713477b4bf94f0e00",
+    "comparison": "PR65 main delta only added optional native PNG frame pipe and tests/docs, none of 23 authority source modules changed."
+  },
+  "actual": {
+    "node": "H255",
+    "workerUid": 1001,
+    "nodeVersion": "22.22.1",
+    "ffmpegVersion": "8.0.1-3ubuntu2",
+    "arch": "x86_64",
+    "strictExistingSsh": true,
+    "rows": [
+      {
+        "stage": "SOURCE_EXACT",
+        "gitBlobs": 23,
+        "exactAdapterAndFixture": true,
+        "payloadBytes": 198742,
+        "uid": 1001
+      },
+      {
+        "status": "PASS",
+        "sceneAuthority": "exact V33 validateScene/evaluateFrame",
+        "subset": "one box, fixed perspective front view, flat projected silhouette, silent",
+        "samples": [
+          {
+            "t": 0,
+            "x": -1
+          },
+          {
+            "t": 0.5,
+            "x": 0
+          },
+          {
+            "t": 1,
+            "x": 1
+          }
+        ],
+        "negativeRejected": 5,
+        "frameCount": 30,
+        "ptsExact": true,
+        "decodedGeometryBoundsVerified": 30,
+        "maxBoundsErrorPixels": 1,
+        "firstBounds": [
+          103,
+          71,
+          143,
+          108
+        ],
+        "midBounds": [
+          141,
+          71,
+          178,
+          108
+        ],
+        "lastBounds": [
+          174,
+          71,
+          214,
+          108
+        ],
+        "renderMs": 40.09510199999994,
+        "streamEncodeWallMs": 70.156683,
+        "outputBytes": 3098,
+        "outputSha256": "0292d629e376efd73b3ca8dffc92186c3fa03631099a387fed2314b0ac2ea06d",
+        "duration": 1,
+        "browser": false,
+        "gpu": false,
+        "privateData": false,
+        "actualSound": false,
+        "fullV33Quality": false
+      },
+      {
+        "stage": "CLEANUP",
+        "removed": true,
+        "wallMs": 291.137
+      }
+    ],
+    "service": {
+      "wallMs": 346,
+      "cpuMs": 425,
+      "memPeakHuman": "92.8M",
+      "swap": "0B",
+      "exit": 0,
+      "independentCleanup": {
+        "LoadState": "not-found",
+        "ActiveState": "inactive",
+        "MainPID": 0,
+        "ControlGroup": ""
+      }
+    },
+    "localScope": {
+      "bwrapNoNewPrivsVerified": true,
+      "capEffZeroVerified": true,
+      "noIPv4RouteVerified": true,
+      "tmpfsOnly": true,
+      "taskWallSec": 75,
+      "swapMax": 0,
+      "coreLimit": 0,
+      "globalLimitsChanged": false
+    }
+  },
+  "scope": "One fixed self-authored public valid SceneIR v1 with one opaque axis-aligned box, fixed perspective front camera, no captions/signals/labels/scene assets/other renderer. Exact V33 validateScene/evaluateFrame source used. 5 invalid/unsupported variations rejected by normal authoritative validator plus candidate scope gates. Flat unlit polygon silhouette diagnostic, not full V33 Three.js/PBR/scene playback quality or scene general acceptance. No browser, GPU, actual audio, private data, production, permission, cost or formal Gateway change. Mac strict SSH control still present, target runtime self-contained ordinary CPU; not physical Mac-off or durable crash/10min. Temp test output removed.",
+  "comparisons": "No repeat of actual PR64 procedural segment fixture or fixed historical GPU benches. PR65 newly merged optional PNG→FFmpeg stream remains existing product path; diagnostic RGB frame adapter is separate constrained evidence, do not replace or fork the existing renderer. Future actual adapter admission should use existing frame pipe contract and explicit renderer selection/unsupported fallback, not general unvalidated inputs."
+}

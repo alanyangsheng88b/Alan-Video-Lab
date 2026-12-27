@@ -1,0 +1,23 @@
+import os,sys,json,pathlib,tempfile,subprocess,hashlib,time
+def need(ok,msg):
+ if not ok:raise RuntimeError(msg)
+expected={"src/scene-ir.mjs":"e4bd8772e020869f4c424e69c89c510d42ec627e","src/electronics-assets.mjs":"db03e5b88fd6906f8ee03a8753dfe509f5deacdb","src/performance-beats.mjs":"cfd865916e9ece4d1ccf49d2d0d0f1343015dbc8","src/alan-motion.mjs":"bd4f8a546789b790e8dda2eda371d2f033de9d1f","src/alan-wardrobe-state.mjs":"3a1674892094f72050e2409eeb4f9927c94d069e","src/face-pro-segments.mjs":"e84595712d09ca1f30cffbbe20dd97f9b88cbd54","src/cinematic-grades.mjs":"3fad216cd0db4ae4ede22461057769cab7a2e2ce","src/sculta-record.mjs":"d5bd7abb2a1b479044f2f75c81609147673ccefb","src/texture-budget.mjs":"c6c81293d83cd4e2a326190203bc162c406a26f7","src/face-channels.mjs":"d06a98db3aa08cd892569389c3c3024ea5a9ccb8","src/natural-motion.mjs":"cf194b8e601c987e40e8fb6cc2c0573678ac8089","src/render-profiles.mjs":"98ad00fa04183979f88d4c3d2e3f4c835c20dc54","src/component-grasp.mjs":"212c5f8209e370b307ac41617dc27da0acf996e5","src/dynamics.mjs":"cdedfcf4b7b08b441dba5936c33bf7fc36ff7d69","src/object-code.mjs":"5af60d9516d7ddc923ea2cb6c9999264f105886d","src/motion-controller.mjs":"725f414a261917b40dbbf88c734440c59c351cfc","src/electrical-state.mjs":"fd512aaf95033926fbe968cbfe12113ea8505d81","src/electronics-variants.mjs":"4a513f74591cb9401229a2efd2cf6ecff182ac5f","src/motion-plates.mjs":"6dfdeeb0abf2478fe7aaf025efd04b068795ae57","src/sculta-model.mjs":"ae5f155a1c2b9fcb0ff8d7947a0f512ba25df174","src/sculta-mosfet.mjs":"61fad5a1a2e142b4015c3ac5f9b73008da79928f","src/sculta-electronics.mjs":"54e446cbd86c7bb6ed3a8df3002071e62e9d287b","src/sculta-recipe.mjs":"16fd875384aca53025ffe15cda58802e4a8ff089"}
+need(os.getuid()==1001,"uid")
+st=pathlib.Path("/proc/self/status").read_text()
+need("NoNewPrivs:\t1" in st and "CapEff:\t0000000000000000" in st,"nnp")
+need(len(pathlib.Path("/proc/net/route").read_text().splitlines())==1,"route")
+raw=sys.stdin.buffer.read(400000);need(0<len(raw)<400000 and not sys.stdin.buffer.read(1),"payload_bound")
+d=json.loads(raw);need(set(d)==set(expected)|{"adapter.mjs","fixture.json"},"path_set")
+start=time.monotonic()
+with tempfile.TemporaryDirectory(prefix="alan-v33-scene-flat-") as tmp:
+ root=pathlib.Path(tmp)
+ for name,s in d.items():
+  b=s.encode()
+  if name in expected:need(hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==expected[name],"git_blob_"+name)
+  else:need(hashlib.sha256(b).hexdigest()=={"adapter.mjs":"383e624409ce8911f6d72cb142922e0ae4fd0c7fc64fdb878bee63ba4059b1a2","fixture.json":"4840c1df86aeeadfda348a200987c9d75a5d251bf58f25cdb19f5bbd2be286ef"}[name],"own_hash")
+  dest=root/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
+ print(json.dumps({"stage":"SOURCE_EXACT","gitBlobs":len(expected),"exactAdapterAndFixture":True,"payloadBytes":len(raw),"uid":os.getuid()}),flush=True)
+ p=subprocess.run(["/usr/bin/node","adapter.mjs"],cwd=root,capture_output=True,timeout=45)
+ print(p.stdout.decode(),end="",flush=True)
+ need(p.returncode==0,"node_exit_"+str(p.returncode)+" "+p.stderr[-1200:].decode("utf8","replace"))
+print(json.dumps({"stage":"CLEANUP","removed":not root.exists(),"wallMs":round((time.monotonic()-start)*1000,3)}),flush=True)
