@@ -1,7 +1,8 @@
 // Candidate-only, fail-closed offline input plan. No paths, file handles,
 // providers, decoding, queue dispatch, renderer or existing CLI changes.
 import {PROJECT_SCHEMA,prepareEditableProject} from './project-document.mjs';
-import {frameSamples,mixSpan,renderFrameCount,sampleRate} from './browser-export-plan.mjs';
+import {mixSpan,sampleRate} from './browser-export-plan.mjs';
+import {captureRenderSnapshot,portableMediaPinReadiness} from './render-snapshot.mjs';
 
 const MAX_BYTES=64*1024*1024;
 const mimeByKind={
@@ -26,16 +27,18 @@ export function planPortableLocalMedia(raw){
  }
  const fps=p.fps??30,duration=Math.max(1/30,...p.clips.map(c=>c.start+c.duration));
  if(!Number.isFinite(duration)||duration>60)bad('timeline must be at most 60 seconds');
- const totalSamples=frameSamples(duration,fps);
+ const snapshot=captureRenderSnapshot({duration,fps,ratio:p.ratio,clips:p.clips,muted:tracks});
+ const totalSamples=snapshot.totalSamples;
  const refs=new Map(p.mediaRefs.map(r=>[r.key,r])),required=new Map(),audio=[],picture=[];
- for(const c of p.clips){
-  if(tracks.includes(c.track))continue;
+ for(const c of snapshot.enabledClips){
   if(audibleMotion(c))bad('audible motion is not implemented in this offline media plan');
   if(c.kind==='scene'||c.kind==='text'){picture.push(c.id);continue}
   if(c.kind!=='audio'&&c.kind!=='video')bad('unsupported media kind '+c.kind);
   if(c.kind==='video'&&(c.gain??1)!==0)bad('only explicitly silent video clips in this slice');
   const ref=refs.get(c.asset),decoder=ref&&mimeByKind[c.kind].get(ref.type.toLowerCase());
-  if(!decoder||!ref.sha256||ref.bytes>MAX_BYTES)bad('missing, unsupported or unpinned media: '+c.id);
+  const pin=portableMediaPinReadiness(ref);
+  if(pin.status==='HOLD')bad('missing, unsupported or unpinned media: '+c.id+' ('+pin.reason+')');
+  if(!decoder||ref.bytes>MAX_BYTES)bad('missing, unsupported or unpinned media: '+c.id);
   const media={key:ref.key,bytes:ref.bytes,sha256:ref.sha256,kind:c.kind,decoder};
   const prior=required.get(ref.key);
   if(prior&&prior.kind!==media.kind)bad('conflicting media kind');
@@ -48,7 +51,7 @@ export function planPortableLocalMedia(raw){
  }
  const media=[...required.values()];
  if(media.length>8||media.reduce((n,r)=>n+r.bytes,0)>MAX_BYTES)bad('bounded first slice: at most 8 files / 64 MiB total');
- return {fps,duration,frames:renderFrameCount(duration,fps),totalSamples,pictureClipIds:picture,audio,media};
+ return {fps,duration,frames:snapshot.frames,totalSamples,pictureClipIds:picture,audio,media};
 }
 
 // Source lengths must come from a real supported decoder at the shared 48k
