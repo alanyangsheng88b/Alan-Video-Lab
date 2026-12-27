@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "title": "Axis-aligned moving cube: flat diagnostic",
+  "duration": 1,
+  "background": "#102034",
+  "camera": {
+    "position": [
+      0,
+      0,
+      7
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 40
+  },
+  "objects": [
+    {
+      "id": "cube",
+      "name": "Public cube",
+      "shape": "box",
+      "position": [
+        -1,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#34d399",
+      "opacity": 1,
+      "metalness": 0,
+      "roughness": 1
+    }
+  ],
+  "tracks": [
+    {
+      "object": "cube",
+      "property": "position",
+      "keys": [
+        {
+          "time": 0,
+          "value": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "time": 1,
+          "value": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "captions": [],
+  "signals": [],
+  "review": [
+    "Flat CPU geometry diagnostic only; not scientific measurement or browser parity."
+  ]
+}
