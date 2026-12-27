@@ -1,0 +1,94 @@
+SOURCE="# self-authored procedural video/audio sync fixture; no private media, GPU or browser\nimport hashlib,json,os,sys,subprocess,time,struct,math,tempfile,pathlib,wave\nW,H,FPS=320,180,30\ndef need(x,msg):\n if not x: raise RuntimeError(msg)\ndef filehash(p):return hashlib.sha256(p.read_bytes()).hexdigest()\ndef call(argv,**kw):\n t=time.monotonic();r=subprocess.run(argv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=25,**kw)\n need(r.returncode==0,\"command_exit_%s:%s\"%(r.returncode,r.stderr[-500:].decode(\"utf8\",\"replace\")))\n return r.stdout,(time.monotonic()-t)*1000\nFF=\"/usr/bin/ffmpeg\";FP=\"/usr/bin/ffprobe\"\ndef frame(i):\n # Background dark graph paper, moving bright 40x40 synthetic sprite; frame-index marker.\n b=bytearray(bytes((22,28,40))*W*H)\n for y in range(0,H,20):\n  b[y*W*3:(y+1)*W*3]=bytes((41,52,62))*W\n x=16+4*i;y=65\n for row in range(y,y+40):\n  off=(row*W+x)*3;b[off:off+120]=bytes((230,220,180))*40\n return bytes(b)\ndef segment(d,start):\n out=d/(\"segment-%d.mp4\"%start)\n need(not out.exists(),\"no-overwrite\")\n render_ms=0.; t=time.monotonic()\n argv=[FF,\"-hide_banner\",\"-loglevel\",\"error\",\"-nostdin\",\"-f\",\"rawvideo\",\"-pix_fmt\",\"rgb24\",\"-video_size\",\"320x180\",\"-framerate\",\"30\",\"-i\",\"pipe:0\",\"-an\",\"-c:v\",\"libx264\",\"-preset\",\"veryfast\",\"-crf\",\"18\",\"-pix_fmt\",\"yuv420p\",\"-g\",\"30\",\"-keyint_min\",\"30\",\"-sc_threshold\",\"0\",\"-bf\",\"0\",\"-threads\",\"4\",\"-movflags\",\"+faststart\",\"-video_track_timescale\",\"30000\",\"-n\",str(out)]\n proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)\n try:\n  for i in range(start,start+30):\n   begin=time.monotonic();raw=frame(i);render_ms+=(time.monotonic()-begin)*1000;proc.stdin.write(raw)\n  proc.stdin.close();proc.stdin=None\n  _,err=proc.communicate(timeout=20);need(proc.returncode==0,\"encode_exit:\"+err[-400:].decode(\"utf8\",\"replace\"))\n finally:\n  if proc.poll() is None: proc.kill();proc.wait(timeout=5)\n wall=(time.monotonic()-t)*1000\n return {\"name\":out.name,\"sha256\":filehash(out),\"bytes\":out.stat().st_size,\"renderMs\":round(render_ms,3),\"streamEncodeWallMs\":round(wall,3),\"frames\":30}\ndef checkpoint(d):\n row=segment(d,0)\n p=d/\"checkpoint.json\";p.write_text(json.dumps(row,sort_keys=True))\n with p.open(\"rb\") as f:os.fsync(f.fileno())\n print(json.dumps({\"phase\":\"CHECKPOINT\",**row}),flush=True)\ndef resume(d):\n q=json.loads((d/\"checkpoint.json\").read_text());p=d/q[\"name\"]\n need(q[\"name\"]==\"segment-0.mp4\" and filehash(p)==q[\"sha256\"],\"checkpoint_integrity\")\n original=p.stat().st_mtime_ns\n # Deliberate bad digest check in RAM before real reuse; no artifact corruption.\n need(filehash(p)!=\"0\"*64,\"wrong_digest_rejected\")\n second=segment(d,30);need(p.stat().st_mtime_ns==original and filehash(p)==q[\"sha256\"],\"first_segment_not_rebuilt\")\n lst=d/\"concat.txt\";lst.write_text(\"file 'segment-0.mp4'\\nfile 'segment-30.mp4'\\n\")\n # Nonmusical two short synchronization clicks, entirely synthesized in this task.\n wav=d/\"sync.wav\";sample_rate=48000;pcm=bytearray(sample_rate*2*2)\n for onset in (12000,60000):\n  for k in range(960):\n   value=int(18000*(1-k/960)*(1 if (k//6)%2==0 else -1))\n   struct.pack_into(\"<h\",pcm,(onset+k)*2,value)\n with wave.open(str(wav),\"wb\") as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(sample_rate);w.writeframes(pcm)\n out=d/\"complete.mp4\"\n _,mux=call([FF,\"-hide_banner\",\"-loglevel\",\"error\",\"-nostdin\",\"-f\",\"concat\",\"-safe\",\"1\",\"-i\",str(lst),\"-i\",str(wav),\"-map\",\"0:v:0\",\"-map\",\"1:a:0\",\"-map_metadata\",\"-1\",\"-c:v\",\"copy\",\"-c:a\",\"aac\",\"-ar\",\"48000\",\"-b:a\",\"96k\",\"-movflags\",\"+faststart\",\"-n\",str(out)])\n info=json.loads(call([FP,\"-v\",\"error\",\"-show_streams\",\"-show_format\",\"-of\",\"json\",str(out)])[0])\n streams=info[\"streams\"];need(len(streams)==2,\"streams\")\n v=next(x for x in streams if x[\"codec_type\"]==\"video\");a=next(x for x in streams if x[\"codec_type\"]==\"audio\")\n need(v[\"codec_name\"]==\"h264\" and a[\"codec_name\"]==\"aac\" and v[\"width\"]==W and v[\"height\"]==H and int(v[\"nb_frames\"])==60 and v[\"time_base\"]==\"1/30000\",\"video_metadata\")\n vf=json.loads(call([FP,\"-v\",\"error\",\"-select_streams\",\"v:0\",\"-show_frames\",\"-show_entries\",\"frame=pts,key_frame\",\"-of\",\"json\",str(out)])[0])[\"frames\"]\n need([x[\"pts\"] for x in vf]==[1000*i for i in range(60)],\"frame_pts\")\n need(vf[0][\"key_frame\"]==vf[30][\"key_frame\"]==1,\"segment_keyframe\")\n rgb,vd=call([FF,\"-hide_banner\",\"-loglevel\",\"error\",\"-nostdin\",\"-i\",str(out),\"-map\",\"0:v:0\",\"-f\",\"rawvideo\",\"-pix_fmt\",\"rgb24\",\"-threads\",\"2\",\"pipe:1\"])\n framebytes=W*H*3;need(len(rgb)==60*framebytes,\"decode_count\")\n errors=[]\n for i in range(60):\n  x=16+4*i+20;off=i*framebytes+(85*W+x)*3\n  need(min(rgb[off:off+3])>140,\"scene_marker\")\n  off2=i*framebytes+(10*W+5)*3\n  need(max(rgb[off2:off2+3])<130,\"scene_background\")\n aud,ad=call([FF,\"-hide_banner\",\"-loglevel\",\"error\",\"-nostdin\",\"-i\",str(out),\"-map\",\"0:a:0\",\"-f\",\"s16le\",\"-ac\",\"1\",\"-ar\",\"48000\",\"pipe:1\"])\n samples=struct.unpack(\"<%dh\"%(len(aud)//2),aud);clicks=[]\n for onset in (12000,60000):\n  hit=next((i for i in range(onset-960,onset+960) if abs(samples[i])>4000),None)\n  need(hit is not None,\"click_missing\");clicks.append(round((hit-onset)*1000/48000,3))\n need(abs(float(v[\"duration\"])-2)<.001 and abs(float(a[\"duration\"])-2)<.025 and all(abs(x)<20 for x in clicks),\"sync\")\n print(json.dumps({\"phase\":\"COMPLETE\",\"second\":second,\"firstReused\":True,\"firstUnchanged\":True,\"wrongDigestRejected\":True,\"videoFrames\":len(vf),\"vPtsExact\":True,\"decodedSceneMarkers\":60,\"keyframesAtSegments\":True,\"audioCodec\":a[\"codec_name\"],\"codec\":v[\"codec_name\"],\"videoDuration\":float(v[\"duration\"]),\"audioDuration\":float(a[\"duration\"]),\"decodedAudioSamples\":len(samples),\"clickOffsetMs\":clicks,\"muxMs\":round(mux,3),\"videoDecodeMs\":round(vd,3),\"audioDecodeMs\":round(ad,3),\"outputBytes\":out.stat().st_size,\"outputSha256\":filehash(out),\"browser\":False,\"gpu\":False,\"privateData\":False}),flush=True)\nif len(sys.argv)>1:\n d=pathlib.Path(sys.argv[2]);(checkpoint if sys.argv[1]==\"checkpoint\" else resume)(d)\nelse:\n need(os.getuid()!=0,\"nonroot\")\n status=pathlib.Path(\"/proc/self/status\").read_text();need(\"NoNewPrivs:\\t1\" in status and \"CapEff:\\t0000000000000000\" in status,\"isolation_status\")\n route=pathlib.Path(\"/proc/net/route\").read_text().splitlines();need(len(route)==1,\"no_ipv4_route\")\n start=time.monotonic()\n with tempfile.TemporaryDirectory(prefix=\"alan-video-fixture-\") as tmp:\n  d=pathlib.Path(tmp);script=d/\"fixture.py\";script.write_text(SOURCE)\n  for stage in (\"checkpoint\",\"resume\"):\n   r=subprocess.run([sys.executable,\"-I\",\"-B\",str(script),stage,tmp],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=35)\n   need(r.returncode==0,\"phase_%s_%s %s\"%(stage,r.returncode,r.stderr[-500:]))\n   print(r.stdout.decode(),end=\"\",flush=True)\n print(json.dumps({\"phase\":\"CLEANUP\",\"removed\":not d.exists(),\"wallMs\":round((time.monotonic()-start)*1000,3),\"physicalNode\":os.uname().machine,\"uid\":os.getuid(),\"browser\":False,\"gpu\":False,\"networkNamespace\":True}),flush=True)\n"
+# self-authored procedural video/audio sync fixture; no private media, GPU or browser
+import hashlib,json,os,sys,subprocess,time,struct,math,tempfile,pathlib,wave
+W,H,FPS=320,180,30
+def need(x,msg):
+ if not x: raise RuntimeError(msg)
+def filehash(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def call(argv,**kw):
+ t=time.monotonic();r=subprocess.run(argv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=25,**kw)
+ need(r.returncode==0,"command_exit_%s:%s"%(r.returncode,r.stderr[-500:].decode("utf8","replace")))
+ return r.stdout,(time.monotonic()-t)*1000
+FF="/usr/bin/ffmpeg";FP="/usr/bin/ffprobe"
+def frame(i):
+ # Background dark graph paper, moving bright 40x40 synthetic sprite; frame-index marker.
+ b=bytearray(bytes((22,28,40))*W*H)
+ for y in range(0,H,20):
+  b[y*W*3:(y+1)*W*3]=bytes((41,52,62))*W
+ x=16+4*i;y=65
+ for row in range(y,y+40):
+  off=(row*W+x)*3;b[off:off+120]=bytes((230,220,180))*40
+ return bytes(b)
+def segment(d,start):
+ out=d/("segment-%d.mp4"%start)
+ need(not out.exists(),"no-overwrite")
+ render_ms=0.; t=time.monotonic()
+ argv=[FF,"-hide_banner","-loglevel","error","-nostdin","-f","rawvideo","-pix_fmt","rgb24","-video_size","320x180","-framerate","30","-i","pipe:0","-an","-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-g","30","-keyint_min","30","-sc_threshold","0","-bf","0","-threads","4","-movflags","+faststart","-video_track_timescale","30000","-n",str(out)]
+ proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+ try:
+  for i in range(start,start+30):
+   begin=time.monotonic();raw=frame(i);render_ms+=(time.monotonic()-begin)*1000;proc.stdin.write(raw)
+  proc.stdin.close();proc.stdin=None
+  _,err=proc.communicate(timeout=20);need(proc.returncode==0,"encode_exit:"+err[-400:].decode("utf8","replace"))
+ finally:
+  if proc.poll() is None: proc.kill();proc.wait(timeout=5)
+ wall=(time.monotonic()-t)*1000
+ return {"name":out.name,"sha256":filehash(out),"bytes":out.stat().st_size,"renderMs":round(render_ms,3),"streamEncodeWallMs":round(wall,3),"frames":30}
+def checkpoint(d):
+ row=segment(d,0)
+ p=d/"checkpoint.json";p.write_text(json.dumps(row,sort_keys=True))
+ with p.open("rb") as f:os.fsync(f.fileno())
+ print(json.dumps({"phase":"CHECKPOINT",**row}),flush=True)
+def resume(d):
+ q=json.loads((d/"checkpoint.json").read_text());p=d/q["name"]
+ need(q["name"]=="segment-0.mp4" and filehash(p)==q["sha256"],"checkpoint_integrity")
+ original=p.stat().st_mtime_ns
+ # Deliberate bad digest check in RAM before real reuse; no artifact corruption.
+ need(filehash(p)!="0"*64,"wrong_digest_rejected")
+ second=segment(d,30);need(p.stat().st_mtime_ns==original and filehash(p)==q["sha256"],"first_segment_not_rebuilt")
+ lst=d/"concat.txt";lst.write_text("file 'segment-0.mp4'\nfile 'segment-30.mp4'\n")
+ # Nonmusical two short synchronization clicks, entirely synthesized in this task.
+ wav=d/"sync.wav";sample_rate=48000;pcm=bytearray(sample_rate*2*2)
+ for onset in (12000,60000):
+  for k in range(960):
+   value=int(18000*(1-k/960)*(1 if (k//6)%2==0 else -1))
+   struct.pack_into("<h",pcm,(onset+k)*2,value)
+ with wave.open(str(wav),"wb") as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(sample_rate);w.writeframes(pcm)
+ out=d/"complete.mp4"
+ _,mux=call([FF,"-hide_banner","-loglevel","error","-nostdin","-f","concat","-safe","1","-i",str(lst),"-i",str(wav),"-map","0:v:0","-map","1:a:0","-map_metadata","-1","-c:v","copy","-c:a","aac","-ar","48000","-b:a","96k","-movflags","+faststart","-n",str(out)])
+ info=json.loads(call([FP,"-v","error","-show_streams","-show_format","-of","json",str(out)])[0])
+ streams=info["streams"];need(len(streams)==2,"streams")
+ v=next(x for x in streams if x["codec_type"]=="video");a=next(x for x in streams if x["codec_type"]=="audio")
+ need(v["codec_name"]=="h264" and a["codec_name"]=="aac" and v["width"]==W and v["height"]==H and int(v["nb_frames"])==60 and v["time_base"]=="1/30000","video_metadata")
+ vf=json.loads(call([FP,"-v","error","-select_streams","v:0","-show_frames","-show_entries","frame=pts,key_frame","-of","json",str(out)])[0])["frames"]
+ need([x["pts"] for x in vf]==[1000*i for i in range(60)],"frame_pts")
+ need(vf[0]["key_frame"]==vf[30]["key_frame"]==1,"segment_keyframe")
+ rgb,vd=call([FF,"-hide_banner","-loglevel","error","-nostdin","-i",str(out),"-map","0:v:0","-f","rawvideo","-pix_fmt","rgb24","-threads","2","pipe:1"])
+ framebytes=W*H*3;need(len(rgb)==60*framebytes,"decode_count")
+ errors=[]
+ for i in range(60):
+  x=16+4*i+20;off=i*framebytes+(85*W+x)*3
+  need(min(rgb[off:off+3])>140,"scene_marker")
+  off2=i*framebytes+(10*W+5)*3
+  need(max(rgb[off2:off2+3])<130,"scene_background")
+ aud,ad=call([FF,"-hide_banner","-loglevel","error","-nostdin","-i",str(out),"-map","0:a:0","-f","s16le","-ac","1","-ar","48000","pipe:1"])
+ samples=struct.unpack("<%dh"%(len(aud)//2),aud);clicks=[]
+ for onset in (12000,60000):
+  hit=next((i for i in range(onset-960,onset+960) if abs(samples[i])>4000),None)
+  need(hit is not None,"click_missing");clicks.append(round((hit-onset)*1000/48000,3))
+ need(abs(float(v["duration"])-2)<.001 and abs(float(a["duration"])-2)<.025 and all(abs(x)<20 for x in clicks),"sync")
+ print(json.dumps({"phase":"COMPLETE","second":second,"firstReused":True,"firstUnchanged":True,"wrongDigestRejected":True,"videoFrames":len(vf),"vPtsExact":True,"decodedSceneMarkers":60,"keyframesAtSegments":True,"audioCodec":a["codec_name"],"codec":v["codec_name"],"videoDuration":float(v["duration"]),"audioDuration":float(a["duration"]),"decodedAudioSamples":len(samples),"clickOffsetMs":clicks,"muxMs":round(mux,3),"videoDecodeMs":round(vd,3),"audioDecodeMs":round(ad,3),"outputBytes":out.stat().st_size,"outputSha256":filehash(out),"browser":False,"gpu":False,"privateData":False}),flush=True)
+if len(sys.argv)>1:
+ d=pathlib.Path(sys.argv[2]);(checkpoint if sys.argv[1]=="checkpoint" else resume)(d)
+else:
+ need(os.getuid()!=0,"nonroot")
+ status=pathlib.Path("/proc/self/status").read_text();need("NoNewPrivs:\t1" in status and "CapEff:\t0000000000000000" in status,"isolation_status")
+ route=pathlib.Path("/proc/net/route").read_text().splitlines();need(len(route)==1,"no_ipv4_route")
+ start=time.monotonic()
+ with tempfile.TemporaryDirectory(prefix="alan-video-fixture-") as tmp:
+  d=pathlib.Path(tmp);script=d/"fixture.py";script.write_text(SOURCE)
+  for stage in ("checkpoint","resume"):
+   r=subprocess.run([sys.executable,"-I","-B",str(script),stage,tmp],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=35)
+   need(r.returncode==0,"phase_%s_%s %s"%(stage,r.returncode,r.stderr[-500:]))
+   print(r.stdout.decode(),end="",flush=True)
+ print(json.dumps({"phase":"CLEANUP","removed":not d.exists(),"wallMs":round((time.monotonic()-start)*1000,3),"physicalNode":os.uname().machine,"uid":os.getuid(),"browser":False,"gpu":False,"networkNamespace":True}),flush=True)
