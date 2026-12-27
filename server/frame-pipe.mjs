@@ -24,7 +24,7 @@ export async function encodePngStream({outputPath,fps,frameCount,frames,narratio
  const waitBounded=async(p,ms)=>{let t;try{return await Promise.race([p.then(()=>true,()=>true),new Promise(r=>t=setTimeout(()=>r(false),ms))])}finally{clearTimeout(t)}};
  try{
   cancelled(signal);
-  const args=['-hide_banner','-loglevel','error','-n','-f','image2pipe','-framerate',String(fps),'-c:v','png','-i','pipe:0'];
+  const args=['-hide_banner','-loglevel','error','-xerror','-n','-f','image2pipe','-framerate',String(fps),'-c:v','png','-i','pipe:0'];
   if(narrationFile)args.push('-protocol_whitelist','file','-f','wav','-i',narrationFile,
     '-map','0:v:0','-map','1:a:0','-map_metadata','-1','-af',audioFilter,'-c:a','aac','-ar','48000','-b:a','160k');
   args.push('-c:v','libx264','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',staged);
@@ -49,7 +49,9 @@ export async function encodePngStream({outputPath,fps,frameCount,frames,narratio
   await Promise.all([pumped,closed]);
   cancelled(signal);
   const f=await lstat(staged);if(!f.isFile()||f.size<=0)throw Error('No finalized output');
+  // The commit begins at link(); cancellation after submission cannot revoke publication.
   // Hard-link publication is atomic and no-clobber; if unsupported, fail safely.
+  cancelled(signal);
   await link(staged,target);
   committed=true;result={frames:count,bytes:f.size};
  }catch(e){
