@@ -1,5 +1,6 @@
 // Opt-in authored 48 kHz PCM16 WAV reader. No full-file decode, no implicit resampling.
 import {windowSpans,mixPcmWindow} from './audio-window.mjs';
+import {mixSpan} from './browser-export-plan.mjs';
 export const PCM_WINDOW_MAX=48000;
 const MAX_CHUNKS=256,MAX_ACTIVE_SPANS=64;
 const abort=signal=>{if(signal?.aborted)throw Error('Cancelled')};
@@ -75,4 +76,26 @@ export async function mixAuthoredWavWindow({mode,spans,readers,start,count,signa
  const pcm=mixPcmWindow(prepared,0,count);
  abort(signal);
  return {mode:'authored',pcm};
+}
+
+// Explicit export opt-in. Source lengths come from the same bounded RIFF reader,
+// and trim/gain/sample coordinates from the browser's existing mixSpan contract.
+// No source Blob is decoded in full. Callers own the output/mux and cancellation.
+export async function prepareAuthoredWavAudio(clips,assets,total,signal){
+ if(!Array.isArray(clips)||!(assets instanceof Map)||!safe(total)||total===0)throw Error('Invalid authored audio plan');
+ const readers=new Map(),byBlob=new Map(),spans=[];
+ for(const clip of clips){
+  abort(signal);
+  if(!clip||clip.kind!=='audio'||clip.ir?.motion||typeof clip.asset!=='string')throw Error('Unsupported audio source');
+  const file=assets.get(clip.asset)?.file;
+  if(!(file instanceof Blob))throw Error('音频素材缺失，请重新导入原录音');
+  if(!readers.has(clip.asset)){
+   if(!byBlob.has(file))byBlob.set(file,await openPcm16Wav(file,signal));
+   readers.set(clip.asset,byBlob.get(file));
+  }
+  const span=mixSpan(clip,readers.get(clip.asset).length,total);
+  spans.push({kind:'authored-audio',asset:clip.asset,...span});
+ }
+ abort(signal);
+ return {mode:spans.length?'authored':'silent',spans,readers};
 }
