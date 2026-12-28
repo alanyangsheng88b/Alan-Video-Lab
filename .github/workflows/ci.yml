@@ -44,13 +44,13 @@ jobs:
       # The full 900-frame export shares SwiftShader with other browser
       # workers if run in the parallel batch. Keep the render, timeout,
       # assertions and failure traces intact, but give it the runner alone.
-      - name: Real 30-second GaN browser export (exclusive software renderer)
+      - name: Real GaN and 75-second caption browser exports (exclusive software renderer)
         id: exclusive_render
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results-exclusive-render/browser-report.json
         run: >-
           npm run e2e -- --project=chromium --workers=1
-          --grep '30 second GaN real H264 export and decoded playback'
+          --grep '30 second GaN real H264 export and decoded playback|browser exports a 75 second 720p30 caption film'
           --output test-results-exclusive-render --reporter=list,json
       - name: Replay scoped ChatGPT edits through the real browser review
         run: node tests/collaboration-release.probe.mjs "$RUNNER_TEMP/alan-alpha17-review" --replay
@@ -127,7 +127,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
         run: >-
           npm run e2e -- --project=webkit-layout --reporter=list,json
-          --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)'
+          --grep-invert '30 second GaN real H264 export and decoded playback|browser exports a 75 second 720p30 caption film|(^|[ /])motion-library\.spec\.ts([ :]|$)'
       - name: Remaining Chromium browser tests with individual evidence
         if: matrix.project == 'chromium'
         env:
@@ -135,7 +135,7 @@ jobs:
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ matrix.part }}.zip
         run: >-
           npm run e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }} --reporter=list,json,blob
-          --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)'
+          --grep-invert '30 second GaN real H264 export and decoded playback|browser exports a 75 second 720p30 caption film|(^|[ /])motion-library\.spec\.ts([ :]|$)'
       - name: Upload WebKit screenshots and failure traces
         if: always() && matrix.project == 'webkit-layout'
         uses: actions/upload-artifact@v6
@@ -209,7 +209,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/browser-report.json
         run: |
           PLAYWRIGHT_JSON_OUTPUT_FILE="" npx --no-install playwright test --list --project=chromium --reporter=json --output "$RUNNER_TEMP/chromium-list-only" \
-            --grep-invert '30 second GaN real H264 export and decoded playback|(^|[ /])motion-library\.spec\.ts([ :]|$)' > chromium-expected.json
+            --grep-invert '30 second GaN real H264 export and decoded playback|browser exports a 75 second 720p30 caption film|(^|[ /])motion-library\.spec\.ts([ :]|$)' > chromium-expected.json
           npx --no-install playwright merge-reports --reporter=json blob-report
           node scripts/check-chromium-shards.mjs chromium-expected.json test-results/shard-1/browser-report.json test-results/shard-2/browser-report.json test-results/browser-report.json
       - name: Install FFmpeg for downloaded browser audio checks

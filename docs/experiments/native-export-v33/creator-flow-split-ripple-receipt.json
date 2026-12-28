@@ -1,0 +1,50 @@
+{
+  "schema": "alan.video.creator-flow.quality-candidate.v1",
+  "baseCommit": "0522b414409ec85ac729a34acd92f23405a6a81c",
+  "sourcePins": {
+    "editor": "99e09fbb0e729ecd6750975e055e5bab0f1c95b8",
+    "core": "ad8e82fa79a2e7b984f1cbb5c011b1ea793d8e92",
+    "timeline": "674be21200a961e4bf7f3c2239ef832da2be5713",
+    "coreTest": "2bb7c0e2ed91b6fd9ed4e30b1a08bf41a425fc94",
+    "reviewMarks": "7a1ad3a8dbc2a9b6e59e72efdb56342d7fb50cd9",
+    "cinematicGrades": "3fad216cd0db4ae4ede22461057769cab7a2e2ce",
+    "openSpecDelta": "07c9912895d51a13b5b62caabf141003214ae059",
+    "openSpecTasks": "b0017b8010e9bc7aa189caf81fedb25492902ee1"
+  },
+  "scope": "Current visual fade metadata split only, audio preview/export shared envelope still pending. Separate explicit same-track ripple context action; normal delete unchanged, refuses selected-overlap ambiguity; single existing change snapshot transaction, existing review mark rebase, existing final-local delete protection path reused. No keyboard, other-track, renderer, production/release or permission changes.",
+  "tests": {
+    "localNode": "v24.24.0 stripTypeScriptTypes exact source loaded in memory; only import references mapped to data URI",
+    "red": {
+      "existingPass": 6,
+      "newFail": 2,
+      "cause": [
+        "split copies fadeOut into left",
+        "ripple planner absent"
+      ],
+      "elapsed_ms": 22.211262
+    },
+    "green": {
+      "passed": 10,
+      "existingPass": 6,
+      "newPass": 4,
+      "elapsed_ms": 27.71449
+    },
+    "browser": {
+      "newCases": 2,
+      "runner": "Existing Playwright Chromium job",
+      "executed": false,
+      "reason": "local workspace has system Chromium but no authorized Video Lab checkout/dependencies; consolidated draft CI pending; no duplicate workflow invoked"
+    },
+    "priorMain": {
+      "commit": "d1009f2c8ef1cbfdfb6b7ae8ffc5e7bac0ce7529",
+      "run": "52105803757",
+      "scope": "existing one-editor split/delete without ripple and native motion text fade. Not new scenario proof."
+    }
+  },
+  "limits": {
+    "audioFadeAcceptance": false,
+    "actualBrowserAcceptance": false,
+    "productionChanged": false,
+    "noNewFees": 0
+  }
+}

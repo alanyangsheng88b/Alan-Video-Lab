@@ -1,3 +1,4 @@
+import {BROWSER_EXPORT_MAX_SECONDS} from './project-limits.mjs';
 // Project-wide actions sit beside the frame- and annotation-scoped editor.
 // No second project store: all seven stages are derived from the actual clips,
 // and every accepted proposal is a single native change / undo transaction.
@@ -101,7 +102,7 @@ function describeState(s,revision){
   ['配音与字幕',!!script.length&&voicedCaptions===script.length&&!staleCaptions,
    staleCaptions?staleCaptions+' 句旁白需更新':!script.length?'待添加字幕':counts.voice?'旁白覆盖 '+voicedCaptions+' / '+counts.captions+' 条字幕':'待添加旁白'],
   ['视频剪辑',!!visible&&counts.tracks>1,counts.tracks+' 条启用轨道 · '+counts.clips+' 个片段'],
-  ['预览与导出',exported,exported?'已导出':duration>60?'请将时长缩短至 60 秒内':visible?'待预览导出':'先添加画面']
+  ['预览与导出',exported,exported?'已导出':duration>BROWSER_EXPORT_MAX_SECONDS?'请将时长缩短至 '+BROWSER_EXPORT_MAX_SECONDS+' 秒内':visible?'待预览导出':'先添加画面']
  ].map(([title,done,detail],i)=>({id:i+1,title,done,detail}));
  return {revision,duration,ratio:s.ratio,fps:s.fps,exported,steps,counts,script,scenes,actors};
 }
@@ -144,13 +145,13 @@ function filmPlan(s,p){
  const replace=p.placement==='replace',at=replace?0:span(s.clips);
  assert(['16:9','4:3','1:1','9:16'].includes(p.ratio)&&[30,60].includes(p.fps),'画幅或帧率不支持');
  assert(replace||!s.clips.length||p.ratio===s.ratio&&p.fps===s.fps,'追加请沿用原工程画幅和帧率');
- assert(finite(p.duration,local?6:1,60)&&at+p.duration<=60,'请检查时长，浏览器导出总时长最多 60 秒');
+ assert(finite(p.duration,local?6:1,60)&&at+p.duration<=60,'请检查时长，自动分镜生成与追加暂限总时长 60 秒');
  for(const track of [1,4,7])editable(s,{track});
  if(replace)for(const clip of s.clips)assert(!includes(s.locked,clip.track),'替换工程前请先解锁原有轨道');
  if(local)assert(typeof p.topic==='string'&&p.topic.trim()&&p.topic.length<=500,'请填写科普主题');
  let film=local?planGuidedFilm(p.topic,p.duration,{at,ratio:p.ratio,fps:p.fps}):storyboard(p);
  if(Object.hasOwn(p,'lines'))film=reviseGuidedFilm(film,list(p.lines).map(line));
- assert(at+film.duration<=60,'浏览器导出总时长最多 60 秒');
+ assert(at+film.duration<=60,'自动分镜生成与追加暂限总时长 60 秒');
  const added=film.clips.map(c=>({...c,id:uid(),start:at+c.start}));
  const actors=added.filter(isActor);
  const shots=film.narration.map(({start,end,text},i)=>{
@@ -261,7 +262,7 @@ function graphicPlan(s,p){
   assert(typeof p.title==='string'&&p.title.trim()&&p.title.length<=100&&p.preset!=='particles','请检查动效文字');
   ir.motion.layers[0].title=p.title.trim();
  }
- assert(start+ir.duration<=60,'请将插入位置提前，浏览器导出最多 60 秒');
+ assert(start+ir.duration<=60,'自动动效插入暂限 60 秒内，请将插入位置提前');
  const clip={id:uid(),kind:'scene',scene:'generated',track:2,start,offset:0,duration:ir.duration,name:ir.title,ir:validateScene(ir)};
  const overlaps=s.clips.some(c=>enabled(s,c)&&[0,1,2].includes(c.track)&&c.start<end(clip)&&end(c)>start);
  const summary=ir.title+' · '+start.toFixed(2)+'–'+end(clip).toFixed(2)+' 秒'+(overlaps&&!ir.motion.transparent?' · 全屏动效会覆盖下层画面':'');
@@ -453,11 +454,11 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  }
  // Media commands are explicit, local-only host calls. No endpoint, upload,
  // provider, file path or unreviewed draft can be supplied by the caller.
- function mediaState(packet){
+ function mediaState(packet, maxDuration=60){
   const s=current();check(s);
   assert(!proposal,'请先确认或放弃待审修改');
   assert(packet.revision===revision,'工程版本已变更，请重新预览');
-  assert(span(s.clips)>0&&span(s.clips)<=60,'请选择 60 秒以内的有效工程');
+  assert(span(s.clips)>0&&span(s.clips)<=maxDuration,'请选择 '+maxDuration+' 秒以内的有效工程');
   return s;
  }
  async function narrate(packet){
@@ -490,7 +491,7 @@ export function createProductionStudio({read,commit,undo,narrate:localVoice,rend
  }
  async function render(packet){
   exact(packet,['revision','format','quality']);
-  const s=mediaState(packet),{format,quality}=packet;
+  const s=mediaState(packet,BROWSER_EXPORT_MAX_SECONDS),{format,quality}=packet;
   assert(typeof localExport==='function','当前工作台没有连接本地导出');
   assert(['mp4','webm'].includes(format)&&[720,1080].includes(quality),'请选择 MP4 或 WebM，以及 720 或 1080 分辨率');
   assert(s.clips.some(c=>enabled(s,c)&&['scene','image','video'].includes(c.kind)),'请先添加可见画面');

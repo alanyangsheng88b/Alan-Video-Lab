@@ -9,7 +9,11 @@ export const canSplit=(c:Clip,t:number)=>active(c,t)&&t-c.start>=.05-1e-8&&c.sta
 export function split(c:Clip,t:number):[Clip,Clip] {
  if(!canSplit(c,t))throw Error('分割点必须位于片段内部');
  const d=t-c.start;
- return [{...c,duration:d},{...structuredClone(c),id:crypto.randomUUID(),start:t,duration:c.duration-d,offset:c.offset+d}];
+ const left={...c,duration:d},right={...structuredClone(c),id:crypto.randomUUID(),start:t,duration:c.duration-d,offset:c.offset+d};
+ // Preserve only the external fades. A cut must not introduce a new envelope.
+ if(c.fadeIn!==undefined){left.fadeIn=Math.min(c.fadeIn,d);right.fadeIn=0;}
+ if(c.fadeOut!==undefined){left.fadeOut=0;right.fadeOut=Math.min(c.fadeOut,right.duration);}
+ return [left,right];
 }
 export const rcCharge=(t:number,r:number,c:number,v:number)=>v*(1-Math.exp(-Math.max(0,t)/(Math.max(1e-12,r*c))));
 export function template(prompt:string):SceneKind {

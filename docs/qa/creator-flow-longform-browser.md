@@ -1,0 +1,13 @@
+# Controlled browser long-form recovery candidate
+
+Original OpenSpec creator-flow-long-form at d1009f2 / current product base 0522b414, spec blob 07c9912895d51a13b5b62caabf141003214ae059, requests shared ten-minute project delivery, including 75s browser export and over-10min refusal. **This candidate is not a ten-minute implementation or formal acceptance:** direct browser delivery 120s is a recovered technical intermediate; 121–600s still not supported. Automatic storyboard/generation/insertion, narration, capture, and independent portable/local render retain their prior scoped limits.
+
+## Recovered actual historical candidate
+
+Read locally from existing Mac authorized Video Lab repository: implementation checkpoint `787308e6c316a2e8a800377b45059ad109cf5369`, later wording-only `e04794eae06db60083f01f0ffea7d3a0cbb6813a`, historical QA document at latter Git blob `859db0c7a93bf9a1e6ac23bc15aa820ac6b2bc35`. The older checkpoint recorded actual Mac Chromium 75s 720p30 VP9 2250 frames, no audio stream, 345602B, SHA256 b2671ba3929eb649ab2bb58d9f6fe9b16d8d0cb21f7dfea09ef58f83930e98a6, decoded FFprobe full count and distinct FFmpeg RGB frame SHA at 10/45/68s. Actual download158.332s, whole166.83s, 311 samples summed process-tree RSS peak1331.03MiB (may double count shared pages; not browser heap/physical RAM). Previously 121s UI and structured command refusal before any encoder call; unchanged project summary; no current production merge, no 601s test in that historical run. This evidence is historical lineage, not exact current-head acceptance.
+
+## Increment on current source
+
+Reapply the small bounded policy to current UI download and stream-save controls, structured production command, codec preflight, and descriptions. Preserve unrelated current snapshot/OPFS/cancellation/portable render contracts. A single project duration function limits direct browser export before touching codecs and media; no arbitrary global constraints. No project data migration, no user assets or audio required. New tests retain prior 75s actual browser and 121s refusal case, add 601s refusal, and decode actual WebM through HTMLVideoElement at three distinct caption times. Captured project summary unchanged, zero additional encode calls or downloads on rejection. Existing real 30s GaN exclusive CI check and other browser checks remain; this 75s test joins the same exclusive software-renderer runner to avoid duplicate load.
+
+**Current candidate test status:** pending exact-head execution; don't promote earlier local evidence to current release. Full 600s production remains open: need bounded audio, file-backed mux/delivery and realistic assets before changing cap. Keep existing formal matrix and OpenSpec unchanged.
