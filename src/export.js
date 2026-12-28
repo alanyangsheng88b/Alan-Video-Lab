@@ -1,5 +1,7 @@
 import {assertBrowserExportDuration} from './project-limits.mjs';
 import {mixPcmWindow} from './audio-window.mjs';
+import {prepareAuthoredWavAudio,mixAuthoredWavWindow,PCM_WINDOW_MAX} from './audio-wav-window.mjs';
+import {sourceAudioEnabled,sourceGain} from './clip-audio.mjs';
 import {prepareVideoAudio,disposeVideoAudio,scheduleVideoAudio} from './video-source-audio.mjs';
 import {motionPcm} from './motion-studio-project.mjs';
 import {Output,Mp4OutputFormat,WebMOutputFormat,BufferTarget,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio} from 'mediabunny';
@@ -38,13 +40,17 @@ async function mixAudio(clips,assets,total,signal,videoAudio){
 
 // Explicit candidate options. Legacy exports retain the whole mix and BufferTarget.
 // Consumers requesting a destination must own disposal after successful use.
-export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress,destinationFactory,boundedAudio=false}){
+export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clips,assets,signal,progress,destinationFactory,boundedAudio=false,boundedWavAudio=false}){
   if(![30,60].includes(fps))throw Error('Invalid fps');
   assertBrowserExportDuration(duration);
   if(!globalThis.VideoEncoder)throw Error('此浏览器没有 WebCodecs 视频编码器，请使用支持的 Chromium 或 Safari');
   const audioClips=clips.filter(c=>c.kind==='audio'||c.ir?.motion&&motionPcm(c.ir)?.length);
-  const videoAudio=await prepareVideoAudio(clips,assets,()=>check(signal));
-  let profile,mix,pcmSpans;const total=frameSamples(duration,fps);
+  // The WAV-only opt-in must not silently drop an existing source track or
+  // run a full-file decode as fallback. Existing defaults remain unchanged.
+  if(boundedWavAudio&&(boundedAudio||audioClips.some(c=>c.kind!=='audio'||c.ir?.motion)||clips.some(c=>sourceAudioEnabled(c)&&sourceGain(c)!==0)))
+    throw Error('WAV 分块混音仅支持 48 kHz PCM16 原始音轨，请选择常规导出');
+  const videoAudio=boundedWavAudio?new Map():await prepareVideoAudio(clips,assets,()=>check(signal));
+  let profile,mix,pcmSpans,wavPlan;const total=frameSamples(duration,fps);
   try{
     const withAudio=audioClips.length>0||[...videoAudio.values()].some(g=>g.clips.length);
     profile=await selectProfile(format,withAudio,{
@@ -52,7 +58,9 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
       audio:codec=>canEncodeAudio(codec,{numberOfChannels:2,sampleRate,bitrate:128000})
     });
     check(signal);
-    if(boundedAudio&&profile.audio){
+    if(boundedWavAudio&&profile.audio){
+      wavPlan=await prepareAuthoredWavAudio(audioClips,assets,total,signal);
+    }else if(boundedAudio&&profile.audio){
       if([...videoAudio.values()].some(g=>g.clips.length)||audioClips.some(c=>c.ir?.motion))throw Error('分块混音暂不支持视频原声或动作音轨，请选择常规导出');
       const decoder=new OfflineAudioContext(2,1,sampleRate),decoded=new Map();
       pcmSpans=[];
@@ -73,15 +81,16 @@ export async function exportVideo({format='mp4',canvas,draw,duration,fps=30,clip
   output=new Output({format:container,target:dest?.target??new BufferTarget()});
   const video=new CanvasSource(canvas,{codec:profile.video,bitrate:6000000});
   output.addVideoTrack(video,{frameRate:fps});
-  const audio=(mix||pcmSpans)?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
+  const audio=(mix||pcmSpans||wavPlan)?new AudioBufferSource({codec:profile.audio,bitrate:128000}):null;
   if(audio)output.addAudioTrack(audio);
   await output.start();
     let audioError;
-    if(pcmSpans)audioTask=(async()=>{
+    if(pcmSpans||wavPlan)audioTask=(async()=>{
       for(let offset=0;offset<total;){
         while(!stopped&&offset>0&&videoFrames<offset*fps/sampleRate)await new Promise(resolve=>wake=resolve);
-        if(stopped)return;check(signal);const n=Math.min(2*sampleRate,total-offset);
-        const data=mixPcmWindow(pcmSpans,offset,n,sampleRate);
+        if(stopped)return;check(signal);const n=Math.min(wavPlan?PCM_WINDOW_MAX:2*sampleRate,total-offset);
+        const data=wavPlan?(await mixAuthoredWavWindow({...wavPlan,start:offset,count:n,signal})).pcm:mixPcmWindow(pcmSpans,offset,n,sampleRate);
+        check(signal);
         const b=new AudioBuffer({numberOfChannels:2,length:n,sampleRate});b.copyToChannel(data[0],0);b.copyToChannel(data[1],1);
         await audio.add(b);offset+=n;
       }
