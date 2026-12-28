@@ -1,0 +1,328 @@
+{
+  "schema": "alan-video-lab-independent-actor-handoff/1",
+  "scope": "actual-new-synthetic-local-editable-actor-and-timeline",
+  "source": {
+    "intendedMain": "f9ab7106bdcc5d3d611113f3559da2c7f184c8cc",
+    "localAncestor": "d91098a65a7210086fcc501ca07b3608bfe56979",
+    "comparison": {
+      "ahead": 34,
+      "behind": 0,
+      "changedFiles": 58,
+      "deletedFiles": 0
+    },
+    "reconstruction": "Archived exact local Git ancestor with all 58 comparison paths overlaid from exact current main connector blobs. Independent Git blob SHA1 58/58 confirmed; complete working source delta equals comparison path set. Package lock and existing dependency cache match. Not a fetched exact current Git commit object; full tree mode hash and build-info commit unavailable (null).",
+    "changedBlobPins": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "blob": "cc089546d50c06330aec8986760f040267b8d4c3"
+      },
+      {
+        "path": "diagnostics/h255-native-video-20261227/README.md",
+        "blob": "07e9ddc49e6a46aa623db72204dacdb8be28b68a"
+      },
+      {
+        "path": "diagnostics/h255-native-video-20261227/actual-receipt.json",
+        "blob": "d90d837bac664bd4ba31ca2b09347698fe56df6c"
+      },
+      {
+        "path": "diagnostics/h255-native-video-20261227/as-run.py.txt",
+        "blob": "7e76d460d841652deffdcc9df199135d88b8cbf6"
+      },
+      {
+        "path": "diagnostics/h255-v33-native-scene-20261227/README.md",
+        "blob": "e2630bb31d5cb65e897b4c624eff991f64aa45b4"
+      },
+      {
+        "path": "diagnostics/h255-v33-native-scene-20261227/actual-receipt.json",
+        "blob": "49513e491d67406d6b83a8e15fec3eb134d12024"
+      },
+      {
+        "path": "diagnostics/h255-v33-native-scene-20261227/adapter.mjs",
+        "blob": "59e0fd53b950dfb05ca6a9e18a077c1d6be4c2ea"
+      },
+      {
+        "path": "diagnostics/h255-v33-native-scene-20261227/fixture.json",
+        "blob": "38b2bfc2469633061cb97ed0b46d7f4bea8849f0"
+      },
+      {
+        "path": "diagnostics/h255-v33-native-scene-20261227/stage.py.txt",
+        "blob": "9e8e8628bdfb38e57a8d75c7a5713428f808a1fc"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/AUTHORED-WAV-WINDOW.md",
+        "blob": "b84ed6dce45d2330d766c61f4f675e233e888032"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/NATIVE-FRAME-PIPE.md",
+        "blob": "e18f367a104035f8f607881624fa47a4b99b77dd"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/authored-wav-window-receipt.json",
+        "blob": "52231a00ac354a608292f7e584d71e0056de951b"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/creator-flow-split-ripple-receipt.json",
+        "blob": "ff8cbf049c6a024b11f9e68753c88e111a8ac398"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/editor-save-receipt.json",
+        "blob": "28f78b4a2d2b95f3b433d375af9aee89e0369d3c"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/native-frame-pipe-receipt.json",
+        "blob": "d7a43ffad8a9aa494277d6b1700fc635a04dc9ae"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/native-frame-pipe-review-receipt.json",
+        "blob": "b2545292383cf2931790ca471ff1edda8bac4717"
+      },
+      {
+        "path": "docs/experiments/native-export-v33/render-snapshot-receipt.json",
+        "blob": "63e57f2a6be8ce4f22a8aaf9cdfc71c3f028ae61"
+      },
+      {
+        "path": "docs/opus-electronics-shelf-v32-evidence.md",
+        "blob": "c18528719a7abd585314dbe5fb70d277b4dddb53"
+      },
+      {
+        "path": "docs/qa/creator-flow-longform-browser.md",
+        "blob": "0cc0b7597d9385f8beabf4bdcc767e8c97c199f9"
+      },
+      {
+        "path": "playwright.config.ts",
+        "blob": "1c61e5f6688443b1ad9472b8cc5c46ff5c083b58"
+      },
+      {
+        "path": "server/frame-pipe.mjs",
+        "blob": "bd5ef2512c44253e411e4b701c40ee8bd2cec480"
+      },
+      {
+        "path": "server/render.mjs",
+        "blob": "ce5592ae6053ce4fd198fc02f17c4c1cd044a9e8"
+      },
+      {
+        "path": "src/alpha3-catalog.js",
+        "blob": "2af4f5c77984d33e6f0d38530c65bdcd1e5e2eeb"
+      },
+      {
+        "path": "src/audio-wav-window.mjs",
+        "blob": "95826660ab14c1b7262d30da0abbad861e0f48a6"
+      },
+      {
+        "path": "src/audio-window.mjs",
+        "blob": "02d8442d9061dcbcbd6a5801576255d7192a9881"
+      },
+      {
+        "path": "src/core.ts",
+        "blob": "15ed9d8dc2430c143ff1ff4d30563395d0677f61"
+      },
+      {
+        "path": "src/editor.js",
+        "blob": "05fa432b47dc9e674e29b6bd73c0f494be6af166"
+      },
+      {
+        "path": "src/export-controls.js",
+        "blob": "884e49e8a0a591af8bca4329981df595c140bc34"
+      },
+      {
+        "path": "src/export.js",
+        "blob": "2fb2ff76f42296ede6032cfac04b9222c81bb46d"
+      },
+      {
+        "path": "src/guided-science.mjs",
+        "blob": "e8cd28c7b874b2d31e91f6c081bb8cdd2401c401"
+      },
+      {
+        "path": "src/local-media-plan.mjs",
+        "blob": "da0c33d299049bca9397ef32ce4aaeca4b73ab9d"
+      },
+      {
+        "path": "src/one-pro-science-tools.mjs",
+        "blob": "07d1495f843a061d89603409a137becbfd98fce1"
+      },
+      {
+        "path": "src/one-workspace.js",
+        "blob": "4bec06a663f25103ed391a6f385571e731562b87"
+      },
+      {
+        "path": "src/opfs-export-target.mjs",
+        "blob": "d4762d1e49af001235ef453667ff836141b6aecc"
+      },
+      {
+        "path": "src/production-studio.mjs",
+        "blob": "c9dd0a70e00e78312f4e158be2d13676a37a22ec"
+      },
+      {
+        "path": "src/production-ui.js",
+        "blob": "4fb50aca24921c9b197b402cb5ca721825b6993f"
+      },
+      {
+        "path": "src/project-limits.mjs",
+        "blob": "9fea1e83a907d71d081a184bf51a802b7b8fad98"
+      },
+      {
+        "path": "src/render-snapshot.mjs",
+        "blob": "d79a33d6d0a8d982a8c07e8bdcf41a174d215ec8"
+      },
+      {
+        "path": "src/sculta-example-shelf.css",
+        "blob": "ead43a10c4c5124dbb4f8e1787144b6b9e7b9bff"
+      },
+      {
+        "path": "src/sculta-example-shelf.js",
+        "blob": "08f89ff30c564445ceb9e83a526ea4d9f514d108"
+      },
+      {
+        "path": "src/sculta-example-shelf.mjs",
+        "blob": "eb0910d1021cdf32d4601479045867288f61b2cf"
+      },
+      {
+        "path": "src/sculta-scene.mjs",
+        "blob": "558dd67e9476ab7292aa6877442cb54e92efe9e1"
+      },
+      {
+        "path": "src/stream-save.mjs",
+        "blob": "bc6f883fb414656c6cccbb740fce075a053c7abc"
+      },
+      {
+        "path": "src/timeline-interaction.mjs",
+        "blob": "20cc4f564d1e1f180afacefbf6b1631c101e73d0"
+      },
+      {
+        "path": "tests/core.test.ts",
+        "blob": "7bfa2494a18251198391db4d2a79e081d8161ca2"
+      },
+      {
+        "path": "tests/native-frame-pipe-review.integration.mjs",
+        "blob": "a4b87f38e9090248f80b1aaf79ba993abfdd07fb"
+      },
+      {
+        "path": "tests/native-frame-pipe.integration.mjs",
+        "blob": "26402a0f220226a1be3903c7eb3bbe0d716d2368"
+      },
+      {
+        "path": "tests/native-wav-window.integration.mjs",
+        "blob": "2e4b63a9005f873d248c951cc41c923558dfe5db"
+      },
+      {
+        "path": "tests/one-bounded-audio-window.test.mjs",
+        "blob": "2b7f58a1ab99c1a1e2371435498951623377be26"
+      },
+      {
+        "path": "tests/one-browser-project-limits.test.mjs",
+        "blob": "7b60a66b52d2a4d6c95ed131ddba31205eff3847"
+      },
+      {
+        "path": "tests/one-native-longform-export.spec.ts",
+        "blob": "f66b7f0255c3a4fb583905f31502e0415bb4568e"
+      },
+      {
+        "path": "tests/one-native-ripple-delete.test.mjs",
+        "blob": "f392611b1d749e60ea9ac087947be5db1eb0a066"
+      },
+      {
+        "path": "tests/one-native-split-ripple.spec.ts",
+        "blob": "c15b8a84ad696f258155d9160e43e7e82a8d6051"
+      },
+      {
+        "path": "tests/one-render-snapshot.test.mjs",
+        "blob": "e0f862322b89af07c4765197ab0bf18974b766dc"
+      },
+      {
+        "path": "tests/one-sculta-example-shelf.spec.ts",
+        "blob": "713b4df4af85bc37bb19cd905975c1f6cf7f6e5e"
+      },
+      {
+        "path": "tests/one-sculta-example-shelf.test.mjs",
+        "blob": "d65e9dd166ad77c2c1dbec226fea155d4f68a515"
+      },
+      {
+        "path": "tests/one-stream-save.spec.ts",
+        "blob": "3c3463464661bf22795712ffc890a073c50165a6"
+      },
+      {
+        "path": "tests/one-stream-save.test.mjs",
+        "blob": "a5551964c2a380cf25d6ad64f000e1f873576b0c"
+      }
+    ],
+    "built": "npm run build success: joined five local entries, no private catalog"
+  },
+  "artifact": {
+    "libraryId": "libfile_76a7c663ce8c81918827fd05100bbc1f",
+    "backingId": "file_00000000e44091f5815ea34c04a93f20",
+    "version": 0,
+    "sha256": "8dc17c071046aef57ce16ce97a98e8be2342811e466743d1e5e2ada2aadc7151",
+    "bytes": 1504336,
+    "nonPrivateSynthetic": true,
+    "localTransferShaVerified": true
+  },
+  "actual": {
+    "source": "f9ab7106bdcc5d3d611113f3559da2c7f184c8cc",
+    "sourceReconstruction": true,
+    "librarySha": "8dc17c071046aef57ce16ce97a98e8be2342811e466743d1e5e2ada2aadc7151",
+    "chrome": "159.0.8154.58",
+    "chromiumSandbox": true,
+    "capabilities": {
+      "arkitCount": 52,
+      "visemeCount": 0,
+      "blink": true,
+      "gaze": true,
+      "mouth": true,
+      "trackCount": 0,
+      "drivenCount": 0,
+      "visemeWeights": null,
+      "expressionLayerCount": 0
+    },
+    "keys": [
+      {
+        "time": 0,
+        "value": 0.15
+      },
+      {
+        "time": 1,
+        "value": 0.75
+      }
+    ],
+    "actualMidpoint": "设定 45% · 实际 45%",
+    "reopenMidpoint": "设定 45% · 实际 45%",
+    "independentSampleExact": true,
+    "differentFacePixels": true,
+    "sameFrameFaceHashes": [
+      "fe3fad12bfcb1cef9d2c5433aea139cc2e6283ba0a19dd00845d443290f94ea5",
+      "d75790c82386c4968fc89bd87675a48b04a437ce7b42f65e25fa73981e02c6f8"
+    ],
+    "projectBytes": 7562,
+    "projectSha": "ee764edbc2429115859fd93143e39f9fa447af8bcce863fb900c6268be70d2a8",
+    "actorBeforeReimport": "public",
+    "reimportCapabilities": {
+      "arkitCount": 52,
+      "visemeCount": 0,
+      "blink": true,
+      "gaze": true,
+      "mouth": true,
+      "trackCount": 0,
+      "drivenCount": 0,
+      "visemeWeights": null,
+      "expressionLayerCount": 0
+    },
+    "reopenKeysMatch": true,
+    "externalRequestsBlocked": 0,
+    "pageErrors": [],
+    "elapsedMs": 2920.163958,
+    "videoPlaybackTested": false,
+    "productionQualified": false
+  },
+  "precedingDefaultActorObservation": {
+    "authoredMidpoint": 0.45,
+    "actualMidpoint": 0.5,
+    "scope": "existing default speaking actor clip",
+    "interpretation": "Consistent with source driveFaceChannels spoken jaw priority; not an independent silent failure or a bug assertion. No attempt to disable the mechanism. Silent independent new project meets .45 exactly."
+  },
+  "limits": [
+    "Dedicated viseme count zero despite actual mouth shape and 52 named ARKit channels; no synthesis/lipsync claim.",
+    "Generic local actor import current session only. New session begins public; user explicitly reselects exact GLB after reopening saved timeline JSON. No automatic model persistence, link or G4 reviewed release.",
+    "Save/reopen actual project SHA indexed; browser download temporary, no extra duplicate Library object. Repro recipe can recreate editable probe project; no preserved exact JSON byte artifact promised.",
+    "No actual exported video/playback, audio, cross-network runner, current release deployment or private user actor test. Source reconstruction not a new runtime release.",
+    "Probe adapted environment-specific paths only for repository recipe; as-run exact local version exercised installed Chrome 159.0.8154.58 with Chromium sandbox enabled. No extra CI initiated."
+  ]
+}
