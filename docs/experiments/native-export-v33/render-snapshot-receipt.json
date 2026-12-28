@@ -1,0 +1,78 @@
+{
+  "schema": "alan.video.render-snapshot.actual-source-fixture.v1",
+  "status": "PURE_AND_CHANGED_FUNCTION_SYNTAX_PASS_NOT_BROWSER_OR_REMOTE_DEPLOYED",
+  "base": "b0950ad4b720415f77861f832eb63f98292c7c0e",
+  "sourceCommit": "a1955427fd51159243d3ee7dd57ee7f54e38d4a2",
+  "sourcePins": {
+    "src/render-snapshot.mjs": {
+      "blob": "d79a33d6d0a8d982a8c07e8bdcf41a174d215ec8",
+      "exact": true
+    },
+    "src/editor.js": {
+      "blob": "99e09fbb0e729ecd6750975e055e5bab0f1c95b8",
+      "exact": true
+    },
+    "src/local-media-plan.mjs": {
+      "blob": "da0c33d299049bca9397ef32ce4aaeca4b73ab9d",
+      "exact": true
+    },
+    "tests/one-render-snapshot.test.mjs": {
+      "blob": "e0f862322b89af07c4765197ab0bf18974b766dc",
+      "exact": true
+    }
+  },
+  "existingAudit": {
+    "repo": "alanyangsheng88b/Alan-agent-core",
+    "commit": "25173b2de355e6f7c7ee0b96ab456f28de49eaa0",
+    "blob": "1cc9b6fc0998b6f2bc3084c981a8c49267b878c7"
+  },
+  "actual": {
+    "runtime": "Mac existing Node v22.23.2",
+    "newPureTests": 4,
+    "priorV33StreamSavePureTests": 3,
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "nodeTestWallSeconds": 0.1043,
+    "overallWallSeconds": 0.1985,
+    "syntaxChecks": [
+      {
+        "path": "src/render-snapshot.mjs",
+        "exit": 0
+      },
+      {
+        "path": "src/local-media-plan.mjs",
+        "exit": 0
+      },
+      {
+        "path": "isolated exact modified draw and runNativeExport functions extracted from editor.js",
+        "exit": 0
+      }
+    ],
+    "temporaryRemoved": true,
+    "stderrBytes": 0,
+    "sourceCheckSHA256": {
+      "src/browser-export-plan.mjs": "1d0c06149085c389ab3a7ae84f7534a406cb1c9083eda1a6a004fb4829ad1e66",
+      "src/render-snapshot.mjs": "2f29e53a87a46fba70f61d67736dad93fc7237800a55e2ae6bde199ae100cf93",
+      "src/local-media-plan.mjs": "2a8601a96e23758c4cda47c783504de25c6642a9611ec2b7a7e5361b2888a0c8",
+      "editorFunctionsExtracted": "f584b8a1f2e9ef7635e0a08eeaa7ebb30cf733ade86d2292300ceb7e2cf6993d",
+      "tests/one-render-snapshot.test.mjs": "881f5794c27bff7b2cb91412b01031261d6ab4ad3c40a1457fdeae43e44d8555"
+    }
+  },
+  "scope": {
+    "newStore": false,
+    "projectSchemaChanged": false,
+    "frameClockChanged": false,
+    "existing60sAnd64MiBPortableLimitsChanged": false,
+    "authorizationCreated": false,
+    "formalAssetPinVerified": false,
+    "mediaRead": false,
+    "modelOrDevice": false,
+    "actualBrowserExport": false,
+    "actualH255Render": false,
+    "productionChanged": false,
+    "feesAdded": 0
+  },
+  "boundary": "Snapshot freezes metadata/container, detaches one clip tree and captures shallow caller-owned media handle map; no media bytes copied, no promise of renderer immutable internal state. Live browser at start and each frame checks original productionKey revision; check before final write; if file close committed remain old attempt revision and do not falsely undo. Existing portable local-media validator invokes shared snapshot and explicit missing hash HOLD, retains its first-slice media/size/duration restrictions. Pure tests verify shared frame arithmetic incl600s planning only, snapshot separation, stale revision, unpinned media. Syntax checks do not prove full browser E2E or actual portable-media decoder integration. Existing V33 editor save real and stale-picker results unchanged historically; rerun targeted browser integration before deployment/merge. No PR65 frame pipe or GPU adapter changes."
+}
