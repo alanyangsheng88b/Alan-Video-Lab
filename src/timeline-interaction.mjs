@@ -78,6 +78,22 @@ export function duplicateStart(clips, original) {
   return start;
 }
 
+
+// Ripple only the selected track. An overlap through the removed interval is
+// ambiguous: retain the existing non-ripple Delete instead of shifting it.
+export function rippleDeletePlan(clips, original, locked) {
+  if (!original || !liveUnlocked(clips, original, locked) ||
+      !Number.isFinite(original.start) || !Number.isFinite(original.duration) || original.duration<=0) return null;
+  const end=original.start+original.duration, moves=[];
+  for(const c of clips){
+    if(c===original||c.track!==original.track)continue;
+    if(!Number.isFinite(c.start)||!Number.isFinite(c.duration)||c.duration<=0)return null;
+    if(c.start<end-1e-8 && c.start+c.duration>original.start+1e-8)return null;
+    if(c.start>=end-1e-8)moves.push({clip:c,start:Math.max(original.start,c.start-original.duration)});
+  }
+  return moves;
+}
+
 function boundTo(note, clip) {
   if (note.clipId !== clip.id || note.track !== clip.track) return false;
   const [lo, hi] = limits(clip, note.fps);

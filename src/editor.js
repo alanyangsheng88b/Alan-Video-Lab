@@ -79,7 +79,7 @@ let faceStudio,motionLibraryPro,faceProStudio,faceAudition=false,faceAudioKey=nu
 import {installMobileStudio} from './mobile-studio.js';
 import {version as studioVersion} from '../package.json';
 import {tracks,active,localTime,endTime,split,canSplit,clamp,template,recipe,fadeAt} from './core';
-import {clipPoint,clipPointerTime,fitTimelineZoom,stepTime,trimDelta,marksAfterMove,marksAfterSplit,duplicateStart,timelineDropStart,resolveClipDrop,canCommitClipMove,shortcut} from './timeline-interaction.mjs';
+import {clipPoint,clipPointerTime,fitTimelineZoom,stepTime,trimDelta,marksAfterMove,marksAfterSplit,duplicateStart,rippleDeletePlan,timelineDropStart,resolveClipDrop,canCommitClipMove,shortcut} from './timeline-interaction.mjs';
 import {createTimelineFeedback,labelClip,cutPoint} from './timeline-ui.js';
 import {makeRuntime,names,overlay} from './scenes';
 import sceneSource from './scenes.js?raw';
@@ -704,6 +704,7 @@ function resolveTimelineContext(el,e){
    ['在播放头处分割',invoke('split'),blocked||(!canSplit(c,cutPoint(time,frameRate))?'播放头须位于片段内部':'')],
    ['复制到本轨空位',invoke('duplicate'),blocked],
    ['删除片段（保留空位）',invoke('delete'),blocked],
+   ['波纹删除（仅本轨）',()=>rippleDelete(c),blocked||(!rippleDeletePlan(clips,c,locked)?'所选片段与本轨其他片段重叠或状态无效':'')],
    ['查看片段属性',()=>{if(pickTimelineTarget(c))refresh()},reason]
   ];
   if(c.track===7)items.unshift(['打开人物工作台',()=>timelineDestination(c,'character'),reason],['打开场景与动作库',()=>timelineDestination(c,'motion-library'),reason]);
@@ -1638,6 +1639,19 @@ $('delete').onclick=()=>{
  if(finalLocal)protectFinalDelete(c);
  else say('已删除选中片段，后续片段位置不变 · 可撤销');
 };
+function rippleDelete(c){
+ if(timelineBusy()||exporting||takeSession||!clips.includes(c)||locked.has(c.track))return;
+ const moves=rippleDeletePlan(clips,c,locked);
+ if(!moves){say('本轨存在重叠，不能自动波纹删除');return;}
+ if(!pickTimelineTarget(c))return;
+ // Preserve the existing last-clip persistence receipt and ordinary delete path.
+ if(!moves.length){$('delete').click();return;}
+ change(()=>{
+  for(const {clip,start} of moves){annotations=marksAfterMove(annotations,clip,start,clip.track);clip.start=start;}
+  clips=clips.filter(x=>x!==c);selected=null;
+ });
+ say('已波纹删除，仅本轨后续片段前移 · 可撤销');
+}
 $('undo').onclick=()=>{
  if(!history.length||exporting||takeSession)return;
  const receipt=pendingFinalDelete;
