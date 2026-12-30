@@ -28,7 +28,7 @@ export async function startIsolatedPreview({key,cert,credentials,db}){
   db.exec("CREATE TABLE IF NOT EXISTS fixed_artifact(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, bytes INTEGER NOT NULL, payload BLOB NOT NULL, accepted INTEGER NOT NULL CHECK(accepted IN(0,1)))");
   const insert=db.prepare("INSERT INTO fixed_artifact(id,digest,bytes,payload,accepted) VALUES(1,?,?,?,0) ON CONFLICT(id) DO NOTHING");
   const read=db.prepare("SELECT digest,bytes,payload,accepted FROM fixed_artifact WHERE id=1");
-  const accept=db.prepare("UPDATE fixed_artifact SET accepted=1 WHERE id=1 AND accepted=0 AND digest=? AND bytes=?");
+  const accept=db.prepare("UPDATE fixed_artifact SET accepted=1 WHERE id=1 AND accepted=0 AND digest=? AND bytes=? AND payload=?");
   function identity(req){
     const header=req.headers.authorization;
     if(typeof header!=="string"||!/^Bearer [0-9a-f]{64}$/.test(header))return null;
@@ -74,7 +74,7 @@ export async function startIsolatedPreview({key,cert,credentials,db}){
       const row=read.get();
       if(!row)return json(res,409,{error:"ARTIFACT_NOT_PRESENT"});
       if(row.digest!==OUT_SHA||row.bytes!==OUT_BYTES||!validArtifact(Buffer.from(row.payload)))return json(res,500,{error:"STORED_ARTIFACT_MISMATCH"});
-      const result=accept.run(OUT_SHA,OUT_BYTES);
+      const result=accept.run(OUT_SHA,OUT_BYTES,Buffer.from(row.payload));
       return json(res,result.changes===1?200:409,{accepted:result.changes===1,sha256:OUT_SHA});
     }catch(error){
       if(!res.headersSent&&!res.destroyed)json(res,error instanceof InputError?422:500,{error:error instanceof InputError?"FIXED_DATA_REJECTED":"INTERNAL_FAILURE"});
