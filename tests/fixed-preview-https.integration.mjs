@@ -28,7 +28,7 @@ const dir=mkdtempSync(join(tmpdir(),"alan-isolated-preview-")),dbPath=join(dir,"
 let db=new DatabaseSync(dbPath),tokens=credentials(),svc=await startIsolatedPreview({key,cert,credentials:tokens,db});
 const start=performance.now();
 try{
-  let untrusted=false;try{await request(svc.port,"GET","/artifact",tokens.consumer,null,"audio/wav",false)}catch{untrusted=true}assert(untrusted);
+  let tlsRejection=null;try{await request(svc.port,"GET","/artifact",tokens.consumer,null,"audio/wav",false)}catch(error){tlsRejection=error.code}assert(["DEPTH_ZERO_SELF_SIGNED_CERT","SELF_SIGNED_CERT_IN_CHAIN","UNABLE_TO_VERIFY_LEAF_SIGNATURE"].includes(tlsRejection));const untrusted=true;
   const denied=await request(svc.port,"POST","/preview",tokens.consumer);assert.equal(denied.status,403);
   const invalidSource=Buffer.from(source);invalidSource[100]^=1;
   const badInput=await request(svc.port,"POST","/preview",tokens.requester,invalidSource);assert.equal(badInput.status,422);
@@ -44,6 +44,14 @@ try{
   const download=await request(svc.port,"GET","/artifact",tokens.consumer);
   assert.equal(download.status,200);assert(download.authorized);assert.equal(download.body.compare(preview.body),0);
   const receipt=Buffer.from(hash(download.body));
+  // Deliberate corruption in this test-only DB, never a production asset.
+  const badStored=Buffer.from(download.body);badStored[101]^=1;
+  db.prepare("UPDATE fixed_artifact SET payload=? WHERE id=1 AND accepted=0").run(badStored);
+  const badStoredRead=await request(svc.port,"GET","/artifact",tokens.consumer);assert.equal(badStoredRead.status,500);
+  const badStoredReceipt=await request(svc.port,"POST","/receipt",tokens.consumer,receipt,"text/plain");assert.equal(badStoredReceipt.status,500);
+  assert.equal(db.prepare("SELECT accepted FROM fixed_artifact WHERE id=1").get().accepted,0);
+  const staleBlobCas=db.prepare("UPDATE fixed_artifact SET accepted=1 WHERE id=1 AND accepted=0 AND digest=? AND bytes=? AND payload=?").run(preview.sha,preview.body.length,download.body);assert.equal(staleBlobCas.changes,0);
+  db.prepare("UPDATE fixed_artifact SET payload=? WHERE id=1 AND accepted=0").run(download.body);
   const receipts=await Promise.all([1,2].map(()=>request(svc.port,"POST","/receipt",tokens.consumer,receipt,"text/plain")));
   assert.deepEqual(receipts.map(x=>x.status).sort(),[200,409]);
   svc.revoke("publisher");
@@ -55,5 +63,5 @@ try{
   assert.equal(recovered.status,200);assert.equal(hash(recovered.body),preview.sha);
   const replay=await request(svc.port,"POST","/receipt",tokens.consumer,Buffer.from(preview.sha),"text/plain");assert.equal(replay.status,409);
   db.close();db=null;const storageFailure=await request(svc.port,"GET","/artifact",tokens.consumer);assert.equal(storageFailure.status,500);
-  console.log(JSON.stringify({sourceMismatch:badInput.status,storageFailure:storageFailure.status,tlsVerified:preview.authorized,untrustedCertificateRejected:untrusted,roleDenied:denied.status,previewStatus:preview.status,artifactBytes:preview.body.length,sha256:preview.sha,independentPcmMatch:true,corruptArtifactRejected:rejected.status,parallelUploads:upload.map(x=>x.status).sort(),downloadStatus:download.status,parallelReceipts:receipts.map(x=>x.status).sort(),revokedPublisher:revoked.status,unknownRoute:unknown.status,reopenedStoreDownload:recovered.status,reopenedStoreReplay:replay.status,realLoopbackHttps:true,elapsedMs:performance.now()-start,formalRegistryTouched:false,realCrossNode:false},null,2))
+  console.log(JSON.stringify({tlsRejection,corruptStoredDownload:badStoredRead.status,corruptStoredReceipt:badStoredReceipt.status,staleBlobCasChanges:staleBlobCas.changes,sourceMismatch:badInput.status,storageFailure:storageFailure.status,tlsVerified:preview.authorized,untrustedCertificateRejected:untrusted,roleDenied:denied.status,previewStatus:preview.status,artifactBytes:preview.body.length,sha256:preview.sha,independentPcmMatch:true,corruptArtifactRejected:rejected.status,parallelUploads:upload.map(x=>x.status).sort(),downloadStatus:download.status,parallelReceipts:receipts.map(x=>x.status).sort(),revokedPublisher:revoked.status,unknownRoute:unknown.status,reopenedStoreDownload:recovered.status,reopenedStoreReplay:replay.status,realLoopbackHttps:true,elapsedMs:performance.now()-start,formalRegistryTouched:false,realCrossNode:false},null,2))
 }finally{if(svc)await svc.close();if(db)db.close()}
