@@ -1,0 +1,25 @@
+// Local integration test. Supply the already-authorized public fixture as a local file.
+import fs from "node:fs";import os from "node:os";import path from "node:path";import assert from "node:assert/strict";import {createHash} from "node:crypto";import {DatabaseSync} from "node:sqlite";
+import {renderFixedPublicPreview} from "../src/fixed-public-preview.mjs";
+import {openPcm16Wav} from "../src/audio-wav-window.mjs";
+if(process.argv.length!==3)throw Error("Specify the known public fixture file");
+const raw=fs.readFileSync(process.argv[2]);
+const start=performance.now(), result=await renderFixedPublicPreview(new Blob([raw])), elapsedMs=performance.now()-start;
+const b=Buffer.from(result.bytes), digest=x=>createHash("sha256").update(x).digest("hex");
+assert.equal(result.receipt.sha256,digest(b));
+assert.equal(b.subarray(44).compare(raw.subarray(44+24000*4,44+168000*4)),0);
+assert.equal(b.readUInt32LE(40),576000);assert.equal(b.readUInt32LE(4)+8,b.length);
+const reader=await openPcm16Wav(new Blob([b]));assert.equal(reader.length,144000);assert.equal(reader.numberOfChannels,2);
+let nonzero=0;for(let i=44;i<b.length;i+=4)if(b.readInt16LE(i)!==0||b.readInt16LE(i+2)!==0)nonzero++;
+assert(nonzero>0);
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"alan-fixed-video-preview-"));const out=path.join(dir,"Alan-Video-Lab-continuity-3s.wav");fs.writeFileSync(out,b,{flag:"wx",mode:0o600});
+const dbPath=path.join(dir,"consumer-receipt.sqlite");
+let db=new DatabaseSync(dbPath);db.exec("CREATE TABLE receipt(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision IN(0,1)), digest TEXT NOT NULL, bytes INTEGER NOT NULL);");
+db.exec("BEGIN IMMEDIATE");
+db.prepare("INSERT INTO receipt VALUES(1,0,?,?)").run(digest(b),b.length);
+let first=db.prepare("UPDATE receipt SET revision=1 WHERE id=1 AND revision=0 AND digest=? AND bytes=?").run(digest(b),b.length);
+assert.equal(first.changes,1);db.exec("COMMIT");db.close();
+db=new DatabaseSync(dbPath);const current=db.prepare("SELECT revision,digest,bytes FROM receipt WHERE id=1").get();
+let dup=db.prepare("UPDATE receipt SET revision=1 WHERE id=1 AND revision=0 AND digest=? AND bytes=?").run(digest(b),b.length);
+assert.equal(dup.changes,0);assert.equal(current.revision,1);assert.equal(current.digest,digest(b));db.close();
+console.log(JSON.stringify({out,dbPath,elapsedMs,receipt:result.receipt,nonzeroFrames:nonzero,independentPCMByteMatch:true,consumerReparse:true,localReceiptCAS:{firstChanges:first.changes,duplicateChanges:dup.changes,reopenRevision:current.revision},formalRegistryTouched:false,realGateway:false},null,2));
